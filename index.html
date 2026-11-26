@@ -30,9 +30,32 @@
   #view.v-settings { max-width: 780px; }
   #view.v-guide { max-width: 860px; }
   #view.v-today { max-width: 1500px; }
-  .sec-h { display: flex; align-items: center; gap: 8px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-color-muted); margin: 18px 0 8px; }
-  .dl-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
-  .dl-strip > .dl { flex: 1 0 170px; max-width: 240px; }
+  .sec-h { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-color-muted); margin: 18px 0 8px; }
+  .wrap:has(#view.v-today) { max-width: 1800px; }
+  .td-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+  .td-left, .td-right { min-width: 0; }
+  .td-left > .sec-h:first-child, .td-right > .sec-h:first-child { margin-top: 0; }
+  .td-left > .card { margin-bottom: 14px; }
+  @media (max-width: 1150px) { .td-grid { grid-template-columns: 1fr; } }
+  .dl-strip { display: flex; flex-direction: column; gap: 6px; }
+  .dl-strip > .dl { display: flex; align-items: center; gap: 14px; padding: 9px 12px 9px 14px; }
+  .dl-strip .dl-n { width: 112px; flex-shrink: 0; font-size: 1.05rem; }
+  .dl-strip .dl-m { flex: 1; min-width: 0; }
+  .dl-strip .dl-t { display: block; white-space: nowrap; }
+  .dl-strip .dl-ok { position: static; flex-shrink: 0; }
+  .dl-more { align-self: flex-start; }
+  .tl-row { display: flex; gap: 12px; align-items: stretch; padding: 4px 0; }
+  .tl-row + .tl-row { border-top: 1px solid var(--line); }
+  .tl-time { width: 64px; flex-shrink: 0; padding-top: 11px; font-weight: 800; font-size: 1.02rem; text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tl-time small { display: block; font-weight: 400; font-size: .74rem; color: var(--text-color-muted); }
+  .tl-body { flex: 1; min-width: 0; border-left: 4px solid var(--gc, var(--line)); padding-left: 8px; border-radius: 3px; }
+  .tl-goal { font-size: .76rem; color: var(--text-color-muted); padding: 0 8px 6px 42px; margin-top: -4px; }
+  .tl-row.done { opacity: .55; }
+  .tl-row.now .tl-time { color: var(--pri); }
+  .tl-row.now .tl-body { background: color-mix(in srgb, var(--pri) 8%, transparent); border-radius: 3px 10px 10px 3px; }
+  .tl-now { display: inline-block; font-size: .66rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--pri); }
+  .rv-line { display: flex; align-items: center; gap: 10px; padding: 9px 14px !important; margin: 0 0 16px !important; font-size: .9rem; }
+  .rv-line .btn-primary { min-height: 30px; }
   .dl { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); border-radius: 12px; padding: 10px 12px; cursor: pointer; transition: transform .15s, border-color .15s; min-width: 0; }
   .dl:hover, .gd:hover { transform: translateY(-2px); }
   .dl-n { font-size: 1.25rem; font-weight: 800; line-height: 1.15; }
@@ -41,7 +64,13 @@
   .dl-d { font-size: .78rem; font-weight: 700; color: var(--text-color-muted); margin-bottom: 4px; }
   .dl-t { font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .dl-g { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .gd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(345px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .gd-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .gd .gd-acts { flex-wrap: nowrap; }
+  .gd .gd-acts > * { flex: 0 0 auto; padding: 0 8px !important; font-size: .76rem !important; gap: 5px; }
+  .gd .gd-acts > :first-child { flex: 1 1 auto; }
+  .gd .gd-acts .gd-more { font-size: 1.1rem !important; font-weight: 800; padding: 0 10px !important; }
+  .gd .badge, .gd .pri { flex-shrink: 0; }
   .gd { border-top: 4px solid var(--gc, var(--pri)); cursor: pointer; transition: transform .15s; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .gd-top { display: flex; gap: 8px; align-items: flex-start; }
   .gd-title { flex: 1; font-size: 1.02rem; line-height: 1.25; min-width: 0; }
@@ -1222,7 +1251,7 @@
       '<div class="hero-load"><div class="small muted">Still to do today</div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div></div></div>';
     const lr = S.set.lastReviewDay;
-    if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="row"><span class="spacer">' + ic('chart') + ' Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div></div>';
+    if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
     if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
     const top = html; html = ''; let side = '';
@@ -1241,13 +1270,14 @@
       if (g.deadline && g.deadline >= S.today && !g.milestones.some(m => m.date === g.deadline)) dl.push({ day: g.deadline, title: 'Final deadline', pid: x.p.id, goal: x.p.title });
     });
     dl.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-    if (dl.length && !tv.hide.dl) dash += '<div class="sec-h">' + ic('clock') + ' Next deadlines</div><div class="dl-strip">' + dl.slice(0, 8).map(d => {
+    const dlShown = S.dlAll ? dl : dl.slice(0, 5);
+    if (dl.length && !tv.hide.dl) dash += '<div class="sec-h">' + ic('clock') + ' Next deadlines</div><div class="dl-strip">' + dlShown.map(d => {
       const n = diffDays(S.today, d.day);
       return '<div class="dl' + (n <= 3 ? ' soon' : n <= 7 ? ' week' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + h(d.pid) + '" style="--gc:' + h(colorOf(d.pid)) + '">' +
-        '<div class="dl-n">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'in ' + n + ' days') + '</div><div class="dl-d">' + h(fmtDay(d.day)) + '</div>' +
-        (d.mid ? '<button class="dl-ok" data-act="ms-done" data-pid="' + h(d.pid) + '" data-id="' + h(d.mid) + '" title="I reached this: tick it off" aria-label="Mark ' + h(d.title) + ' as reached">' + ic('check') + '</button>' : '') +
-        '<div class="dl-t">' + h(d.title) + '</div><div class="dl-g small muted">' + h(d.goal) + '</div></div>';
-    }).join('') + '</div>';
+        '<div class="dl-n">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'in ' + n + ' days') + '</div>' +
+        '<div class="dl-m"><b class="dl-t" title="' + h(d.title) + '">' + h(d.title) + '</b><div class="dl-g small muted">' + h(fmtDay(d.day)) + ' · ' + h(d.goal) + '</div></div>' +
+        (d.mid ? '<button class="dl-ok" data-act="ms-done" data-pid="' + h(d.pid) + '" data-id="' + h(d.mid) + '" title="I reached this: tick it off" aria-label="Mark ' + h(d.title) + ' as reached">' + ic('check') + '</button>' : '') + '</div>';
+    }).join('') + (dl.length > 5 ? '<button class="btn-text dl-more" data-act="dl-all">' + (S.dlAll ? 'Show fewer' : 'Show all ' + dl.length + ' deadlines') + '</button>' : '') + '</div>';
     const sortBtn = (k, label) => '<button class="chipf' + (tv.sort === k ? ' on' : '') + '" data-act="tv-sort" data-k="' + k + '">' + label + '</button>';
     dash += '<div class="sec-h">' + ic('chart') + ' My goals: progress and deadlines<span class="spacer"></span>' +
       (rows.length > 1 && !tv.hide.goals ? '<span class="sec-l">Sort by</span>' + sortBtn('priority', 'Priority') + sortBtn('deadline', 'Deadline') + sortBtn('progress', 'Least done') : '') +
@@ -1276,9 +1306,9 @@
         '<div class="gd-acts">' +
           '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' +
           '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
-          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '">' + ic('clock') + ' Log time</button>' : '') +
+          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
           (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
-          '<button class="btn-text" data-act="goal-menu" data-id="' + pid + '" title="Deadline, priority, park, archive and more">More…</button></div></div>';
+          '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
     }).join('') + '</div>';
     if (!tv.hide.done && (doneRows.length || parkedRows.length)) dash += '<div class="sec-h">' + ic('trophy') + ' Completed and parked goals</div><div class="ach">' +
       doneRows.map(x => '<span class="ach-i">' + ic('trophy') + '<b>' + h(x.p.title) + '</b>' + (x.st.g.completedOn ? '<span class="muted small">' + h(fmtDay(x.st.g.completedOn, { month: 'short', day: 'numeric' })) + '</span>' : '') + '<button class="btn-text" data-act="toggle-complete" data-id="' + h(x.p.id) + '">Reopen</button></span>').join('') +
@@ -1298,11 +1328,14 @@
     html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4><button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>';
     if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : ' Pick something from a goal below, or open the calendar.') + '</div>';
     else {
-      const groups = {}; todayU.forEach(u => (groups[u.pid || ''] = groups[u.pid || ''] || []).push(u));
-      Object.keys(groups).sort((a, b) => (a === '' || a === INBOX_ID) - (b === '' || b === INBOX_ID)).forEach(pid => {
-        const p = pid && projectById(pid);
-        html += '<div class="grp"><div class="gh"><span class="dot" style="background:' + h(pid ? colorOf(pid) : '#757575') + '"></span>' + h(p ? p.title : 'Other tasks') + '</div>' +
-          groups[pid].sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1)).map(u => unitRow(u, pid ? goal(pid) : null, { today: true })).join('') + '</div>';
+      const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
+      const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
+      const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
+      list.forEach(u => {
+        const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
+        html += '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
+          '<div class="tl-time">' + (w ? pad(w.getHours()) + ':' + pad(w.getMinutes()) : '<small style="padding-top:3px">any time</small>') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
+          '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + h(p ? p.title : 'No goal') + '</div></div></div>';
       });
     }
     html += '</div>';
@@ -1317,7 +1350,7 @@
     if (stalled.length) side += '<div class="card section"><h4>Goals with nothing planned this week</h4>' + stalled.map(x =>
       '<div class="row" style="padding:4px 0"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span class="spacer">' + h(x.p.title) + '</span><button class="btn-text" data-act="next-step" data-id="' + h(x.p.id) + '">Schedule next step</button></div>').join('') + '</div>';
     if (!goalProjects().length) side = '<div class="card welcome-side"><div class="eyebrow">Start here</div><h3 style="margin:2px 0 6px">Add your first goal</h3><p class="small muted" style="margin:0 0 12px">Then this side shows, with real numbers, whether you will reach it.</p>' + templatesHtml() + '</div>';
-    view.innerHTML = top + dash + (dash ? '<div class="sec-h">' + ic('check') + ' Today\'s tasks</div>' : '') + (side ? '<div class="today-grid"><div class="today-main">' + html + '</div><div class="today-side">' + side + '</div></div>' : html);
+    view.innerHTML = top + '<div class="td-grid"><div class="td-left"><div class="sec-h">' + ic('check') + ' Today\'s plan</div>' + html + side + '</div><div class="td-right">' + dash + '</div></div>';
   }
 
   function markers() {
@@ -2045,6 +2078,7 @@
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
+    'dl-all': () => { S.dlAll = !S.dlAll; render(); },
     'toggle-park': async el => { const pid = el.dataset.id, g = goal(pid); g.paused = !g.paused; if (await saveGoal(pid)) { buildIndex(); render(); toast(g.paused ? 'Goal parked. Its tasks are hidden from Today and the calendar.' : 'Goal resumed.', g.paused ? { label: 'Undo', fn: async () => { goal(pid).paused = false; if (await saveGoal(pid)) { buildIndex(); render(); } } } : undefined); } },
     'archive-goal': async el => { const pid = el.dataset.id, g = goal(pid); g.archived = true; if (await saveGoal(pid)) { S.openGoalId = null; buildIndex(); render(); toast('Goal archived. You find it under "Archived goals" at the bottom of the Goals page.', { label: 'Undo', fn: async () => { goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); } } }); } },
     'unarchive-goal': async el => { const pid = el.dataset.id; goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); toast('Goal is back in your list.'); } },
