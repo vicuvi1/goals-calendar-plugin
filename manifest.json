@@ -1,0 +1,29 @@
+{
+  "name": "Goals & Calendar",
+  "id": "goals-calendar",
+  "manifestVersion": 1,
+  "version": "2.4.0",
+  "minSupVersion": "14.0.0",
+  "description": "Goals with deadlines, measurable targets, a pace check, weekly targets, milestones, a Today view, a weekly review and a month/week calendar with rescheduling.",
+  "hooks": ["dataChanged", "anyTaskUpdate", "projectListUpdate", "dayChange", "finishDay", "persistedDataChanged"],
+  "permissions": [
+    "getTasks",
+    "getArchivedTasks",
+    "getAllProjects",
+    "addProject",
+    "updateProject",
+    "addTask",
+    "updateTask",
+    "addTaskRepeatCfg",
+    "startTracking",
+    "persistDataSynced",
+    "loadSyncedData",
+    "showIndexHtmlAsView"
+  ],
+  "iFrame": true,
+  "sidePanel": false,
+  "uiKit": false,
+  "type": "standard",
+  "assets": [],
+  "icon": "icon.svg"
+}
