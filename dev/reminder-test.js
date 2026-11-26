@@ -1,0 +1,27 @@
+// Tests the reminder rules in plugin.js without the app: node dev/reminder-test.js
+const fs = require('fs'), path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'plugin.js'), 'utf8');
+const mod = { exports: {} };
+new Function('PluginAPI', 'module', 'localStorage', src)({ registerHeaderButton() {}, registerMenuEntry() {} }, mod, { getItem() { return null; }, setItem() {} });
+const decide = mod.exports.decide;
+const at = (h, m) => new Date(2026, 10, 26, h, m), D = '2026-11-26';
+const set = { reminders: { on: true, morning: '09:00', evening: '20:00' }, lastReviewDay: '2026-11-24' };
+const T = (o) => Object.assign({ id: Math.random(), title: 'Task', isDone: false, projectId: 'p1', subTaskIds: [] }, o);
+let fail = 0; const ok = (name, cond, got) => { if (!cond) fail++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  got: ' + JSON.stringify(got))); };
+let r = decide(at(9, 5), set, [T({ dueDay: D, title: 'Unit 4' }), T({ dueDay: '2026-11-20' })], {});
+ok('morning lists today and overdue', r.length === 1 && /1 task planned/.test(r[0].title) && /1 task overdue/.test(r[0].body) && /Unit 4/.test(r[0].body), r);
+ok('nothing before the morning time', decide(at(8, 59), set, [T({ dueDay: D })], {}).length === 0);
+ok('nothing after the 90 minute window', decide(at(10, 31), set, [T({ dueDay: D })], {}).length === 0);
+ok('no morning reminder on an empty day', decide(at(9, 5), set, [T({})], {}).length === 0);
+r = decide(at(20, 10), set, [T({ dueDay: D })], {});
+ok('evening: nothing recorded', r.length === 1 && /Nothing recorded/.test(r[0].title), r);
+r = decide(at(20, 10), set, [T({ dueDay: D }), T({ timeSpentOnDay: { [D]: 600000 } })], {});
+ok('evening: worked but tasks still open', r.length === 1 && /1 task still open/.test(r[0].title), r);
+r = decide(at(20, 10), set, [T({ isDone: true, doneOn: at(15, 0).getTime() })], {});
+ok('evening: all done means silence', r.length === 0, r);
+r = decide(at(20, 10), Object.assign({}, set, { lastReviewDay: '2026-11-18' }), [T({ isDone: true, doneOn: at(15, 0).getTime() })], {});
+ok('weekly review reminder after 7 days', r.length === 1 && /weekly review/.test(r[0].title), r);
+ok('reminders off means silence', decide(at(9, 5), { reminders: { on: false, morning: '09:00', evening: '20:00' } }, [T({ dueDay: D })], {}).length === 0);
+ok('parked or archived goals are ignored', decide(at(9, 5), set, [T({ dueDay: D })], { p1: 1 }).length === 0);
+ok('a parent task with subtasks is not counted', decide(at(9, 5), set, [T({ dueDay: D, subTaskIds: ['x'] })], {}).length === 0);
+console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);
