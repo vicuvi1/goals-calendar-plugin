@@ -31,7 +31,8 @@
   #view.v-guide { max-width: 860px; }
   #view.v-today { max-width: 1500px; }
   .sec-h { display: flex; align-items: center; gap: 8px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-color-muted); margin: 18px 0 8px; }
-  .dl-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .dl-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .dl-strip > .dl { flex: 1 0 170px; max-width: 240px; }
   .dl { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); border-radius: 12px; padding: 10px 12px; cursor: pointer; transition: transform .15s, border-color .15s; min-width: 0; }
   .dl:hover, .gd:hover { transform: translateY(-2px); }
   .dl-n { font-size: 1.25rem; font-weight: 800; line-height: 1.15; }
