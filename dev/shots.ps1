@@ -14,6 +14,7 @@ $all = @(
   @("detail-dark", "preview-dark.html?tab=goals&goal=es", "1280,1150"),
   @("detail-light", "preview-light.html?tab=goals&goal=es", "1280,1150"),
   @("year-dark", "preview-dark.html?tab=year", "1280,1250"),
+  @("guide-dark", "preview-dark.html?tab=guide", "1280,1500"),
   @("review-light", "preview-light.html?tab=review", "1280,760"),
   @("newgoal-dark", "preview-dark.html?tab=goals&act=new-goal", "1280,860"),
   @("phone-today", "preview-dark.html?tab=today", "520,900"),

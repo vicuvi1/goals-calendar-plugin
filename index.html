@@ -28,6 +28,7 @@
   .wrap { padding: 20px 20px 48px; max-width: 1320px; margin: 0 auto; }
   #view { margin: 0 auto; }
   #view.v-settings { max-width: 780px; }
+  #view.v-guide { max-width: 860px; }
   #view.v-today { max-width: 1240px; }
   #view.v-goals, #view.v-review, #view.v-year { max-width: 1400px; }
   @media (min-width: 1500px) { html { font-size: 16.5px; } }
@@ -57,6 +58,16 @@
   .hm-c.l1 { background: color-mix(in srgb, var(--hc) 30%, transparent); } .hm-c.l2 { background: color-mix(in srgb, var(--hc) 52%, transparent); }
   .hm-c.l3 { background: color-mix(in srgb, var(--hc) 76%, transparent); } .hm-c.l4 { background: var(--hc); }
   .hm-c.now { outline: 1.5px solid var(--text-color); outline-offset: 1px; }
+  .guide h1 { font-size: 2rem; margin: 4px 0 6px; letter-spacing: -.02em; }
+  .guide > p { margin: 0 0 18px; font-size: 1.02rem; }
+  .g-step { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 12px; }
+  .g-num { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; background: color-mix(in srgb, var(--pri) 18%, transparent); color: var(--pri); }
+  .g-body { flex: 1; min-width: 0; }
+  .g-body h3 { margin: 6px 0 6px; }
+  .g-body p { margin: 0 0 10px; line-height: 1.55; }
+  .g-where { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--line); }
+  .g-where > span { flex: 1; min-width: 200px; }
+  .guide .section p { line-height: 1.55; }
   .facts { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .84rem; display: grid; gap: 5px; }
   .facts .ic { width: 15px; height: 15px; vertical-align: -2px; color: var(--text-color-muted); }
   .qf { margin-bottom: 14px; font-size: .9rem; }
@@ -310,6 +321,7 @@
     <button class="tab" role="tab" data-tab="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h7"/><circle cx="19" cy="12" r="1.5"/><circle cx="14" cy="18" r="1.5"/></svg><span class="tl">Year</span></button>
     <button class="tab" role="tab" data-tab="review"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="tl">Week</span></button>
     <span class="spacer"></span>
+    <button class="tab" role="tab" data-tab="guide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2H6"/><path d="M9 8h6M9 12h4"/></svg><span class="tl">Guide</span></button>
     <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
   </div>
   <div id="view" role="tabpanel"><div class="state muted">Loading…</div></div>
@@ -814,6 +826,7 @@
     else if (S.tab === 'calendar') renderCalendar();
     else if (S.tab === 'review') renderReview();
     else if (S.tab === 'year') renderYear();
+    else if (S.tab === 'guide') renderGuide();
     else renderSettings();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -879,7 +892,7 @@
   function renderGoals() {
     const ps = goalProjects();
     const head = '<div class="row" style="margin-bottom:12px"><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><span class="spacer"></span></div>';
-    if (!ps.length) { view.innerHTML = '<div class="welcome"><div class="eyebrow">Start here</div><h1>What do you want to achieve?</h1><p class="muted">Pick a starting point. You set the deadline and the target, and the app tells you honestly if you are on course.</p>' + templatesHtml() + '<div class="btns" style="justify-content:center"><button class="btn-text" data-act="new-goal">' + ic('plus') + ' Start from an empty goal</button></div></div>'; return; }
+    if (!ps.length) { view.innerHTML = '<div class="welcome"><div class="eyebrow">Start here</div><h1>What do you want to achieve?</h1><p class="muted">Pick a starting point. You set the deadline and the target, and the app tells you honestly if you are on course.</p>' + templatesHtml() + '<div class="btns" style="justify-content:center"><button class="btn-text" data-act="new-goal">' + ic('plus') + ' Start from an empty goal</button><button class="btn-text" data-act="go-tab" data-t="guide">Read the short guide first</button></div></div>'; return; }
     const all = ps.map(p => ({ p, st: status(p.id) }));
     const cats = all.map(x => x.st.g.category).filter((c, i, arr) => c && arr.indexOf(c) === i);
     if (S.catFilter && cats.indexOf(S.catFilter) < 0) S.catFilter = '';
@@ -1237,6 +1250,35 @@
     view.innerHTML = html;
   }
 
+  // ---------- guide ----------
+  function renderGuide() {
+    const go = (tab, label) => '<button class="btn-text" data-act="go-tab" data-t="' + tab + '">' + label + '</button>';
+    const steps = [
+      ['A finish line you can check', '"Get better at Spanish" can never be done. "Pass the B2 exam by 30 June" can. If you cannot say exactly how you would know it is achieved, it is not a goal yet.',
+        'In the app: the deadline and the target of a goal.', '<button class="btn-text" data-act="new-goal">' + ic('plus') + ' New goal</button>'],
+      ['A number you count every week', 'Hours studied, applications sent, chapters finished. Pick the thing you control (the work), not the result (the grade, the job offer). The result follows the number.',
+        'In the app: the weekly target, the timer, "Log 15 / 30 min" and the +1 button.', go('today', 'Open Today')],
+      ['The honest maths', 'Total needed ÷ weeks left = what you must do per week. If that is more than the time you really have, change the deadline or the target now. A plan that needs 15 hours a week from someone who has 6 has already failed.',
+        'In the app: the forecast on every goal. It only counts work you really recorded.', go('goals', 'Open Goals')],
+      ['A next step small enough to start today', 'Not "study Spanish" but "unit 4 grammar, 45 minutes". Every goal should always have its next one or two tasks sitting on a specific day.',
+        'In the app: Today, and the warning "nothing planned in the next 7 days".', go('today', 'Open Today')],
+      ['A fixed time in your week', 'Goals that depend on "when I have time" lose. The same days and hours each week, treated like an appointment.',
+        'In the app: "Repeating block" on a goal page, and the calendar.', go('calendar', 'Open Calendar')],
+      ['A weekly check, ten minutes', 'Did I hit my number? What slipped? Move it or drop it. Most people skip this step, and it is the one that catches a goal going wrong while there is still time to fix it.',
+        'In the app: the Week review. Today reminds you when it is due.', go('review', 'Open Week review')]
+    ];
+    view.innerHTML = '<div class="guide"><div class="eyebrow">Guide</div><h1>What it takes to reach a goal</h1>' +
+      '<p class="muted">Six things. They are the same for a small goal and a big one; a big goal just needs each of them for longer.</p>' +
+      steps.map((x, i) => '<div class="card g-step"><div class="g-num">' + (i + 1) + '</div><div class="g-body"><h3>' + h(x[0]) + '</h3><p>' + h(x[1]) + '</p><div class="g-where"><span class="small muted">' + h(x[2]) + '</span>' + x[3] + '</div></div></div>').join('') +
+      '<div class="card section"><h4>' + ic('alert') + ' Two rules that matter as much as the six</h4>' +
+        '<p><b>Few goals at once.</b> Three active at most. Everything else is parked, not abandoned.</p>' +
+        '<p style="margin-bottom:6px"><b>Missing a day is normal; missing two in a row is the warning.</b> Do not restart the plan. Just do the next task.</p>' +
+        '<div class="g-where"><span class="small muted">In the app: "Park goal" on a goal page, the quarter focus on the Year screen, and the streak on Today.</span>' + go('year', 'Open Year') + '</div></div>' +
+      '<div class="card section"><h4>' + ic('milestone') + ' Small goal or big goal?</h4>' +
+        '<p style="margin-bottom:6px">A small goal can go straight from the finish line (1) to the next step (4). A big goal needs milestones in between: a checkpoint every few weeks, so you always have something close enough to aim at.</p>' +
+        '<div class="g-where"><span class="small muted">Not sure how to shape a goal? The AI prompt asks you these questions one at a time and does the maths with you.</span><button class="btn-primary" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button></div></div></div>';
+  }
+
   function renderSettings() {
     view.innerHTML = '<div class="card" style="max-width:560px"><h3 style="margin-top:0">Settings</h3><div class="fields">' +
       '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
@@ -1548,6 +1590,7 @@
     'open-goal': el => { S.tab = 'goals'; S.openGoalId = el.dataset.id; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
     'new-goal': () => newGoalDialog(),
     'ai-goal': () => aiDialog(),
+    'go-tab': el => { S.tab = el.dataset.t; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
     tpl: el => newGoalDialog(TEMPLATES[el.dataset.t]),
     'cat-filter': el => { S.catFilter = el.dataset.c || ''; render(); },
     'go-review': () => { S.tab = 'review'; S.reviewAnchor = S.today; render(); },
