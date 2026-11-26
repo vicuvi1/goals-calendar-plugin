@@ -51,7 +51,7 @@ PluginAPI.registerMenuEntry({
     if (m >= em && m < em + WINDOW_MIN) {
       var worked = mine.some(function (t) { return (t.timeSpentOnDay && t.timeSpentOnDay[day] > 0) || (t.isDone && t.doneOn && dayOf(new Date(t.doneOn)) === day); });
       if (!worked && open.length) out.push({ key: day + '|evening', title: 'Nothing recorded today.', body: 'Fifteen minutes on one task still counts. Open Goals & Calendar and pick one.' });
-      else if (today.length) out.push({ key: day + '|evening', title: plural(today.length, 'task') + ' still open today.', body: 'Finish one, or move the rest to tomorrow so they do not pile up.' });
+      else if (today.length) out.push({ key: day + '|evening', title: plural(today.length, 'task') + ' still open today.', body: 'Open Goals & Calendar and press "Close the day": tick what you did and move the rest.' });
       var last = set.lastReviewDay;
       if (mine.length && (!last || (new Date(day) - new Date(last)) / 86400000 >= 7)) out.push({ key: day + '|review', title: 'Time for your weekly review.', body: 'Ten minutes: what got done, what slipped, what changes next week.' });
     }
