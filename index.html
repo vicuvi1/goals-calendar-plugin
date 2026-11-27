@@ -580,6 +580,166 @@
   .step { display: flex; gap: 9px; align-items: center; padding: 5px 0; cursor: pointer; }
   .step input { width: 17px; height: 17px; flex: none; accent-color: var(--pri); }
   .step .done { text-decoration: line-through; color: var(--text-color-muted); }
+
+  /* ---------- goal cards: sizes, inline edits, own order, focus, start here, exam countdown ---------- */
+  .wrap:has(#view.gl-list) { max-width: none; }
+  #view.v-goals.gl-list { max-width: none; }
+  .goals-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cmin, 290px)), 1fr)); gap: 14px; }
+  .goals-grid.sz-compact { --cmin: 230px; gap: 12px; }
+  .goals-grid.sz-detailed { --cmin: 380px; gap: 16px; }
+  .goal-card.sz-normal { padding: 14px 16px; }
+  .goal-card.sz-compact { padding: 12px 14px; }
+  .goal-card:not(.sz-detailed) .gc-head { gap: 10px; }
+  .goal-card.sz-normal h3 { font-size: 1rem; }
+  .goal-card.sz-compact h3 { font-size: .95rem; }
+  .goal-card.sz-compact .gc-head { flex-wrap: wrap; row-gap: 4px; }
+  .goal-card.sz-compact .gc-t { flex: 1 1 calc(100% - 52px); }
+  .goal-card.sz-compact .gc-head .badge { margin: 0 0 0 50px; }
+  .goal-card:not(.sz-detailed) h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .goal-card:not(.sz-detailed) .meta { margin: 10px 0 2px; gap: 5px; }
+  .goal-card:not(.sz-detailed) .gc-stats { gap: 10px; }
+  .goal-card:not(.sz-detailed) .gc-stats b { font-size: .96rem; }
+  .goal-card.sz-compact .gc-stats span { display: none; }
+  .goal-card .gd-acts { gap: 6px; flex-wrap: nowrap; }
+  .goal-card:not(.sz-detailed) .gd-acts { margin-top: 10px; }
+  .goal-card .gd-acts > button { padding: 0 10px; font-size: .8rem; min-height: 32px; white-space: nowrap; }
+  .goal-card:not(.sz-detailed) .next { margin-top: 10px; padding-top: 8px; }
+  .goal-card .fc.fc-s { margin-top: 10px; }
+  .goal-card:not(.sz-detailed) .ring-t { font-size: 11px; }
+  .pill-btn { font: inherit; font-size: .72rem; font-weight: 700; border: 0; cursor: pointer; }
+  .pill-btn:hover, .pill-btn:focus-visible { box-shadow: 0 0 0 1px currentColor inset; }
+  .cat.empty { background: transparent; color: var(--text-color-muted); box-shadow: 0 0 0 1px var(--line) inset; font-weight: 600; }
+  .pill-link { font: inherit; font-size: .8rem; background: none; border: 0; padding: 2px 5px; margin: -2px -5px; border-radius: 6px; cursor: pointer; color: var(--text-color-muted); text-align: right; }
+  .pill-link:hover, .pill-link:focus-visible { background: var(--hover); color: var(--text-color); }
+  .gc-aim { display: flex; gap: 6px; align-items: center; margin-top: 10px; color: var(--text-color-muted); }
+  .gc-aim b { color: var(--text-color); }
+  .gc-slip { display: flex; gap: 6px; align-items: center; margin-top: 10px; padding: 5px 5px 5px 10px; border-radius: 9px; color: var(--amber); background: color-mix(in srgb, var(--amber) 10%, transparent); }
+  .gc-slip .spacer { color: var(--text-color); }
+  .gc-slip .btn-text { min-height: 28px; padding: 0 10px; font-size: .8rem; background: var(--surface); flex: none; }
+  .gc-focus { display: flex; align-items: center; gap: 5px; font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--gc, var(--pri)); margin: -4px 0 6px; }
+  .goal-card.is-focus, .gd.is-focus { box-shadow: 0 0 0 2px var(--gc, var(--pri)), 0 6px 18px rgba(0,0,0,.10); }
+  .gc-fbtn.on, .gc-focus { color: color-mix(in srgb, var(--gc, var(--pri)) 70%, var(--text-color)); }
+  .gc-fbtn.on { border-color: var(--gc, var(--pri)); background: color-mix(in srgb, var(--gc, var(--pri)) 10%, transparent); }
+  .goal-card.dragging { opacity: .45; }
+  .goal-card.drop-before { box-shadow: -4px 0 0 0 var(--pri); }
+  .goal-card.drop-after { box-shadow: 4px 0 0 0 var(--pri); }
+  .gl-bar { gap: 10px; flex-wrap: wrap; }
+  .sz-seg button { min-height: 28px; padding: 0 11px; font-size: .8rem; }
+  .start-line { display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 16px; margin-bottom: 14px; border-left: 4px solid var(--gc, var(--pri)); }
+  .start-line .eyebrow { margin: 0; flex: none; }
+  .sl-m { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 2px 10px; flex-wrap: wrap; }
+  .sl-t, .sl-g { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .pop { position: absolute; z-index: 55; background: var(--surface); color: var(--text-color); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.22); min-width: 190px; max-width: min(300px, calc(100vw - 16px)); }
+  .pop-h { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-color-muted); padding: 2px 6px 6px; }
+  .pop-o { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--text-color); cursor: pointer; font: inherit; }
+  .pop-o:hover, .pop-o:focus-visible { background: var(--hover); }
+  .pop-cats { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 2px 8px; }
+  .pop-f .btns { margin-top: 8px; }
+  .pop-row { display: flex; gap: 6px; }
+  .pop-row input { flex: 1; min-width: 0; }
+  .ex-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 6px; }
+  .ex { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--gc, var(--pri)); border-radius: 12px; padding: 10px 12px; cursor: pointer; min-width: 0; }
+  .ex-n { font-size: 2.2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ex.soon .ex-n { color: var(--danger); }
+  .ex-l { font-size: .72rem; font-weight: 700; color: var(--text-color-muted); text-transform: uppercase; letter-spacing: .05em; margin: 3px 0 6px; min-height: 1em; }
+  .ex-t { font-weight: 700; font-size: .88rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .ck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .ck-h { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-color-muted); margin: 8px 0 2px; }
+  @media (max-width: 560px) { .ck-grid { grid-template-columns: 1fr; } .start-line { flex-wrap: wrap; gap: 6px 12px; } .start-line .eyebrow { flex-basis: 100%; } .sl-t, .sl-g { white-space: normal; } }
+
+  /* ---------- goal page + week report additions (g1 g2 g3 g4 g6 k1 i1 i2 i4) ---------- */
+  .gh-main h2 { display: flex; align-items: center; gap: 10px; }
+  .gh-ic { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--gc, var(--pri)) 16%, transparent); color: var(--gc, var(--pri)); }
+  .gh-ic .ic { width: 22px; height: 22px; }
+  .gq { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+  .gq-f { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 600; color: var(--text-color-muted); }
+  .gq select, .gq input { min-height: 30px; padding: 3px 8px; font-size: .86rem; }
+  .gq select.gq-pri { font-weight: 700; border-radius: 99px; padding: 3px 6px 3px 10px; }
+  .gq-pri.p1 { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .gq-pri.p2 { color: var(--amber); background: color-mix(in srgb, var(--amber) 13%, transparent); }
+  .gq-pri option { color: var(--text-color); background: var(--surface); }
+  .gq input[type=text] { width: 130px; }
+  .gq input[type=date] { width: 150px; }
+  .mt-box { margin-top: 18px; overflow-x: auto; padding: 0 9px 4px; }
+  .mt { position: relative; min-width: 100%; }
+  .mt-track { position: absolute; left: 0; right: 0; top: 27px; height: 4px; border-radius: 99px; background: var(--track); }
+  .mt-done { position: absolute; left: 0; top: 27px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--gc, var(--pri)) 55%, transparent); }
+  .mt-end { position: absolute; top: 2px; font-size: .74rem; font-weight: 700; color: var(--text-color-muted); white-space: nowrap; }
+  .mt-end.r { right: 0; text-align: right; }
+  .mt-today { position: absolute; top: 14px; width: 2px; height: 30px; margin-left: -1px; background: var(--danger); border-radius: 2px; }
+  .mt-today-l { position: absolute; top: 0; transform: translateX(-50%); font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--danger); white-space: nowrap; }
+  .mt-m { position: absolute; top: 22px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border-radius: 3px; border: 2px solid var(--gc, var(--pri)); background: var(--surface); z-index: 1; }
+  .mt-m.next { background: var(--gc, var(--pri)); }
+  .mt-m.done { background: var(--ok); border-color: var(--ok); }
+  .mt-m.late { background: var(--danger); border-color: var(--danger); }
+  .mt-m.cap { border-radius: 50%; transform: none; border-color: var(--text-color-muted); }
+  .mt-stem { position: absolute; top: 36px; width: 1px; background: var(--line); }
+  .mt-l { position: absolute; width: 150px; display: flex; gap: 4px; align-items: flex-start; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: .76rem; line-height: 1.25; }
+  .mt-l > div { flex: 1; min-width: 0; }
+  .mt-l b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
+  .mt-l span { color: var(--text-color-muted); white-space: nowrap; }
+  .mt-l.done b { color: var(--ok); } .mt-l.late b { color: var(--danger); }
+  .mt-l.next { border-color: color-mix(in srgb, var(--gc, var(--pri)) 60%, var(--line)); }
+  .mt-l .dl-ok { position: static; width: 22px; height: 22px; flex: none; }
+  .mt-l.done .dl-ok { border-color: var(--ok); color: var(--ok); }
+  .nt textarea { min-height: 110px; }
+  .lk-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
+  .lk-row a { color: var(--pri); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .lk-row .lk-h { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; color: var(--text-color-muted); }
+  .lk-row .btn-text { border-color: transparent; color: var(--text-color-muted); min-height: 30px; padding: 0 8px; }
+  .lk-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 6px; margin-top: 8px; }
+  .lk-add input { min-width: 0; width: 100%; }
+  @media (max-width: 600px) { .lk-add { grid-template-columns: minmax(0, 1fr) auto; } .lk-add #lk-title { grid-column: 1 / -1; } }
+  .wm-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  .wm-head b { flex: 1; font-size: .92rem; }
+  .wm-head .btn-text { border-color: transparent; min-height: 30px; padding: 0 8px; color: var(--text-color-muted); }
+  .wm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .wm-dow { font-size: .68rem; font-weight: 700; text-align: center; color: var(--text-color-muted); text-transform: uppercase; }
+  .wm-c { position: relative; aspect-ratio: 1; border-radius: 7px; display: grid; place-items: center; font-size: .74rem; font-variant-numeric: tabular-nums; background: var(--track); color: var(--text-color-muted); }
+  .wm-c.out { background: transparent; }
+  .wm-c.l1 { background: color-mix(in srgb, var(--hc) 30%, transparent); color: var(--text-color); }
+  .wm-c.l2 { background: color-mix(in srgb, var(--hc) 52%, transparent); color: var(--text-color); }
+  .wm-c.l3 { background: color-mix(in srgb, var(--hc) 76%, transparent); color: var(--hct); }
+  .wm-c.l4 { background: var(--hc); color: var(--hct); font-weight: 700; }
+  .wm-c.now { outline: 2px solid var(--text-color); outline-offset: 1px; }
+  .wm-c.act::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+  .wm-leg { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; margin-left: 6px; }
+  .wm-leg .wm-c { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .pl-wk[data-wk] .task[draggable=true] { cursor: grab; }
+  .pl-ghost { display: none; border-style: dashed; }
+  .pl-dragging .pl-ghost { display: block; }
+  .pl-ghost .gh { color: var(--text-color-muted); }
+  .pl-wk.drop-on { outline: 2px dashed var(--pri); outline-offset: -2px; background: color-mix(in srgb, var(--pri) 8%, transparent); }
+  .task.dragging { opacity: .45; }
+  .ci-prev { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--track); margin-bottom: 14px; font-weight: 700; min-width: 0; }
+  .ci-prev span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .ci-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin: 6px 0 14px; }
+  .ci-b { height: 46px; border: 1px solid var(--line); border-radius: 10px; display: grid; place-items: center; color: var(--text-color); font-size: .72rem; }
+  .ci-b .ic { width: 22px; height: 22px; }
+  .ci-b.on { border-color: var(--text-color); box-shadow: 0 0 0 1px var(--text-color); background: var(--hover); }
+  .swatches .sw-c { position: relative; overflow: hidden; display: inline-grid; place-items: center; background: conic-gradient(#f44336, #ff9800, #ffeb3b, #4caf50, #2196f3, #9c27b0, #f44336); }
+  .swatches .sw-c input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; padding: 0; border: 0; }
+  .wk-top { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+  @media (max-width: 1000px) { .wk-top { grid-template-columns: 1fr; } }
+  .wr-nums { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-bottom: 12px; }
+  .wr-n { display: flex; flex-direction: column; min-width: 0; }
+  .wr-n b { font-size: 1.55rem; font-weight: 800; line-height: 1.15; }
+  .wr-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 104px; gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .wr-t { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+  .wr-t > span:last-child { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .wr-v { font-size: .84rem; font-variant-numeric: tabular-nums; }
+  .wr-v .bar { margin: 4px 0 0; height: 5px; }
+  .wr-row .badge { justify-self: end; }
+  .wr-sug { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--pri) 9%, transparent); font-size: .9rem; }
+  .wr-sug .ic { color: var(--pri); margin-top: 2px; }
+  @media (max-width: 600px) { .wr-row { grid-template-columns: minmax(0, 1fr) auto; } .wr-row .wr-t { grid-column: 1 / -1; } }
+  .tc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .tc-head h4 { margin: 0; flex: 1; }
+  .tc-row { display: grid; grid-template-columns: minmax(80px, 36%) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 0; }
+  .tc-l { font-size: .84rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; line-height: 1.25; }
+  .tc-bar { height: 14px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .tc-bar > span { display: block; height: 100%; border-radius: 99px; background: var(--gc); min-width: 3px; }
+  .tc-v { font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 54px; text-align: right; }
 </style>
 </head>
 <body>
@@ -615,10 +775,13 @@
   // history API and tells the host's router, which listens for popstate.
   function hostGo(path) { try { const w = window.parent; w.history.pushState(null, '', '#' + path); w.dispatchEvent(new w.PopStateEvent('popstate', { state: null })); } catch (e) { /* not hosted */ } }
   const LEGACY_KEY = 'goals-calendar-v1';
-  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
+  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' }, cards: { size: 'normal', show: {}, order: [], sort: 'attention' }, focus: { pid: '', day: '' } };
+  // What a goal card shows for each card size. Ticks in "Customize cards" override these (cards.show).
+  const CARD_PRESET = { compact: { fc: false, hist: false, week: false, next: true, why: false, dl: true }, normal: { fc: true, hist: false, week: true, next: true, why: false, dl: true }, detailed: { fc: true, hist: true, week: true, next: true, why: true, dl: true } };
+  const CARD_SORTS = ['attention', 'priority', 'deadline', 'mine'];
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>"};
+  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","pin":"<path d=\"M9 3h6l-1 6 4 4H6l4-4z\"/><path d=\"M12 13v8\"/>"};
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function ring(pct, color, size) {
     size = size || 54; const r = (size - 8) / 2, c = 2 * Math.PI * r, m = size / 2;
@@ -672,7 +835,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {} }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {}, notes: '', links: [] }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -683,10 +846,17 @@
     g.paused = !!g.paused; g.archived = !!g.archived;
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
+    g.notes = typeof g.notes === 'string' ? g.notes.slice(0, 20000) : '';
+    g.links = (Array.isArray(g.links) ? g.links : []).filter(l => l && typeof l.url === 'string' && safeUrl(l.url)).slice(0, 50)
+      .map(l => ({ id: typeof l.id === 'string' && l.id ? l.id : uid(), title: typeof l.title === 'string' ? l.title.slice(0, 120) : '', url: safeUrl(l.url) }));
     return g;
   }
   function goal(pid) { return S.goals[pid] || (S.goals[pid] = defGoal()); }
   function tview() { const v = S.set.todayView || (S.set.todayView = { sort: 'priority', compact: false, hide: {} }); if (!v.hide) v.hide = {}; return v; }
+  function cview() { let c = S.set.cards; if (!c || typeof c !== 'object' || c === DEF_SET.cards) c = S.set.cards = { size: 'normal', show: {}, order: [], sort: 'attention' }; if (!c.show || typeof c.show !== 'object') c.show = {}; if (!Array.isArray(c.order)) c.order = []; return c; }
+  function cardShow() { const c = cview(), base = CARD_PRESET[c.size] || CARD_PRESET.normal, o = {}; Object.keys(base).forEach(k => { o[k] = typeof c.show[k] === 'boolean' ? c.show[k] : base[k]; }); return o; }
+  // Today's focus goal: stored with the day, so it ends by itself at midnight (logical day).
+  function focusPid() { const f = S.set.focus; if (!f || f.day !== S.today || !f.pid) return ''; const g = S.goals[f.pid]; return projectById(f.pid) && !(g && (g.completed || g.paused || g.archived)) ? f.pid : ''; }
   function ownDay(t) { return t.dueDay || (t.dueWithTime ? logicalDay(t.dueWithTime) : null); }
   function projectOf(t) { return t.projectId || (t.parentId && S.idx[t.parentId] ? S.idx[t.parentId].projectId : null) || null; }
   function isRepeat(t) { return !!(t.repeatCfgId || (t.parentId && S.idx[t.parentId] && S.idx[t.parentId].repeatCfgId)); }
@@ -827,7 +997,8 @@
     const ws = wkStart(S.today), vals = [];
     for (let i = 7; i >= 0; i--) { const a = addDays(ws, -7 * i); vals.push(valueIn(pid, a, addDays(a, 6))); }
     const tgt = st.weekTarget || (st.need != null ? st.need : 0), max = Math.max(tgt, Math.max.apply(null, vals), 0.0001);
-    if (!vals.some(v => v > 0) && !tgt) return '';
+    // nothing to draw while the goal has no history at all (an empty chart only adds noise)
+    if (!vals.some(v => v > 0) && (!tgt || !Object.keys(activeDays(pid)).length)) return '';
     const r = x => Math.round(x * 10) / 10;
     return '<div class="hist" role="img" aria-label="Work done in each of the last 8 weeks"><div class="hist-bars">' + vals.map((v, i) =>
       '<div class="hb' + (i === 7 ? ' cur' : '') + (tgt && v >= tgt ? ' hit' : '') + '" title="' + (i === 7 ? 'This week' : (7 - i) + ' week' + (i === 6 ? '' : 's') + ' ago') + ': ' + r(v) + ' ' + h(unitLabel(g)) + '"><i style="height:' + Math.max(v > 0 ? 8 : 3, Math.round(v / max * 100)) + '%"></i></div>').join('') +
@@ -879,7 +1050,9 @@
     else state = 'ok';
     return { g, value, total, pct, reasons, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
-      backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total };
+      backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total,
+      // no progress and no work recorded at all yet: shown as "Not started" instead of "On track"
+      notStarted: !g.completed && !g.paused && !(value > 0) && !(S.leaves[pid] || []).some(t => t.isDone || (t.timeSpent || 0) > 0) && !Object.keys(activeDays(pid)).length };
   }
 
   // ---------- loading ----------
@@ -916,6 +1089,10 @@
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
+    const cd = set.cards && typeof set.cards === 'object' ? set.cards : {};
+    set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
+    set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
+    S.goalSort = set.cards.sort;
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
       if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; }
@@ -940,7 +1117,7 @@
   }
   function signature() {
     return JSON.stringify([S.today, S.archived.length,
-      S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu]),
+      S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu, p.icon || '']),
       S.tasks.map(t => [t.id, t.title, t.isDone, t.dueDay, t.dueWithTime, t.timeEstimate, Math.floor((t.timeSpent || 0) / 60000), t.projectId, t.parentId, (t.subTaskIds || []).length, t.repeatCfgId])]);
   }
   async function reloadTasks(withArchive) {
@@ -951,9 +1128,9 @@
   }
 
   // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
-  let refreshTimer = null, dataPending = false, dragId = null;
+  let refreshTimer = null, dataPending = false, dragId = null, dragGoal = null, popEl = null;
   function busy() {
-    if (modalRoot.innerHTML || dragId) return true;
+    if (modalRoot.innerHTML || dragId || dragGoal || popEl) return true;
     const a = document.activeElement;
     return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && view.contains(a));
   }
@@ -1131,6 +1308,7 @@
     if (st.state === 'paused') return '<span class="badge none">Parked</span>';
     if (st.state === 'behind') return '<span class="badge behind">Behind</span>';
     if (st.state === 'none') return '<span class="badge none">Needs a plan</span>';
+    if (st.notStarted) return '<span class="badge none">Not started</span>';
     return '<span class="badge ok">On track</span>';
   }
   function daysLeftText(g) {
@@ -1203,17 +1381,127 @@
     return '<div class="fc fc-s ' + st.fc.v + '"><div class="fc-m"><div class="fc-h">' + ic(st.fc.v === 'yes' ? 'check' : st.fc.v === 'early' ? 'clock' : 'alert') + ' Forecast: ' + FC_LABEL[st.fc.v] + '</div><div>' + fcShort(st) + '</div></div>' + fix + '</div>';
   }
 
+  // ---------- goal cards (Goals page) ----------
+  function sortGoalRows(rows) {
+    const rank = { behind: 0, none: 1, ok: 2, paused: 3, done: 4 }, dl = x => x.st.g.deadline || '9999';
+    const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
+    const ord = cview().order, oi = x => { const i = ord.indexOf(x.p.id); return i < 0 ? 1e6 : i; };
+    return rows.sort(S.goalSort === 'priority' ? (a, b) => (a.st.g.completed - b.st.g.completed) || a.st.g.priority - b.st.g.priority || byAtt(a, b)
+      : S.goalSort === 'deadline' ? (a, b) => (a.st.g.completed - b.st.g.completed) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0)
+        : S.goalSort === 'mine' ? (a, b) => oi(a) - oi(b) || byAtt(a, b) : byAtt);
+  }
+  // all goal ids in the order the Goals page shows them now (category filter ignored)
+  function shownOrder() { return sortGoalRows(goalProjects().map(p => ({ p, st: status(p.id) }))).map(x => x.p.id); }
+  async function saveOrder(ids, msg) {
+    const c = cview(), old = { order: c.order.slice(), sort: c.sort, gs: S.goalSort };
+    c.order = ids; c.sort = S.goalSort = 'mine';
+    if (!(await saveSettings())) { c.order = old.order; c.sort = old.sort; S.goalSort = old.gs; render(); return; }
+    render();
+    toast(msg || 'Order saved. Sort is now "My order".', { label: 'Undo', fn: async () => { const cc = cview(); cc.order = old.order; cc.sort = S.goalSort = old.sort; if (await saveSettings()) render(); } });
+  }
+  function moveGoal(pid, dir) {
+    const ids = shownOrder(), i = ids.indexOf(pid), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) { toast(dir < 0 ? 'This goal is already first.' : 'This goal is already last.'); return; }
+    ids.splice(i, 1); ids.splice(j, 0, pid);
+    saveOrder(ids, dir < 0 ? 'Moved earlier. Sort is now "My order".' : 'Moved later. Sort is now "My order".');
+  }
+  function cardDays(g) {
+    if (!g.deadline) return 'No deadline yet';
+    const n = diffDays(S.today, g.deadline), f = h(fmtDay(g.deadline, g.deadline.slice(0, 4) === S.today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }));
+    if (g.completed) return f;
+    if (n < 0) return '<span class="danger">' + (-n) + ' day' + (n === -1 ? '' : 's') + ' late · ' + f + '</span>';
+    if (n === 0) return '<span class="danger">Due today</span>';
+    return n + ' day' + (n === 1 ? '' : 's') + ' left · ' + f;
+  }
+  // "Aim for 1.4 tasks a week": the one line shown while there is no real forecast yet
+  function aimText(st) {
+    const g = st.g, n = st.need, r = x => Math.round(x * 10) / 10;
+    if (g.measure.type === 'tasks' && n < 1) { const w = Math.round(1 / Math.max(n, 0.01)); return w <= 1 ? 'Aim for <b>1 task a week</b>' : 'Aim for <b>1 task every ' + w + ' weeks</b>'; }
+    return 'Aim for <b>' + r(n) + ' ' + h(unitLabel(g)) + ' a week</b>';
+  }
+  // Early pace warning: behind the expected pace but not off course yet. Says how much to add this week,
+  // after counting what is already planned this week, and which tasks could be pulled into this week.
+  function slipInfo(pid, st) {
+    const g = st.g;
+    if (g.completed || g.paused || st.reached || st.expected == null || !(st.total > 0) || st.daysLeft == null || st.daysLeft < 0 || st.gap < 3) return null;
+    if (st.fc && (st.fc.v === 'no' || st.fc.v === 'risk')) return null; // the forecast box already offers "Get back on course"
+    const type = g.measure.type, wEnd = weekRange(S.today)[1], us = S.unitsBy[pid] || [];
+    let left = st.total * st.expected / 100 - st.value;
+    const planned = us.filter(u => u.open && !u.arch && u.day && u.day >= S.today && u.day <= wEnd);
+    if (type === 'hours') left -= planned.reduce((a, u) => a + Math.max(u.min || 30, 5), 0) / 60;
+    else if (type === 'tasks') left -= planned.length;
+    if (type === 'hours') { left = Math.ceil(left * 2) / 2; if (left < 0.5) return null; } else { left = Math.ceil(left - 0.01); if (left < 1) return null; }
+    const text = type === 'hours' ? 'Add ' + left + ' h this week to stay on course' : type === 'tasks' ? 'Finish ' + left + ' more task' + (left === 1 ? '' : 's') + ' this week to stay on course' : 'Log ' + left + ' more ' + unitLabel(g) + ' this week to stay on course';
+    const cand = type === 'count' ? [] : us.filter(u => u.open && !u.arch && !u.timed && (!u.day || u.day > wEnd))
+      .sort((a, b) => (a.day ? 1 : 0) - (b.day ? 1 : 0) || (a.day || '').localeCompare(b.day || '') || (a.t.created || 0) - (b.t.created || 0));
+    const pick = []; let got = 0;
+    for (const u of cand) { if (got >= left) break; pick.push(u); got += type === 'hours' ? Math.max(u.min || 30, 5) / 60 : 1; }
+    return { text, left, pick, type };
+  }
+  function slipPlan(pid) {
+    const st = status(pid), s = slipInfo(pid, st);
+    if (!s) { toast('This goal is on course now.'); render(); return; }
+    if (s.pick.length) { const end = weekRange(S.today)[1]; planPreview('Stay on course', makePlan(s.pick, S.today, () => end), 'These tasks go into the rest of this week, within your daily limit.'); return; }
+    if (s.type === 'count') { recoverDialog(pid); return; }
+    toast('No open task left to plan. Add one for this week.'); dayDialog(S.today, pid);
+  }
+  function trackIdOf(u) { const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; return s ? s.id : u.id; }
+  // The single best next task: today's focus goal first, else the highest priority and most behind goal.
+  function bestNext() {
+    const fp = focusPid(), dl = x => x.st.g.deadline || '9999';
+    const rows = goalProjects().map(p => ({ p, st: status(p.id) })).filter(x => !x.st.g.completed && !x.st.g.paused);
+    rows.sort((a, b) => ((b.p.id === fp) - (a.p.id === fp)) || a.st.g.priority - b.st.g.priority || (b.st.gap || 0) - (a.st.gap || 0) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0));
+    for (const x of rows) {
+      const open = (S.unitsBy[x.p.id] || []).filter(u => u.open && !u.arch);
+      const u = open.filter(u => u.day && u.day < S.today).sort(byDayThenCreated)[0] || x.st.next || x.st.backlog.slice().sort((a, b) => (a.t.created || 0) - (b.t.created || 0))[0];
+      if (u) return { u, p: x.p, focus: x.p.id === fp };
+    }
+    return null;
+  }
+  function startHereHtml() {
+    const b = bestNext(); if (!b) return '';
+    const u = b.u, when = !u.day ? 'no day yet' : u.day < S.today ? 'overdue' : u.day === S.today ? 'today' : fmtDay(u.day);
+    return '<div class="card start-line" style="--gc:' + h(colorOf(b.p.id)) + '"><span class="eyebrow">Start here</span>' +
+      '<div class="sl-m"><b class="sl-t" title="' + h(u.t.title) + '">' + h(u.t.title) + '</b><span class="small muted sl-g">' + (b.focus ? ic('pin') + ' ' : '') + h(b.p.title) + ' · ' + h(when) + (u.min ? ' · ' + fmtMin(u.min) : '') + '</span></div>' +
+      (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(trackIdOf(u)) + '">' + ic('play') + ' Start</button>' : '<button class="btn-text" data-act="open-goal" data-id="' + h(b.p.id) + '">Open</button>') + '</div>';
+  }
+  function goalCardHtml(x, sh, size, fp) {
+    const p = x.p, st = x.st, g = st.g, pid = h(p.id), ul = h(unitLabel(g)), live = !g.completed, isF = live && fp === p.id;
+    const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
+    const slip = live ? slipInfo(p.id, st) : null;
+    const pri = '<button type="button" class="pri p' + g.priority + ' pill-btn" data-act="card-pri" data-id="' + pid + '" title="Change the priority" aria-label="Priority ' + PRI[g.priority] + '. Change it">' + PRI[g.priority] + (size === 'detailed' ? ' priority' : '') + '</button>';
+    const cat = '<button type="button" class="cat pill-btn' + (g.category ? '' : ' empty') + '" data-act="card-cat" data-id="' + pid + '" title="Change the category">' + (g.category ? h(g.category) : '+ Category') + '</button>';
+    return '<div class="card goal-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
+      (isF ? '<div class="gc-focus">' + ic('pin') + ' Today\'s focus</div>' : '') +
+      '<div class="gc-head">' + ring(st.pct, colorOf(p.id), size === 'compact' ? 40 : size === 'detailed' ? 60 : 48) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + h(p.title) + '</h3>' + (sh.why && g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
+      '<div class="meta">' + pri + cat + '<span class="spacer"></span>' + (sh.dl ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the deadline">' + cardDays(g) + '</button>' : '') + '</div>' +
+      '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
+        (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
+      '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
+        (sh.week && st.weekTarget > 0 && live ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
+      (live && sh.fc && (!st.fc || st.fc.v === 'early') && st.need != null && !st.reached ? '<div class="gc-aim small">' + ic('target') + ' <span>' + aimText(st) + '</span></div>' : '') +
+      (live && sh.fc && st.fc && st.fc.v !== 'early' ? fcMini(st, p.id) : '') +
+      (slip ? '<div class="gc-slip small">' + ic('alert') + '<span class="spacer">' + h(slip.text) + '</span><button type="button" class="btn-text" data-act="slip-plan" data-id="' + pid + '">' + (slip.pick.length ? 'Plan it' : slip.type === 'count' ? 'See options' : 'Add a task') + '</button></div>' : '') +
+      (sh.hist ? histHtml(p.id, st) : '') +
+      (size !== 'compact' && st.reasons.length && live ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
+      '<div class="gc-foot">' + (sh.next ? nextLine(p.id, st) : '') +
+      (g.measure.type === 'count' && live ? '<div class="btns">' + countBtns(p.id, g) + '</div>' : '') +
+      '<div class="gd-acts">' + (!live ? '<button class="btn-text" data-act="toggle-complete" data-id="' + pid + '">Reopen goal</button>'
+        : (st.reached || size === 'detailed' ? '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' : '')) +
+      '<button class="btn-text" data-act="open-goal" data-id="' + pid + '">' + ic('calendar') + (size === 'compact' ? ' Open' : ' Open the plan') + '</button>' +
+      (live && !g.paused ? '<button type="button" class="btn-text gc-fbtn' + (isF ? ' on' : '') + '" data-act="focus" data-id="' + pid + '" aria-pressed="' + isF + '" title="' + (isF ? 'Stop focusing on this goal today' : 'Make this today\'s focus goal') + '">' + ic('pin') + (size !== 'normal' ? '' : isF ? ' Focused' : ' Focus') + '</button>' : '') +
+      (live ? '<span class="spacer"></span><button class="btn-text" data-act="goal-menu" data-id="' + pid + '">More…</button>' : '') + '</div></div></div>';
+  }
+
   function renderGoals() {
     const ps = goalProjects();
     if (!ps.length) { view.innerHTML = '<div class="welcome"><div class="eyebrow">Start here</div><h1>What do you want to achieve?</h1><p class="muted">Pick a starting point. You set the deadline and the target, and the app tells you honestly if you are on course.</p>' + templatesHtml() + '<div class="btns" style="justify-content:center"><button class="btn-text" data-act="new-goal">' + ic('plus') + ' Start from an empty goal</button><button class="btn-text" data-act="go-tab" data-t="guide">Read the short guide first</button></div></div>' + archivedHtml(); return; }
     const all = ps.map(p => ({ p, st: status(p.id) }));
     const cats = all.map(x => x.st.g.category).filter((c, i, arr) => c && arr.indexOf(c) === i);
     if (S.catFilter && cats.indexOf(S.catFilter) < 0) S.catFilter = '';
-    const rows = all.filter(x => !S.catFilter || x.st.g.category === S.catFilter);
-    const rank = { behind: 0, none: 1, ok: 2, paused: 3, done: 4 }, dl = x => x.st.g.deadline || '9999';
-    const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
-    rows.sort(S.goalSort === 'priority' ? (a, b) => (a.st.g.completed - b.st.g.completed) || a.st.g.priority - b.st.g.priority || byAtt(a, b)
-      : S.goalSort === 'deadline' ? (a, b) => (a.st.g.completed - b.st.g.completed) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0) : byAtt);
+    const rows = sortGoalRows(all.filter(x => !S.catFilter || x.st.g.category === S.catFilter));
+    const cv = cview(), sh = cardShow(), fp = focusPid();
+    view.classList.add('gl-list');
     const act = all.filter(x => !x.st.g.completed && !x.st.g.paused), cnt = v => act.filter(x => x.st.fc && x.st.fc.v === v).length;
     const tile = (num, label, cls) => '<div class="tile ' + cls + (num ? '' : ' zero') + '"><div class="tile-n">' + num + '</div><div class="small muted">' + label + '</div></div>';
     const q = activeThisQuarter(), qr = quarterRange(S.today);
@@ -1221,27 +1509,13 @@
         '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
         tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
         '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
+      startHereHtml(fp) +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
-        '<span class="spacer"></span><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
-      '<div class="goals-grid">' + rows.map(x => {
-        const p = x.p, st = x.st, g = st.g, ul = h(unitLabel(g)), col = h(colorOf(p.id));
-        const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
-        return '<div class="card goal-card' + (g.paused ? ' parked' : '') + '" role="button" tabindex="0" style="--gc:' + col + '" data-act="open-goal" data-id="' + h(p.id) + '">' +
-          '<div class="gc-head">' + ring(st.pct, colorOf(p.id), 60) + '<div class="gc-t"><h3>' + h(p.title) + '</h3>' + (g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
-          '<div class="meta">' + metaChips(g) + '<span class="spacer"></span><span class="small muted gc-days">' + daysLeftText(g) + '</span></div>' +
-          '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
-            (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-          '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && !g.completed ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
-            (st.weekTarget > 0 && !g.completed ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
-          (st.need != null && !g.completed && !st.fc ? '<div class="small muted">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
-          (g.completed ? '' : fcMini(st, p.id)) + histHtml(p.id, st) +
-          (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
-          '<div class="gc-foot">' + nextLine(p.id, st) +
-          (g.measure.type === 'count' && !g.completed ? '<div class="btns">' + countBtns(p.id, g) + '</div>' : '') +
-          '<div class="gd-acts">' + (g.completed ? '<button class="btn-text" data-act="toggle-complete" data-id="' + h(p.id) + '">Reopen goal</button>' : '<button class="btn-text gd-done" data-act="goal-done" data-id="' + h(p.id) + '">' + ic('trophy') + ' Goal completed</button>') +
-          '<button class="btn-text" data-act="open-goal" data-id="' + h(p.id) + '">' + ic('calendar') + ' Open the plan</button>' + (!g.completed ? '<span class="spacer"></span><button class="btn-text" data-act="goal-menu" data-id="' + h(p.id) + '">More…</button>' : '') + '</div></div></div>';
-      }).join('') + '</div>' + archivedHtml();
+        '<span class="spacer"></span><div class="seg sz-seg" role="group" aria-label="Card size">' + [['compact', 'Compact'], ['normal', 'Normal'], ['detailed', 'Detailed']].map(z => '<button type="button" class="' + (cv.size === z[0] ? 'btn-primary' : 'btn-text') + '" data-act="card-size" data-k="' + z[0] + '" aria-pressed="' + (cv.size === z[0]) + '">' + z[1] + '</button>').join('') + '</div>' +
+        '<button class="chipf" data-act="card-custom" title="Choose what each card shows">' + ic('sliders') + ' Customize cards</button>' +
+        '<label class="small muted row" style="gap:8px">Sort by<select id="goal-sort">' + [['attention', 'Needs attention first'], ['priority', 'Priority'], ['deadline', 'Deadline'], ['mine', 'My order']].map(o => '<option value="' + o[0] + '"' + (S.goalSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>' +
+      '<div class="goals-grid sz-' + cv.size + '">' + rows.map(x => goalCardHtml(x, sh, cv.size, fp)).join('') + '</div>' + archivedHtml();
   }
   function archivedHtml() {
     const ar = archivedProjects(); if (!ar.length) return '';
@@ -1299,7 +1573,7 @@
   function summaryHtml(pid) {
     const p = projectById(pid), st = status(pid), g = st.g, ul = h(unitLabel(g)), dl = st.daysLeft, r1 = x => Math.round(x * 10) / 10;
     const days = g.completed ? '<div class="gh-days ok"><b>' + ic('trophy') + '</b><span>Goal completed' + (g.completedOn ? '<br>' + h(fmtDay(g.completedOn)) : '') + '</span></div>'
-      : dl == null ? '<div class="gh-days"><b>?</b><span>no deadline yet<br>set one in Goal settings</span></div>'
+      : dl == null ? '<div class="gh-days"><b>?</b><span>no deadline yet<br>set one under the title</span></div>'
         : '<div class="gh-days' + (dl < 0 ? ' late' : dl <= 7 ? ' soon' : '') + '"><b>' + Math.abs(dl) + '</b><span>day' + (Math.abs(dl) === 1 ? '' : 's') + (dl < 0 ? ' past the deadline' : ' left') + '<br>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>';
     const tile = (label, val, sub, cls) => '<div class="gh-tile' + (cls ? ' ' + cls : '') + '"><div class="small muted">' + label + '</div><div class="gh-v">' + val + '</div><div class="small muted">' + (sub || '&nbsp;') + '</div></div>';
     let tiles = tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.pct + '% of the goal');
@@ -1310,8 +1584,8 @@
       tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day', st.backlog.length ? '' : '');
     }
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
-      '<div class="gh-main"><h2>' + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
-      '<div class="gh-tiles">' + tiles + '</div>' + roadHtml(pid, st) +
+      '<div class="gh-main"><h2>' + goalIconHtml(pid) + '<span>' + h(p.title) + '</span></h2>' + quickFieldsHtml(pid, st) + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
+      '<div class="gh-tiles">' + tiles + '</div>' + msTimelineHtml(pid, st) +
       (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
@@ -1319,6 +1593,8 @@
         (!g.completed ? '<button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan it for me</button>' : '') +
         (!g.completed && g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '">' + ic('clock') + ' Log time</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
+        '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
+        (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
         (!g.completed ? '<button class="btn-text" data-act="toggle-park" data-id="' + h(pid) + '">' + (g.paused ? 'Resume goal' : 'Park goal') + '</button>' : '') +
         '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button></div>';
   }
@@ -1326,7 +1602,7 @@
     const st = status(pid);
     return '<h4>' + ic('chart') + ' Progress and forecast</h4>' + progressBlock(pid, st) + histHtml(pid, st) + factsHtml(pid, st);
   }
-  function refreshSummary() { const el = document.getElementById('g-summary'); if (el && S.openGoalId) el.innerHTML = summaryHtml(S.openGoalId); const e2 = document.getElementById('g-summary2'); if (e2 && S.openGoalId) e2.innerHTML = sideSummaryHtml(S.openGoalId); }
+  function refreshSummary() { const el = document.getElementById('g-summary'); if (el && S.openGoalId) setSummary(el); const e2 = document.getElementById('g-summary2'); if (e2 && S.openGoalId) e2.innerHTML = sideSummaryHtml(S.openGoalId); }
 
   function renderDetail() {
     const pid = S.openGoalId, st = status(pid), g = st.g;
@@ -1340,16 +1616,13 @@
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
-        '<label class="f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label>' +
         '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
-        '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
-        '<label class="f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
-      '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
+      '<div class="small muted" style="margin-top:6px">Deadline, priority and category are under the title. Rename the goal in the project settings of the app.</div></details></div>';
 
     html += '<div class="section card"><h4>' + ic('milestone') + ' Checkpoints (milestones)</h4>' + (!ms.length ? '<div class="muted small" style="margin-bottom:8px">Break the goal into 2 to 5 checkpoints with dates.</div>' : '');
     ms.forEach(m => {
@@ -1361,7 +1634,7 @@
         '<button class="btn-text ib' + (m.done ? ' ms-done-on' : '') + '" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Reached. Click to undo' : 'Tick off as reached') + '" aria-label="' + (m.done ? 'Reached: ' : 'Mark as reached: ') + h(m.title) + '">' + ic('check') + (m.done ? ' Reached' : '') + '</button>' +
         '<button class="btn-text ib" data-act="ms-del" data-id="' + h(m.id) + '" aria-label="Delete milestone ' + h(m.title) + '">' + ic('x') + '</button></div>';
     });
-    html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>';
+    html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>' + notesCardHtml(pid) + workMonthCardHtml(pid);
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Milestone"><option value="">no milestone</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
     html += '</div><div class="d-main"><div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
@@ -1373,7 +1646,7 @@
       (API.addTaskRepeatCfg ? '<button class="btn-text" data-act="repeat" data-id="' + h(pid) + '">' + ic('repeat') + ' Repeating block</button>' : '') +
       '<span class="small muted">Leave the date empty to put a task in the backlog.</span></div></div>';
 
-    html += '<div class="section card" style="--gc:' + h(colorOf(pid)) + '"><h4>' + ic('calendar') + ' The plan, week by week</h4>' + (!units.length ? '<div class="muted small">No tasks yet. Add one above, or press "Plan a goal with AI" on the Goals page.</div>' : '');
+    html += '<div class="section card pl-plan" style="--gc:' + h(colorOf(pid)) + '"><h4>' + ic('calendar') + ' The plan, week by week</h4>' + (!units.length ? '<div class="muted small">No tasks yet. Add one above, or press "Plan a goal with AI" on the Goals page.</div>' : '');
     const sched = openU.filter(u => u.day), late = sched.filter(u => u.day < S.today), wk0 = wkStart(S.today);
     const sumMin = l => l.reduce((a, u) => a + (u.min || 0), 0);
     const cnt = l => !l.length ? '' : '<span class="muted pl-n">' + l.length + ' task' + (l.length === 1 ? '' : 's') + (sumMin(l) ? ' · ' + fmtMin(sumMin(l)) : '') + '</span>';
@@ -1382,19 +1655,22 @@
     sched.filter(u => u.day >= S.today).forEach(u => { const w = wkStart(u.day); (weeks[w] = weeks[w] || { u: [], m: [] }).u.push(u); });
     ms.forEach(m => { if (!m.date || m.date < S.today || m.done) return; const w = wkStart(m.date); (weeks[w] = weeks[w] || { u: [], m: [] }).m.push(m); });
     if (g.deadline && g.deadline >= S.today && !g.completed) { const w = wkStart(g.deadline); (weeks[w] = weeks[w] || { u: [], m: [] }).m.push({ id: '', title: 'Deadline of the goal', date: g.deadline, end: true }); }
+    if (sched.length || openU.length) dropWeeks(weeks, wk0, g);
     Object.keys(weeks).sort().forEach(w => {
       const k = Math.round(diffDays(wk0, w) / 7), W = weeks[w], md = { month: 'short', day: 'numeric' };
       const days = {}; W.u.forEach(u => { (days[u.day] = days[u.day] || { u: [], m: [] }).u.push(u); }); W.m.forEach(m => { (days[m.date] = days[m.date] || { u: [], m: [] }).m.push(m); });
-      html += '<div class="pl-wk' + (k === 0 ? ' now' : '') + '"><div class="gh">' + (k === 0 ? 'This week' : k === 1 ? 'Next week' : 'In ' + k + ' weeks') + ' <span class="muted pl-n">' + h(fmtDay(w, md)) + ' to ' + h(fmtDay(addDays(w, 6), md)) + '</span><span class="spacer"></span>' + cnt(W.u) + '</div>' +
+      html += '<div class="pl-wk' + (k === 0 ? ' now' : '') + (W.ghost ? ' pl-ghost' : '') + '" data-wk="' + w + '"><div class="gh">' + (k === 0 ? 'This week' : k === 1 ? 'Next week' : 'In ' + k + ' weeks') + ' <span class="muted pl-n">' + h(fmtDay(w, md)) + ' to ' + h(fmtDay(addDays(w, 6), md)) + '</span><span class="spacer"></span>' + cnt(W.u) + '</div>' +
         Object.keys(days).sort().map(d => '<div class="pl-day' + (d === S.today ? ' today' : '') + '">' + h(fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' })) + (d === S.today ? ' · today' : '') + '</div>' +
           days[d].u.map(u => unitRow(u, g)).join('') +
           days[d].m.map(m => { const n = diffDays(S.today, m.date); return '<div class="pl-ms">' + ic(m.end ? 'flag' : 'milestone') + '<b>' + h(m.title) + '</b><span class="muted small">' + (n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days') + '</span><span class="spacer"></span>' +
             (m.id ? '<button class="btn-text" style="min-height:28px;padding:0 10px;font-size:.78rem" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '">' + ic('check') + ' Reached</button>' : '') + '</div>'; }).join('')).join('') + '</div>';
     });
     const backlog = openU.filter(u => !u.day);
-    if (backlog.length) html += '<div class="pl-wk"><div class="gh">' + ic('inbox') + ' No day yet <span class="warn">(' + backlog.length + ')</span><span class="spacer"></span><button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan these</button></div>' + backlog.map(u => unitRow(u, g)).join('') + '</div>';
+    if (backlog.length) html += '<div class="pl-wk" data-wk="none"><div class="gh">' + ic('inbox') + ' No day yet <span class="warn">(' + backlog.length + ')</span><span class="spacer"></span><button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan these</button></div>' + backlog.map(u => unitRow(u, g)).join('') + '</div>';
+    else if (sched.length) html += '<div class="pl-wk pl-ghost" data-wk="none"><div class="gh">' + ic('inbox') + ' No day yet <span class="muted pl-n">drop here to take the day away</span></div></div>';
     if (doneU.length) html += '<details class="grp" style="margin-top:16px"><summary>' + ic('check') + ' Done (' + doneU.length + ')</summary>' + doneU.slice(0, 200).map(u => unitRow(u, g, { plain: u.arch })).join('') + (doneU.length > 200 ? '<div class="small muted">…and ' + (doneU.length - 200) + ' more</div>' : '') + '</details>';
     view.innerHTML = html + '</div></div></div>';
+    markDraggable();
   }
 
   function streakHtml() {
@@ -1402,6 +1678,20 @@
     if (k.idle == null) return '';
     if (k.n > 0) return ' · <b>' + k.n + '-day streak</b>' + (k.today ? '' : ' <span class="warn">(nothing recorded today yet)</span>');
     return ' · <span class="danger">no work recorded for ' + k.idle + ' day' + (k.idle === 1 ? '' : 's') + '</span>';
+  }
+  // Exam countdown: big "days left" per Study goal (or, with no Study goal, any deadline in the next 60 days).
+  function examHtml(rows) {
+    const act = rows.filter(x => x.st.g.deadline && x.st.g.deadline >= S.today);
+    let ex = act.filter(x => /^stud/i.test(x.st.g.category || '')), study = true;
+    if (!ex.length) { ex = act.filter(x => diffDays(S.today, x.st.g.deadline) <= 60); study = false; }
+    if (!ex.length) return '';
+    ex.sort((a, b) => a.st.g.deadline < b.st.g.deadline ? -1 : a.st.g.deadline > b.st.g.deadline ? 1 : 0);
+    return '<div class="sec-h">' + ic('flag') + (study ? ' Exam countdown' : ' Countdown') + '</div><div class="ex-strip">' + ex.map(x => {
+      const n = diffDays(S.today, x.st.g.deadline);
+      return '<div class="ex' + (n <= 7 ? ' soon' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + h(x.p.id) + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
+        '<div class="ex-n">' + (n === 0 ? 'Today' : n) + '</div><div class="ex-l">' + (n === 0 ? '' : n === 1 ? 'day left' : 'days left') + '</div>' +
+        '<div class="ex-t" title="' + h(x.p.title) + '">' + h(x.p.title) + '</div><div class="small muted">' + h(fmtDay(x.st.g.deadline)) + '</div></div>';
+    }).join('') + '</div>';
   }
   function renderToday() {
     const open = S.units.filter(u => u.open && !u.arch);
@@ -1417,7 +1707,7 @@
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
-    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
+    if (ft && ft.open && !ft.arch && !tview().hide.start) { const fp =ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
     const top = html; html = ''; let side = '';
     const tv = tview(), allRows = goalProjects().map(p => ({ p, st: status(p.id) }));
     const dlKey = x => x.st.g.deadline || '9999';
@@ -1426,7 +1716,8 @@
         : tv.sort === 'progress' ? (a, b) => (a.st.pct - b.st.pct) || (a.st.g.priority - b.st.g.priority)
           : (a, b) => (a.st.g.priority - b.st.g.priority) || (dlKey(a) < dlKey(b) ? -1 : dlKey(a) > dlKey(b) ? 1 : 0));
     const doneRows = allRows.filter(x => x.st.g.completed), parkedRows = allRows.filter(x => x.st.g.paused && !x.st.g.completed);
-    let dash = '';
+    const fpT = focusPid(); if (fpT) rows.sort((a, b) => (b.p.id === fpT) - (a.p.id === fpT)); // today's focus goal first (stable sort)
+    let dash = !tv.hide.exam ? examHtml(rows) : '';
     const dl = [];
     rows.forEach(x => {
       const g = x.st.g;
@@ -1450,12 +1741,13 @@
       '<button class="chipf" data-act="new-goal">' + ic('plus') + ' New goal</button></div>';
     if (rows.length && !tv.hide.goals) dash += '<div class="gd-grid' + (tv.compact ? ' compact' : '') + '">' + rows.map(x => {
       const st = x.st, g = st.g, ul = unitLabel(g), pid = h(x.p.id);
-      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
+      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.notStarted && st.state !== 'behind' ? '<span class="badge none">Not started</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
       const days = st.daysLeft == null ? 'No deadline' : st.daysLeft < 0 ? '<span class="danger">Deadline passed</span>' : st.daysLeft === 0 ? 'Due today' : st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + ' left';
       const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
       const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
       const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
-      return '<div class="card gd" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
+      return '<div class="card gd' + (x.p.id === fpT ? ' is-focus' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
+        (x.p.id === fpT ? '<div class="gc-focus">' + ic('pin') + ' Today\'s focus</div>' : '') +
         '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
         '<div class="bar"><div class="fill" style="width:' + st.pct + '%"></div>' + (st.expected != null ? '<div class="exp" style="left:' + st.expected + '%" title="Where you should be today"></div>' : '') + '</div>' +
@@ -1472,6 +1764,7 @@
           '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
           (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
           (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
+          '<button class="btn-text gc-fbtn' + (x.p.id === fpT ? ' on' : '') + '" data-act="focus" data-id="' + pid + '" aria-pressed="' + (x.p.id === fpT) + '" title="' + (x.p.id === fpT ? 'Stop focusing on this goal today' : 'Make this today\'s focus goal: its tasks come first') + '" aria-label="Today\'s focus">' + ic('pin') + '</button>' +
           '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
     }).join('') + '</div>';
     if (!tv.hide.done && (doneRows.length || parkedRows.length)) dash += '<div class="sec-h">' + ic('trophy') + ' Completed and parked goals</div><div class="ach">' +
@@ -1483,14 +1776,14 @@
       '<div class="spacer"><b>' + h(x.p.title) + '</b>' + (x.st.g.priority === 1 ? ' <span class="pri p1">High priority</span>' : '') + '<div class="small muted">' + fcText(x.st) + '</div></div><span class="badge fc-' + x.st.fc.v + '">' + FC_LABEL[x.st.fc.v] + '</span></div>').join('') +
       '<div class="small muted" style="margin-top:8px">Based only on work you really recorded: timer hours, finished tasks and counts.</div></div>';
     const noFc = rows.filter(x => !x.st.fc && !x.st.reached);
-    if (noFc.length) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="small">' + ic('alert') + ' No forecast yet for: <b>' + noFc.map(x => h(x.p.title)).join(', ') + '</b>. Open the goal and set a deadline and a target so I can tell you if you will make it.</div></div>';
-    if (overdue.length) {
+    if (noFc.length && !tv.hide.fcnote) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="small">' + ic('alert') + ' No forecast yet for: <b>' + noFc.map(x => h(x.p.title)).join(', ') + '</b>. Open the goal and set a deadline and a target so I can tell you if you will make it.</div></div>';
+    if (overdue.length && !tv.hide.overdue) {
       html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row"><h4 class="spacer">' + ic('clock') + ' Overdue (' + overdue.length + ')</h4>' +
         '<button class="btn-text" data-act="all-today">Move all to today</button><button class="btn-text" data-act="plan-overdue">Spread over this week</button></div>' +
         overdue.map(u => { const p = u.pid && projectById(u.pid); return '<div class="from">' + (p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' + h(p.title) + ' · ' : '') + 'was ' + h(fmtDay(u.day)) + '</div>' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true, overdue: true }); }).join('') + '</div>';
     }
     const inbox = inboxUnits();
-    if (inbox.length) html += '<div class="card rv-line" style="margin-bottom:12px">' + ic('inbox') + '<span class="spacer">' + inbox.length + ' task' + (inbox.length === 1 ? ' is' : 's are') + ' waiting in your Inbox.</span><button class="btn-text" data-act="inbox-today">Do ' + (inbox.length === 1 ? 'it' : 'them') + ' today</button>' + (HOST.on ? '<button class="btn-text" data-act="host-go" data-h="/project/' + INBOX_ID + '/tasks">Open Inbox</button>' : '') + '</div>';
+    if (inbox.length && !tv.hide.inbox) html += '<div class="card rv-line" style="margin-bottom:12px">' + ic('inbox') + '<span class="spacer">' + inbox.length + ' task' + (inbox.length === 1 ? ' is' : 's are') + ' waiting in your Inbox.</span><button class="btn-text" data-act="inbox-today">Do ' + (inbox.length === 1 ? 'it' : 'them') + ' today</button>' + (HOST.on ? '<button class="btn-text" data-act="host-go" data-h="/project/' + INBOX_ID + '/tasks">Open Inbox</button>' : '') + '</div>';
     const canPlan = rows.some(x => x.st.backlog.length);
     html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4><button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>' +
       '<form class="quick" id="ql"><input type="text" id="ql-text" placeholder="Add a task in one line" aria-label="Add a task in one line" autocomplete="off" /><button class="btn-primary" type="submit">Add</button></form>' +
@@ -1498,25 +1791,25 @@
     if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : ' Add a task above, or add tasks to a goal.') + (canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
-      const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
+      const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || (fpT ? (b.pid === fpT) - (a.pid === fpT) : 0) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
       const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
       list.forEach(u => {
         const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
         html += '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
           '<div class="tl-time">' + (w ? pad(w.getHours()) + ':' + pad(w.getMinutes()) : '<small style="padding-top:3px">any time</small>') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
-          '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + h(p ? p.title : 'No goal') + '</div></div></div>';
+          '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + (fpT && u.pid === fpT ? ic('pin') + ' ' : '') + h(p ? p.title : 'No goal') + '</div></div></div>';
       });
     }
     html += '</div>';
     const weekly = rows.filter(x => x.st.g.measure.type === 'count');
-    if (weekly.length) side += '<div class="card section" style="margin-top:0"><h4>Count this week</h4>' + weekly.map(x => {
+    if (weekly.length && !tv.hide.weekly) side += '<div class="card section" style="margin-top:0"><h4>Count this week</h4>' + weekly.map(x => {
       const g = x.st.g, wp = x.st.weekTarget ? clamp(Math.round(x.st.weekVal / x.st.weekTarget * 100), 0, 100) : 0;
       return '<div style="margin-bottom:12px"><div class="row"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><b class="spacer">' + h(x.p.title) + '</b>' +
         '<span class="small muted">' + fmtVal(g, x.st.weekVal) + (x.st.weekTarget ? ' / ' + fmtVal(g, x.st.weekTarget) : '') + ' ' + h(unitLabel(g)) + (x.st.weekTarget && x.st.weekVal >= x.st.weekTarget ? ' ✓' : '') + '</span>' + countBtns(x.p.id, g) + '</div>' +
         (x.st.weekTarget ? '<div class="bar thin" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="fill" style="width:' + wp + '%"></div></div>' : '') + '</div>';
     }).join('') + '</div>';
     const stalled = rows.filter(x => x.st.stalled && !x.st.reached);
-    if (stalled.length) side += '<div class="card section"><h4>Goals with nothing planned this week</h4>' + stalled.map(x =>
+    if (stalled.length && !tv.hide.stalled) side += '<div class="card section"><h4>Goals with nothing planned this week</h4>' + stalled.map(x =>
       '<div class="row" style="padding:4px 0"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span class="spacer">' + h(x.p.title) + '</span><button class="btn-text" data-act="next-step" data-id="' + h(x.p.id) + '">Schedule next step</button></div>').join('') + '</div>';
     if (!goalProjects().length) side = '<div class="card welcome-side"><div class="eyebrow">Start here</div><h3 style="margin:2px 0 6px">Add your first goal</h3><p class="small muted" style="margin:0 0 12px">Then this side shows, with real numbers, whether you will reach it.</p>' + templatesHtml() + '</div>';
     view.innerHTML = top + '<div class="td-grid"><div class="td-left"><div class="sec-h">' + ic('check') + ' Today\'s plan</div>' + html + side + '</div><div class="td-right">' + dash + '</div></div>';
@@ -1679,11 +1972,7 @@
         (isCur && st.stalled && !st.reached ? '<div class="hint">' + ic('alert') + ' Nothing planned in the next 7 days. <button class="btn-text" data-act="next-step" data-id="' + h(p.id) + '">Schedule next step</button></div>' : '') +
         '<div class="btns"><button class="btn-text" data-act="open-goal" data-id="' + h(p.id) + '">Open goal</button></div></div>';
     }).join('');
-    const tile = (num, label, cls) => '<div class="tile ' + cls + '"><div class="tile-n">' + num + '</div><div class="small muted">' + label + '</div></div>';
-    html += '<div class="tiles rv-tiles">' + tile((Math.round(totH * 10) / 10) + ' h', 'tracked this week', '') + tile(totT, 'task' + (totT === 1 ? '' : 's') + ' done', '') +
-      (withT ? tile(hit + ' / ' + withT, 'weekly targets reached', hit === withT ? 'yes' : '') : '') +
-      (isCur ? tile(overdue.length, 'task' + (overdue.length === 1 ? '' : 's') + ' slipped', overdue.length ? 'no' : 'yes') : '') +
-      (S.set.lastReviewDay ? tile(h(fmtDay(S.set.lastReviewDay, { month: 'short', day: 'numeric' })), 'last review', '') : '') + '</div>';
+    html += '<div class="wk-top">' + weekReportHtml(wr, isCur, ps) + timeChartHtml(wr) + '</div>';
     if (isCur && overdue.length) html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row"><b class="spacer">' + ic('clock') + ' ' + overdue.length + ' task' + (overdue.length > 1 ? 's' : '') + ' slipped</b><button class="btn-primary" data-act="plan-overdue">Move to this week</button><button class="btn-text" data-act="plan-overdue-next">Move to next week</button></div>' +
       overdue.slice(0, 12).map(u => '<div class="small" style="margin-top:4px">• ' + h(u.t.title) + ' <span class="muted">was ' + h(fmtDay(u.day)) + '</span></div>').join('') + (overdue.length > 12 ? '<div class="small muted">…and ' + (overdue.length - 12) + ' more</div>' : '') + '</div>';
     const nt = S.set.reviewNotes[wr[0]] || {};
@@ -1826,6 +2115,80 @@
     bg.addEventListener('mousedown', e => { if (e.target === bg) closeModal(); });
     if (onMount) onMount(m);
     setTimeout(() => { const f = m.querySelector('[autofocus]') || m.querySelector('input:not([type=hidden]),select,textarea,button'); try { (f || m).focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+  // ---------- small popovers on goal cards (priority, deadline, category) ----------
+  function closePop() {
+    if (!popEl) return;
+    const a = popEl._anchor; popEl.remove(); popEl = null;
+    if (a && document.contains(a)) { try { a.focus(); } catch (e) { /* ignore */ } }
+    if (dataPending) scheduleRefresh();
+  }
+  function openPop(anchor, html, onMount) {
+    closePop();
+    popEl = document.createElement('div'); popEl.className = 'pop'; popEl.setAttribute('role', 'dialog'); popEl.innerHTML = html; popEl._anchor = anchor;
+    document.body.appendChild(popEl);
+    const r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth || 400, w = popEl.offsetWidth || 240;
+    popEl.style.top = Math.round(r.bottom + (window.scrollY || 0) + 6) + 'px';
+    popEl.style.left = Math.round(clamp(r.left + (window.scrollX || 0), 8, Math.max(8, vw - w - 8))) + 'px';
+    if (onMount) onMount(popEl);
+    const f = popEl.querySelector('input,button'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } }
+  }
+  document.addEventListener('mousedown', e => { if (popEl && !popEl.contains(e.target)) closePop(); }, true);
+  // change one goal, save, redraw, offer undo
+  async function patchGoal(pid, fn, msg) {
+    const snap = JSON.stringify(goal(pid));
+    fn(goal(pid));
+    if (!(await saveGoal(pid))) { S.goals[pid] = normGoal(JSON.parse(snap)); render(); return false; }
+    buildIndex(); render();
+    toast(msg, { label: 'Undo', fn: async () => { S.goals[pid] = normGoal(JSON.parse(snap)); if (await saveGoal(pid)) { buildIndex(); render(); } } });
+    return true;
+  }
+  function priPop(el) {
+    const pid = el.dataset.id, g = goal(pid);
+    openPop(el, '<div class="pop-h">Priority</div>' + [1, 2, 3].map(k => '<button type="button" class="pop-o' + (g.priority === k ? ' on' : '') + '" data-k="' + k + '"><span class="pri p' + k + '">' + PRI[k] + '</span>' + (g.priority === k ? ic('check') : '') + '</button>').join(''), m => {
+      m.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { const k = +b.dataset.k; closePop(); if (k !== g.priority) patchGoal(pid, gg => { gg.priority = k; }, 'Priority: ' + PRI[k] + '.'); }; });
+    });
+  }
+  function dlPop(el) {
+    const pid = el.dataset.id, g = goal(pid);
+    openPop(el, '<form class="pop-f"><label class="f">Deadline<input type="date" value="' + h(g.deadline || '') + '" /></label><div class="btns"><button class="btn-primary" type="submit">Save</button>' + (g.deadline ? '<button class="btn-text" type="button" data-clear>No deadline</button>' : '') + '</div></form>', m => {
+      const set = v => {
+        closePop(); if (v === (g.deadline || '')) return;
+        patchGoal(pid, gg => { if (v && !gg.deadline && !gg.startDay) gg.startDay = S.today; gg.deadline = v; }, v ? 'Deadline: ' + fmtDay(v, { month: 'short', day: 'numeric', year: 'numeric' }) + '.' : 'Deadline removed.');
+      };
+      m.querySelector('form').onsubmit = e => { e.preventDefault(); const v = m.querySelector('input').value; if (v && !validDay(v)) { toast('That date does not look right.'); return; } set(v); };
+      const c = m.querySelector('[data-clear]'); if (c) c.onclick = () => set('');
+    });
+  }
+  function catPop(el) {
+    const pid = el.dataset.id, g = goal(pid), cats = allCats();
+    openPop(el, '<div class="pop-h">Category</div><div class="pop-cats">' + cats.map(c => '<button type="button" class="chipf' + (g.category === c ? ' on' : '') + '" data-c="' + h(c) + '">' + h(c) + '</button>').join('') + (g.category ? '<button type="button" class="chipf" data-c="">None</button>' : '') + '</div>' +
+      '<form class="pop-f pop-row"><input type="text" maxlength="30" placeholder="New category" aria-label="New category" /><button class="btn-primary" type="submit">Add</button></form>', m => {
+      const set = c => { c = String(c || '').trim().slice(0, 30); closePop(); if (c !== g.category) patchGoal(pid, gg => { gg.category = c; }, c ? 'Category: ' + c + '.' : 'Category removed.'); };
+      m.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => set(b.dataset.c); });
+      m.querySelector('form').onsubmit = e => { e.preventDefault(); const v = m.querySelector('input').value.trim(); if (!v) return; set(cats.find(c => c.toLowerCase() === v.toLowerCase()) || v); };
+    });
+  }
+  function cardCustomDialog() {
+    const c = cview(), sh = cardShow();
+    const items = [['fc', 'Forecast'], ['hist', '8-week chart'], ['week', 'Weekly target'], ['next', 'Next task'], ['why', '"Why" text'], ['dl', 'Deadline']];
+    openModal('<h3>Customize cards</h3><p class="small muted" style="margin-top:0">What each goal card shows. Picking a card size sets these again.</p>' +
+      items.map(i => '<label class="ck"><input type="checkbox" data-k="' + i[0] + '"' + (sh[i[0]] ? ' checked' : '') + ' /> ' + i[1] + '</label>').join('') +
+      '<div class="btns"><button class="btn-primary" data-s>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-s]').onclick = async () => {
+        const base = CARD_PRESET[c.size] || CARD_PRESET.normal, show = {};
+        m.querySelectorAll('[data-k]').forEach(i => { if (i.checked !== base[i.dataset.k]) show[i.dataset.k] = i.checked; });
+        c.show = show; closeModal(); if (await saveSettings()) render();
+      };
+    });
+  }
+  async function setFocus(pid) {
+    const prev = S.set.focus, on = focusPid() !== pid, p = projectById(pid);
+    S.set.focus = on ? { pid, day: S.today } : { pid: '', day: '' };
+    if (!(await saveSettings())) { S.set.focus = prev; return; }
+    render();
+    toast(on ? 'Today\'s focus: ' + (p ? p.title : 'goal') + '. Its tasks come first on Today.' : 'Focus removed.');
   }
   function confirmBox(title, msg) {
     return new Promise(resolve => {
@@ -2211,8 +2574,11 @@
         (mt === 'hours' ? '<button class="btn-text" data-k="log">' + ic('clock') + ' Log time I worked</button>' : '') +
         '<button class="btn-text" data-k="plan">' + ic('sparkles') + ' Plan the open tasks for me</button>' +
         '<button class="btn-text" data-k="next">' + ic('calendar') + ' Schedule the next step</button>' +
+        (!g.completed && !g.paused ? '<button class="btn-text" data-k="focus">' + ic('pin') + (focusPid() === pid ? ' Stop focusing on it today' : ' Make it today\'s focus') + '</button>' : '') +
+        (S.tab === 'goals' ? '<button class="btn-text" data-k="mvl">' + ic('left') + ' Move earlier in the list</button><button class="btn-text" data-k="mvr">' + ic('right') + ' Move later in the list</button>' : '') +
         '<button class="btn-text" data-k="park">' + ic('clock') + ' Park it (pause for now)</button>' +
-        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button></div>' +
+        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button>' +
+        (API.addProject ? '<button class="btn-text" data-k="copy">' + ic('copy') + ' Copy goal</button>' : '') + '</div>' +
       '<form class="gm-sec" id="gm-form"><div class="gm-row">' +
         '<label class="f">Deadline<input type="date" id="gm-dl" value="' + h(g.deadline || '') + '" /></label>' +
         '<label class="f">Priority<select id="gm-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -2224,7 +2590,8 @@
       '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       const el = { dataset: { id: pid } };
-      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el) };
+      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el), copy: () => copyGoalDialog(pid) };
+      Object.assign(run, { focus: () => setFocus(pid), mvl: () => moveGoal(pid, -1), mvr: () => moveGoal(pid, 1) });
       m.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { closeModal(); run[b.dataset.k](); }; });
       m.querySelector('#gm-form').onsubmit = async e => {
         e.preventDefault();
@@ -2264,7 +2631,10 @@
   }
   function todayCustomDialog() {
     const tv = tview(), ck = (k, label) => '<label class="ck"><input type="checkbox" data-h="' + k + '"' + (tv.hide[k] ? '' : ' checked') + ' /> ' + label + '</label>';
-    openModal('<h3>What the Today page shows</h3>' + ck('dl', 'Next deadlines') + ck('goals', 'Goal cards with progress') + ck('done', 'Completed and parked goals') + ck('review', 'Weekly review reminder') +
+    openModal('<h3>What the Today page shows</h3><div class="ck-grid"><div><div class="ck-h">Today\'s plan</div>' +
+      ck('start', '"Start here" task') + ck('review', 'Weekly review reminder') + ck('overdue', 'Overdue tasks') + ck('inbox', 'Inbox line') +
+      ck('fcnote', 'Goals without a forecast') + ck('weekly', 'Count this week') + ck('stalled', 'Goals with nothing planned') + '</div>' +
+      '<div><div class="ck-h">Goals side</div>' + ck('exam', 'Exam countdown') + ck('dl', 'Next deadlines') + ck('goals', 'Goal cards with progress') + ck('done', 'Completed and parked goals') + '</div></div>' +
       '<label class="ck"><input type="checkbox" id="tv-c"' + (tv.compact ? ' checked' : '') + ' /> Compact goal cards (less detail)</label>' +
       '<label class="f" style="margin-top:8px">Sort goals by<select id="tv-s"><option value="priority">Priority</option><option value="deadline">Nearest deadline</option><option value="progress">Least done first</option></select></label>' +
       '<div class="btns"><button class="btn-primary" data-s>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
@@ -2325,6 +2695,13 @@
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
+    'card-pri': el => priPop(el),
+    'card-dl': el => dlPop(el),
+    'card-cat': el => catPop(el),
+    'card-size': async el => { const c = cview(); if (c.size === el.dataset.k || !CARD_PRESET[el.dataset.k]) return; c.size = el.dataset.k; c.show = {}; render(); await saveSettings(); },
+    'card-custom': () => cardCustomDialog(),
+    focus: el => setFocus(el.dataset.id),
+    'slip-plan': el => slipPlan(el.dataset.id),
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
     'host-go': el => hostGo(el.dataset.h),
     'plan-today': () => planToday(),
@@ -2365,6 +2742,369 @@
       if (await saveSettings()) toast('Settings saved.');
     },
   };
+  // ---------- goal page and week report additions: g1 g2 g3 g4 g6 k1 i1 i2 i4 ----------
+  Object.assign(ICONS, {
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    note: '<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6M9 8h3"/>',
+    gi_school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v6"/>',
+    gi_work: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>',
+    gi_language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z"/>',
+    gi_fitness_center: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+    gi_translate: '<path d="M4 5h9M8.5 3v2M6 5c.5 3 3 6 6 7.5M11 5c-.5 3-3 6-6 7.5"/><path d="M13 21l4-9 4 9M14.5 18h5"/>',
+    gi_calculate: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
+    gi_menu_book: '<path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1z"/><path d="M21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z"/>',
+    gi_savings: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    gi_flag: '<path d="M5 21V4h12l-2 4 2 4H5"/>',
+    gi_star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>',
+    gi_favorite: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+    gi_code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>'
+  });
+  // Material icon names the app understands; the plugin draws its own look-alike for each.
+  const GOAL_ICONS = ['school', 'work', 'language', 'fitness_center', 'translate', 'calculate', 'menu_book', 'savings', 'flag', 'star', 'favorite', 'code'];
+  const LOOK_COLORS = ['#e91e63', '#f44336', '#ff9800', '#ffc107', '#8bc34a', '#4caf50', '#009688', '#00bcd4', '#2196f3', '#3f51b5', '#9c27b0', '#607d8b'];
+  // Only web links are kept; "example.com" becomes "https://example.com". Anything else (javascript:, data:, file:) is refused.
+  function safeUrl(v) {
+    v = String(v == null ? '' : v).trim(); if (!v || v.length > 2000) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+    try { const u = new URL(v); return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname ? u.href : ''; } catch (e) { return ''; }
+  }
+  function goalIconHtml(pid) { const p = projectById(pid); return p && GOAL_ICONS.indexOf(p.icon) >= 0 ? '<span class="gh-ic">' + ic('gi_' + p.icon) + '</span>' : ''; }
+
+  // g1: priority, category and deadline right under the title
+  function quickFieldsHtml(pid, st) {
+    const g = st.g;
+    return '<div class="gq">' + badge(st) + '<div id="g-quick" style="display:contents">' +
+      '<label class="gq-f">Priority<select id="g-pri" class="gq-pri p' + g.priority + '">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
+      '<label class="gq-f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="none" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
+      '<label class="gq-f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label></div></div>';
+  }
+  // Redraw the goal header but keep the three fields under the title as they are (the user may be typing in one;
+  // they already show what was saved, and a full render() redraws them when a value changes elsewhere).
+  function setSummary(el) {
+    const keep = el.querySelector('#g-quick'), html = summaryHtml(S.openGoalId);
+    if (!keep) { el.innerHTML = html; return; }
+    const tmp = document.createElement('div'); tmp.innerHTML = html;
+    const nk = tmp.querySelector('#g-quick'); if (!nk) { el.innerHTML = html; return; }
+    (function sync(oldP, newP) {
+      const ok = Array.prototype.slice.call(oldP.childNodes), nkids = Array.prototype.slice.call(newP.childNodes);
+      const ni = nkids.findIndex(c => c === nk || (c.contains && c.contains(nk))), oi = ok.findIndex(c => c === keep || (c.contains && c.contains(keep)));
+      if (ni < 0 || oi < 0) { oldP.innerHTML = newP.innerHTML; return; }
+      const anchor = ok[oi];
+      ok.forEach((c, i) => { if (i !== oi) oldP.removeChild(c); });
+      nkids.forEach((c, i) => { if (i < ni) oldP.insertBefore(c, anchor); else if (i > ni) oldP.appendChild(c); });
+      if (anchor === keep) return;
+      Array.prototype.slice.call(anchor.attributes).forEach(a => anchor.removeAttribute(a.name));
+      Array.prototype.slice.call(nkids[ni].attributes).forEach(a => anchor.setAttribute(a.name, a.value));
+      sync(anchor, nkids[ni]);
+    })(el, tmp);
+  }
+
+  // g3: milestones on a line from the start day to the deadline
+  function msTimelineHtml(pid, st) {
+    const g = st.g, ms = g.milestones.filter(m => m.date).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
+    if (!g.deadline && !ms.length) return '';
+    let a = g.startDay || S.today, b = g.deadline || S.today;
+    if (ms.length && ms[0].date < a) a = ms[0].date;
+    if (ms.length && ms[ms.length - 1].date > b) b = ms[ms.length - 1].date;
+    if (b <= a) b = addDays(a, 1);
+    const span = diffDays(a, b), pos = d => clamp(diffDays(a, d) / span, 0, 1) * 100;
+    const LW = 150, W0 = Math.max(340, ms.length * 84 + 170), lanes = [], LANES = 3;
+    const nextId = (ms.find(m => !m.done && m.date >= S.today) || {}).id;
+    const when = d => { const n = diffDays(S.today, d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? 'in ' + n + ' days' : (-n) + ' day' + (n === -1 ? '' : 's') + ' ago'; };
+    const md = { month: 'short', day: 'numeric' };
+    let marks = '', labels = '', used = 0;
+    ms.forEach(m => {
+      const p = pos(m.date), cls = m.done ? 'done' : m.date < S.today ? 'late' : m.id === nextId ? 'next' : '';
+      const tip = m.title + ' · ' + fmtDay(m.date, md) + ' · ' + (m.done ? 'reached' : when(m.date));
+      marks += '<span class="mt-m ' + cls + '" style="left:' + p.toFixed(2) + '%" title="' + h(tip) + '"></span>';
+      const left = clamp(p / 100 * W0 - LW / 2, 0, W0 - LW);
+      let lane = -1; for (let l = 0; l < LANES; l++) { if (lanes[l] == null || left >= lanes[l] + 8) { lane = l; break; } }
+      if (lane < 0) return; // no room: the marker keeps its tooltip and the list below has the details
+      lanes[lane] = left + LW; used = Math.max(used, lane + 1);
+      const top = 46 + lane * 50;
+      marks += '<span class="mt-stem" style="left:' + p.toFixed(2) + '%;height:' + (top - 36) + 'px"></span>';
+      labels += '<div class="mt-l ' + cls + '" style="left:clamp(0px, calc(' + p.toFixed(2) + '% - ' + (LW / 2) + 'px), calc(100% - ' + LW + 'px));top:' + top + 'px">' +
+        '<div><b title="' + h(m.title) + '">' + h(m.title) + '</b><span>' + h(fmtDay(m.date, md)) + ' · ' + (m.done ? 'reached' : cls === 'late' ? 'missed' : when(m.date)) + '</span></div>' +
+        '<button class="dl-ok" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Reached. Click to undo' : 'I reached this: tick it off') + '" aria-label="' + (m.done ? 'Reached: ' : 'Mark as reached: ') + h(m.title) + '">' + ic('check') + '</button></div>';
+    });
+    const tp = S.today >= a && S.today <= b ? pos(S.today) : null;
+    const height = 40 + Math.max(used, ms.length ? 1 : 0) * 50 + 8;
+    return '<div class="mt-box" role="group" aria-label="Milestones from start to deadline"><div class="mt" style="min-width:' + W0 + 'px;height:' + height + 'px">' +
+      '<span class="mt-end">Start · ' + h(fmtDay(a, md)) + '</span><span class="mt-end r">' + (g.deadline ? 'Deadline · ' + h(fmtDay(g.deadline, md)) : 'No deadline yet') + '</span>' +
+      '<span class="mt-track"></span>' + (tp != null ? '<span class="mt-done" style="width:' + tp.toFixed(2) + '%"></span>' : '') +
+      '<span class="mt-m cap" style="left:0" title="Start"></span>' + (g.deadline ? '<span class="mt-m cap" style="left:100%" title="Deadline"></span>' : '') +
+      (tp != null ? '<span class="mt-today" style="left:' + tp.toFixed(2) + '%" title="Today"></span>' + (tp > 22 && tp < 78 ? '<span class="mt-today-l" style="left:' + tp.toFixed(2) + '%">Today</span>' : '') : '') +
+      marks + labels + '</div></div>';
+  }
+
+  // g4: notes and links
+  function notesCardHtml(pid) {
+    const g = goal(pid), links = g.links || [];
+    return '<div class="section card nt"><h4>' + ic('note') + ' Notes</h4>' +
+      '<textarea id="g-notes" rows="5" maxlength="20000" placeholder="Anything worth keeping for this goal: ideas, what worked, exam details…" aria-label="Notes for this goal">' + h(g.notes || '') + '</textarea>' +
+      '<div class="small muted" id="g-notes-st" role="status" style="min-height:1.2em;margin-top:2px"></div>' +
+      '<div class="small" style="font-weight:700;margin:8px 0 4px">Links</div>' +
+      links.map(l => { let host = ''; try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
+        return '<div class="lk-row">' + ic('link') + '<a href="' + h(l.url) + '" target="_blank" rel="noopener noreferrer" title="' + h(l.url) + '">' + h(l.title || host) + '</a><span class="lk-h">' + (l.title ? h(host) : '') + '</span>' +
+          '<button class="btn-text" data-act="lk-del" data-id="' + h(l.id) + '" aria-label="Remove link ' + h(l.title || host) + '">' + ic('x') + '</button></div>'; }).join('') +
+      '<form class="lk-add" id="lk-add"><input type="text" id="lk-title" maxlength="120" placeholder="Name (optional)" aria-label="Link name" /><input type="text" id="lk-url" inputmode="url" placeholder="https://…" aria-label="Web address" required /><button class="btn-text" type="submit">Add</button></form></div>';
+  }
+  let notesTimer = null, notesPid = null;
+  async function saveNotes() {
+    clearTimeout(notesTimer); notesTimer = null;
+    const el = document.getElementById('g-notes'), pid = notesPid; if (!el || !pid || pid !== S.openGoalId) return;
+    const g = goal(pid), v = el.value.slice(0, 20000); if (v === (g.notes || '')) return;
+    const old = g.notes || ''; g.notes = v;
+    if (await saveGoal(pid)) { const s = document.getElementById('g-notes-st'); if (s) { s.textContent = 'Saved'; setTimeout(() => { if (s.textContent === 'Saved') s.textContent = ''; }, 1800); } }
+    else g.notes = old;
+  }
+  async function addLink(pid, title, url) {
+    const u = safeUrl(url);
+    if (!u) { toast('Only web links (starting with http:// or https://) can be added.'); return false; }
+    const g = goal(pid); if (!Array.isArray(g.links)) g.links = [];
+    if (g.links.length >= 50) { toast('A goal can keep up to 50 links.'); return false; }
+    g.links.push({ id: uid(), title: String(title || '').trim().slice(0, 120), url: u });
+    if (await saveGoal(pid)) { render(); return true; }
+    g.links.pop(); return false;
+  }
+
+  // i4: a month of days, shaded by the time tracked for this goal
+  function workMonthCardHtml(pid) {
+    if (!S.wm || S.wm.pid !== pid) S.wm = { pid, ym: S.today.slice(0, 7) };
+    const ym = S.wm.ym, y = +ym.slice(0, 4), mo = +ym.slice(5, 7) - 1, first = ym + '-01', last = localDay(new Date(y, mo + 1, 0));
+    const perDay = {}; let maxAll = 0, monthMs = 0, monthDays = 0;
+    (S.leaves[pid] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (o[d] > 0) perDay[d] = (perDay[d] || 0) + o[d]; }); });
+    Object.keys(perDay).forEach(d => { maxAll = Math.max(maxAll, perDay[d]); if (d >= first && d <= last) { monthMs += perDay[d]; monthDays++; } });
+    const act = activeDays(pid), col = colorOf(pid), start = wkStart(first);
+    let cells = ''; for (let j = 0; j < 7; j++) cells += '<span class="wm-dow">' + h(fmtDay(addDays(start, j), { weekday: 'narrow' })) + '</span>';
+    let n = 0;
+    for (let d = start; d <= last || n % 7; d = addDays(d, 1), n++) {
+      if (d < first || d > last) { cells += '<span class="wm-c out"></span>'; continue; }
+      const v = perDay[d] || 0, lvl = !v ? 0 : Math.min(4, 1 + Math.floor(v / maxAll * 3.999));
+      cells += '<span class="wm-c l' + lvl + (d === S.today ? ' now' : '') + (!v && act[d] ? ' act' : '') + '" title="' + h(fmtDay(d)) + ': ' + (v ? fmtMin(v / 60000) : act[d] ? 'work recorded, no time' : 'nothing') + '">' + (+d.slice(8)) + '</span>';
+    }
+    const name = fmtDay(first, { month: 'long', year: 'numeric' }), isNow = ym >= S.today.slice(0, 7);
+    return '<div class="section card wm" style="--hc:' + h(col) + ';--hct:' + textOn(col) + '"><h4>' + ic('calendar') + ' Days you worked</h4>' +
+      '<div class="wm-head"><button class="btn-text ib" data-act="wm-prev" aria-label="Previous month">' + ic('left') + '</button><b>' + h(name) + '</b>' +
+      '<button class="btn-text ib" data-act="wm-next" aria-label="Next month"' + (isNow ? ' disabled' : '') + '>' + ic('right') + '</button></div>' +
+      '<div class="wm-grid" role="img" aria-label="' + h(name + ': ' + fmtMin(monthMs / 60000) + ' on ' + monthDays + ' days') + '">' + cells + '</div>' +
+      '<div class="small muted" style="margin-top:8px">' + (monthDays ? fmtMin(monthMs / 60000) + ' on ' + monthDays + ' day' + (monthDays === 1 ? '' : 's') + '. <span class="wm-leg">Less <span class="wm-c"></span><span class="wm-c l1"></span><span class="wm-c l2"></span><span class="wm-c l3"></span><span class="wm-c l4"></span> More</span>' : 'No time tracked in ' + h(fmtDay(first, { month: 'long' })) + '.') + '</div></div>';
+  }
+
+  // g2: drag tasks between weeks of the plan
+  function dropWeeks(weeks, wk0, g) {
+    // empty weeks appear only while dragging: the next 8 weeks, never past the deadline week
+    let end = addDays(wk0, 7 * 7);
+    if (g.deadline && g.deadline >= S.today && wkStart(g.deadline) < end) end = wkStart(g.deadline);
+    for (let w = wk0; w <= end; w = addDays(w, 7)) if (!weeks[w]) weeks[w] = { u: [], m: [], ghost: true };
+  }
+  function markDraggable() {
+    if (narrow()) return; // phones and tablets: the task dialog (calendar button) moves tasks
+    view.querySelectorAll('.pl-plan .pl-wk .task:not(.done)').forEach(r => { const s = r.querySelector('input[data-sched]'); if (s) { r.setAttribute('draggable', 'true'); r.dataset.drag = s.dataset.sched; } });
+  }
+  async function moveToWeek(id, wk) {
+    const u = S.unitById[id]; if (!u) return false;
+    let day = null;
+    if (wk !== 'none') { if (!validDay(wk)) return false; day = u.day ? addDays(wk, (parseDay(u.day).getDay() - S.set.weekStart + 7) % 7) : wk; if (day < S.today) day = S.today; }
+    const prev = u.day || null; if (prev === day) return false;
+    const g = u.pid ? goal(u.pid) : null;
+    if (day && g && g.deadline && day > g.deadline && !(await confirmBox('After the deadline', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after the goal deadline (' + fmtDay(g.deadline) + '). Move it anyway?'))) return false;
+    if (!(await scheduleUnit(id, day, true))) return false;
+    render();
+    const over = day && dayLoad(day) > limitFor(day) ? ' That day is now over your limit (' + fmtMin(dayLoad(day)) + ').' : '';
+    toast((day ? 'Moved to ' + fmtDay(day) + '.' : 'Day removed. The task is under "No day yet".') + over, { label: 'Undo', fn: async () => { if (await scheduleUnit(id, prev, true)) render(); } });
+    return true;
+  }
+  view.addEventListener('dragstart', e => {
+    const r = e.target.closest && e.target.closest('.task[data-drag]'); if (!r) return;
+    dragId = r.dataset.drag; e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragId); } catch (err) { /* ignore */ }
+    setTimeout(() => { r.classList.add('dragging'); const pl = view.querySelector('.pl-plan'); if (pl && dragId) pl.classList.add('pl-dragging'); }, 0);
+  });
+  view.addEventListener('dragover', e => {
+    const z = e.target.closest && e.target.closest('.pl-plan .pl-wk[data-wk]'); if (!z || !dragId) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    view.querySelectorAll('.drop-on').forEach(x => { if (x !== z) x.classList.remove('drop-on'); }); z.classList.add('drop-on');
+  });
+  view.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('.pl-wk[data-wk]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('drop-on'); });
+  view.addEventListener('drop', e => {
+    const z = e.target.closest && e.target.closest('.pl-plan .pl-wk[data-wk]'); if (!z || !dragId) return;
+    e.preventDefault(); const id = dragId; dragId = null; endPlanDrag();
+    moveToWeek(id, z.dataset.wk);
+  });
+  function endPlanDrag() { view.querySelectorAll('.drop-on,.dragging,.pl-dragging').forEach(x => x.classList.remove('drop-on', 'dragging', 'pl-dragging')); }
+  view.addEventListener('dragend', endPlanDrag);
+
+  // k1: colour and icon
+  function lookDialog(pid) {
+    const p = projectById(pid); if (!p) return;
+    if (!API.updateProject) { toast('This app version cannot change the colour from here.'); return; }
+    let color = colorOf(pid), icon = GOAL_ICONS.indexOf(p.icon) >= 0 ? p.icon : '', iconTouched = false;
+    const hex = /^#[0-9a-f]{6}$/i;
+    openModal('<h3>Colour and icon</h3><div class="ci-prev" id="ci-prev"></div>' +
+      '<div class="small" style="font-weight:700">Colour</div><div class="swatches" style="margin:6px 0 14px">' + LOOK_COLORS.map(c => '<button type="button" class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>').join('') +
+        '<label class="sw sw-c" title="Pick any colour" aria-label="Pick any colour"><input type="color" id="ci-custom" value="' + (hex.test(color) ? h(color) : '#607d8b') + '" /></label></div>' +
+      '<div class="small" style="font-weight:700">Icon</div><div class="ci-grid"><button type="button" class="ci-b" data-i="">None</button>' + GOAL_ICONS.map(n => '<button type="button" class="ci-b" data-i="' + n + '" title="' + n.replace(/_/g, ' ') + '" aria-label="Icon ' + n.replace(/_/g, ' ') + '">' + ic('gi_' + n) + '</button>').join('') + '</div>' +
+      (p.icon && GOAL_ICONS.indexOf(p.icon) < 0 ? '<p class="small muted">This goal has an icon set in the app ("' + h(p.icon) + '"). It stays unless you pick one here.</p>' : '') +
+      '<div class="btns"><button class="btn-primary" data-ok>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      const draw = () => {
+        m.querySelector('#ci-prev').innerHTML = '<span class="gh-ic" style="--gc:' + h(color) + '">' + (icon ? ic('gi_' + icon) : ic('target')) + '</span><span>' + h(p.title) + '</span>';
+        m.querySelectorAll('.sw[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === color.toLowerCase()));
+        m.querySelector('.sw-c').classList.toggle('on', !LOOK_COLORS.some(c => c.toLowerCase() === color.toLowerCase()));
+        m.querySelectorAll('.ci-b').forEach(b => { b.classList.toggle('on', b.dataset.i === icon); b.style.color = b.dataset.i ? color : ''; b.setAttribute('aria-pressed', b.dataset.i === icon ? 'true' : 'false'); });
+      };
+      draw();
+      m.querySelectorAll('.sw[data-c]').forEach(b => { b.onclick = () => { color = b.dataset.c; draw(); }; });
+      m.querySelector('#ci-custom').oninput = e => { if (hex.test(e.target.value)) { color = e.target.value; draw(); } };
+      m.querySelectorAll('.ci-b').forEach(b => { b.onclick = () => { icon = b.dataset.i; iconTouched = true; draw(); }; });
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-ok]').onclick = async () => {
+        closeModal();
+        const old = { theme: Object.assign({}, p.theme), icon: p.icon == null ? null : p.icon };
+        const upd = { theme: Object.assign({}, p.theme, { primary: color }) }; if (iconTouched) upd.icon = icon || null;
+        const apply = async u => { await API.updateProject(pid, u); p.theme = u.theme; if ('icon' in u) p.icon = u.icon; S.sig = signature(); render(); };
+        try { await apply(upd); toast('Colour and icon saved.', { label: 'Undo', fn: async () => { try { await apply(iconTouched ? old : { theme: old.theme }); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } }); }
+        catch (e) { toast('Could not save: ' + errMsg(e)); }
+      };
+    });
+  }
+
+  // g6: copy a goal
+  function openTopTasks(pid) {
+    return Object.keys(S.idx).map(k => S.idx[k]).filter(t => !t._arch && !t.isDone && !t.parentId && !isRepeat(t) && projectOf(t) === pid).sort((a, b) => (a.created || 0) - (b.created || 0));
+  }
+  function copyGoalDialog(pid) {
+    const p = projectById(pid); if (!p) return;
+    if (!API.addProject) { toast('This app version cannot create goals from here.'); return; }
+    const g = goal(pid), n = openTopTasks(pid).length, off = g.startDay ? diffDays(g.startDay, S.today) : 0;
+    const hasDates = !!(g.deadline || g.milestones.some(m => m.date));
+    openModal('<h3>Copy goal</h3><form id="cp"><label class="f">Name of the copy<input type="text" id="cp-title" required maxlength="200" value="' + h(p.title + ' (copy)') + '" autofocus /></label>' +
+      '<p class="small muted">Copies the settings, milestones, notes and links' + (n ? ', and the open tasks without their days or tracked time' : '') + '. Colour and icon stay the same.</p>' +
+      (hasDates && off > 0 ? '<label class="ck"><input type="checkbox" id="cp-shift" checked /> Move all dates ' + off + ' day' + (off === 1 ? '' : 's') + ' later, so the copy starts today</label>' : '') +
+      (n ? '<label class="ck"><input type="checkbox" id="cp-tasks" checked /> Copy the ' + n + ' open task' + (n === 1 ? '' : 's') + '</label>' : '') +
+      '<div class="btns"><button class="btn-primary" type="submit">Create copy</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      const ti = m.querySelector('#cp-title'); ti.onfocus = () => ti.select();
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#cp').onsubmit = e => {
+        e.preventDefault();
+        const title = ti.value.trim(); if (!title) return;
+        const sh = m.querySelector('#cp-shift'), tk = m.querySelector('#cp-tasks');
+        closeModal(); copyGoal(pid, title, !!(sh && sh.checked), !!(tk && tk.checked));
+      };
+    });
+  }
+  async function copyGoal(pid, title, shift, withTasks) {
+    const src = goal(pid), p = projectById(pid); if (!p) return null;
+    const off = shift && src.startDay ? Math.max(0, diffDays(src.startDay, S.today)) : 0, sh = d => d && off ? addDays(d, off) : (d || '');
+    const msMap = {}, milestones = src.milestones.map(x => { const id = uid(); msMap[x.id] = id; return { id, title: x.title, date: sh(x.date) }; });
+    const tasks = withTasks ? openTopTasks(pid) : [];
+    try {
+      const npid = await API.addProject({ title });
+      await loadActive(); buildIndex();
+      const np = projectById(npid);
+      if (np && API.updateProject) {
+        const upd = { theme: Object.assign({}, np.theme, { primary: colorOf(pid) }) }; if (p.icon) upd.icon = p.icon;
+        try { await API.updateProject(npid, upd); np.theme = upd.theme; if (upd.icon) np.icon = upd.icon; } catch (e2) { /* colour is optional */ }
+      }
+      S.goals[npid] = normGoal({ deadline: sh(src.deadline), why: src.why, startDay: shift || !src.startDay ? S.today : src.startDay, measure: Object.assign({}, src.measure),
+        milestones, category: src.category, priority: src.priority, notes: src.notes || '', links: (src.links || []).map(l => ({ id: uid(), title: l.title, url: l.url })) });
+      if (!(await saveGoal(npid))) return null;
+      let made = 0;
+      for (const t of tasks) {
+        const subs = (t.subTaskIds || []).map(id => S.idx[id]).filter(s => s && !s.isDone && !s._arch);
+        const nid = await createTask({ title: t.title, projectId: npid, minutes: subs.length ? 0 : (t.timeEstimate || 0) / 60000, milestoneId: msMap[src.taskMs[t.id]] || '', quiet: true });
+        if (!nid) continue; made++;
+        for (const s of subs) { try { await API.addTask({ title: s.title, parentId: nid, projectId: npid, timeEstimate: s.timeEstimate || 0, isIgnoreShortSyntax: true }); } catch (e3) { /* keep going */ } }
+      }
+      await hardReload();
+      S.tab = 'goals'; S.openGoalId = npid; render(); try { window.scrollTo(0, 0); } catch (e4) { /* ignore */ }
+      toast('Copy created with ' + milestones.length + ' milestone' + (milestones.length === 1 ? '' : 's') + ' and ' + made + ' task' + (made === 1 ? '' : 's') + '.');
+      return npid;
+    } catch (err) { toast('Could not copy the goal: ' + errMsg(err)); return null; }
+  }
+
+  // i1: the week in ten seconds
+  function weekReportHtml(wr, isCur, ps) {
+    const perDay = {}; let tot = 0, hit = 0, withT = 0, doneAll = 0;
+    goalProjects().forEach(p => (S.leaves[p.id] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= wr[0] && d <= wr[1] && o[d] > 0) { perDay[d] = (perDay[d] || 0) + o[d]; tot += o[d]; } }); }));
+    const best = Object.keys(perDay).sort((x, y) => perDay[y] - perDay[x] || (x < y ? -1 : 1))[0];
+    const rows = ps.map(p => {
+      const g = goal(p.id), st = status(p.id), wv = valueIn(p.id, wr[0], wr[1]), wt = +g.measure.weekly || 0, ms = spentMs(p.id, wr[0], wr[1]);
+      const done = (S.leaves[p.id] || []).filter(t => t.isDone && t.doneOn && logicalDay(t.doneOn) >= wr[0] && logicalDay(t.doneOn) <= wr[1]).length;
+      doneAll += done; if (wt) { withT++; if (wv >= wt) hit++; }
+      return { p, g, st, wv, wt, ms, done };
+    });
+    const ul = g => unitLabel(g), amt = (g, v) => Math.round(v * 10) / 10 + ' ' + (g.measure.type === 'hours' ? 'h' : ul(g));
+    const pill = st => st.fc && st.fc.v !== 'early' ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : badge(st);
+    // one suggestion: the goal furthest behind its weekly target, or its pace if it has no target
+    let sug;
+    const behind = rows.filter(x => x.wt && x.wv < x.wt).sort((x, y) => (y.wt - y.wv) / y.wt - (x.wt - x.wv) / x.wt)[0];
+    const daysLeft = isCur ? diffDays(S.today, wr[1]) + 1 : 0;
+    if (S.today < wr[0]) sug = 'This week has not started yet. Give each goal its tasks for these days.';
+    else if (behind) {
+      const gap = behind.wt - behind.wv, t = h(behind.p.title);
+      if (isCur) sug = '<b>' + t + '</b> is furthest behind: add <b>' + amt(behind.g, gap) + '</b> this week' + (behind.g.measure.type === 'hours' && daysLeft > 1 ? ' (about ' + fmtMin(gap * 60 / daysLeft) + ' a day for the ' + daysLeft + ' days left)' : '') + '.';
+      else sug = '<b>' + t + '</b> missed its target by <b>' + amt(behind.g, gap) + '</b>. Plan that extra next week.';
+    } else {
+      const off = rows.filter(x => !x.wt && x.st.need != null && x.st.fc && (x.st.fc.v === 'no' || x.st.fc.v === 'risk')).sort((x, y) => y.st.need - x.st.need)[0];
+      if (off) sug = '<b>' + h(off.p.title) + '</b> needs about <b>' + amt(off.g, off.st.need) + ' a week</b> to finish on time. Set that as its weekly target in Goal settings.';
+      else if (withT && hit === withT) sug = 'All weekly targets reached. Keep the same rhythm next week.';
+      else if (!tot && !doneAll) sug = isCur ? 'Nothing recorded yet this week. Start with one task from Today.' : 'Nothing was recorded this week.';
+      else sug = 'No goal is behind. Keep going.';
+    }
+    const num = (v, l) => '<div class="wr-n"><b>' + v + '</b><span class="small muted">' + l + '</span></div>';
+    return '<div class="card wr"><h4>' + ic('chart') + ' ' + (isCur ? 'Your week so far' : 'That week in short') + '</h4><div class="wr-nums">' +
+      num(fmtMin(tot / 60000), 'on your goals') + num(best ? h(fmtDay(best, { weekday: 'short' })) : '–', best ? 'best day · ' + fmtMin(perDay[best] / 60000) : 'best day') +
+      (withT ? num(hit + ' of ' + withT, 'weekly targets reached') : '') + num(String(doneAll), 'task' + (doneAll === 1 ? '' : 's') + ' done') + '</div>' +
+      rows.map(x => '<div class="wr-row" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="wr-t"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span title="' + h(x.p.title) + '">' + h(x.p.title) + '</span></div>' +
+        '<div class="wr-v">' + (x.wt ? '<b>' + fmtVal(x.g, x.wv) + ' / ' + fmtVal(x.g, x.wt) + ' ' + h(ul(x.g)) + '</b>' + (x.wv >= x.wt ? ' ✓' : '') + '<div class="bar"><div class="fill" style="width:' + clamp(Math.round(x.wv / x.wt * 100), 0, 100) + '%"></div></div>'
+          : '<b>' + fmtVal(x.g, x.wv) + ' ' + h(ul(x.g)) + '</b> <span class="muted small">no target</span>') +
+          '<div class="muted small">' + fmtMin(x.ms / 60000) + ' · ' + x.done + ' task' + (x.done === 1 ? '' : 's') + ' done</div></div>' + pill(x.st) + '</div>').join('') +
+      '<div class="wr-sug">' + ic('sparkles') + '<span>' + sug + '</span></div>' +
+      (S.set.lastReviewDay ? '<div class="small muted" style="margin-top:8px">Last review: ' + h(fmtDay(S.set.lastReviewDay, { month: 'short', day: 'numeric' })) + '</div>' : '') + '</div>';
+  }
+  // i2: hours per goal, this week or this month
+  function timeChartHtml(wr) {
+    const r = S.chartRange === 'month' ? 'month' : 'week', an = S.reviewAnchor || S.today;
+    const a = r === 'week' ? wr[0] : an.slice(0, 8) + '01', b = r === 'week' ? wr[1] : localDay(new Date(+an.slice(0, 4), +an.slice(5, 7), 0));
+    const rows = goalProjects().map(p => ({ p, ms: spentMs(p.id, a, b) })).filter(x => x.ms > 0).sort((x, y) => y.ms - x.ms);
+    const max = rows.length ? rows[0].ms : 1, tot = rows.reduce((s, x) => s + x.ms, 0);
+    const when = r === 'week' ? 'this week' : 'in ' + fmtDay(a, { month: 'long' });
+    return '<div class="card tc"><div class="tc-head"><h4>' + ic('clock') + ' Time per goal</h4><div class="seg"><button class="' + (r === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="tc-range" data-r="week" aria-pressed="' + (r === 'week') + '">Week</button>' +
+      '<button class="' + (r === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="tc-range" data-r="month" aria-pressed="' + (r === 'month') + '">Month</button></div></div>' +
+      (rows.length ? rows.map(x => '<div class="tc-row" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="tc-l" title="' + h(x.p.title) + '">' + h(x.p.title) + '</span><div class="tc-bar"><span style="width:' + Math.max(2, Math.round(x.ms / max * 100)) + '%"></span></div><span class="tc-v">' + fmtMin(x.ms / 60000) + '</span></div>').join('') +
+        '<div class="small muted" style="margin-top:8px">Total ' + when + ': <b>' + fmtMin(tot / 60000) + '</b>. From the timer and logged time.</div>'
+        : '<div class="small muted">No time tracked ' + when + ' yet.</div>') + '</div>';
+  }
+
+  Object.assign(acts, {
+    'goal-look': el => lookDialog(el.dataset.id),
+    'goal-copy': el => copyGoalDialog(el.dataset.id),
+    'lk-del': async el => {
+      const pid = S.openGoalId, g = goal(pid), i = (g.links || []).findIndex(l => l.id === el.dataset.id); if (i < 0) return;
+      const old = g.links[i]; g.links.splice(i, 1);
+      if (await saveGoal(pid)) { render(); toast('Link removed.', { label: 'Undo', fn: async () => { goal(pid).links.splice(i, 0, old); if (await saveGoal(pid)) render(); } }); } else g.links.splice(i, 0, old);
+    },
+    'wm-prev': () => { const d = new Date(+S.wm.ym.slice(0, 4), +S.wm.ym.slice(5, 7) - 2, 1); S.wm.ym = localDay(d).slice(0, 7); render(); },
+    'wm-next': () => { const d = new Date(+S.wm.ym.slice(0, 4), +S.wm.ym.slice(5, 7), 1); S.wm.ym = localDay(d).slice(0, 7); render(); },
+    'tc-range': el => { S.chartRange = el.dataset.r === 'month' ? 'month' : 'week'; render(); },
+  });
+  view.addEventListener('input', e => { if (e.target.id === 'g-notes') { notesPid = S.openGoalId; clearTimeout(notesTimer); notesTimer = setTimeout(saveNotes, 800); } });
+  view.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'g-notes') { notesPid = S.openGoalId; saveNotes(); }
+    else if (t.id === 'g-pri') t.className = 'gq-pri p' + (PRI[+t.value] ? +t.value : 2);
+  });
+  view.addEventListener('submit', async e => {
+    if (e.target.id !== 'lk-add') return;
+    e.preventDefault();
+    const ti = document.getElementById('lk-title'), ur = document.getElementById('lk-url');
+    if (await addLink(S.openGoalId, ti.value, ur.value)) { const u2 = document.getElementById('lk-url'); if (u2) u2.focus(); }
+  });
+  Object.assign(window.__gcTest, { safeUrl: v => safeUrl(v), moveToWeek: (id, wk) => moveToWeek(id, wk), copyGoal: (pid, t, s, w) => copyGoal(pid, t, s, w) });
+
   function shiftCal(dir) {
     const d = parseDay(S.calAnchor);
     S.calAnchor = S.calMode === 'month' ? localDay(new Date(d.getFullYear(), d.getMonth() + dir, 1)) : addDays(S.calAnchor, 7 * dir);
@@ -2380,6 +3120,7 @@
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
   });
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && popEl) { e.preventDefault(); closePop(); return; }
     if (e.key === 'Escape' && modalRoot.innerHTML) { e.preventDefault(); closeModal(); return; }
     if (e.key === 'Tab' && modalRoot.innerHTML) {
       const f = modalRoot.querySelectorAll('button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]'); if (!f.length) return;
@@ -2427,7 +3168,7 @@
       await saveGoal(S.openGoalId); refreshSummary(); return;
     }
     if (t.id === 'side-filter') { S.sideFilter = t.value; render(); }
-    if (t.id === 'goal-sort') { S.goalSort = t.value; render(); }
+    if (t.id === 'goal-sort') { S.goalSort = cview().sort = CARD_SORTS.indexOf(t.value) >= 0 ? t.value : 'attention'; render(); await saveSettings(); }
     if (t.dataset.rn) { const k = weekRange(S.reviewAnchor || S.today)[0], o = Object.assign({}, S.set.reviewNotes[k] || {}); o[t.dataset.rn] = t.value.trim(); if (o.good || o.bad || o.next) S.set.reviewNotes[k] = o; else delete S.set.reviewNotes[k]; if (await saveSettings()) toast('Note saved.'); return; }
     if (t.id === 'heat-goal') { S.heatGoal = t.value; render(); }
     if (t.dataset.mp !== undefined) { const g = goal(t.dataset.mp), v = Math.max(0, +t.value || 0); if (v) g.monthPlan[S.planMonth] = v; else delete g.monthPlan[S.planMonth]; if (await saveGoal(t.dataset.mp)) render(); return; }
@@ -2482,6 +3223,31 @@
     scheduleUnit(id, d.dataset.day);
   });
   view.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragover').forEach(x => x.classList.remove('dragover')); });
+  // goal cards: drag into your own order ("My order"); touch and keyboard use Move earlier/later in More…
+  const dropSide = (c, e) => { const r = c.getBoundingClientRect(), one = r.width > view.clientWidth * 0.6; return one ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2; };
+  const clearDrop = () => document.querySelectorAll('.drop-before,.drop-after,.dragging').forEach(x => x.classList.remove('drop-before', 'drop-after', 'dragging'));
+  view.addEventListener('dragstart', e => {
+    const c = e.target.closest && e.target.closest('.goal-card[draggable=true]'); if (!c) return;
+    dragGoal = c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragGoal); } catch (err) { /* ignore */ }
+  });
+  view.addEventListener('dragover', e => {
+    const c = dragGoal && e.target.closest && e.target.closest('.goal-card'); if (!c || c.dataset.id === dragGoal) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const after = dropSide(c, e);
+    document.querySelectorAll('.drop-before,.drop-after').forEach(x => { if (x !== c) x.classList.remove('drop-before', 'drop-after'); });
+    c.classList.toggle('drop-after', after); c.classList.toggle('drop-before', !after);
+  });
+  view.addEventListener('drop', e => {
+    const c = dragGoal && e.target.closest && e.target.closest('.goal-card'); if (!c) return;
+    e.preventDefault();
+    const from = dragGoal, to = c.dataset.id, after = dropSide(c, e); dragGoal = null; clearDrop();
+    if (from === to) return;
+    const ids = shownOrder().filter(x => x !== from), i = ids.indexOf(to); if (i < 0) return;
+    ids.splice(after ? i + 1 : i, 0, from);
+    saveOrder(ids);
+  });
+  view.addEventListener('dragend', () => { dragGoal = null; clearDrop(); });
 
   // ---------- boot ----------
   let hooked = false;
