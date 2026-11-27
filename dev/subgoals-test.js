@@ -39,7 +39,7 @@ const api = {
   let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra && !c ? '  ' + extra : '')); };
   await wait(300);
   const openGoal = async id => { q('[data-tab=goals]').click(); await wait(40); q('.goal-card[data-id=' + id + ']').click(); await wait(60); };
-  const card = mid => q('.sg[data-sg=' + mid + ']');
+  const card = mid => q('.sg[data-sg="' + mid + '"]');
   const popSubmit = async () => { ev(q('.pop form'), 'submit'); await wait(80); };
 
   // Goals page card: segmented bar and nearest deadline
@@ -122,12 +122,12 @@ const api = {
   const nt = tasks.find(t => t.title === 'Refac seminar 3');
   ok('task created with day and estimate', !!nt && nt.dueDay === day(4) && nt.timeEstimate === 45 * 60000);
   ok('task linked to the sub-goal', nt && G('p1').taskMs[nt.id] === nm.id, JSON.stringify(G('p1').taskMs));
-  ok('card shows it', /0 of 1 task done/.test(txt('.sg[data-sg=' + nm.id + '] .sg-num')));
+  ok('card shows it', /0 of 1 task done/.test(txt('.sg[data-sg="' + nm.id + '"] .sg-num')));
 
   // rename
   card(nm.id).querySelector('[data-act=sg-rename]').click(); await wait(40);
   q('.pop [data-v]').value = 'Recuperare seminar 3'; await popSubmit();
-  ok('rename saved', M('p1', nm.id).title === 'Recuperare seminar 3' && /Recuperare seminar 3/.test(txt('.sg[data-sg=' + nm.id + '] .sg-title')));
+  ok('rename saved', M('p1', nm.id).title === 'Recuperare seminar 3' && /Recuperare seminar 3/.test(txt('.sg[data-sg="' + nm.id + '"] .sg-title')));
   // date change
   card(nm.id).querySelector('[data-act=sg-date]').click(); await wait(40);
   q('.pop [data-v]').value = day(30); await popSubmit();
@@ -135,7 +135,7 @@ const api = {
   // note
   card(nm.id).querySelector('[data-act=sg-note]').click(); await wait(40);
   q('.pop [data-v]').value = 'Sala 404'; await popSubmit();
-  ok('note saved', M('p1', nm.id).note === 'Sala 404' && /Sala 404/.test(txt('.sg[data-sg=' + nm.id + '] .sg-note')));
+  ok('note saved', M('p1', nm.id).note === 'Sala 404' && /Sala 404/.test(txt('.sg[data-sg="' + nm.id + '"] .sg-note')));
 
   // delete with undo (tasks stay, unlinked)
   card(nm.id).querySelector('[data-act=ms-del]').click(); await wait(80);

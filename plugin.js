@@ -1,4 +1,4 @@
-// Host-side entry points: a header button and a menu entry that open the Goals & Calendar view.
+// Host-side entry point: a header button that opens the Goals & Calendar view.
 PluginAPI.registerHeaderButton({
   id: 'goals-calendar-open',
   label: 'Goals & Calendar',
@@ -8,13 +8,9 @@ PluginAPI.registerHeaderButton({
   },
 });
 
-PluginAPI.registerMenuEntry({
-  label: 'Goals & Calendar',
-  icon: 'flag',
-  onClick: function () {
-    PluginAPI.showIndexHtmlAsView();
-  },
-});
+// No menu entry here: the app registers one by itself for every iFrame plugin (same label, the plugin's
+// icon.svg), and the personal build finds the goals pages through that entry. A second one only logged
+// "Duplicate menu entry" on every start.
 
 // Reminders. They run here (not in the Goals view) so they work while the view is closed.
 // Each kind fires at most once per day, inside a 90-minute window after its time.

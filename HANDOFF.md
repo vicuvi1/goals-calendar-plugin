@@ -11,7 +11,7 @@ The user is not a developer. They write casually and with typos; answer in plain
 - **Super Productivity 20.1.0** (open source, MIT, Angular + Electron) is installed on this Windows 11 PC via winget at `C:\Users\victo\AppData\Local\Programs\Super Productivity\Super Productivity.exe`, with a desktop shortcut.
 - **A plugin I wrote, "Goals & Calendar"** (id `goals-calendar`), source in `C:\Users\victo\goals-calendar-plugin\`:
   - `manifest.json` (version 2.1.0, `iFrame: true`, `sidePanel: false`, `uiKit: false`)
-  - `plugin.js` (host side: registers a header button with a flag icon and a menu entry; both call `PluginAPI.showIndexHtmlAsView()`)
+  - `plugin.js` (host side: registers a header button that calls `PluginAPI.showIndexHtmlAsView()`)
   - `index.html` (all UI and logic: one file, inline CSS and vanilla JS, runs in an iframe using `window.PluginAPI`)
   - `icon.svg`
   - `preview\*.png` (screenshots of the current design)
