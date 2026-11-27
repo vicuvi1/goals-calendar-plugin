@@ -2326,7 +2326,7 @@
     try {
       const prog = {};
       allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '' }; });
-      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers() });
+      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null });
       if (out === lastPublished) return;
       lastPublished = out; localStorage.setItem('gcHostData', out);
     } catch (e) { /* storage blocked: the host just shows nothing */ }
