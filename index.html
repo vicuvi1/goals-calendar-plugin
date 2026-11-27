@@ -611,7 +611,9 @@
   function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
   function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
   const HOST = { on: !!hostTab() };
-  function hostGo(path) { try { window.parent.location.hash = '#' + path; } catch (e) { /* not hosted */ } }
+  // The view is sandboxed and may not navigate the host window, so it changes the host's address through the
+  // history API and tells the host's router, which listens for popstate.
+  function hostGo(path) { try { const w = window.parent; w.history.pushState(null, '', '#' + path); w.dispatchEvent(new w.PopStateEvent('popstate', { state: null })); } catch (e) { /* not hosted */ } }
   const LEGACY_KEY = 'goals-calendar-v1';
   const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
@@ -2510,7 +2512,7 @@
     document.documentElement.dataset.host = '1';
     const foot = document.getElementById('host-foot'); foot.hidden = false;
     foot.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (err) { /* ignore */ } });
-    try { window.parent.addEventListener('hashchange', () => { const t = hostTab(); if (t && t !== S.tab) { S.tab = t; S.openGoalId = null; render(); } else if (t === 'goals' && S.openGoalId && /[?&]list=1/.test(hostHash())) { S.openGoalId = null; render(); } }); } catch (e) { /* not hosted */ }
+    const onHost = () => { const t = hostTab(); if (t && t !== S.tab) { S.tab = t; S.openGoalId = null; render(); } }; try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
   }
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
