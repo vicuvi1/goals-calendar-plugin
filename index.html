@@ -1273,7 +1273,7 @@
   }
   async function saveSettings() {
     if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
-    try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); publishToHost(); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   async function saveGoal(pid) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
@@ -2328,12 +2328,26 @@
   // The host app shows goal progress in its sidebar and deadlines in its planner. It reads them from here,
   // because the numbers (hours, counts, pace) are worked out in this view.
   let lastPublished = '';
+  // Counts only (no titles), for reminders while the app is closed. Same rules as decide() in plugin.js:
+  // leaf tasks, goals that are parked, archived or completed left out, worked = time today or done today.
+  function hostSummary() {
+    const day = S.today, hidden = pid => { const g = S.goals[pid]; return !!(g && (g.paused || g.archived || g.completed)); };
+    const mine = (S.tasks || []).filter(t => !(t.subTaskIds && t.subTaskIds.length) && !hidden(t.projectId));
+    const open = mine.filter(t => !t.isDone);
+    return {
+      day, dueToday: open.filter(t => t.dueDay === day).length, overdue: open.filter(t => t.dueDay && t.dueDay < day).length,
+      workedToday: mine.some(t => (t.timeSpentOnDay && t.timeSpentOnDay[day] > 0) || (t.isDone && t.doneOn && localDay(new Date(t.doneOn)) === day)),
+      lastReviewDay: S.set.lastReviewDay || '',
+    };
+  }
   function publishToHost() {
     if (!S.dataOk) return;
     try {
       const prog = {};
       allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '' }; });
-      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null });
+      const r = S.set.reminders || {};
+      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
+        reminders: { on: r.on !== false, morning: r.morning || '09:00', evening: r.evening || '20:00' }, summary: hostSummary() });
       if (out === lastPublished) return;
       lastPublished = out; localStorage.setItem('gcHostData', out);
     } catch (e) { /* storage blocked: the host just shows nothing */ }
@@ -2602,6 +2616,7 @@
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
       '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
+      (/Electron/.test(navigator.userAgent) ? '' : '<p class="small muted set-note">To get them when the app is closed: Settings → My Productivity → Reminders when the app is closed.</p>') +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
       '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
       '<label class="f">Start buttons open the focus timer<select id="set-ft"><option value="1"' + (S.set.focusTimer !== false ? ' selected' : '') + '>On</option><option value="0"' + (S.set.focusTimer === false ? ' selected' : '') + '>Off</option></select></label></div>' +

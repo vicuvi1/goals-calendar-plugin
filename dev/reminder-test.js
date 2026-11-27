@@ -24,4 +24,5 @@ ok('weekly review reminder after 7 days', r.length === 1 && /weekly review/.test
 ok('reminders off means silence', decide(at(9, 5), { reminders: { on: false, morning: '09:00', evening: '20:00' } }, [T({ dueDay: D })], {}).length === 0);
 ok('parked or archived goals are ignored', decide(at(9, 5), set, [T({ dueDay: D })], { p1: 1 }).length === 0);
 ok('a parent task with subtasks is not counted', decide(at(9, 5), set, [T({ dueDay: D, subTaskIds: ['x'] })], {}).length === 0);
+ok('push-on flag check is exported and off by default', typeof mod.exports.pushOn === 'function' && mod.exports.pushOn() === false);
 console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);

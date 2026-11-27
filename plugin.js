@@ -53,7 +53,11 @@ PluginAPI.registerHeaderButton({
     }
     return out;
   }
+  // While the app's "Reminders when the app is closed" is on for this browser, the server sends them;
+  // showing them here too would double every reminder.
+  function pushOn() { try { return localStorage.getItem('PERSONAL_PUSH_ON') === '1'; } catch (e) { return false; } }
   async function tick() {
+    if (pushOn()) return;
     try {
       var set = await load('settings');
       if (!set) return;
@@ -66,7 +70,7 @@ PluginAPI.registerHeaderButton({
       decide(new Date(), set, tasks, hidden).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
     } catch (e) { /* a reminder must never break the app */ }
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { decide: decide }; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { decide: decide, tick: tick, pushOn: pushOn }; return; }
   setTimeout(tick, 20000);
   setInterval(tick, 60000);
 })();
