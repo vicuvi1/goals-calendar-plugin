@@ -1288,7 +1288,7 @@
   function render() {
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     view.className = 'v-' + S.tab;
-    if (HOST.on && hostTab() !== S.tab) hostGo('/plugins/goals-calendar/index?tab=' + S.tab);
+    if (HOST.on && hostTab() !== S.tab) { hostGo('/plugins/goals-calendar/index?tab=' + S.tab); HOST.seen = S.tab; }
     try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
@@ -3278,7 +3278,12 @@
     document.documentElement.dataset.host = '1';
     const foot = document.getElementById('host-foot'); foot.hidden = false;
     foot.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (err) { /* ignore */ } });
-    const onHost = () => { const t = hostTab(); if (t && t !== S.tab) { S.tab = t; S.openGoalId = null; render(); } }; try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
+    // The app's router changes its address without events this view can hear (pushState), so look every
+    // quarter second. A change the view did not make itself means a sidebar click: follow it.
+    HOST.seen = S.tab;
+    const onHost = () => { const t = hostTab(); if (!t || t === HOST.seen) return; HOST.seen = t; if (t !== S.tab || S.openGoalId) { S.tab = t; S.openGoalId = null; closeModal(); try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); } catch (e) { /* ignore */ } render(); } };
+    setInterval(onHost, 250);
+    try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
   }
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
