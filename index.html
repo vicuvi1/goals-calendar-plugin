@@ -565,6 +565,21 @@
     .goals-grid, .rv-grid { grid-template-columns: 1fr; }
     .cal-head h3 { font-size: 1.05rem; min-width: 0; }
   }
+
+  /* hosted in My Productivity: pages come from the sidebar */
+  :root[data-host="1"] .tabs { display: none; }
+  .host-foot { display: flex; gap: 6px; justify-content: center; margin-top: 28px; }
+  .host-foot button { color: var(--text-color-muted); font-size: .82rem; padding: 6px 10px; }
+  .host-foot button:hover { color: var(--text-color); background: var(--hover); }
+  .cal-switch { display: inline-flex; gap: 2px; padding: 3px; background: var(--track); border-radius: 11px; margin-bottom: 12px; }
+  .cal-switch button { padding: 6px 13px; font-size: .84rem; font-weight: 600; border-radius: 8px; color: var(--text-color-muted); }
+  .cal-switch button.on { background: var(--surface); color: var(--text-color); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .quick { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .quick input { flex: 1; min-width: 0; }
+  .quick-hint { margin-bottom: 6px; }
+  .step { display: flex; gap: 9px; align-items: center; padding: 5px 0; cursor: pointer; }
+  .step input { width: 17px; height: 17px; flex: none; accent-color: var(--pri); }
+  .step .done { text-decoration: line-through; color: var(--text-color-muted); }
 </style>
 </head>
 <body>
@@ -580,6 +595,7 @@
     <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
   </div>
   <div id="view" role="tabpanel"><div class="state muted">Loading…</div></div>
+  <div id="host-foot" class="host-foot" hidden><button type="button" data-tab="guide">Guide</button><button type="button" data-tab="settings">Reminders and daily limits</button></div>
 </div>
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite"></div>
@@ -589,6 +605,13 @@
   'use strict';
   const API = window.PluginAPI;
   const INBOX_ID = 'INBOX_PROJECT';
+  // Host navigation: My Productivity has one sidebar entry per page and passes the page as ?tab= in its own
+  // address. Then this view hides its tab row and keeps that address in step. Elsewhere nothing changes.
+  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'guide', 'settings'];
+  function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
+  function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
+  const HOST = { on: !!hostTab() };
+  function hostGo(path) { try { window.parent.location.hash = '#' + path; } catch (e) { /* not hosted */ } }
   const LEGACY_KEY = 'goals-calendar-v1';
   const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
@@ -952,7 +975,7 @@
   async function hardReload() {
     await reloadTasks(true); S.sig = signature(); render();
   }
-  window.__gcTest = { reload: () => hardReload(), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
+  window.__gcTest = { reload: () => hardReload(), parseQuick: (t, d) => parseQuick(t, d === undefined ? S.today : d), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
 
   // ---------- mutations ----------
   function schedTarget(u) { return u; }
@@ -1086,6 +1109,7 @@
   function render() {
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     view.className = 'v-' + S.tab;
+    if (HOST.on && hostTab() !== S.tab) hostGo('/plugins/goals-calendar/index?tab=' + S.tab);
     try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
@@ -1097,6 +1121,7 @@
     else if (S.tab === 'year') renderYear();
     else if (S.tab === 'guide') renderGuide();
     else renderSettings();
+    publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
   function badge(st) {
@@ -1462,8 +1487,13 @@
         '<button class="btn-text" data-act="all-today">Move all to today</button><button class="btn-text" data-act="plan-overdue">Spread over this week</button></div>' +
         overdue.map(u => { const p = u.pid && projectById(u.pid); return '<div class="from">' + (p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' + h(p.title) + ' · ' : '') + 'was ' + h(fmtDay(u.day)) + '</div>' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true, overdue: true }); }).join('') + '</div>';
     }
-    html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4><button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>';
-    if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : ' Pick something from a goal below, or open the calendar.') + '</div>';
+    const inbox = inboxUnits();
+    if (inbox.length) html += '<div class="card rv-line" style="margin-bottom:12px">' + ic('inbox') + '<span class="spacer">' + inbox.length + ' task' + (inbox.length === 1 ? ' is' : 's are') + ' waiting in your Inbox.</span><button class="btn-text" data-act="inbox-today">Do ' + (inbox.length === 1 ? 'it' : 'them') + ' today</button>' + (HOST.on ? '<button class="btn-text" data-act="host-go" data-h="/project/' + INBOX_ID + '/tasks">Open Inbox</button>' : '') + '</div>';
+    const canPlan = rows.some(x => x.st.backlog.length);
+    html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4><button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>' +
+      '<form class="quick" id="ql"><input type="text" id="ql-text" placeholder="Add a task in one line" aria-label="Add a task in one line" autocomplete="off" /><button class="btn-primary" type="submit">Add</button></form>' +
+      '<div class="small muted quick-hint">Example: Grammar unit 4 #spanish tomorrow 45m</div>';
+    if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : ' Add a task above, or add tasks to a goal.') + (canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
       const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
@@ -1499,6 +1529,64 @@
     });
     return m;
   }
+  // The host app shows goal progress in its sidebar and deadlines in its planner. It reads them from here,
+  // because the numbers (hours, counts, pace) are worked out in this view.
+  let lastPublished = '';
+  function publishToHost() {
+    if (!S.dataOk) return;
+    try {
+      const prog = {};
+      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '' }; });
+      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers() });
+      if (out === lastPublished) return;
+      lastPublished = out; localStorage.setItem('gcHostData', out);
+    } catch (e) { /* storage blocked: the host just shows nothing */ }
+  }
+  function calSwitch() {
+    return '<div class="cal-switch" role="group" aria-label="Calendar view"><button class="on" aria-pressed="true">Month</button>' +
+      '<button data-act="host-go" data-h="/planner" aria-pressed="false">Week plan</button><button data-act="host-go" data-h="/schedule" aria-pressed="false">Day by hours</button></div>';
+  }
+  // One-line add: "Grammar unit 4 #spanish tomorrow 45m" -> title, goal, day, minutes.
+  function findGoalByWord(w) {
+    w = w.toLowerCase();
+    const ps = goalProjects().filter(p => !goal(p.id).completed), norm = t => t.toLowerCase();
+    return ps.find(p => norm(p.title).replace(/\s+/g, '').indexOf(w) === 0) || ps.find(p => norm(p.title).split(/\s+/).some(x => x.indexOf(w) === 0)) || ps.find(p => norm(p.title).replace(/\s+/g, '').indexOf(w) >= 0) || null;
+  }
+  function parseQuick(text, defDay) {
+    let s = ' ' + text.replace(/\s+/g, ' ').trim() + ' ', pid = null, day = defDay || null, min = 0, unknown = '';
+    s = s.replace(/ #([^\s#]+)/g, (m, w) => { const p = findGoalByWord(w); if (p) { pid = p.id; return ' '; } unknown = w; return m; });
+    s = s.replace(/ (\d+(?:[.,]\d+)?) ?h(?:ours?|rs?)?(?: ?(\d+) ?m(?:in)?)?(?= )/i, (m, hh, mm) => { min = Math.round(parseFloat(hh.replace(',', '.')) * 60) + (+mm || 0); return ' '; });
+    if (!min) s = s.replace(/ (\d+) ?m(?:in(?:utes?)?)?(?= )/i, (m, mm) => { min = +mm; return ' '; });
+    const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    s = s.replace(/ (today|tomorrow|next week|someday|later|backlog|(?:sun|mon|tue(?:s)?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?|\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2})(?= )/i, (m, w) => {
+      w = w.toLowerCase();
+      if (w === 'today') day = S.today; else if (w === 'tomorrow') day = addDays(S.today, 1); else if (w === 'next week') day = addDays(S.today, 7);
+      else if (w === 'someday' || w === 'later' || w === 'backlog') day = null;
+      else if (/^\d{4}-/.test(w)) { if (!validDay(w)) return m; day = w; }
+      else if (/^\d/.test(w)) {
+        const p = w.split(/[./]/), now = parseDay(S.today); let d = new Date(now.getFullYear(), +p[1] - 1, +p[0]);
+        if (d.getMonth() !== +p[1] - 1) return m;
+        if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, +p[1] - 1, +p[0]);
+        day = localDay(d);
+      } else { const t = wd.indexOf(w.slice(0, 3)); let d = addDays(S.today, 1); while (parseDay(d).getDay() !== t) d = addDays(d, 1); day = d; }
+      return ' ';
+    });
+    return { title: s.trim(), pid, day, min, unknown };
+  }
+  async function planToday() {
+    const lim = limitFor(S.today); let used = dayLoad(S.today); const picked = [];
+    const rows = goalProjects().map(p => status(p.id)).filter(st => !st.g.completed && !st.g.paused).sort((a, b) => a.g.priority - b.g.priority);
+    for (let round = 0; round < 4; round++) {
+      let any = false;
+      for (const st of rows) { const u = st.backlog[round]; if (!u) continue; const m = u.min || 30; if (picked.length && used + m > lim) continue; picked.push(u); used += m; any = true; }
+      if (!any) break;
+    }
+    if (!picked.length) { toast('Nothing is waiting in your goals. Add tasks to a goal first.'); return; }
+    for (const u of picked) await scheduleUnit(u.id, S.today, true);
+    await hardReload();
+    toast(picked.length + ' task' + (picked.length === 1 ? '' : 's') + ' planned for today.', { label: 'Undo', fn: async () => { for (const u of picked) await scheduleUnit(u.id, '', true); await hardReload(); } });
+  }
+  function inboxUnits() { return S.units.filter(u => u.open && !u.arch && !u.day && (!u.pid || u.pid === INBOX_ID)); }
   function chipHtml(u, d, side) {
     const overdue = u.open && d && d < S.today, ro = u.arch || u.timed;
     const label = u.t.title + (u.kind === 'parent' ? ' (' + u.subs.filter(s => s.isDone).length + '/' + u.subs.length + ')' : '');
@@ -1556,7 +1644,7 @@
     });
     grid += '</div>';
     view.innerHTML = '<div class="cal-layout">' + side + '<div>' +
-      '<div class="row cal-head"><button class="btn-text ib" data-act="prev" aria-label="Previous">' + ic('left') + '</button><button class="btn-text" data-act="cal-today">Today</button><button class="btn-text ib" data-act="next" aria-label="Next">' + ic('right') + '</button>' +
+      (HOST.on ? calSwitch() : '') + '<div class="row cal-head"><button class="btn-text ib" data-act="prev" aria-label="Previous">' + ic('left') + '</button><button class="btn-text" data-act="cal-today">Today</button><button class="btn-text ib" data-act="next" aria-label="Next">' + ic('right') + '</button>' +
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
       '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
       '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>' + grid +
@@ -1758,15 +1846,26 @@
   function moveDialog(id) {
     const u = S.unitById[id]; if (!u) return;
     const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
+    const steps = (t.subTaskIds || []).map(x => S.idx[x]).filter(Boolean), canSteps = !u.arch && !t.parentId && !t.repeatCfgId;
     const locked = u.arch ? 'This task is archived, so it can no longer be changed.' : u.timed ? 'This task has a fixed time or reminder. Reschedule it in Super Productivity itself.' : '';
     openModal('<h3>' + h(t.title) + '</h3><div class="small muted" style="margin-bottom:10px">' + (p ? h(p.title) + ' · ' : '') + (u.day ? 'Scheduled ' + h(fmtDay(u.day)) : 'Not scheduled') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : '') +
       (u.kind === 'parent' ? '<br>Moves the whole task with its ' + u.subs.length + ' subtasks.' : '') + (g && g.deadline ? '<br>Goal deadline: ' + h(fmtDay(g.deadline)) : '') + '</div>' +
       (locked ? '<p class="warn">' + h(locked) + '</p>' :
         '<div class="btns" style="margin-top:0"><button class="btn-primary" data-mv="' + S.today + '">Today</button><button class="btn-primary" data-mv="' + addDays(S.today, 1) + '">Tomorrow</button><button class="btn-text" data-mv="' + addDays(S.today, 7) + '">In a week</button>' + (u.day ? '<button class="btn-text" data-mv="">Unschedule</button>' : '') + '</div>' +
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
+      (canSteps ? '<div class="small" style="font-weight:600;margin:16px 0 4px">Steps' + (steps.length ? ' · ' + steps.filter(x => x.isDone).length + ' of ' + steps.length + ' done' : '') + '</div>' +
+        steps.map(x => '<label class="step"><input type="checkbox" data-st="' + h(x.id) + '"' + (x.isDone ? ' checked' : '') + ' /><span' + (x.isDone ? ' class="done"' : '') + '>' + h(x.title) + '</span></label>').join('') +
+        '<form class="row" id="st-add" style="margin-top:6px;flex-wrap:nowrap"><input type="text" id="st-title" class="spacer" placeholder="Add a step" aria-label="Add a step" autocomplete="off" /><button class="btn-text" type="submit">Add</button></form>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      const again = focusStep => { closeModal(); if (S.unitById[id]) { moveDialog(id); if (focusStep) { const i = document.getElementById('st-title'); if (i) i.focus(); } } };
+      m.querySelectorAll('[data-st]').forEach(c => { c.onchange = async () => { try { await API.updateTask(c.dataset.st, { isDone: c.checked }); } catch (e) { toast('Could not save the step: ' + errMsg(e)); } await hardReload(); again(false); }; });
+      const sa = m.querySelector('#st-add'); if (sa) sa.onsubmit = async e => {
+        e.preventDefault(); const v = m.querySelector('#st-title').value.trim(); if (!v) return;
+        try { await API.addTask({ title: v, parentId: t.id, projectId: t.projectId || null, isIgnoreShortSyntax: true }); } catch (err) { toast('Could not add the step: ' + errMsg(err)); }
+        await hardReload(); again(true);
+      };
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
       const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { const v = m.querySelector('#mv-date').value; if (!validDay(v)) { toast('Pick a valid date first.'); return; } closeModal(); scheduleUnit(id, v); };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
@@ -2225,6 +2324,9 @@
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
+    'host-go': el => hostGo(el.dataset.h),
+    'plan-today': () => planToday(),
+    'inbox-today': async () => { const list = inboxUnits(); for (const u of list) await scheduleUnit(u.id, S.today, true); await hardReload(); toast(list.length + ' Inbox task' + (list.length === 1 ? '' : 's') + ' moved to today.', { label: 'Undo', fn: async () => { for (const u of list) await scheduleUnit(u.id, '', true); await hardReload(); } }); },
     'toggle-park': async el => { const pid = el.dataset.id, g = goal(pid); g.paused = !g.paused; if (await saveGoal(pid)) { buildIndex(); render(); toast(g.paused ? 'Goal parked. Its tasks are hidden from Today and the calendar.' : 'Goal resumed.', g.paused ? { label: 'Undo', fn: async () => { goal(pid).paused = false; if (await saveGoal(pid)) { buildIndex(); render(); } } } : undefined); } },
     'archive-goal': async el => { const pid = el.dataset.id, g = goal(pid); g.archived = true; if (await saveGoal(pid)) { S.openGoalId = null; buildIndex(); render(); toast('Goal archived. You find it under "Archived goals" at the bottom of the Goals page.', { label: 'Undo', fn: async () => { goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); } } }); } },
     'unarchive-goal': async el => { const pid = el.dataset.id; goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); toast('Goal is back in your list.'); } },
@@ -2337,6 +2439,16 @@
       if (date && !validDay(date)) { toast('That milestone date is not valid.'); return; }
       g.milestones.push({ id: uid(), title, date });
       if (await saveGoal(pid)) { render(); if (date && g.deadline && date > g.deadline) toast('Heads up: this milestone is after the goal deadline.'); }
+    } else if (f.id === 'ql') {
+      const inp = document.getElementById('ql-text'), q = parseQuick(inp.value, S.today);
+      if (!q.title) return;
+      if (q.unknown && !q.pid) { toast('I found no goal that starts with "' + q.unknown + '". Check the name after #.'); return; }
+      inp.value = '';
+      if (await createTask({ title: q.title, projectId: q.pid, minutes: q.min, dueDay: q.day })) {
+        const p = q.pid && projectById(q.pid);
+        toast('Added' + (p ? ' to ' + p.title : ' to your Inbox') + (q.day ? ', ' + (q.day === S.today ? 'today' : fmtDay(q.day)) : ', no day yet') + (q.min ? ', ' + fmtMin(q.min) : '') + '.');
+        const i = document.getElementById('ql-text'); if (i) i.focus();
+      }
     } else if (f.id === 'qa') {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
       const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms');
@@ -2392,6 +2504,13 @@
     reg('persistedDataChanged', () => scheduleRefresh({ data: true }));
     window.addEventListener('focus', () => scheduleRefresh({ full: true }));
     if (window.matchMedia) { const mq = window.matchMedia('(max-width: 800px)'); const on = () => { if (S.tab === 'calendar' && !busy()) render(); }; if (mq.addEventListener) mq.addEventListener('change', on); }
+  }
+  if (HOST.on) {
+    S.tab = hostTab() || 'today';
+    document.documentElement.dataset.host = '1';
+    const foot = document.getElementById('host-foot'); foot.hidden = false;
+    foot.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (err) { /* ignore */ } });
+    try { window.parent.addEventListener('hashchange', () => { const t = hostTab(); if (t && t !== S.tab) { S.tab = t; S.openGoalId = null; render(); } else if (t === 'goals' && S.openGoalId && /[?&]list=1/.test(hostHash())) { S.openGoalId = null; render(); } }); } catch (e) { /* not hosted */ }
   }
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
