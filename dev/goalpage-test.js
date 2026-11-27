@@ -38,7 +38,7 @@ const api = {
 
   // g1: fields under the title
   ok('g1 priority, category, deadline are in the goal header', !!q('#g-summary #g-pri') && !!q('#g-summary #g-cat') && !!q('#g-summary #g-deadline'));
-  ok('g1 they are no longer in Goal settings', !q('.g-set #g-pri') && !q('.g-set #g-deadline') && !!q('.g-set #g-start'));
+  ok('g1 they are no longer in Goal settings (start date moved to the header too)', !q('.g-set #g-pri') && !q('.g-set #g-deadline') && !q('.g-set #g-start') && !!q('#g-summary #g-start'));
   const pri = q('#g-pri'); pri.value = '1'; ev(pri, 'change'); await wait(60);
   ok('g1 priority saved', G('p1').priority === 1, store.goal_p1);
   ok('g1 priority select recoloured', q('#g-pri').className.indexOf('p1') >= 0);

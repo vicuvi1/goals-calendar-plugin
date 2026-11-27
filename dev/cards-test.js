@@ -70,7 +70,7 @@ const api = {
   ok('c1 undo restores the priority', G('goal_p3').priority === 3);
   // c2
   card('p3').querySelector('[data-act=card-dl]').click(); await wait(30);
-  q('.pop input[type=date]').value = day(50); submit(q('.pop form')); await wait(100);
+  q('.pop [data-dl]').value = day(50); submit(q('.pop form')); await wait(100);
   ok('c2 deadline changed from the card', G('goal_p3').deadline === day(50) && /50 days left/.test(card('p3').querySelector('.gc-days').textContent), G('goal_p3').deadline);
   // c3
   card('p3').querySelector('[data-act=card-cat]').click(); await wait(30);

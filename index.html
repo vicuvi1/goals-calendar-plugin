@@ -917,6 +917,7 @@
   function elapsedText(st) {
     const g = st.g; if (!g.startDay) return '';
     const f = fmtDay(g.startDay, { day: 'numeric', month: 'short' });
+    if (g.startDay > S.today) { const k = diffDays(S.today, g.startDay); return 'Starts ' + h(f) + ' · in ' + k + ' day' + (k === 1 ? '' : 's'); }
     if (!g.deadline || g.deadline <= g.startDay) return 'Started ' + h(f);
     const total = diffDays(g.startDay, g.deadline) + 1, day = clamp(diffDays(g.startDay, S.today) + 1, 0, total);
     return 'Started ' + h(f) + ' · day ' + day + ' of ' + total + ' · ' + Math.round(day / total * 100) + '% of the time used · ' + st.pct + '% done';
@@ -1052,6 +1053,7 @@
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
       backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total,
       // no progress and no work recorded at all yet: shown as "Not started" instead of "On track"
+      planned: !g.completed && !g.paused && !!g.startDay && g.startDay > S.today,
       notStarted: !g.completed && !g.paused && !(value > 0) && !(S.leaves[pid] || []).some(t => t.isDone || (t.timeSpent || 0) > 0) && !Object.keys(activeDays(pid)).length };
   }
 
@@ -1306,6 +1308,7 @@
   function badge(st) {
     if (st.state === 'done') return '<span class="badge done">✓ Achieved</span>';
     if (st.state === 'paused') return '<span class="badge none">Parked</span>';
+    if (st.planned) { const k = diffDays(S.today, st.g.startDay); return '<span class="badge none">Starts in ' + k + ' day' + (k === 1 ? '' : 's') + '</span>'; }
     if (st.state === 'behind') return '<span class="badge behind">Behind</span>';
     if (st.state === 'none') return '<span class="badge none">Needs a plan</span>';
     if (st.notStarted) return '<span class="badge none">Not started</span>';
@@ -1406,7 +1409,13 @@
     saveOrder(ids, dir < 0 ? 'Moved earlier. Sort is now "My order".' : 'Moved later. Sort is now "My order".');
   }
   function cardDays(g) {
-    if (!g.deadline) return 'No deadline yet';
+    const sf = d => h(fmtDay(d, d.slice(0, 4) === S.today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }));
+    if (g.startDay && g.startDay > S.today && !g.completed) { const k = diffDays(S.today, g.startDay); return 'Starts ' + sf(g.startDay) + ' · in ' + k + ' day' + (k === 1 ? '' : 's') + (g.deadline ? ' · until ' + sf(g.deadline) : ''); }
+    if (!g.deadline) return (g.startDay ? 'Since ' + sf(g.startDay) + ' · ' : '') + 'No deadline yet';
+    if (g.startDay) return sf(g.startDay) + ' → ' + cardDaysEnd(g);
+    return cardDaysEnd(g);
+  }
+  function cardDaysEnd(g) {
     const n = diffDays(S.today, g.deadline), f = h(fmtDay(g.deadline, g.deadline.slice(0, 4) === S.today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }));
     if (g.completed) return f;
     if (n < 0) return '<span class="danger">' + (-n) + ' day' + (n === -1 ? '' : 's') + ' late · ' + f + '</span>';
@@ -1474,7 +1483,7 @@
     return '<div class="card goal-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
       (isF ? '<div class="gc-focus">' + ic('pin') + ' Today\'s focus</div>' : '') +
       '<div class="gc-head">' + ring(st.pct, colorOf(p.id), size === 'compact' ? 40 : size === 'detailed' ? 60 : 48) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + h(p.title) + '</h3>' + (sh.why && g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
-      '<div class="meta">' + pri + cat + '<span class="spacer"></span>' + (sh.dl ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the deadline">' + cardDays(g) + '</button>' : '') + '</div>' +
+      '<div class="meta">' + pri + cat + '<span class="spacer"></span>' + (sh.dl ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the start date or the deadline">' + cardDays(g) + '</button>' : '') + '</div>' +
       '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
         (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
       '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
@@ -1616,7 +1625,6 @@
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
-        '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
@@ -1741,7 +1749,7 @@
       '<button class="chipf" data-act="new-goal">' + ic('plus') + ' New goal</button></div>';
     if (rows.length && !tv.hide.goals) dash += '<div class="gd-grid' + (tv.compact ? ' compact' : '') + '">' + rows.map(x => {
       const st = x.st, g = st.g, ul = unitLabel(g), pid = h(x.p.id);
-      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.notStarted && st.state !== 'behind' ? '<span class="badge none">Not started</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
+      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.planned ? '<span class="badge none">Starts in ' + diffDays(S.today, st.g.startDay) + ' d</span>' : st.notStarted && st.state !== 'behind' ? '<span class="badge none">Not started</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
       const days = st.daysLeft == null ? 'No deadline' : st.daysLeft < 0 ? '<span class="danger">Deadline passed</span>' : st.daysLeft === 0 ? 'Due today' : st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + ' left';
       const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
       const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
@@ -2151,13 +2159,20 @@
   }
   function dlPop(el) {
     const pid = el.dataset.id, g = goal(pid);
-    openPop(el, '<form class="pop-f"><label class="f">Deadline<input type="date" value="' + h(g.deadline || '') + '" /></label><div class="btns"><button class="btn-primary" type="submit">Save</button>' + (g.deadline ? '<button class="btn-text" type="button" data-clear>No deadline</button>' : '') + '</div></form>', m => {
-      const set = v => {
-        closePop(); if (v === (g.deadline || '')) return;
-        patchGoal(pid, gg => { if (v && !gg.deadline && !gg.startDay) gg.startDay = S.today; gg.deadline = v; }, v ? 'Deadline: ' + fmtDay(v, { month: 'short', day: 'numeric', year: 'numeric' }) + '.' : 'Deadline removed.');
+    openPop(el, '<form class="pop-f"><label class="f">Start date<input type="date" data-sd value="' + h(g.startDay || '') + '" /></label><label class="f">Deadline<input type="date" data-dl value="' + h(g.deadline || '') + '" /></label><div class="btns"><button class="btn-primary" type="submit">Save</button>' + (g.deadline ? '<button class="btn-text" type="button" data-clear>No deadline</button>' : '') + '</div></form>', m => {
+      const set = (v, sd) => {
+        closePop(); if (v === (g.deadline || '') && sd === (g.startDay || '')) return;
+        const fd = d => fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' });
+        patchGoal(pid, gg => { gg.startDay = sd || gg.startDay || (v ? S.today : ''); gg.deadline = v; },
+          (sd && sd !== (g.startDay || '') ? 'Start: ' + fd(sd) + '. ' : '') + (v !== (g.deadline || '') ? (v ? 'Deadline: ' + fd(v) + '.' : 'Deadline removed.') : ''));
       };
-      m.querySelector('form').onsubmit = e => { e.preventDefault(); const v = m.querySelector('input').value; if (v && !validDay(v)) { toast('That date does not look right.'); return; } set(v); };
-      const c = m.querySelector('[data-clear]'); if (c) c.onclick = () => set('');
+      m.querySelector('form').onsubmit = e => {
+        e.preventDefault(); const v = m.querySelector('[data-dl]').value, sd = m.querySelector('[data-sd]').value;
+        if ((v && !validDay(v)) || (sd && !validDay(sd))) { toast('That date does not look right.'); return; }
+        if (v && sd && v < sd) { toast('The deadline is before the start date.'); return; }
+        set(v, sd);
+      };
+      const c = m.querySelector('[data-clear]'); if (c) c.onclick = () => set('', m.querySelector('[data-sd]').value);
     });
   }
   function catPop(el) {
@@ -2268,7 +2283,7 @@
     openModal('<h3>New goal</h3><form id="ng">' +
       '<label class="f">What do you want to achieve?<input type="text" id="ng-title" required placeholder="Reach B2 level in Spanish" value="' + h(pre.title || '') + '" autofocus /></label>' +
       '<label class="f">Why does it matter to you?<input type="text" id="ng-why" placeholder="One sentence" /></label>' +
-      '<label class="f">Deadline<input type="date" id="ng-deadline" /></label>' +
+      '<div class="fields"><label class="f">Start date<input type="date" id="ng-start" value="' + S.today + '" /></label><label class="f">Deadline<input type="date" id="ng-deadline" /></label></div>' +
       '<label class="f">Measure progress by<select id="ng-type"><option value="tasks">Tasks completed</option><option value="hours">Hours tracked with the timer (study, practice)</option><option value="count">A number I count myself (applications, chapters)</option></select></label>' +
       '<div id="ng-extra"></div>' +
       '<div class="fields"><label class="f">Priority<select id="ng-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + ((pre.priority || 2) === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -2292,8 +2307,11 @@
         const title = m.querySelector('#ng-title').value.trim(); if (!title) return;
         const dl = m.querySelector('#ng-deadline').value;
         if (dl && !validDay(dl)) { toast('That deadline is not a valid date.'); return; }
+        const sd = m.querySelector('#ng-start').value || S.today;
+        if (!validDay(sd)) { toast('That start date is not a valid date.'); return; }
+        if (dl && dl < sd) { toast('The deadline is before the start date.'); return; }
         const val = id => { const el = m.querySelector(id); return el ? el.value : ''; };
-        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
+        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: sd, measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
         closeModal();
         try {
           const pid = await API.addProject({ title });
@@ -2778,6 +2796,7 @@
     return '<div class="gq">' + badge(st) + '<div id="g-quick" style="display:contents">' +
       '<label class="gq-f">Priority<select id="g-pri" class="gq-pri p' + g.priority + '">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
       '<label class="gq-f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="none" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
+      '<label class="gq-f">Start<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
       '<label class="gq-f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label></div></div>';
   }
   // Redraw the goal header but keep the three fields under the title as they are (the user may be typing in one;
@@ -3138,7 +3157,10 @@
     const g = goal(pid), val = id => { const el = document.getElementById(id); return el ? el.value : null; };
     const dl = val('g-deadline'), st = val('g-start');
     if (dl !== null && (dl === '' || validDay(dl))) { if (dl && !g.deadline && !g.startDay && !st) g.startDay = S.today; g.deadline = dl; }
-    if (st !== null && (st === '' || validDay(st))) g.startDay = st || g.startDay;
+    if (st !== null && (st === '' || validDay(st))) {
+      if (st && g.deadline && st > g.deadline) toast('Heads up: the start date is after the deadline.');
+      g.startDay = st || g.startDay;
+    }
     const why = val('g-why'); if (why !== null) g.why = why.trim();
     const pri = val('g-pri'); if (pri !== null && PRI[+pri]) g.priority = +pri;
     const cat = val('g-cat'); if (cat !== null) g.category = cat.trim().slice(0, 30);
