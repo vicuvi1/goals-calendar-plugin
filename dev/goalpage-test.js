@@ -48,7 +48,8 @@ const api = {
   ok('g1 half-typed deadline ignored', G('p1').deadline === day(60));
   dl.value = day(70); ev(dl, 'change'); await wait(60);
   ok('g1 deadline saved', G('p1').deadline === day(70));
-  ok('g1 header shows the new deadline', /70\s*days left/.test(txt('#g-summary')), txt('.gh-days'));
+  // the box shows the nearest open sub-goal first; the final deadline is the smaller second line
+  ok('g1 header shows the new deadline', /Final: .* · 70 days/.test(txt('.gh-days')) && /20\s*days left/.test(txt('.gh-days')), txt('.gh-days'));
   ok('g1 same field kept after the header redraw', q('#g-deadline') === dl);
 
   // k1: icon shown next to the title
