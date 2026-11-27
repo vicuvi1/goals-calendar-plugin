@@ -775,7 +775,7 @@
   // history API and tells the host's router, which listens for popstate.
   function hostGo(path) { try { const w = window.parent; w.history.pushState(null, '', '#' + path); w.dispatchEvent(new w.PopStateEvent('popstate', { state: null })); } catch (e) { /* not hosted */ } }
   const LEGACY_KEY = 'goals-calendar-v1';
-  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' }, cards: { size: 'normal', show: {}, order: [], sort: 'attention' }, focus: { pid: '', day: '' } };
+  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' }, cards: { size: 'normal', show: {}, order: [], sort: 'attention' }, focus: { pid: '', day: '' }, focusTimer: true };
   // What a goal card shows for each card size. Ticks in "Customize cards" override these (cards.show).
   const CARD_PRESET = { compact: { fc: false, hist: false, week: false, next: true, why: false, dl: true }, normal: { fc: true, hist: false, week: true, next: true, why: false, dl: true }, detailed: { fc: true, hist: true, week: true, next: true, why: true, dl: true } };
   const CARD_SORTS = ['attention', 'priority', 'deadline', 'mine'];
@@ -1094,6 +1094,7 @@
     const cd = set.cards && typeof set.cards === 'object' ? set.cards : {};
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
+    set.focusTimer = set.focusTimer !== false;
     S.goalSort = set.cards.sort;
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
@@ -1147,6 +1148,7 @@
         await reloadTasks(full);
         let changed = false;
         if (dataPending) { dataPending = false; await loadData(); changed = true; }
+        if (await loadFocusLog(true)) changed = true;
         const sg = signature();
         if (sg !== S.sig) { S.sig = sg; changed = true; }
         if (changed && !busy()) render();
@@ -1154,7 +1156,7 @@
     }, 500);
   }
   async function hardReload() {
-    await reloadTasks(true); S.sig = signature(); render();
+    await reloadTasks(true); await loadFocusLog(true); S.sig = signature(); render();
   }
   window.__gcTest = { reload: () => hardReload(), parseQuick: (t, d) => parseQuick(t, d === undefined ? S.today : d), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
 
@@ -1214,8 +1216,53 @@
   }
   async function track(id) {
     if (!API.startTracking) { toast('Your Super Productivity version cannot start the timer from here.'); return; }
-    try { await API.startTracking(id); toast('Timer started. Stop it from the top bar of the app.'); }
-    catch (e) { toast('Could not start the timer: ' + errMsg(e)); }
+    try {
+      await API.startTracking(id);
+      if (S.set.focusTimer !== false && await openFocusTimer()) return;
+      toast('Timer started. Stop it from the top bar of the app.');
+    } catch (e) { toast('Could not start the timer: ' + errMsg(e)); }
+  }
+  // 2.16.0: open the app's focus screen for the task that is now being timed (plugins may dispatch this action)
+  async function openFocusTimer() {
+    if (typeof API.dispatchAction !== 'function') return false;
+    try { await API.dispatchAction({ type: '[FocusMode] Show Overlay' }); return true; } catch (e) { return false; }
+  }
+  // 2.16.0: focus sessions recorded by the app (synced data 'focusLog_YYYY-MM', one JSON array per month)
+  function focusMonthKeys(n) {
+    const d = new Date(+S.today.slice(0, 4), +S.today.slice(5, 7) - 1, 1), out = [];
+    for (let i = 0; i < n; i++) { out.push('focusLog_' + localDay(new Date(d.getFullYear(), d.getMonth() - i, 1)).slice(0, 7)); }
+    return out;
+  }
+  async function loadFocusLog(onlyThisMonth) {
+    if (!S.focusRaw) S.focusRaw = {};
+    let changed = false;
+    for (const k of focusMonthKeys(onlyThisMonth ? 1 : 13)) {
+      let raw = null; try { raw = await API.loadSyncedData(k); } catch (e) { raw = null; }
+      if ((S.focusRaw[k] || null) !== (raw || null)) { S.focusRaw[k] = raw || null; changed = true; }
+    }
+    if (changed || !S.focusDays) {
+      const days = {};
+      Object.keys(S.focusRaw).forEach(k => {
+        let arr = []; try { arr = JSON.parse(S.focusRaw[k] || '[]'); } catch (e) { arr = []; }
+        (Array.isArray(arr) ? arr : []).forEach(r => {
+          if (!r || typeof r.start !== 'number') return;
+          const d = localDay(new Date(r.start)), o = days[d] || (days[d] = { n: 0, ms: 0, pid: {} });
+          o.n++; o.ms += Math.max(0, +r.durationMs || 0);
+          if (r.projectId) o.pid[r.projectId] = (o.pid[r.projectId] || 0) + 1;
+        });
+      });
+      S.focusDays = days;
+    }
+    return changed;
+  }
+  function focusIn(a, b, pid) {
+    let n = 0, best = null, bestN = 0; const days = S.focusDays || {};
+    Object.keys(days).forEach(d => {
+      if (d < a || d > b) return;
+      const c = pid ? (days[d].pid[pid] || 0) : days[d].n;
+      n += c; if (c > bestN || (c === bestN && c && d < best)) { bestN = c; best = d; }
+    });
+    return { n, best, bestN };
   }
   async function logCount(pid, n) {
     const g = goal(pid); const v = Math.max(0, (+g.log[S.today] || 0) + n);
@@ -2099,7 +2146,10 @@
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
       '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
-      '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div></div>' +
+      '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
+      '<label class="f">Start buttons open the focus timer<select id="set-ft"><option value="1"' + (S.set.focusTimer !== false ? ' selected' : '') + '>On</option><option value="0"' + (S.set.focusTimer === false ? ' selected' : '') + '>Off</option></select></label></div>' +
+      '<p class="small muted set-note">On: a Start button starts the timer and opens the app\'s focus screen for that task. Off: it only starts the timer.</p></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
   }
@@ -2757,6 +2807,7 @@
       S.set.dailyLimitMin = num('set-limit', 180); S.set.weekendLimitMin = num('set-wlimit', 180); S.set.weekStart = +document.getElementById('set-ws').value === 0 ? 0 : 1;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
+      const ft = document.getElementById('set-ft'); if (ft) S.set.focusTimer = ft.value !== '0';
       if (await saveSettings()) toast('Settings saved.');
     },
   };
@@ -2902,14 +2953,16 @@
     for (let d = start; d <= last || n % 7; d = addDays(d, 1), n++) {
       if (d < first || d > last) { cells += '<span class="wm-c out"></span>'; continue; }
       const v = perDay[d] || 0, lvl = !v ? 0 : Math.min(4, 1 + Math.floor(v / maxAll * 3.999));
-      cells += '<span class="wm-c l' + lvl + (d === S.today ? ' now' : '') + (!v && act[d] ? ' act' : '') + '" title="' + h(fmtDay(d)) + ': ' + (v ? fmtMin(v / 60000) : act[d] ? 'work recorded, no time' : 'nothing') + '">' + (+d.slice(8)) + '</span>';
+      const fs = S.focusDays && S.focusDays[d] ? (S.focusDays[d].pid[pid] || 0) : 0;
+      cells += '<span class="wm-c l' + lvl + (d === S.today ? ' now' : '') + (!v && act[d] ? ' act' : '') + '" title="' + h(fmtDay(d)) + ': ' + (v ? fmtMin(v / 60000) : act[d] ? 'work recorded, no time' : 'nothing') + (fs ? ' · ' + fs + ' focus session' + (fs === 1 ? '' : 's') : '') + '">' + (+d.slice(8)) + '</span>';
     }
     const name = fmtDay(first, { month: 'long', year: 'numeric' }), isNow = ym >= S.today.slice(0, 7);
+    const fm = focusIn(first, last, pid).n, fmTxt = fm ? ' ' + fm + ' focus session' + (fm === 1 ? '' : 's') + '.' : '';
     return '<div class="section card wm" style="--hc:' + h(col) + ';--hct:' + textOn(col) + '"><h4>' + ic('calendar') + ' Days you worked</h4>' +
       '<div class="wm-head"><button class="btn-text ib" data-act="wm-prev" aria-label="Previous month">' + ic('left') + '</button><b>' + h(name) + '</b>' +
       '<button class="btn-text ib" data-act="wm-next" aria-label="Next month"' + (isNow ? ' disabled' : '') + '>' + ic('right') + '</button></div>' +
       '<div class="wm-grid" role="img" aria-label="' + h(name + ': ' + fmtMin(monthMs / 60000) + ' on ' + monthDays + ' days') + '">' + cells + '</div>' +
-      '<div class="small muted" style="margin-top:8px">' + (monthDays ? fmtMin(monthMs / 60000) + ' on ' + monthDays + ' day' + (monthDays === 1 ? '' : 's') + '. <span class="wm-leg">Less <span class="wm-c"></span><span class="wm-c l1"></span><span class="wm-c l2"></span><span class="wm-c l3"></span><span class="wm-c l4"></span> More</span>' : 'No time tracked in ' + h(fmtDay(first, { month: 'long' })) + '.') + '</div></div>';
+      '<div class="small muted" style="margin-top:8px">' + (monthDays ? fmtMin(monthMs / 60000) + ' on ' + monthDays + ' day' + (monthDays === 1 ? '' : 's') + '.' + fmTxt + ' <span class="wm-leg">Less <span class="wm-c"></span><span class="wm-c l1"></span><span class="wm-c l2"></span><span class="wm-c l3"></span><span class="wm-c l4"></span> More</span>' : 'No time tracked in ' + h(fmtDay(first, { month: 'long' })) + '.') + '</div></div>';
   }
 
   // g2: drag tasks between weeks of the plan
@@ -3074,9 +3127,11 @@
       else sug = 'No goal is behind. Keep going.';
     }
     const num = (v, l) => '<div class="wr-n"><b>' + v + '</b><span class="small muted">' + l + '</span></div>';
+    const fw = focusIn(wr[0], wr[1]);
     return '<div class="card wr"><h4>' + ic('chart') + ' ' + (isCur ? 'Your week so far' : 'That week in short') + '</h4><div class="wr-nums">' +
       num(fmtMin(tot / 60000), 'on your goals') + num(best ? h(fmtDay(best, { weekday: 'short' })) : '–', best ? 'best day · ' + fmtMin(perDay[best] / 60000) : 'best day') +
-      (withT ? num(hit + ' of ' + withT, 'weekly targets reached') : '') + num(String(doneAll), 'task' + (doneAll === 1 ? '' : 's') + ' done') + '</div>' +
+      (withT ? num(hit + ' of ' + withT, 'weekly targets reached') : '') + num(String(doneAll), 'task' + (doneAll === 1 ? '' : 's') + ' done') +
+      (fw.n ? num(String(fw.n), 'focus session' + (fw.n === 1 ? '' : 's') + (fw.best ? ' · best ' + h(fmtDay(fw.best, { weekday: 'short' })) + ' (' + fw.bestN + ')' : '')) : '') + '</div>' +
       rows.map(x => '<div class="wr-row" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="wr-t"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span title="' + h(x.p.title) + '">' + h(x.p.title) + '</span></div>' +
         '<div class="wr-v">' + (x.wt ? '<b>' + fmtVal(x.g, x.wv) + ' / ' + fmtVal(x.g, x.wt) + ' ' + h(ul(x.g)) + '</b>' + (x.wv >= x.wt ? ' ✓' : '') + '<div class="bar"><div class="fill" style="width:' + clamp(Math.round(x.wv / x.wt * 100), 0, 100) + '%"></div></div>'
           : '<b>' + fmtVal(x.g, x.wv) + ' ' + h(ul(x.g)) + '</b> <span class="muted small">no target</span>') +
@@ -3278,7 +3333,7 @@
     S.loading = true; S.error = null; render();
     try {
       await loadActive(); await loadArchive(); buildIndex();
-      await loadData(); buildIndex();
+      await loadData(); await loadFocusLog(); buildIndex();
       S.sig = signature();
     } catch (e) {
       S.error = 'Could not load your goals and tasks (' + errMsg(e) + '). Nothing has been changed.';
