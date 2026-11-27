@@ -20,17 +20,10 @@
 <div id="auth" class="center" hidden>
   <form id="auth-form" class="center-card">
     <div class="logo">{{LOGO}}</div>
-    <h1 id="auth-title">Sign in</h1>
-    <p id="auth-sub" class="s-muted"></p>
-    <p id="auth-msg" class="auth-msg" hidden></p>
-    <label id="auth-email-row">Email<input id="auth-email" type="email" autocomplete="email" required /></label>
-    <label id="auth-pass-row">Password<input id="auth-pass" type="password" minlength="6" autocomplete="current-password" /></label>
-    <button id="auth-go" class="s-btn primary" type="submit">Sign in</button>
-    <div class="auth-links">
-      <button id="auth-switch" class="s-link" type="button">Create an account</button>
-      <button id="auth-forgot" class="s-link" type="button">Forgot password?</button>
-      <button id="auth-back" class="s-link" type="button" hidden>Back to sign in</button>
-    </div>
+    <h1 id="auth-title">Enter your PIN</h1>
+    <p id="auth-msg" class="auth-msg err" hidden></p>
+    <label>PIN<input id="auth-pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus /></label>
+    <button id="auth-go" class="s-btn primary" type="submit">Open</button>
   </form>
 </div>
 
@@ -47,7 +40,6 @@
     <div class="account">
       <button id="account" class="s-btn icon" aria-label="Account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
       <div id="menu" class="menu" hidden>
-        <div id="menu-email" class="menu-email"></div>
         <button id="theme-btn" type="button">Look: same as device</button>
         <button id="backup-btn" type="button">Download a backup</button>
         <button id="signout-btn" type="button">Sign out</button>

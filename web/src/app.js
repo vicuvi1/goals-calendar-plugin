@@ -304,54 +304,30 @@
   applyTheme();
   if (window.matchMedia) { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', applyTheme); }
 
-  // ---------- sign-in screen ----------
-  let authMode = 'in';
-  function showAuth(msg, isError) {
+  // ---------- PIN screen ----------
+  // One fixed account; the PIN is its password, so the PIN itself is never stored in this code.
+  const ACCOUNT = window.GC_TEST_ACCOUNT || CFG.account;
+  function showAuth(msg) {
     $('boot').hidden = true; $('shell').hidden = true; $('auth').hidden = false;
-    const up = authMode === 'up', forgot = authMode === 'forgot', fresh = authMode === 'new';
-    $('auth-title').textContent = fresh ? 'Choose a new password' : forgot ? 'Reset your password' : up ? 'Create your account' : 'Sign in';
-    $('auth-sub').textContent = fresh ? 'Type the new password you want to use.' : forgot ? 'We will email you a link to choose a new password.' : up ? 'One account, so your goals follow you to every device.' : 'Your goals, tasks and calendar on every device.';
-    $('auth-email-row').hidden = fresh; $('auth-pass-row').hidden = forgot;
-    $('auth-pass').autocomplete = up || fresh ? 'new-password' : 'current-password';
-    $('auth-go').textContent = fresh ? 'Save password' : forgot ? 'Send the link' : up ? 'Create account' : 'Sign in';
-    $('auth-switch').textContent = up ? 'I already have an account' : 'Create an account';
-    $('auth-switch').hidden = forgot || fresh; $('auth-forgot').hidden = authMode !== 'in'; $('auth-back').hidden = !forgot;
-    const m = $('auth-msg'); m.textContent = msg || ''; m.hidden = !msg; m.className = 'auth-msg' + (isError ? ' err' : '');
+    const m = $('auth-msg'); m.textContent = msg || ''; m.hidden = !msg; m.className = 'auth-msg err';
+    setTimeout(() => { try { $('auth-pin').focus(); } catch (e) { /* ignore */ } }, 50);
   }
   function plain(e) {
     const m = String((e && e.message) || e || '');
-    if (/invalid login credentials/i.test(m)) return 'That email and password do not match. Check them and try again.';
-    if (/email not confirmed/i.test(m)) return 'Open the confirmation email we sent you and press the link, then sign in here.';
-    if (/already registered/i.test(m)) return 'There is already an account with this email. Sign in instead.';
-    if (/at least \d+ characters/i.test(m)) return 'The password is too short. Use at least 6 characters.';
+    if (/invalid login credentials/i.test(m)) return 'Wrong PIN. Try again.';
     if (/rate limit|only request this after/i.test(m)) return 'Too many tries. Wait a minute and try again.';
     if (/failed to fetch|network/i.test(m)) return 'No connection to the server. Check your internet and try again.';
     return m || 'Something went wrong. Try again.';
   }
   $('auth-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const email = $('auth-email').value.trim(), pass = $('auth-pass').value, btn = $('auth-go');
+    const pin = $('auth-pin').value.trim(), btn = $('auth-go');
+    if (!pin) return;
     btn.disabled = true;
-    try {
-      if (authMode === 'new') {
-        const { error } = await sb.auth.updateUser({ password: pass }); if (error) throw error;
-        location.replace(location.pathname);
-      } else if (authMode === 'forgot') {
-        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
-        authMode = 'in'; showAuth('Check your email for the link to choose a new password.');
-      } else if (authMode === 'up') {
-        const { data, error } = await sb.auth.signUp({ email, password: pass, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
-        if (data.user && data.user.identities && !data.user.identities.length) throw new Error('already registered');
-        if (!data.session) { authMode = 'in'; showAuth('Almost there. Open the email we just sent to ' + email + ' and press the link to confirm. Then sign in here.'); }
-      } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password: pass }); if (error) throw error;
-      }
-    } catch (err) { showAuth(plain(err), true); }
+    try { const { error } = await sb.auth.signInWithPassword({ email: ACCOUNT, password: 'gc-pin-' + pin }); if (error) throw error; }
+    catch (err) { $('auth-pin').value = ''; showAuth(plain(err)); }
     btn.disabled = false;
   });
-  $('auth-switch').onclick = () => { authMode = authMode === 'up' ? 'in' : 'up'; showAuth(); };
-  $('auth-forgot').onclick = () => { authMode = 'forgot'; showAuth(); };
-  $('auth-back').onclick = () => { authMode = 'in'; showAuth(); };
 
   // ---------- top bar ----------
   $('timer-stop').onclick = () => stopTimer(false);
@@ -366,6 +342,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'goals-backup-' + today() + '.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000); menu.hidden = true;
   };
+  $('signout-btn').textContent = 'Lock (ask for the PIN again)';
   $('signout-btn').onclick = async () => {
     if (Object.keys(outbox).length && !(await flush())) {
       if (!confirm('Some changes are not saved to your account yet (no connection). If you sign out now they stay on this device only until you sign in here again. Sign out anyway?')) return;
@@ -380,7 +357,6 @@
   function bootMsg(text, retry) { $('auth').hidden = true; $('shell').hidden = true; $('boot').hidden = false; $('boot-text').textContent = text; $('boot-retry').hidden = !retry; }
   async function startApp(u) {
     if (started) return; started = true; user = u;
-    $('menu-email').textContent = user.email || '';
     const hadCache = loadCache();
     if (!hadCache) {
       bootMsg('Loading your goals…');
@@ -409,11 +385,10 @@
   $('boot-retry').onclick = () => location.reload();
 
   sb.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY') { authMode = 'new'; showAuth(); return; }
     if (event === 'SIGNED_OUT') { if (started) location.reload(); else showAuth(); return; }
-    if (session && session.user && authMode !== 'new') setTimeout(() => startApp(session.user), 0);
+    if (session && session.user) setTimeout(() => startApp(session.user), 0);
   });
-  sb.auth.getSession().then(({ data }) => { if (!data.session && !started && authMode !== 'new') showAuth(); }).catch(() => showAuth());
+  sb.auth.getSession().then(({ data }) => { if (!data.session && !started) showAuth(); }).catch(() => showAuth());
 
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
   window.__gcWeb = { flush, pull: refreshFromServer, state: () => ({ status, outbox: Object.keys(outbox).length, tasks: Object.keys(rows.task).length, timer }) };

@@ -1,5 +1,6 @@
 // End-to-end check against the real database: sign-in, saving, sync between two "devices", privacy between accounts.
-// usage: GC_TEST_A=email GC_TEST_B=email GC_TEST_PASS=password node test/e2e.js   (accounts must already exist)
+// usage: GC_TEST_A=email GC_TEST_B=email GC_TEST_PIN=pin node test/e2e.js
+// The two accounts must already exist with the password 'gc-pin-<pin>'. Never point A at the real account: it is emptied first.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const dist = path.join(__dirname, '..', 'dist'), shots = path.join(__dirname, 'shots');
@@ -12,7 +13,7 @@ const server = http.createServer((q, r) => {
 });
 let fails = 0;
 const ok = (c, name) => { console.log((c ? 'PASS ' : 'FAIL ') + name); if (!c) fails++; };
-const { GC_TEST_A: A, GC_TEST_B: B, GC_TEST_PASS: PASS } = process.env;
+const { GC_TEST_A: A, GC_TEST_B: B, GC_TEST_PIN: PIN } = process.env;
 
 (async () => {
   await new Promise(r => server.listen(4173, '127.0.0.1', r));
@@ -25,10 +26,11 @@ const { GC_TEST_A: A, GC_TEST_B: B, GC_TEST_PASS: PASS } = process.env;
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text())) errors.push(m.text()); });
+    await ctx.addInitScript(acc => { window.GC_TEST_ACCOUNT = acc; }, email || A);
     await page.goto('http://127.0.0.1:4173/');
     await page.waitForSelector('#auth:not([hidden])');
     if (email) {
-      await page.fill('#auth-email', email); await page.fill('#auth-pass', PASS); await page.click('#auth-go');
+      await page.fill('#auth-pin', PIN); await page.click('#auth-go');
       await page.waitForSelector('#shell:not([hidden])', { timeout: 30000 });
       await page.waitForFunction(() => window.__gcTest && !/^Loading/.test(document.getElementById('view').textContent), null, { timeout: 30000 });
     }
@@ -40,9 +42,9 @@ const { GC_TEST_A: A, GC_TEST_B: B, GC_TEST_PASS: PASS } = process.env;
   // sign-in screen and a wrong password
   const anon = await device(null);
   await anon.page.screenshot({ path: path.join(shots, 'signin.png') });
-  await anon.page.fill('#auth-email', A); await anon.page.fill('#auth-pass', 'wrong-password-1'); await anon.page.click('#auth-go');
+  await anon.page.fill('#auth-pin', '0000'); await anon.page.click('#auth-go');
   await anon.page.waitForSelector('#auth-msg.err:not([hidden])', { timeout: 20000 });
-  ok(/do not match/.test(await anon.page.textContent('#auth-msg')), 'wrong password gives a plain message');
+  ok(/Wrong PIN/.test(await anon.page.textContent('#auth-msg')), 'a wrong PIN is refused');
   await anon.ctx.close();
 
   // device 1: create a goal with tasks
@@ -154,7 +156,7 @@ const { GC_TEST_A: A, GC_TEST_B: B, GC_TEST_PASS: PASS } = process.env;
   // sign out
   await d1.page.click('#account'); await d1.page.click('#signout-btn');
   await d1.page.waitForSelector('#auth:not([hidden])', { timeout: 15000 });
-  ok(true, 'sign out returns to the sign-in screen');
+  ok(true, 'locking returns to the PIN screen');
 
   ok(errors.length === 0, 'no errors in the browser' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));
   await browser.close(); server.close();
