@@ -3814,6 +3814,13 @@
     setInterval(onHost, 250);
     try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
   }
+  // Space blurs the whole app (the host owns that switch); forward Space pressed inside this view
+  document.addEventListener('keydown', e => {
+    if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    const t = e.target; if (t && t.closest && t.closest('input,textarea,select,button,a[href],[contenteditable="true"],[role=button],[role=checkbox],[role=switch],[role=tab],[role=option],summary,label')) return;
+    let fn = null; try { fn = window.parent !== window && window.parent.__pPrivacyToggle; } catch (err) { fn = null; }
+    if (typeof fn === 'function') { e.preventDefault(); fn(); }
+  }, true);
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();
