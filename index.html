@@ -588,6 +588,7 @@
 (function () {
   'use strict';
   const API = window.PluginAPI;
+  const WEB = !!(API && API.isWeb); // true in the standalone web app, where this file also has to offer rename and delete
   const INBOX_ID = 'INBOX_PROJECT';
   const LEGACY_KEY = 'goals-calendar-v1';
   const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
@@ -1293,7 +1294,9 @@
         (!g.completed && g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '">' + ic('clock') + ' Log time</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
         (!g.completed ? '<button class="btn-text" data-act="toggle-park" data-id="' + h(pid) + '">' + (g.paused ? 'Resume goal' : 'Park goal') + '</button>' : '') +
-        '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button></div>';
+        (WEB ? '<button class="btn-text" data-act="rename-goal" data-id="' + h(pid) + '">Rename</button>' : '') +
+        '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button>' +
+        (WEB ? '<button class="btn-text danger" data-act="delete-goal" data-id="' + h(pid) + '">Delete</button>' : '') + '</div>';
   }
   function sideSummaryHtml(pid) {
     const st = status(pid);
@@ -1322,7 +1325,7 @@
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
-      '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
+      '<div class="small muted" style="margin-top:6px">' + (WEB ? 'To change the goal\'s name or colour, press "Rename" at the top of this page.' : 'Rename the goal or change its colour in the project settings of Super Productivity.') + '</div></details></div>';
 
     html += '<div class="section card"><h4>' + ic('milestone') + ' Checkpoints (milestones)</h4>' + (!ms.length ? '<div class="muted small" style="margin-bottom:8px">Break the goal into 2 to 5 checkpoints with dates.</div>' : '');
     ms.forEach(m => {
@@ -1711,10 +1714,10 @@
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
-      '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
+      '<p class="small muted set-note">' + (WEB ? 'Reminders appear as a notification on this device, and only while this app is open in a tab or window. Press the test button once on each device to allow them.' : 'Reminders appear as a Windows notification and only while the app is running (it can sit minimised).') + ' The evening one also tells you when your weekly review is due.</p>' +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
-      '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
+      '<span class="small muted">' + (WEB ? 'Everything is saved to your account and shows up on every device where you sign in.' : 'Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.') + '</span></div>';
   }
 
   // ---------- modal + toast ----------
@@ -1766,13 +1769,71 @@
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
-      (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>' +
+      (WEB && !u.arch ? '<div class="btns" style="border-top:1px solid var(--line);padding-top:12px"><button class="btn-text" data-ed>Edit</button>' + (t.repeatCfgId && API.deleteTaskRepeatCfg ? '<button class="btn-text" data-sr>' + ic('repeat') + ' Stop repeating</button>' : '') + '<span class="spacer"></span><button class="btn-text danger" data-del>Delete task</button></div>' : ''), m => {
+      const ed = m.querySelector('[data-ed]'); if (ed) ed.onclick = () => { closeModal(); editTaskDialog(id); };
+      const del = m.querySelector('[data-del]'); if (del) del.onclick = () => { closeModal(); deleteTask(id); };
+      const sr = m.querySelector('[data-sr]'); if (sr) sr.onclick = async () => { closeModal(); try { await API.deleteTaskRepeatCfg(t.repeatCfgId); await hardReload(); toast('It will not come back any more. Tasks already created stay.'); } catch (e) { toast('Could not stop it: ' + errMsg(e)); } };
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
       const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { const v = m.querySelector('#mv-date').value; if (!validDay(v)) { toast('Pick a valid date first.'); return; } closeModal(); scheduleUnit(id, v); };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
       m.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => { closeModal(); const sub = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; logTime(sub ? sub.id : id, +b.dataset.lg); }; });
       m.querySelector('[data-x]').onclick = closeModal;
+    });
+  }
+  // Web app only: inside Super Productivity these are done in the app's own task list.
+  function editTaskDialog(id) {
+    const t = S.idx[id]; if (!t) return;
+    openModal('<h3>Edit task</h3><form id="et"><label class="f">Title<input type="text" id="et-title" required value="' + h(t.title) + '" /></label>' +
+      '<label class="f">Estimated minutes<input type="number" id="et-min" min="0" step="5" value="' + Math.round((t.timeEstimate || 0) / 60000) + '" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#et').onsubmit = async e => {
+        e.preventDefault();
+        const title = m.querySelector('#et-title').value.trim(); if (!title) return;
+        const min = Math.max(0, +m.querySelector('#et-min').value || 0);
+        closeModal();
+        try { await API.updateTask(id, { title: title, timeEstimate: Math.round(min * 60000) }); await hardReload(); toast('Task updated.'); }
+        catch (err) { toast('Could not save the task: ' + errMsg(err)); }
+      };
+    });
+  }
+  async function deleteTask(id) {
+    const t = S.idx[id]; if (!t) return;
+    try {
+      await API.deleteTask(id); await hardReload();
+      toast('Deleted "' + t.title + '".', { label: 'Undo', fn: async () => { try { await API.restoreTask(id); await hardReload(); } catch (e) { toast('Could not bring it back: ' + errMsg(e)); } } });
+    } catch (e) { toast('Could not delete the task: ' + errMsg(e)); }
+  }
+  function renameGoalDialog(pid) {
+    const p = projectById(pid); if (!p) return;
+    const cur = colorOf(pid);
+    openModal('<h3>Rename goal</h3><form id="rg"><label class="f">Name<input type="text" id="rg-title" required value="' + h(p.title) + '" /></label>' +
+      '<label class="f">Colour<input type="color" id="rg-col" value="' + h(/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#5b8def') + '" style="height:40px;padding:4px" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#rg').onsubmit = async e => {
+        e.preventDefault();
+        const title = m.querySelector('#rg-title').value.trim(); if (!title) return;
+        const color = m.querySelector('#rg-col').value;
+        closeModal();
+        try { await API.updateProject(pid, { title: title, theme: Object.assign({}, p.theme, { primary: color }) }); await hardReload(); toast('Goal updated.'); }
+        catch (err) { toast('Could not save the goal: ' + errMsg(err)); }
+      };
+    });
+  }
+  function deleteGoalDialog(pid) {
+    const p = projectById(pid); if (!p) return;
+    const n = S.tasks.filter(t => projectOf(t) === pid).length;
+    openModal('<h3>Delete this goal?</h3><p>"' + h(p.title) + '" and its ' + n + ' task' + (n === 1 ? '' : 's') + ' will be removed from every device. If you only want it out of the way, use Archive instead.</p>' +
+      '<div class="btns"><button class="btn-primary" data-ok style="background:var(--danger);color:#fff">Delete goal</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-ok]').onclick = async () => {
+        closeModal();
+        try { await API.deleteProject(pid); S.openGoalId = null; await boot(true); toast('Goal deleted.'); }
+        catch (err) { toast('Could not delete the goal: ' + errMsg(err)); }
+      };
     });
   }
   function dayDialog(day, forGoal) {
@@ -2227,6 +2288,8 @@
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
     'toggle-park': async el => { const pid = el.dataset.id, g = goal(pid); g.paused = !g.paused; if (await saveGoal(pid)) { buildIndex(); render(); toast(g.paused ? 'Goal parked. Its tasks are hidden from Today and the calendar.' : 'Goal resumed.', g.paused ? { label: 'Undo', fn: async () => { goal(pid).paused = false; if (await saveGoal(pid)) { buildIndex(); render(); } } } : undefined); } },
     'archive-goal': async el => { const pid = el.dataset.id, g = goal(pid); g.archived = true; if (await saveGoal(pid)) { S.openGoalId = null; buildIndex(); render(); toast('Goal archived. You find it under "Archived goals" at the bottom of the Goals page.', { label: 'Undo', fn: async () => { goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); } } }); } },
+    'rename-goal': el => renameGoalDialog(el.dataset.id),
+    'delete-goal': el => deleteGoalDialog(el.dataset.id),
     'unarchive-goal': async el => { const pid = el.dataset.id; goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); toast('Goal is back in your list.'); } },
     'next-step': el => nextStep(el.dataset.id),
     'ms-del': async el => {

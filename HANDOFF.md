@@ -34,6 +34,18 @@ The user is not a developer. They write casually and with typos; answer in plain
 - The user was offered two ways to install 2.1.0: upload the zip themselves (Settings → Plugins → Choose Plugin File → Install Plugin; same id replaces the old version and keeps data), or close the app and ask the assistant to do it.
 - How the assistant installed it before: start the app with `--remote-debugging-port=9333`, then drive it over the Chrome DevTools Protocol with `dev\cdp.js` (go to `#/config`, click the Plugins tab, `DOM.setFileInputFiles` on `plugin-management input[type=file]`, click "Install Plugin" in the confirm dialog, check the `[role=switch]` is on). The user explicitly approved this after closing the app themselves. **Do not kill or restart the user's running app on your own** (an attempt to do so was blocked by the permission system); ask them to close it first. After such an install, tell them to restart the app normally so the debugging port is gone.
 
+## Web app (added 2026-11-27, cloud session)
+
+The user asked for the system to sync across all devices and chose a web app over Super Productivity's own sync. It lives in `web\` and reuses the plugin view unchanged as its screens.
+
+- **How it is put together**: `web\build.js` cuts `index.html` (the plugin view) into style, markup and script and wraps them in a shell (`web\src\shell.html`, `shell.css`). `web\src\app.js` provides `window.PluginAPI` on top of Supabase, so the view does not know it left Super Productivity. `plugin.js` is loaded as `reminders.js` for the reminders. Output goes to `web\dist` (not committed).
+- **What the shell adds** (things the desktop app used to supply): sign-in, storage and sync, a timer in the top bar, repeating tasks, notifications, light/dark look, backup download, offline copy (service worker + local cache with an outbox).
+- **Web-only UI in `index.html`**: guarded by `const WEB = API.isWeb`. Task dialog gets Edit / Delete task / Stop repeating; goal page gets Rename and Delete. Inside Super Productivity none of this shows.
+- **Data**: Supabase project `personal_CV_page` (the free plan's two projects were both taken, so the user agreed to share this one). One table, `public.goals_items` (`user_id, kind, id, data jsonb, deleted, updated_at`), `kind` is `task`, `project`, `kv` (what `persistDataSynced` stores) or `repeat`. Row-level security: a signed-in user sees only their own rows. Deletes are soft (`deleted = true`) so other devices learn about them. Realtime is on for the table; the app also re-reads on focus and every two minutes.
+- **Hosting**: Vercel project `goals-calendar`, root directory `web`, build `node build.js`, output `dist`.
+- **Tests**: `cd web; npm i; npm run build; GC_TEST_A=<email> GC_TEST_B=<email> GC_TEST_PASS=<password> node test/e2e.js`. It needs two existing confirmed accounts and runs against the real database (it empties account A first). On 2026-11-27 all 18 checks passed with throwaway accounts that were deleted afterwards.
+- **Not done**: moving existing data out of Super Productivity into the web app; subtasks and tasks with a fixed clock time cannot be created in the web app; reminders only fire while the app is open.
+
 ## What the plugin does (v2.x)
 
 Every Super Productivity project is a goal. Tabs: Today, Goals, Calendar, Week (review), Settings.

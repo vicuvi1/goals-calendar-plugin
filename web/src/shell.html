@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f5fa" />
+<meta name="robots" content="noindex" />
+<title>Goals &amp; Calendar</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="shell.css?v={{VERSION}}" />
+<style>{{PLUGIN_STYLE}}</style>
+</head>
+<body>
+<div id="boot" class="center">
+  <div class="center-card"><div class="logo">{{LOGO}}</div><p id="boot-text">Loading…</p><button id="boot-retry" class="s-btn primary" hidden>Try again</button></div>
+</div>
+
+<div id="auth" class="center" hidden>
+  <form id="auth-form" class="center-card">
+    <div class="logo">{{LOGO}}</div>
+    <h1 id="auth-title">Sign in</h1>
+    <p id="auth-sub" class="s-muted"></p>
+    <p id="auth-msg" class="auth-msg" hidden></p>
+    <label id="auth-email-row">Email<input id="auth-email" type="email" autocomplete="email" required /></label>
+    <label id="auth-pass-row">Password<input id="auth-pass" type="password" minlength="6" autocomplete="current-password" /></label>
+    <button id="auth-go" class="s-btn primary" type="submit">Sign in</button>
+    <div class="auth-links">
+      <button id="auth-switch" class="s-link" type="button">Create an account</button>
+      <button id="auth-forgot" class="s-link" type="button">Forgot password?</button>
+      <button id="auth-back" class="s-link" type="button" hidden>Back to sign in</button>
+    </div>
+  </form>
+</div>
+
+<div id="shell" hidden>
+  <header class="topbar">
+    <div class="brand"><span class="logo sm">{{LOGO}}</span><b>Goals</b></div>
+    <div id="timer" class="timer" hidden>
+      <span class="dot"></span><span id="timer-title" class="timer-title"></span><span id="timer-time" class="timer-time">0:00</span>
+      <button id="timer-stop" class="s-btn sm" title="Stop the timer">Stop</button>
+      <button id="timer-done" class="s-btn sm" title="Stop the timer and mark the task done">Done</button>
+    </div>
+    <span class="grow"></span>
+    <button id="sync" class="sync" data-s="saved" title=""><i></i><span>Saved</span></button>
+    <div class="account">
+      <button id="account" class="s-btn icon" aria-label="Account" title="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+      <div id="menu" class="menu" hidden>
+        <div id="menu-email" class="menu-email"></div>
+        <button id="theme-btn" type="button">Look: same as device</button>
+        <button id="backup-btn" type="button">Download a backup</button>
+        <button id="signout-btn" type="button">Sign out</button>
+      </div>
+    </div>
+  </header>
+  <div id="banner" class="banner" role="status" hidden></div>
+{{PLUGIN_BODY}}
+</div>
+
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js?v={{VERSION}}"></script>
+</body>
+</html>
