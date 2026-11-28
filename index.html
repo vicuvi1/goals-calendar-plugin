@@ -882,7 +882,7 @@
   // history API and tells the host's router, which listens for popstate.
   function hostGo(path) { try { const w = window.parent; w.history.pushState(null, '', '#' + path); w.dispatchEvent(new w.PopStateEvent('popstate', { state: null })); } catch (e) { /* not hosted */ } }
   const LEGACY_KEY = 'goals-calendar-v1';
-  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' }, cards: { size: 'normal', show: {}, order: [], sort: 'attention' }, focus: { pid: '', day: '' }, focusTimer: true };
+  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, dayLimits: [180, 180, 180, 180, 180, 180, 180], daysOff: [], reviewQs: [], roadZoom: 'year', weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' }, cards: { size: 'normal', show: {}, order: [], sort: 'attention' }, focus: { pid: '', day: '' }, focusTimer: true };
   // What a goal card shows for each card size. Ticks in "Customize cards" override these (cards.show).
   const CARD_PRESET = { compact: { fc: false, hist: false, week: false, next: true, why: false, dl: true, sg: true, cm: false }, normal: { fc: true, hist: false, week: true, next: true, why: false, dl: true, sg: true, cm: false }, detailed: { fc: true, hist: true, week: true, next: true, why: true, dl: true, sg: true, cm: false } };
   const CARD_SORTS = ['attention', 'priority', 'deadline', 'mine'];
@@ -942,7 +942,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {}, notes: '', links: [], comments: [], details: [] }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {}, notes: '', links: [], comments: [], details: [], results: [], ongoing: false, lookBack: null }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -958,6 +958,10 @@
     });
     g.comments = normComments(g.comments);
     g.details = normDetails(g.details);
+    // round 3: results, "ongoing" (only without a deadline: a deadline always wins) and the look back. Old data has none of them.
+    g.results = normResults(g.results);
+    g.ongoing = !!g.ongoing && !g.deadline;
+    g.lookBack = normLookBack(g.lookBack);
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
@@ -999,7 +1003,7 @@
   function sgDays(n) { return n < 0 ? (-n) + ' day' + (n === -1 ? '' : 's') + ' late' : n === 0 ? 'today' : n + ' day' + (n === 1 ? '' : 's') + ' left'; }
   // "Final: Jan 11 · 45 days", the smaller second line under the nearest sub-goal
   function finalLine(g) {
-    if (!g.deadline) return 'No final deadline yet';
+    if (!g.deadline) return g.ongoing ? '' : 'No final deadline yet';
     const n = diffDays(S.today, g.deadline);
     return 'Final: ' + fmtDay(g.deadline, { month: 'short', day: 'numeric' }) + ' · ' + (g.completed ? 'goal completed' : n < 0 ? (-n) + ' day' + (n === -1 ? '' : 's') + ' late' : n === 0 ? 'today' : n + ' day' + (n === 1 ? '' : 's'));
   }
@@ -1051,7 +1055,62 @@
       if (inh.length) push(t, 'parent', inh);
     });
   }
-  function limitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  // ---------- round 3: one limit per weekday, days off ----------
+  // S.set.dayLimits = minutes for [Sun, Mon, ... Sat]. dailyLimitMin / weekendLimitMin are kept in step
+  // (Monday / Saturday) for older versions of this view on another device.
+  function normLimits(set) {
+    const n = v => { if (v == null || v === '' || isNaN(+v)) return null; v = Math.round(+v); return v >= 0 && v <= 1440 ? v : null; };
+    const wd = n(set.dailyLimitMin) == null ? 180 : n(set.dailyLimitMin), we = n(set.weekendLimitMin) == null ? wd : n(set.weekendLimitMin);
+    const a = Array.isArray(set.dayLimits) && set.dayLimits.length === 7 ? set.dayLimits : null;
+    const out = [0, 1, 2, 3, 4, 5, 6].map(i => { const v = a ? n(a[i]) : null; return v == null ? (i === 0 || i === 6 ? we : wd) : v; });
+    // an older version changed the two old fields: follow it
+    if (a && out[1] !== wd) [1, 2, 3, 4, 5].forEach(i => { out[i] = wd; });
+    if (a && out[6] !== we) { out[0] = we; out[6] = we; }
+    set.dayLimits = out; set.dailyLimitMin = out[1]; set.weekendLimitMin = out[6];
+    return set;
+  }
+  function normDaysOff(a) {
+    const list = (Array.isArray(a) ? a : []).filter(x => x && typeof x.from === 'string' && validDay(x.from)).map(x => {
+      let to = typeof x.to === 'string' && validDay(x.to) && x.to >= x.from ? x.to : x.from;
+      if (diffDays(x.from, to) > 366) to = addDays(x.from, 366);
+      return { from: x.from, to, label: String(x.label || '').trim().slice(0, 40) };
+    }).sort((x, y) => x.from < y.from ? -1 : x.from > y.from ? 1 : 0);
+    const out = [];
+    list.forEach(x => { const l = out[out.length - 1]; if (l && x.from <= l.to) { if (x.to > l.to) l.to = x.to; if (!l.label) l.label = x.label; } else out.push(x); });
+    return out.slice(-120);
+  }
+  function normReviewQs(a) {
+    const seen = {};
+    return (Array.isArray(a) ? a : []).map(x => x && typeof x === 'object' ? { id: String(x.id || ''), q: String(x.q || '').trim().slice(0, 140) } : null)
+      .filter(x => x && x.id && x.q && !seen[x.id] && (seen[x.id] = 1)).slice(0, 5);
+  }
+  function dayOff(day) { const a = S.set.daysOff || []; for (let i = 0; i < a.length; i++) { if (day >= a[i].from && day <= a[i].to) return a[i]; } return null; }
+  // how many days off lie in a..b (both included)
+  function offDays(a, b) {
+    if (!a || !b || b < a) return 0; let n = 0;
+    (S.set.daysOff || []).forEach(x => { const f = x.from > a ? x.from : a, t = x.to < b ? x.to : b; if (f <= t) n += diffDays(f, t) + 1; });
+    return n;
+  }
+  async function setDayOff(day, on, label) {
+    const prev = JSON.stringify(S.set.daysOff || []);
+    let a = (S.set.daysOff || []).slice();
+    if (on) a.push({ from: day, to: day, label: label || '' });
+    else { const out = []; a.forEach(x => { if (day < x.from || day > x.to) { out.push(x); return; } if (x.from < day) out.push({ from: x.from, to: addDays(day, -1), label: x.label }); if (x.to > day) out.push({ from: addDays(day, 1), to: x.to, label: x.label }); }); a = out; }
+    S.set.daysOff = normDaysOff(a);
+    if (!(await saveSettings())) { S.set.daysOff = JSON.parse(prev); return false; }
+    return true;
+  }
+  // The one place that says how much fits on a day. A day off holds nothing.
+  function limitFor(day) { if (dayOff(day)) return 0; const l = S.set.dayLimits, v = l ? l[parseDay(day).getDay()] : null; return typeof v === 'number' ? v : 180; }
+  function parseDur(s) {
+    s = String(s == null ? '' : s).trim().toLowerCase().replace(',', '.'); if (!s) return null;
+    let m = /^(\d{1,2}):(\d{1,2})$/.exec(s); if (m) return +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+    m = /^(\d+(?:\.\d+)?)\s*h(?:ours?)?\s*(?:(\d+)\s*m(?:in)?)?$/.exec(s); if (m) return Math.round(parseFloat(m[1]) * 60) + (+m[2] || 0);
+    m = /^(\d+)\s*(?:m|min|minutes)?$/.exec(s); return m ? +m[1] : null;
+  }
+  // the usual limit of a weekday (0 = Sunday), days off not looked at
+  function weekdayLimit(i) { const v = (S.set.dayLimits || [])[i]; return typeof v === 'number' ? v : 180; }
+  function durText(min) { min = Math.max(0, Math.round(+min || 0)); return Math.floor(min / 60) + ':' + pad(min % 60); }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
   function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
 
@@ -1148,8 +1207,10 @@
     const days = Object.keys(s).filter(d => d <= S.today).sort();
     if (!days.length) return { n: 0, idle: null };
     let d = s[S.today] ? S.today : addDays(S.today, -1), n = 0;
-    while (s[d]) { n++; d = addDays(d, -1); }
-    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today] };
+    // a day off neither adds to the streak nor breaks it
+    for (let i = 0; i < 1500 && (s[d] || dayOff(d)); i++) { if (s[d]) n++; d = addDays(d, -1); }
+    const last = days[days.length - 1];
+    return { n: n, idle: Math.max(0, diffDays(last, S.today) - offDays(addDays(last, 1), S.today)), today: !!s[S.today] || !!dayOff(S.today) };
   }
 
   const CATS = ['Study', 'Career', 'Health', 'Money', 'Personal'];
@@ -1206,16 +1267,25 @@
       daysLeft = diffDays(S.today, g.deadline);
       if (daysLeft < 0 && !g.completed) reasons.push('Deadline passed');
       if (g.startDay && g.deadline > g.startDay && total > 0) {
-        expected = Math.round(clamp(diffDays(g.startDay, S.today) / diffDays(g.startDay, g.deadline), 0, 1) * 100);
+        // days off are not time you had, so they are left out of the pace
+        const paceAll = diffDays(g.startDay, g.deadline) - offDays(g.startDay, addDays(g.deadline, -1)), paceGone = diffDays(g.startDay, S.today) - (S.today > g.startDay ? offDays(g.startDay, addDays(S.today, -1)) : 0);
+        expected = Math.round(clamp(paceAll > 0 ? paceGone / paceAll : diffDays(g.startDay, S.today) / diffDays(g.startDay, g.deadline), 0, 1) * 100);
         gap = expected - pct;
         if (gap > 10 && daysLeft >= 0) reasons.push(gap + '% behind pace');
       }
-      if (total > 0 && daysLeft >= 0 && value < total) need = (total - value) / Math.max(1, daysLeft + 1) * 7;
+      if (total > 0 && daysLeft >= 0 && value < total) need = (total - value) / Math.max(1, daysLeft + 1 - offDays(S.today, g.deadline)) * 7;
     }
     const wr = weekRange(S.today);
     const upcoming = openU.filter(u => u.day && u.day >= S.today).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
     const stalled = !g.completed && !upcoming.some(u => u.day <= addDays(S.today, 7));
     const fc = forecast(pid, g, value, total, need, daysLeft);
+    // o6: a goal with no end date. Only the weekly target counts: no "behind", no forecast, no deadline warnings.
+    if (g.ongoing && !g.deadline) {
+      const wv = valueIn(pid, wr[0], wr[1]), wt = type === 'parts' ? 0 : +g.measure.weekly || 0;
+      return { g, value, total, pct: wt > 0 ? clamp(Math.round(wv / wt * 100), 0, 100) : 0, reasons: [], expected: null, gap: 0, need: null, daysLeft: null,
+        state: g.completed ? 'done' : g.paused ? 'paused' : wt > 0 ? 'ok' : 'none', stalled: false, fc: null, next: upcoming[0] || null,
+        weekVal: wv, weekTarget: wt, openCount: openU.length, backlog: openU.filter(u => !u.day), reached: false, planned: false, notStarted: false, ongoing: true };
+    }
     let state;
     if (g.completed) state = 'done';
     else if (g.paused) state = 'paused';
@@ -1268,10 +1338,12 @@
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
+    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs);
+    set.roadZoom = set.roadZoom === '6m' || set.roadZoom === '3m' ? set.roadZoom : 'year';
     S.goalSort = set.cards.sort;
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
-      if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; }
+      if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; normLimits(S.set); }
       Object.keys(migrate.goals || {}).forEach(pid => {
         const o = migrate.goals[pid], g = normGoal({ deadline: o.deadline, why: o.why, milestones: o.milestones });
         Object.keys(migrate.taskMilestone || {}).forEach(tid => { if (g.milestones.some(m => m.id === migrate.taskMilestone[tid])) g.taskMs[tid] = migrate.taskMilestone[tid]; });
@@ -1288,6 +1360,7 @@
   async function saveGoal(pid) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
     const g = goal(pid);
+    if (g.ongoing && g.deadline) g.ongoing = false; // a deadline set anywhere ends "ongoing"
     if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
@@ -1353,7 +1426,8 @@
       u.t.dueDay = day || null; buildIndex(); S.sig = signature();
       if (!quiet) {
         render();
-        if (day) { const m = dayLoad(day); if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.'); }
+        if (day && dayOff(day)) toast(fmtDay(day) + ' is a day off. The task is there anyway.');
+        else if (day) { const m = dayLoad(day); if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.'); }
       }
       return true;
     } catch (e) { toast('Could not reschedule: ' + errMsg(e)); return false; }
@@ -1548,7 +1622,8 @@
       let chosen = null;
       for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; } }
       let over = false;
-      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
+      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (dayOff(d)) continue; if (dayOff(chosen) || L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
+      for (let i = 0; i < 400 && dayOff(chosen); i++) chosen = addDays(chosen, 1); // every day in reach is a day off: first working day after
       load[chosen] = L(chosen) + m;
       out.push({ u, day: chosen, over, late, m });
     });
@@ -1630,6 +1705,7 @@
   function badge(st) {
     if (st.state === 'done') return '<span class="badge done">✓ Achieved</span>';
     if (st.state === 'paused') return '<span class="badge none">Parked</span>';
+    if (st.ongoing) return st.weekTarget > 0 ? '<span class="badge ' + (st.weekVal >= st.weekTarget ? 'ok' : 'none') + '">' + (st.weekVal >= st.weekTarget ? 'Week done' : 'Ongoing') + '</span>' : '<span class="badge none">Set a weekly target</span>';
     if (st.planned) { const k = diffDays(S.today, st.g.startDay); return '<span class="badge none">Starts in ' + k + ' day' + (k === 1 ? '' : 's') + '</span>'; }
     if (st.state === 'behind') return '<span class="badge behind">Behind</span>';
     if (st.state === 'none') return '<span class="badge none">Needs a plan</span>';
@@ -1637,7 +1713,7 @@
     return '<span class="badge ok">On track</span>';
   }
   function daysLeftText(g) {
-    if (!g.deadline) return '<span class="muted">No deadline yet</span>';
+    if (!g.deadline) return '<span class="muted">' + (g.ongoing ? 'Ongoing, no end date' : 'No deadline yet') + '</span>';
     const n = diffDays(S.today, g.deadline), f = fmtDay(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' });
     if (g.completed) return h(f);
     if (n < 0) return '<span class="danger">' + (-n) + ' day' + (n === -1 ? '' : 's') + ' past the deadline</span>';
@@ -1646,6 +1722,7 @@
   }
   function progressBlock(pid, st) {
     const g = st.g, ul = unitLabel(g);
+    if (st.ongoing) return ongoingBlock(pid, st);
     let s = '<div class="bar" style="--gc:' + h(colorOf(pid)) + '" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
       (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
       '<div class="small muted">' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(ul) + ' · ' + st.pct + '%' +
@@ -1734,6 +1811,7 @@
     const sf = d => h(fmtDay(d, d.slice(0, 4) === S.today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }));
     if (g.startDay && g.startDay > S.today && !g.completed) { const k = diffDays(S.today, g.startDay); return 'Starts ' + sf(g.startDay) + ' · in ' + k + ' day' + (k === 1 ? '' : 's') + (g.deadline ? ' · until ' + sf(g.deadline) : ''); }
     if (nearInfo(g)) return cardDaysEnd(g);
+    if (g.ongoing && !g.deadline) return (g.startDay ? 'Since ' + sf(g.startDay) + ' · ' : '') + 'Ongoing';
     if (!g.deadline) return (g.startDay ? 'Since ' + sf(g.startDay) + ' · ' : '') + 'No deadline yet';
     if (g.startDay) return sf(g.startDay) + ' → ' + cardDaysEnd(g);
     return cardDaysEnd(g);
@@ -1804,8 +1882,9 @@
   function goalCardHtml(x, sh, size, fp) {
     const p = x.p, st = x.st, g = st.g, pid = h(p.id), ul = h(unitLabel(g)), live = !g.completed, isF = live && fp === p.id;
     const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
-    const slip = live ? slipInfo(p.id, st) : null;
-    const pri = '<button type="button" class="pri p' + g.priority + ' pill-btn" data-act="card-pri" data-id="' + pid + '" title="Change the priority" aria-label="Priority ' + PRI[g.priority] + '. Change it">' + PRI[g.priority] + (size === 'detailed' ? ' priority' : '') + '</button>';
+    // one clear line about the pace: "does not fit" first, else the early warning, else the weekly aim
+    const fit = live ? fitInfo(p.id, st) : null, slip = live && !fit ? slipInfo(p.id, st) : null;
+    const pri ='<button type="button" class="pri p' + g.priority + ' pill-btn" data-act="card-pri" data-id="' + pid + '" title="Change the priority" aria-label="Priority ' + PRI[g.priority] + '. Change it">' + PRI[g.priority] + (size === 'detailed' ? ' priority' : '') + '</button>';
     const cat = '<button type="button" class="cat pill-btn' + (g.category ? '' : ' empty') + '" data-act="card-cat" data-id="' + pid + '" title="Change the category">' + (g.category ? h(g.category) : '+ Category') + '</button>';
     return '<div class="card goal-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
       (isF ? '<div class="gc-focus">' + ic('pin') + ' Today\'s focus</div>' : '') +
@@ -1813,11 +1892,12 @@
       '<div class="meta">' + pri + cat + '<span class="spacer"></span>' + (sh.dl ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the start date or the deadline">' + cardDays(g) + '</button>' : '') + '</div>' +
       '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
         (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-      '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
-        (sh.week && st.weekTarget > 0 && live ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
-      (sh.sg ? sgBarHtml(p.id, g) : '') + dtCardHtml(g) +
+      (st.ongoing ? ongoingCardStats(g, st) : '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
+        (sh.week && st.weekTarget > 0 && live ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>') +
+      (sh.sg ? sgBarHtml(p.id, g) : '') + dtCardHtml(g) + (!live ? lookBackLine(g) : '') +
       (sh.cm && commentCount(g) ? '<div class="gc-cm small muted">' + ic('note') + ' ' + commentCount(g) + ' comment' + (commentCount(g) === 1 ? '' : 's') + ' · latest ' + h(cmWhen(latestComment(g).at)) + '</div>' : '') +
-      (live && sh.fc && (!st.fc || st.fc.v === 'early') && st.need != null && !st.reached ? '<div class="gc-aim small">' + ic('target') + ' <span>' + aimText(st) + '</span></div>' : '') +
+      (fit ? fitHtml(p.id, fit, true) : '') +
+      (live && !fit && !slip && sh.fc && (!st.fc || st.fc.v === 'early') && st.need != null && !st.reached ? '<div class="gc-aim small">' + ic('target') + ' <span>' + aimText(st) + '</span></div>' : '') +
       (live && sh.fc && st.fc && st.fc.v !== 'early' ? fcMini(st, p.id) : '') +
       (slip ? '<div class="gc-slip small">' + ic('alert') + '<span class="spacer">' + h(slip.text) + '</span><button type="button" class="btn-text" data-act="slip-plan" data-id="' + pid + '">' + (slip.pick.length ? 'Plan it' : slip.type === 'count' ? 'See options' : 'Add a task') + '</button></div>' : '') +
       (sh.hist ? histHtml(p.id, st) : '') +
@@ -1912,10 +1992,12 @@
     const p = projectById(pid), st = status(pid), g = st.g, ul = h(unitLabel(g)), dl = st.daysLeft, r1 = x => Math.round(x * 10) / 10;
     const days = g.completed ? '<div class="gh-days ok"><b>' + ic('trophy') + '</b><span>Goal completed' + (g.completedOn ? '<br>' + h(fmtDay(g.completedOn)) : '') + '</span></div>'
       : nearInfo(g) ? (ni => '<div class="gh-days' + (ni.late ? ' late' : ni.n <= 7 ? ' soon' : '') + '"><b>' + Math.abs(ni.n) + '</b><span>' + (ni.n === 0 ? 'due today' : 'day' + (Math.abs(ni.n) === 1 ? '' : 's') + (ni.late ? ' late' : ' left')) + '<br><span class="gh-near" title="' + h(ni.m.title) + '">' + h(ni.m.title) + ' · ' + h(fmtDay(ni.m.date, { month: 'short', day: 'numeric' })) + '</span>' + (ni.final ? '<small class="gh-final">' + h(ni.final) + '</small>' : '') + '</span></div>')(nearInfo(g))
+      : st.ongoing ? '<div class="gh-days"><b>' + ic('repeat') + '</b><span>Ongoing goal<br>no end date</span></div>'
       : dl == null ? '<div class="gh-days"><b>?</b><span>no deadline yet<br>set one under the title</span></div>'
         : '<div class="gh-days' + (dl < 0 ? ' late' : dl <= 7 ? ' soon' : '') + '"><b>' + Math.abs(dl) + '</b><span>day' + (Math.abs(dl) === 1 ? '' : 's') + (dl < 0 ? ' past the deadline' : ' left') + '<br>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>';
     const tile = (label, val, sub, cls) => '<div class="gh-tile' + (cls ? ' ' + cls : '') + '"><div class="small muted">' + label + '</div><div class="gh-v">' + val + '</div><div class="small muted">' + (sub || '&nbsp;') + '</div></div>';
-    let tiles = tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.pct + '% of the goal');
+    let tiles = st.ongoing ? tile('Done in total', fmtVal(g, st.value) + ' ' + ul, g.startDay ? 'since ' + h(fmtDay(g.startDay, { month: 'short', day: 'numeric', year: 'numeric' })) : '')
+      : tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.pct + '% of the goal');
     if (g.milestones.length) { const sd = g.milestones.filter(m => m.done).length; tiles += tile('Sub-goals', sd + ' of ' + g.milestones.length + ' done', sd === g.milestones.length ? 'all done' : (sgNext(g) ? 'next: ' + h(sgNext(g).title) : 'some are late'), sd === g.milestones.length ? 'good' : ''); }
     if (!g.completed) {
       if (st.expected != null) tiles += tile('Should be at', st.expected + '%', st.gap > 0 ? st.gap + '% behind the pace' : 'you are on pace', st.gap > 10 ? 'bad' : st.gap <= 0 ? 'good' : '');
@@ -1928,11 +2010,13 @@
         (latestComment(g) ? (c => '<p class="gh-cm small muted" title="Latest comment">' + ic('note') + ' <span>' + h(cmWhen(c.at)) + (c.sg ? ' · ' + h(c.sg) : '') + ': ' + h(c.text.split('\n')[0].slice(0, 140)) + '</span></p>')(latestComment(g)) : '') + '</div>' + days + '</div>' +
       '<div class="gh-tiles">' + tiles + '</div>' + msTimelineHtml(pid, st) +
       (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
+      (fitInfo(pid, st) ? fitHtml(pid, fitInfo(pid, st), false) : '') +
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
         (!g.completed ? '<button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan it for me</button>' : '') +
         (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' : '') +
+        (!g.completed && g.deadline ? '<button class="btn-text" data-act="what-if" data-id="' + h(pid) + '" title="See what another deadline would need, before you change it">' + ic('calendar') + ' Try another deadline</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
         '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
         (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
@@ -2229,10 +2313,18 @@
     const openU = units.filter(u => u.open && !u.arch).sort(byDayThenCreated);
     const doneU = units.filter(u => !u.open || u.arch);
     const mt = g.measure.type;
-    let html = '<div class="row" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button></div>' +
-      '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' + sgSectionHtml(pid, st) +
-      '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
-      '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
+    // x4: every block of the page is built on its own (B), then gpLayout() puts the shown ones in the owner's order
+    const B = {};
+    const top = '<div class="row gp-top" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="goal-print" data-id="' + h(pid) + '">' + ic('list') + ' Print</button>' +
+      (API.addProject ? '<button class="btn-text" data-act="tpl-save" data-id="' + h(pid) + '">' + ic('copy') + ' Save as template</button>' : '') +
+      '<button class="btn-text" data-act="gp-arrange">' + ic('sliders') + ' Arrange this page</button></div>' +
+      '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' + (g.completed ? lookBackCardHtml(pid) : '');
+    B.sg = sgSectionHtml(pid, st);
+    B.progress = '<div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>';
+    B.settings = '<div class="card g-set"><details' + (!g.deadline && !g.ongoing ? ' open' : '') + '><summary>Goal settings</summary>' +
+      '<label class="ck"><input type="checkbox" id="g-ongoing"' + (g.ongoing ? ' checked' : '') + ' /> Ongoing goal (no end date)</label>' +
+      (g.ongoing ? '<div class="small muted" style="margin-bottom:10px">Only the weekly target counts. There is no deadline and no forecast.</div>' : '') + '<div class="fields">' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option><option value="parts"' + (mt === 'parts' ? ' selected' : '') + '>Sub-goals completed</option></select></label>' +
         (mt === 'parts' ? '<div class="small muted">Each sub-goal counts the same. A sub-goal marked done counts in full; otherwise its share of finished tasks counts.</div>' : '') +
         (mt !== 'tasks' && mt !== 'parts' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
@@ -2242,10 +2334,12 @@
       '<div class="small muted" style="margin-top:6px">Deadline, priority and category are under the title. Rename the goal in the project settings of the app.</div></details></div>';
 
     // sub-goals moved to their own section at the top (sgSectionHtml); details and comments sit in the side column
-    html += detailsCardHtml(pid) + manualCardHtml(pid) + '<div class="section card cm-card"><h4>' + ic('note') + ' Comments</h4>' + commentsHtml(pid, '') + '</div>' + notesCardHtml(pid) + workMonthCardHtml(pid);
+    B.details = detailsCardHtml(pid); B.manual = manualCardHtml(pid);
+    B.comments = '<div class="section card cm-card"><h4>' + ic('note') + ' Comments</h4>' + commentsHtml(pid, '') + '</div>';
+    B.notes = notesCardHtml(pid); B.days = workMonthCardHtml(pid); B.results = resultsCardHtml(pid); B.diary = diaryCardHtml(pid);
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Sub-goal"><option value="">no sub-goal</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
-    html += '</div><div class="d-main"><div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
+    B.add = '<div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       '<input type="number" id="qa-min" placeholder="min" min="0" step="any" style="width:80px" aria-label="Estimated minutes" />' +
       '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
@@ -2254,7 +2348,7 @@
       (API.addTaskRepeatCfg ? '<button class="btn-text" data-act="repeat" data-id="' + h(pid) + '">' + ic('repeat') + ' Repeating block</button>' : '') +
       '<span class="small muted">Leave the date empty to put a task in the backlog.</span></div></div>';
 
-    html += '<div class="section card pl-plan" style="--gc:' + h(colorOf(pid)) + '"><h4>' + ic('calendar') + ' The plan, week by week</h4>' + (!units.length ? '<div class="muted small">No tasks yet. Add one above, or press "Plan a goal with AI" on the Goals page.</div>' : '');
+    let html = '<div class="section card pl-plan" style="--gc:' + h(colorOf(pid)) + '"><h4>' + ic('calendar') + ' The plan, week by week</h4>' + (!units.length ? '<div class="muted small">No tasks yet. Add one above, or press "Plan a goal with AI" on the Goals page.</div>' : '');
     const sched = openU.filter(u => u.day), late = sched.filter(u => u.day < S.today), wk0 = wkStart(S.today);
     const sumMin = l => l.reduce((a, u) => a + (u.min || 0), 0);
     const cnt = l => !l.length ? '' : '<span class="muted pl-n">' + l.length + ' task' + (l.length === 1 ? '' : 's') + (sumMin(l) ? ' · ' + fmtMin(sumMin(l)) : '') + '</span>';
@@ -2277,8 +2371,9 @@
     if (backlog.length) html += '<div class="pl-wk" data-wk="none"><div class="gh">' + ic('inbox') + ' No day yet <span class="warn">(' + backlog.length + ')</span><span class="spacer"></span><button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan these</button></div>' + backlog.map(u => unitRow(u, g)).join('') + '</div>';
     else if (sched.length) html += '<div class="pl-wk pl-ghost" data-wk="none"><div class="gh">' + ic('inbox') + ' No day yet <span class="muted pl-n">drop here to take the day away</span></div></div>';
     if (doneU.length) html += '<details class="grp" style="margin-top:16px"><summary>' + ic('check') + ' Done (' + doneU.length + ')</summary>' + doneU.slice(0, 200).map(u => unitRow(u, g, { plain: u.arch })).join('') + (doneU.length > 200 ? '<div class="small muted">…and ' + (doneU.length - 200) + ' more</div>' : '') + '</details>';
-    view.innerHTML = html + '</div></div></div>';
-    markDraggable();
+    B.plan = html + '</div>';
+    view.innerHTML = top + gpLayout(B);
+    markDraggable(); balanceDetail();
   }
 
   function streakHtml() {
@@ -2504,6 +2599,7 @@
     return { title: s.trim(), pid, day, min, unknown };
   }
   async function planToday() {
+    if (dayOff(S.today)) { toast('Today is a day off, so nothing was planned. You can remove the day off in the Calendar.'); return; }
     const lim = limitFor(S.today); let used = dayLoad(S.today); const picked = [];
     const rows = goalProjects().map(p => status(p.id)).filter(st => !st.g.completed && !st.g.paused).sort((a, b) => a.g.priority - b.g.priority);
     for (let round = 0; round < 4; round++) {
@@ -2716,9 +2812,9 @@
 
   function renderSettings() {
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Settings</h2><div class="small muted">Change something, then press Save.</div></div></div>' +
-      '<div class="set-grid"><div class="card"><h4>' + ic('clock') + ' Time per day</h4><div class="fields">' +
-      '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
-      '<label class="f">Weekend limit (minutes)<input type="number" id="set-wlimit" min="0" step="15" value="' + h(S.set.weekendLimitMin) + '" /></label>' +
+      '<div class="set-grid"><div class="card"><h4>' + ic('clock') + ' Time per day</h4><div class="lim-grid">' +
+      [1, 2, 3, 4, 5, 6, 0].map(i => '<label class="f">' + WD[i].charAt(0).toUpperCase() + WD[i].slice(1, 3) + '<input type="text" inputmode="numeric" autocomplete="off" id="set-lim-' + i + '" data-lim="' + i + '" value="' + h(durText(weekdayLimit(i))) + '" aria-label="Limit for ' + WD[i] + '" /></label>').join('') +
+      '</div><p class="small muted set-note" style="margin-top:8px">How much you can do on each day. Type minutes (90) or hours and minutes (1:30).</p><div class="fields">' +
       '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></div>' +
       '<p class="small muted set-note">Days planned above the limit turn red, and "Plan it for me" never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
@@ -2986,7 +3082,7 @@
       '- "total" is the number for the whole goal. "weekly" is the target per week. Both must match the maths you showed me.',
       '- "category" is one short word such as Study, Career, Health, Money or Personal. "priority" is "high", "medium" or "low"; ask me how important this goal is compared with my other goals.',
       '- 3 to 5 milestones, all dated before the deadline.',
-      '- 10 to 25 tasks, each a concrete action of 15 to 120 minutes. Give a "day" only to tasks in the first two weeks, with at most ' + S.set.dailyLimitMin + ' minutes on a weekday and ' + S.set.weekendLimitMin + ' minutes on a weekend day. Use "" for the others.',
+      '- 10 to 25 tasks, each a concrete action of 15 to 120 minutes. Give a "day" only to tasks in the first two weeks, with at most these minutes per day: ' + [1, 2, 3, 4, 5, 6, 0].map(i => WD[i].slice(0, 3) + ' ' + weekdayLimit(i)).join(', ') + '.' + ((S.set.daysOff || []).some(x => x.to >= S.today) ? ' Give no task to these days off: ' + S.set.daysOff.filter(x => x.to >= S.today).slice(0, 12).map(x => x.from === x.to ? x.from : x.from + ' to ' + x.to).join(', ') + '.' : '') + ' Use "" for the others.',
       '- "milestone" must be exactly one of the milestone titles, or "".',
       '- Talk to me in the language I use, but keep the JSON keys in English.',
       '',
