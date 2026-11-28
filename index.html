@@ -3271,8 +3271,10 @@
       lastPublished = out; localStorage.setItem('gcHostData', out);
     } catch (e) { /* storage blocked: the host just shows nothing */ }
   }
+  // 2.20.0: one row of choices in the app (Month and Week of this page, then the app's Week plan and Day by hours)
   function calSwitch() {
-    return '<div class="cal-switch" role="group" aria-label="Calendar view"><button class="on" aria-pressed="true">Month</button>' +
+    const b = (m, label) => '<button data-act="mode" data-mode="' + m + '"' + (S.calMode === m ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + label + '</button>';
+    return '<div class="cal-switch" role="group" aria-label="Calendar view">' + b('month', 'Month') + b('week', 'Week') +
       '<button data-act="host-go" data-h="/planner" aria-pressed="false">Week plan</button><button data-act="host-go" data-h="/schedule" aria-pressed="false">Day by hours</button></div>';
   }
   // One-line add: "Grammar unit 4 #spanish tomorrow 45m" -> title, goal, day, minutes.
@@ -3388,8 +3390,8 @@
       (HOST.on ? calSwitch() : '') + '<div class="row cal-head"><button class="btn-text ib" data-act="prev" aria-label="Previous">' + ic('left') + '</button><button class="btn-text" data-act="cal-today">Today</button><button class="btn-text ib" data-act="next" aria-label="Next">' + ic('right') + '</button>' +
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
       '<button class="btn-text' + (S.sel && S.sel.on ? ' on' : '') + '" data-act="' + (S.sel && S.sel.on ? 'sel-off' : 'sel-on') + '" aria-pressed="' + !!(S.sel && S.sel.on) + '" title="Pick several tasks, then move them or mark them done together">' + (S.sel && S.sel.on ? 'Stop selecting' : 'Select') + '</button>' +
-      '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
-      '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>' + grid +
+      (HOST.on ? '</div>' : '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
+      '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>') + grid +
       '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' sub-goal</span><span><span class="mins red">red</span> day over its limit</span>' + (days.some(d => dayOff(d)) ? '<span><i class="off-sw"></i> day off</span>' : '') + '<span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
   }
 
