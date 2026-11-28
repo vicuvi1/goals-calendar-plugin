@@ -34,14 +34,27 @@ PluginAPI.registerHeaderButton({
   function isDayOff(set, day) {
     var a = (set && Array.isArray(set.daysOff)) ? set.daysOff : [];
     for (var i = 0; i < a.length; i++) { if (a[i] && a[i].from && day >= a[i].from && day <= (a[i].to || a[i].from)) return true; }
-    return false;
+    var p = periodOn(set, day), wd = new Date(day + 'T00:00:00').getDay();
+    return !!(p && Array.isArray(p.offWd) && p.offWd.indexOf(wd) >= 0);
+  }
+  // round 6: named periods (exam session, holiday) in the settings: [{ id, from, to, offWd, pause: [projectId] }]; the last one that covers the day wins
+  function periodOn(set, day) {
+    var a = (set && Array.isArray(set.periods)) ? set.periods : [], best = null;
+    for (var i = 0; i < a.length; i++) { if (a[i] && a[i].from && a[i].to && day >= a[i].from && day <= a[i].to) best = a[i]; }
+    return best;
+  }
+  // round 6: a goal paused until a date is back on that date, even before the Goals view has been opened
+  function pausedOn(set, g, pid, day) {
+    if (g && g.paused && !(g.pausedUntil && g.pausedUntil <= day)) return true;
+    var p = periodOn(set, day);
+    return !!(p && !p.applied && Array.isArray(p.pause) && p.pause.indexOf(pid) >= 0);
   }
   // The nearest open sub-goal with a date from today to 3 days ahead. goals: { projectId: saved goal data }.
   function nearSubGoal(goals, hiddenGoals, day) {
     var end = addDay(day, 3), best = null;
     Object.keys(goals || {}).forEach(function (pid) {
       var g = goals[pid];
-      if (!g || hiddenGoals[pid] || g.paused || g.archived || g.completed || !Array.isArray(g.milestones)) return;
+      if (!g || hiddenGoals[pid] || (g.paused && !(g.pausedUntil && g.pausedUntil <= day)) || g.archived || g.completed || !Array.isArray(g.milestones)) return;
       g.milestones.forEach(function (m) { if (m && typeof m.date === 'string' && m.date && !m.done && m.date >= day && m.date <= end && (!best || m.date < best.date)) best = { title: String(m.title || 'Sub-goal'), date: m.date }; });
     });
     if (!best) return null;
@@ -50,6 +63,14 @@ PluginAPI.registerHeaderButton({
     return best;
   }
 
+  // The weekly review is due 7 days after the last one, or (round 6) from the chosen weekday on (set.reviewWd, 0 = Sunday)
+  // until it is done; a review done up to 2 days before that weekday counts.
+  function reviewDue(set, last, day) {
+    var wd = set && typeof set.reviewWd === 'number' && set.reviewWd >= 0 && set.reviewWd <= 6 ? set.reviewWd : null;
+    if (wd === null) return !last || (new Date(day) - new Date(last)) / 86400000 >= 7;
+    var r = day; while (new Date(r + 'T00:00:00').getDay() !== wd) r = addDay(r, -1);
+    return !last || last < addDay(r, -2);
+  }
   // Exposed for tests: decides what to say at a given moment. Returns a list of { key, title, body }.
   // goals is optional: { projectId: saved goal data }, used for the sub-goal line in the morning.
   function decide(now, set, tasks, hiddenGoals, goals) {
@@ -76,7 +97,7 @@ PluginAPI.registerHeaderButton({
       if (!worked && open.length && !off) out.push({ key: day + '|evening', title: 'Nothing recorded today.', body: 'Fifteen minutes on one task still counts. Open Goals & Calendar and pick one.' });
       else if (today.length) out.push({ key: day + '|evening', title: plural(today.length, 'task') + ' still open today.', body: 'Open Goals & Calendar and press "Close the day": tick what you did and move the rest.' });
       var last = set.lastReviewDay;
-      if (mine.length && (!last || (new Date(day) - new Date(last)) / 86400000 >= 7)) out.push({ key: day + '|review', title: 'Time for your weekly review.', body: 'Ten minutes: what got done, what slipped, what changes next week.' });
+      if (mine.length && reviewDue(set, last, day)) out.push({ key: day + '|review', title: 'Time for your weekly review.', body: 'Ten minutes: what got done, what slipped, what changes next week.' });
     }
     return out;
   }
@@ -95,7 +116,7 @@ PluginAPI.registerHeaderButton({
       tasks.forEach(function (t) { if (t.projectId) pids[t.projectId] = 1; });
       // goals without any task can still have a sub-goal with a date
       try { if (typeof PluginAPI.getAllProjects === 'function') ((await PluginAPI.getAllProjects()) || []).forEach(function (p) { if (p && p.id && !p.isArchived) pids[p.id] = 1; }); } catch (e) { /* tasks are enough */ }
-      await Promise.all(Object.keys(pids).map(async function (pid) { var g = await load(goalKey(pid)); if (!g) return; goals[pid] = g; if (g.paused || g.archived || g.completed) hidden[pid] = 1; }));
+      await Promise.all(Object.keys(pids).map(async function (pid) { var g = await load(goalKey(pid)); if (!g) return; goals[pid] = g; if (pausedOn(set, g, pid, dayOf(new Date())) || g.archived || g.completed) hidden[pid] = 1; }));
       decide(new Date(), set, tasks, hidden, goals).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
     } catch (e) { /* a reminder must never break the app */ }
   }

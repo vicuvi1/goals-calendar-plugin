@@ -45,7 +45,7 @@ const api = {
   ok('todayLeftMin = limit 180 - 60 recorded = 120', s.todayLeftMin === 120, s.todayLeftMin);
   ok('daysWorkedWeek counts days with work this week', s.daysWorkedWeek === Object.keys(aDays).filter(k => k >= monday && k <= day(0)).length, s.daysWorkedWeek);
   ok('dayOff and subSoon still there', s.dayOff === false && typeof s.subSoon === 'number');
-  const allowed = ['day', 'dueToday', 'overdue', 'workedToday', 'lastReviewDay', 'subSoon', 'dayOff', 'hoursWeek', 'targetWeekH', 'nearestDeadlineDays', 'nearestSubDays', 'idleDays', 'behindCount', 'openToday', 'todayLeftMin', 'daysWorkedWeek'];
+  const allowed = ['day', 'dueToday', 'overdue', 'workedToday', 'lastReviewDay', 'subSoon', 'dayOff', 'hoursWeek', 'targetWeekH', 'nearestDeadlineDays', 'nearestSubDays', 'idleDays', 'behindCount', 'openToday', 'todayLeftMin', 'daysWorkedWeek', 'weekStart', 'reviewWd'];
   ok('summary has only known fields', Object.keys(s).every(k => allowed.includes(k)), Object.keys(s).join());
   ok('summary values are numbers, booleans, null or dates only', Object.entries(s).every(([k, v]) => typeof v === 'number' || typeof v === 'boolean' || v === null || (typeof v === 'string' && (v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v)))));
   ok('no name in the summary', !JSON.stringify(s).includes('SECRET'));
