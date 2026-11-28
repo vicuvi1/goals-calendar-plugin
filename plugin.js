@@ -29,9 +29,30 @@ PluginAPI.registerHeaderButton({
     try { PluginAPI.showSnack({ msg: title + ' ' + body, type: 'INFO', ico: 'flag' }); } catch (e) { /* ignore */ }
   }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function addDay(day, n) { var p = day.split('-'); return dayOf(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
+  // Days off are kept in the settings as [{ from, to, label }] (dates as YYYY-MM-DD).
+  function isDayOff(set, day) {
+    var a = (set && Array.isArray(set.daysOff)) ? set.daysOff : [];
+    for (var i = 0; i < a.length; i++) { if (a[i] && a[i].from && day >= a[i].from && day <= (a[i].to || a[i].from)) return true; }
+    return false;
+  }
+  // The nearest open sub-goal with a date from today to 3 days ahead. goals: { projectId: saved goal data }.
+  function nearSubGoal(goals, hiddenGoals, day) {
+    var end = addDay(day, 3), best = null;
+    Object.keys(goals || {}).forEach(function (pid) {
+      var g = goals[pid];
+      if (!g || hiddenGoals[pid] || g.paused || g.archived || g.completed || !Array.isArray(g.milestones)) return;
+      g.milestones.forEach(function (m) { if (m && typeof m.date === 'string' && m.date && !m.done && m.date >= day && m.date <= end && (!best || m.date < best.date)) best = { title: String(m.title || 'Sub-goal'), date: m.date }; });
+    });
+    if (!best) return null;
+    best.days = Math.round((new Date(best.date + 'T00:00:00') - new Date(day + 'T00:00:00')) / 86400000);
+    best.text = best.title + (best.days === 0 ? ' is today.' : best.days === 1 ? ' is tomorrow.' : ' in ' + best.days + ' days.');
+    return best;
+  }
 
   // Exposed for tests: decides what to say at a given moment. Returns a list of { key, title, body }.
-  function decide(now, set, tasks, hiddenGoals) {
+  // goals is optional: { projectId: saved goal data }, used for the sub-goal line in the morning.
+  function decide(now, set, tasks, hiddenGoals, goals) {
     var out = [], r = set && set.reminders;
     if (!r || !r.on) return out;
     var day = dayOf(now), m = now.getHours() * 60 + now.getMinutes();
@@ -40,13 +61,19 @@ PluginAPI.registerHeaderButton({
     var today = open.filter(function (t) { return t.dueDay === day; });
     var overdue = open.filter(function (t) { return t.dueDay && t.dueDay < day; });
     var mm = toMin(r.morning), em = toMin(r.evening);
-    if (m >= mm && m < mm + WINDOW_MIN && (today.length || overdue.length)) {
-      out.push({ key: day + '|morning', title: 'Today: ' + plural(today.length, 'task') + ' planned.',
-        body: (overdue.length ? plural(overdue.length, 'task') + ' overdue. ' : '') + (today.length ? 'First: ' + today[0].title : 'Move one overdue task to today.') });
+    var off = isDayOff(set, day), sub = nearSubGoal(goals, hiddenGoals || {}, day);
+    // On a day off the overdue tasks are left alone: the morning only speaks about what was planned for today or a sub-goal that is close.
+    if (m >= mm && m < mm + WINDOW_MIN && (today.length || sub || (overdue.length && !off))) {
+      var parts = [];
+      if (overdue.length && !off) parts.push(plural(overdue.length, 'task') + ' overdue.');
+      if (today.length) parts.push('First: ' + today[0].title + (sub ? '.' : ''));
+      else if (overdue.length && !off) parts.push('Move one overdue task to today.');
+      if (sub) parts.push(sub.text);
+      out.push({ key: day + '|morning', title: 'Today: ' + plural(today.length, 'task') + ' planned.', body: parts.join(' ') });
     }
     if (m >= em && m < em + WINDOW_MIN) {
       var worked = mine.some(function (t) { return (t.timeSpentOnDay && t.timeSpentOnDay[day] > 0) || (t.isDone && t.doneOn && dayOf(new Date(t.doneOn)) === day); });
-      if (!worked && open.length) out.push({ key: day + '|evening', title: 'Nothing recorded today.', body: 'Fifteen minutes on one task still counts. Open Goals & Calendar and pick one.' });
+      if (!worked && open.length && !off) out.push({ key: day + '|evening', title: 'Nothing recorded today.', body: 'Fifteen minutes on one task still counts. Open Goals & Calendar and pick one.' });
       else if (today.length) out.push({ key: day + '|evening', title: plural(today.length, 'task') + ' still open today.', body: 'Open Goals & Calendar and press "Close the day": tick what you did and move the rest.' });
       var last = set.lastReviewDay;
       if (mine.length && (!last || (new Date(day) - new Date(last)) / 86400000 >= 7)) out.push({ key: day + '|review', title: 'Time for your weekly review.', body: 'Ten minutes: what got done, what slipped, what changes next week.' });
@@ -64,10 +91,12 @@ PluginAPI.registerHeaderButton({
       if (!set.reminders) set.reminders = { on: true, morning: '09:00', evening: '20:00' };
       if (!set.reminders.on) return;
       var tasks = (await PluginAPI.getTasks()) || [];
-      var hidden = {}, pids = {};
+      var hidden = {}, pids = {}, goals = {};
       tasks.forEach(function (t) { if (t.projectId) pids[t.projectId] = 1; });
-      await Promise.all(Object.keys(pids).map(async function (pid) { var g = await load(goalKey(pid)); if (g && (g.paused || g.archived || g.completed)) hidden[pid] = 1; }));
-      decide(new Date(), set, tasks, hidden).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
+      // goals without any task can still have a sub-goal with a date
+      try { if (typeof PluginAPI.getAllProjects === 'function') ((await PluginAPI.getAllProjects()) || []).forEach(function (p) { if (p && p.id && !p.isArchived) pids[p.id] = 1; }); } catch (e) { /* tasks are enough */ }
+      await Promise.all(Object.keys(pids).map(async function (pid) { var g = await load(goalKey(pid)); if (!g) return; goals[pid] = g; if (g.paused || g.archived || g.completed) hidden[pid] = 1; }));
+      decide(new Date(), set, tasks, hidden, goals).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
     } catch (e) { /* a reminder must never break the app */ }
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { decide: decide, tick: tick, pushOn: pushOn }; return; }
