@@ -1281,8 +1281,13 @@
   function tSpent(t) { return t.timeSpent || Object.keys(t.timeSpentOnDay || {}).reduce((s, d) => s + (+t.timeSpentOnDay[d] || 0), 0); }
   function sgInfo(pid, g, m) {
     const ls = sgLeaves(pid, g, m.id), done = ls.filter(t => t.isDone).length;
-    const ms = ls.reduce((a, t) => a + tSpent(t), 0);
+    const ms = ls.reduce((a, t) => a + tSpent(t), 0) + sgFocusMs(pid, g, m.id);
     return { ls, done, total: ls.length, open: ls.filter(t => !t.isDone && !t._arch), ms, frac: m.done ? 1 : sgFrac(m, ls.length, done, ms) };
+  }
+  // r5: focus sessions the app gave this sub-goal (record.milestoneId) on a task that has no sub-goal of its own
+  // (a task with a sub-goal already counts there through its tracked time, so it is not counted twice)
+  function sgFocusMs(pid, g, mid) {
+    return ((S.focusSg || {})[pid + '|' + mid] || []).reduce((a, x) => { const t = x.taskId && S.idx[x.taskId]; return a + (t && msOf(g, t) ? 0 : x.ms); }, 0);
   }
   function sgState(m, inf, nextId) { return m.done ? 'done' : m.date && m.date < S.today ? 'late' : m.id === nextId ? 'next' : (inf.done || inf.ms) ? 'upcoming' : 'not'; }
   const SG_LABEL = { done: 'Done', late: 'Late', next: 'Next', upcoming: 'Upcoming', not: 'Not started' };
@@ -1912,7 +1917,7 @@
       if ((S.focusRaw[k] || null) !== (raw || null)) { S.focusRaw[k] = raw || null; changed = true; }
     }
     if (changed || !S.focusDays) {
-      const days = {};
+      const days = {}, sg = {};
       Object.keys(S.focusRaw).forEach(k => {
         let arr = []; try { arr = JSON.parse(S.focusRaw[k] || '[]'); } catch (e) { arr = []; }
         (Array.isArray(arr) ? arr : []).forEach(r => {
@@ -1920,9 +1925,10 @@
           const d = localDay(new Date(r.start)), o = days[d] || (days[d] = { n: 0, ms: 0, pid: {} });
           o.n++; o.ms += Math.max(0, +r.durationMs || 0);
           if (r.projectId) o.pid[r.projectId] = (o.pid[r.projectId] || 0) + 1;
+          if (r.projectId && typeof r.milestoneId === 'string' && r.milestoneId) (sg[r.projectId + '|' + r.milestoneId] || (sg[r.projectId + '|' + r.milestoneId] = [])).push({ taskId: r.taskId || '', ms: Math.max(0, +r.durationMs || 0) });
         });
       });
-      S.focusDays = days;
+      S.focusDays = days; S.focusSg = sg;
     }
     return changed;
   }
@@ -6362,7 +6368,10 @@
     // quarter second. A change the view did not make itself means a sidebar click: follow it.
     HOST.seen = hostKey(S.tab, S.openGoalId);
     const onHost = () => { const t = hostTab(); if (!t || S.loading) return; const og = t === 'goals' && hostGoal() ? hostGoal() : null, k = hostKey(t, og); if (k === HOST.seen) return; HOST.seen = k; if (t !== S.tab || (S.openGoalId || null) !== og) { S.tab = t; S.openGoalId = og; closeModal(); try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); } catch (e) { /* ignore */ } render(); } };
-    setInterval(onHost, 250);
+    // the app's sidebar "+" opens the Goals page with &new=<time>: open New goal once for it
+    let lastNew = '';
+    const checkNew = () => { if (S.loading || S.tab !== 'goals') return; const m = /[?&]new=(\d+)/.exec(hostHash()); if (!m || m[1] === lastNew) return; lastNew = m[1]; hostGo('/plugins/goals-calendar/index?tab=goals'); setTimeout(() => newGoalDialog(), 50); };
+    setInterval(() => { onHost(); checkNew(); }, 250);
     try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
   }
   // Space blurs the whole app (the host owns that switch); forward Space pressed inside this view
