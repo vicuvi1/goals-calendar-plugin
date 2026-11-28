@@ -1202,7 +1202,7 @@
   .wk-d.past .wk-b i { background: color-mix(in srgb, var(--text-color) 35%, transparent); }
   .wk-d.over .wk-b i { background: var(--late); } .wk-d.over .wk-h { color: var(--late-ink); }
   .wk-d.off { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--text-color) 6%, transparent) 5px 7px), var(--surface); }
-  @media (max-width: 800px) { .wk-strip { flex: 1 1 100%; min-width: 0; order: 3; } .wk-d { padding: 4px; } .wk-d .wk-h small { display: none; } .wk-d .wk-h { font-size: .78rem; } }
+  @media (max-width: 800px) { .wk-strip { flex: 1 1 100%; min-width: 0; order: 3; } .wk-d { padding: 4px; } .wk-d .wk-h small { display: none; } .wk-d .wk-w { font-size: .6rem; letter-spacing: 0; text-overflow: clip; } .wk-d .wk-h { font-size: .78rem; } }
   /* U10: on wider screens the hero is one band: title | week strip with "still to do today" under it | buttons */
   @media (min-width: 801px) {
     #view.v-today .hero { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(320px, 480px) auto; grid-template-areas: "main strip close" "main load close"; align-items: end; row-gap: 6px; }
