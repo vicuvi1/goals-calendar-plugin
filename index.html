@@ -1633,6 +1633,54 @@
       (rs.length > show.length ? '<div class="muted small">And ' + (rs.length - show.length) + ' older.</div>' : '') +
       (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" style="margin-top:6px">' + ic('plus') + ' Add time</button>' : '') + '</div>';
   }
+  // ---------- 2.19.0: entries typed to the Telegram coach ----------
+  // The app fetches them from the owner's server and leaves them in localStorage 'gcCoachInbox'. Here each one is
+  // matched to a goal or a task BY NAME ON THIS DEVICE (the server never gets the list of goals), applied like
+  // "Add time" or a comment, and reported back in 'gcCoachDone' so the app can tell the server to forget it.
+  const COACH_TASK = 'Time added from Telegram';
+  function coachMatch(target) {
+    const f = fold(target).replace(/\s+/g, ' ').trim(); if (!f) return null;
+    const goals = goalProjects().filter(p => !goal(p.id).completed);
+    const words = f.split(' ');
+    const byGoal = goals.find(p => fold(p.title).trim() === f) || goals.find(p => fold(p.title).indexOf(f) >= 0) || goals.find(p => words.every(w => fold(p.title).indexOf(w) >= 0));
+    if (byGoal) return { pid: byGoal.id, taskId: '' };
+    let hit = null;
+    goals.forEach(p => (S.leaves[p.id] || []).forEach(t => { if (hit || t._arch || t.isDone) return; if (fold(t.title).indexOf(f) >= 0) hit = { pid: p.id, taskId: t.id }; }));
+    if (hit) return hit;
+    goals.forEach(p => (goal(p.id).milestones || []).forEach(m => { if (!hit && fold(m.title).indexOf(f) >= 0) hit = { pid: p.id, taskId: '', msId: m.id }; }));
+    return hit;
+  }
+  let coachBusy = false;
+  async function coachApply() {
+    if (coachBusy || S.loading || S.error) return 0;
+    let items = [], done = [];
+    try { items = JSON.parse(localStorage.getItem('gcCoachInbox') || '[]'); done = JSON.parse(localStorage.getItem('gcCoachDone') || '[]'); } catch (e) { return 0; }
+    if (!Array.isArray(items) || !items.length) return 0;
+    if (!Array.isArray(done)) done = [];
+    if (busy()) return 0;
+    coachBusy = true; let n = 0;
+    try {
+      for (const it of items.slice(0, 50)) {
+        if (!it || !(+it.id > 0) || done.some(d => d.id === +it.id)) continue;
+        const m = coachMatch(it.target || ''); let ok = false;
+        if (m && it.kind === 'time' && +it.minutes >= 1) {
+          const day = validDay(it.day) && it.day <= S.today ? it.day : S.today;
+          let taskId = m.taskId;
+          if (!taskId) { const ex = (S.leaves[m.pid] || []).find(t => !t._arch && !t.isDone && t.title === COACH_TASK); if (ex) taskId = ex.id; }
+          ok = !!(await saveManual({ pid: m.pid, taskId, title: COACH_TASK, done: false, msId: m.msId || '', day, minutes: Math.min(1440, Math.round(+it.minutes)), note: 'From Telegram', quiet: true }));
+        } else if (m && it.kind === 'comment' && String(it.body || '').trim()) {
+          const arr = cmArr(m.pid, m.msId || '', true);
+          if (arr) { arr.push({ id: uid(), at: Date.now(), text: String(it.body).trim().slice(0, 5000) }); ok = await saveGoal(m.pid); if (!ok) arr.pop(); }
+        }
+        done.push({ id: +it.id, ok }); if (ok) n++;
+        try { localStorage.setItem('gcCoachDone', JSON.stringify(done)); } catch (e) { /* ignore */ }
+      }
+      try { localStorage.removeItem('gcCoachInbox'); } catch (e) { /* ignore */ }
+      if (n) { render(); toast(n + (n === 1 ? ' entry' : ' entries') + ' from Telegram added.'); }
+    } finally { coachBusy = false; }
+    return n;
+  }
+  setInterval(() => { try { if (localStorage.getItem('gcCoachInbox')) coachApply(); } catch (e) { /* no storage */ } }, 4000);
   async function createTask(o) {
     const g = o.projectId ? goal(o.projectId) : null;
     if (o.dueDay && g && g.deadline && o.dueDay > g.deadline && !o.quiet) {
