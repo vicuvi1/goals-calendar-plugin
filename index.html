@@ -1179,6 +1179,12 @@
     #view.v-today .dl-strip > .dl { padding: 6px 10px 6px 12px; }
     #view.v-today .dl-strip .dl-n { font-size: .98rem; width: 100px; }
     #view.v-today .from { margin-top: 6px; }
+    #view.v-today .tl-goal { font-size: .72rem; line-height: 1.2; padding-bottom: 5px; margin-top: -5px; }
+    #view.v-today .quick-hint { margin-bottom: 2px; }
+    #view.v-today .r6-wn { padding: 10px 14px; margin-bottom: 10px; }
+    #view.v-today .r6-wn .chipf { padding: 3px 11px; }
+    #view.v-today .r6-wn-own input { min-height: 30px; padding-top: 2px; padding-bottom: 2px; }
+    #view.v-today .alert-card .task { min-height: 36px; padding-top: 3px; padding-bottom: 3px; }
   }
   @media (min-width: 900px) and (max-width: 1150px) { .td-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; } }
   /* U7: the week strip at the top of Today */
@@ -1244,7 +1250,7 @@
   .gq .fx-chg { align-self: center; }
   .fx-pop-more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
   .fx-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 10px; margin: 0 0 14px; }
-  .fx-area { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text-color); cursor: pointer; min-width: 0; }
+  button.fx-area { font: inherit; text-align: left; align-items: stretch; justify-content: flex-start; height: auto; min-height: 0; line-height: 1.35; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text-color); cursor: pointer; min-width: 0; }
   .fx-area:hover { background: var(--hover); } .fx-area.on { border-color: var(--pri); box-shadow: 0 0 0 1px var(--pri) inset; }
   .fx-area b { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fx-abar { display: block; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--pri) 14%, transparent); overflow: hidden; }
@@ -6617,14 +6623,14 @@
     // a. time per day, the dashed tick is that day's limit
     const cols = D.days.map(x => '<div class="wc-c' + (x.off ? ' off' : '') + (x.today ? ' cur' : '') + (x.future ? ' fut' : '') + '" title="' + h(fmtDay(x.d, { weekday: 'long', month: 'short', day: 'numeric' }) + ': ' + (x.ms ? fmtMin(x.ms / 60000) : 'nothing recorded') + (x.off ? ' · day off' : ' · limit ' + fmtMin(x.lim)) + ' · ' + x.done + ' task' + (x.done === 1 ? '' : 's') + ' done' + (x.segs.length > 1 ? ' (' + x.segs.map(s => s.p.title + ' ' + fmtMin(s.ms / 60000)).join(', ') + ')' : '')) + '">' +
       (x.lim && !x.off ? '<i class="wc-lim" style="bottom:' + pc(x.lim * 60000) + '%"></i>' : '') +
-      (x.ms ? '<span class="wc-s" style="height:' + pc(x.ms) + '%">' + x.segs.map(s => '<i style="flex:' + s.ms + ' 0 0;background:' + h(colorOf(s.p.id)) + '"></i>').join('') + '</span>' : '') + '</div>').join('');
+      (x.ms ? '<span class="wc-s" style="height:' + pc(x.ms) + '%">' + x.segs.map(s => '<i class="' + lkPat(D.goals.findIndex(g => g.p.id === s.p.id)) + '" style="flex:' + s.ms + ' 0 0;background:' + h(colorOf(s.p.id)) + '"></i>').join('') + '</span>' : '') + '</div>').join('');
     const xs = D.days.map(x => '<span' + (x.today ? ' class="cur"' : '') + '>' + h(fmtDay(x.d, { weekday: 'short' })) + '<b>' + (x.ms ? short(x.ms) : x.off ? 'off' : '–') + '</b><em>' + (x.done ? '✓ ' + x.done : '') + '</em></span>').join('');
     const boxA = '<div class="wc-box wc-days"><h5>Time per day</h5><div class="wc-p" role="img" aria-label="' + h('Time per day: ' + D.days.map(x => fmtDay(x.d, { weekday: 'short' }) + ' ' + (x.ms ? fmtMin(x.ms / 60000) : x.off ? 'day off' : 'nothing') + ', ' + x.done + ' tasks done').join('; ')) + '">' + cols + '</div><div class="wc-x" aria-hidden="true">' + xs + '</div>' +
       '<div class="small muted wc-cap">The dashed line is your limit for that day; ✓ is tasks done.' + (over.length ? ' Above the limit on ' + over.map(x => h(fmtDay(x.d, { weekday: 'long' }))).join(', ') + '.' : '') + '</div></div>';
     // b. share of the week per goal
     const boxB = '<div class="wc-box"><h5>Time by goal</h5>' + (D.goals.length ? '<div class="wc-share" role="img" aria-label="' + h('Share of the time per goal: ' + D.goals.map(x => x.p.title + ' ' + Math.round(x.ms / tot * 100) + '%').join(', ')) + '">' +
-      D.goals.map(x => '<i style="flex:' + x.ms + ' 0 0;background:' + h(colorOf(x.p.id)) + '" title="' + h(x.p.title + ': ' + fmtMin(x.ms / 60000)) + '"></i>').join('') + '</div><div class="wc-sl">' +
-      D.goals.map(x => '<div><i style="background:' + h(colorOf(x.p.id)) + '"></i><b>' + Math.round(x.ms / tot * 100) + '%</b><span class="wc-gt" title="' + h(x.p.title) + '">' + h(x.p.title) + '</span><span class="muted">' + fmtMin(x.ms / 60000) + '</span></div>').join('') + '</div>'
+      D.goals.map((x, i) => '<i class="' + lkPat(i) + '" style="flex:' + x.ms + ' 0 0;background:' + h(colorOf(x.p.id)) + '" title="' + h(x.p.title + ': ' + fmtMin(x.ms / 60000)) + '"></i>').join('') + '</div><div class="wc-sl">' +
+      D.goals.map((x, i) => '<div><i class="' + lkPat(i) + '" style="background:' + h(colorOf(x.p.id)) + '"></i><b>' + Math.round(x.ms / tot * 100) + '%</b><span class="wc-gt" title="' + h(x.p.title) + '">' + h(x.p.title) + '</span><span class="muted">' + fmtMin(x.ms / 60000) + '</span></div>').join('') + '</div>'
       : '<div class="small muted">No time recorded ' + (D.cur ? 'yet this week' : 'that week') + '.</div>') + '</div>';
     // c. focus sessions and d. when in the day the work happened
     const pt = D.parts.reduce((a, b) => a + b, 0), PN = ['Morning', 'Afternoon', 'Evening'], PT = ['5:00 to 12:00', '12:00 to 17:00', 'after 17:00'];
@@ -7575,7 +7581,7 @@
   function fxAreasHtml(all) {
     if (!all.some(x => areaOf(x.st.g))) { S.areaFilter = ''; return ''; }
     const wr = weekRange(S.today), groups = {};
-    all.forEach(x => { const a = areaOf(x.st.g) || 'Other'; (groups[a] = groups[a] || []).push(x); });
+    all.forEach(x => { const a = areaOf(x.st.g) || 'Other'; if (a === 'Other' && x.st.g.completed) return; (groups[a] = groups[a] || []).push(x); });
     const names = Object.keys(groups).sort((a, b) => a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b));
     if (S.areaFilter && names.indexOf(S.areaFilter) < 0) S.areaFilter = '';
     return '<div class="fx-areas" role="group" aria-label="Areas: click one to show only its goals">' + names.map(a => {
