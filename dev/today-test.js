@@ -28,7 +28,7 @@ const api = {
   const titles = () => qa('.gd .gd-title').map(x => x.textContent);
   ok('two goal cards, high priority first', titles().join('|') === 'Second job|Maths', titles().join('|'));
   ok('each card has Goal completed', qa('.gd [data-act=goal-done]').length === 2);
-  ok('hours goal has Log time, tasks goal not', qa('.gd [data-act=goal-log]').length === 1);
+  ok('every goal card has Add time', qa('.gd [data-act=goal-log]').length === 2);
 
   // sort by deadline / progress is saved
   q('[data-act=tv-sort][data-k=progress]').click(); await wait(40);
@@ -68,8 +68,9 @@ const api = {
 
   // log time
   q('.gd[data-id=p1] [data-act=goal-log]').click(); await wait(60);
-  ok('log dialog picks next task', q('#lg-task').value === 'a');
-  q('[data-m="45"]').click(); await wait(80);
+  ok('add time dialog lists the goal tasks', !!q('#mt-task option[value=a]'));
+  q('#mt-task').value = 'a'; ev(q('#mt-task'), 'change');
+  q('[data-m="45"]').click(); ev(q('#mt-form'), 'submit'); await wait(150);
   ok('45 min logged', tasks.find(t => t.id === 'a').timeSpent === 45 * 60000, String(tasks.find(t => t.id === 'a').timeSpent));
   ok('progress shows hours', /0\.8 \/ 110 h/.test(q('.gd[data-id=p1]').textContent), q('.gd[data-id=p1] .gd-line').textContent);
 

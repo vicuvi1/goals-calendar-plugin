@@ -108,7 +108,12 @@
   .gm-sec { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
   .gm-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
   .gm-row .f { flex: 1; min-width: 120px; margin-bottom: 0; }
-  .lg-mins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .lg-mins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .lg-mins .btn-text.on { outline: 2px solid var(--pri); outline-offset: -2px; font-weight: 600; }
+  .mt-row { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .mt-row:first-of-type { border-top: 0; }
+  .mt-main { flex: 1; min-width: 0; }
+  .mt-t { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ck { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: .92rem; cursor: pointer; }
   .ck input { width: 18px; height: 18px; }
   .ms-done-on { color: var(--ok) !important; }
@@ -1354,17 +1359,108 @@
     try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); }
     catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
   }
-  async function logTime(id, minutes) {
+  async function logTime(id, minutes, day) {
     const t = S.idx[id]; if (!t) return;
     if (t._arch) { toast('This task is archived and can no longer be changed.'); return; }
+    day = day && validDay(day) && day <= S.today ? day : S.today;
     const prev = Object.assign({}, t.timeSpentOnDay || {}), next = Object.assign({}, prev);
-    next[S.today] = Math.max(0, (next[S.today] || 0) + minutes * 60000);
+    next[day] = Math.max(0, (next[day] || 0) + minutes * 60000);
     const sum = o => Object.keys(o).reduce((a, d) => a + (+o[d] || 0), 0);
     const apply = async o => { await API.updateTask(id, { timeSpentOnDay: o, timeSpent: sum(o) }); t.timeSpentOnDay = o; t.timeSpent = sum(o); buildIndex(); S.sig = signature(); render(); };
     try {
       await apply(next);
       toast(minutes + ' minutes logged on "' + t.title + '".', { label: 'Undo', fn: async () => { try { await apply(prev); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
     } catch (e) { toast('Could not log the time: ' + errMsg(e)); }
+  }
+  // ---------- 2.19.0: time added by hand (work done away from the timer, for example on the phone) ----------
+  // The time goes on a task of the goal (so hours, reviews and calendars count it) and a record marked
+  // mode 'manual' is kept next to the app's focus records ('focusLog_YYYY-MM') so it can be edited or removed.
+  function manualRecs(pid) {
+    const out = [];
+    Object.keys(S.focusRaw || {}).forEach(k => {
+      let arr = []; try { arr = JSON.parse(S.focusRaw[k] || '[]'); } catch (e) { arr = []; }
+      (Array.isArray(arr) ? arr : []).forEach(r => { if (r && r.mode === 'manual' && typeof r.start === 'number' && (!pid || r.projectId === pid)) out.push(r); });
+    });
+    return out.sort((a, b) => b.start - a.start);
+  }
+  async function focusMonthEdit(day, fn) {
+    const k = 'focusLog_' + day.slice(0, 7);
+    let arr = []; try { arr = JSON.parse((await API.loadSyncedData(k)) || '[]'); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    const json = JSON.stringify(fn(arr));
+    await API.persistDataSynced(json, k);
+    if (!S.focusRaw) S.focusRaw = {};
+    S.focusRaw[k] = json; S.focusDays = null;
+  }
+  async function shiftTaskTime(id, day, deltaMs) {
+    const t = S.idx[id]; if (!t || t._arch) return false;
+    const o = Object.assign({}, t.timeSpentOnDay || {});
+    const v = Math.max(0, (+o[day] || 0) + deltaMs); if (v) o[day] = v; else delete o[day];
+    const sum = Object.keys(o).reduce((a, d) => a + (+o[d] || 0), 0);
+    await API.updateTask(id, { timeSpentOnDay: o, timeSpent: sum });
+    t.timeSpentOnDay = o; t.timeSpent = sum; return true;
+  }
+  function dayTotalMs(day) {
+    let ms = 0;
+    Object.keys(S.leaves || {}).forEach(pid => (S.leaves[pid] || []).forEach(t => { ms += +(t.timeSpentOnDay || {})[day] || 0; }));
+    return ms;
+  }
+  function recDay(r) { return localDay(new Date(r.start)); }
+  async function refreshAfterTime() { await loadFocusLog(true); buildIndex(); S.sig = signature(); render(); }
+  // o: { pid, taskId, title, done, msId, day, minutes, startMin, note, recId }
+  async function saveManual(o) {
+    const p = projectById(o.pid); if (!p) return null;
+    const minutes = Math.round(+o.minutes || 0), day = o.day;
+    if (!(minutes >= 1) || minutes > 1440) { toast('Type how long, between 1 minute and 24 hours.'); return null; }
+    if (!validDay(day) || day > S.today) { toast('Pick today or a day in the past.'); return null; }
+    if (dayTotalMs(day) + minutes * 60000 > 86400000 && !(await confirmBox('More than 24 hours', 'With this, ' + fmtDay(day) + ' would hold more than 24 hours of work. Add it anyway?'))) return null;
+    let id = o.taskId, made = false;
+    try {
+      if (!id) {
+        const title = (o.title || '').trim(); if (!title) { toast('Write what you did, or pick a task.'); return null; }
+        id = await createTask({ title, projectId: o.pid, minutes: 0, milestoneId: o.msId || '', quiet: true });
+        if (!id || id === true) return null;
+        made = true; await reloadTasks(false);
+        if (!S.idx[id]) { toast('The entry was added as a task, but the time could not be saved on it. Try again from the task.'); await hardReload(); return null; }
+      }
+      const t = S.idx[id];
+      if (!t || t._arch) { toast('This task is archived and can no longer be changed.'); return null; }
+      await shiftTaskTime(id, day, minutes * 60000);
+      // no start time typed: a past day gets midday; today ends now (never in the future, never before midnight)
+      const typed = typeof o.startMin === 'number' && o.startMin >= 0, sm = typed ? o.startMin : 12 * 60, d0 = parseDay(day);
+      let start = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), Math.floor(sm / 60), sm % 60).getTime();
+      if (!typed && day === localDay(new Date())) start = Math.max(d0.getTime(), Date.now() - minutes * 60000);
+      const rec = { id: o.recId || 'm' + uid() + uid(), start, end: start + minutes * 60000, durationMs: minutes * 60000, taskId: id, projectId: o.pid, mode: 'manual', completed: true };
+      const note = (o.note || '').trim().slice(0, 300); if (note) rec.note = note;
+      if (typeof o.startMin === 'number' && o.startMin >= 0) rec.hasStart = true;
+      await focusMonthEdit(day, arr => arr.filter(r => r && r.id !== rec.id).concat([rec]));
+      if (made && o.done) { await API.updateTask(id, { isDone: true, doneOn: start }); t.isDone = true; t.doneOn = start; }
+      await refreshAfterTime();
+      if (!o.quiet) toast(fmtMin(minutes) + ' added to "' + p.title + '"' + (day === S.today ? '' : ' for ' + fmtDay(day)) + '.', { label: 'Undo', fn: () => deleteManual(rec.id, true) });
+      return rec;
+    } catch (e) { toast('Could not add the time: ' + errMsg(e)); return null; }
+  }
+  async function deleteManual(recId, quiet) {
+    const rec = manualRecs().find(r => r.id === recId); if (!rec) return false;
+    try {
+      const day = recDay(rec);
+      if (S.idx[rec.taskId] && !S.idx[rec.taskId]._arch) await shiftTaskTime(rec.taskId, day, -Math.max(0, +rec.durationMs || 0));
+      await focusMonthEdit(day, arr => arr.filter(r => !r || r.id !== recId));
+      await refreshAfterTime();
+      if (!quiet) toast('Removed. The time was taken off the goal.');
+      return true;
+    } catch (e) { toast('Could not remove it: ' + errMsg(e)); return false; }
+  }
+  function manualCardHtml(pid) {
+    const rs = manualRecs(pid), g = goal(pid), show = rs.slice(0, 10);
+    return '<div class="section card mt-card"><h4>' + ic('clock') + ' Time added by hand</h4>' +
+      (!rs.length ? '<div class="muted small" style="margin-bottom:8px">Studied on the phone or away from the timer? Add that time here and it counts for this goal.</div>' : '') +
+      show.map(r => { const t = S.idx[r.taskId]; return '<div class="mt-row" data-mt="' + h(r.id) + '"><div class="mt-main"><b>' + fmtMin((+r.durationMs || 0) / 60000) + '</b> <span class="muted">' + h(fmtDay(recDay(r))) + '</span>' +
+        '<div class="mt-t">' + h(t ? t.title : 'Task no longer here') + (r.note ? ' <span class="muted">· ' + h(r.note) + '</span>' : '') + '</div></div>' +
+        '<button class="btn-text ib" data-act="mt-edit" data-id="' + h(r.id) + '">Edit</button>' +
+        '<button class="btn-text ib" data-act="mt-del" data-id="' + h(r.id) + '" title="Remove" aria-label="Remove this time">' + ic('x') + '</button></div>'; }).join('') +
+      (rs.length > show.length ? '<div class="muted small">And ' + (rs.length - show.length) + ' older.</div>' : '') +
+      (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" style="margin-top:6px">' + ic('plus') + ' Add time</button>' : '') + '</div>';
   }
   async function createTask(o) {
     const g = o.projectId ? goal(o.projectId) : null;
@@ -1410,7 +1506,7 @@
       Object.keys(S.focusRaw).forEach(k => {
         let arr = []; try { arr = JSON.parse(S.focusRaw[k] || '[]'); } catch (e) { arr = []; }
         (Array.isArray(arr) ? arr : []).forEach(r => {
-          if (!r || typeof r.start !== 'number') return;
+          if (!r || typeof r.start !== 'number' || r.mode === 'manual') return;
           const d = localDay(new Date(r.start)), o = days[d] || (days[d] = { n: 0, ms: 0, pid: {} });
           o.n++; o.ms += Math.max(0, +r.durationMs || 0);
           if (r.projectId) o.pid[r.projectId] = (o.pid[r.projectId] || 0) + 1;
@@ -1822,7 +1918,7 @@
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
         (!g.completed ? '<button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan it for me</button>' : '') +
-        (!g.completed && g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '">' + ic('clock') + ' Log time</button>' : '') +
+        (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
         '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
         (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
@@ -2132,7 +2228,7 @@
       '<div class="small muted" style="margin-top:6px">Deadline, priority and category are under the title. Rename the goal in the project settings of the app.</div></details></div>';
 
     // sub-goals moved to their own section at the top (sgSectionHtml); details and comments sit in the side column
-    html += detailsCardHtml(pid) + '<div class="section card cm-card"><h4>' + ic('note') + ' Comments</h4>' + commentsHtml(pid, '') + '</div>' + notesCardHtml(pid) + workMonthCardHtml(pid);
+    html += detailsCardHtml(pid) + manualCardHtml(pid) + '<div class="section card cm-card"><h4>' + ic('note') + ' Comments</h4>' + commentsHtml(pid, '') + '</div>' + notesCardHtml(pid) + workMonthCardHtml(pid);
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Sub-goal"><option value="">no sub-goal</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
     html += '</div><div class="d-main"><div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
@@ -2263,7 +2359,7 @@
         '<div class="gd-acts">' +
           '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' +
           '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
-          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
+          '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' +
           (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
           '<button class="btn-text gc-fbtn' + (x.p.id === fpT ? ' on' : '') + '" data-act="focus" data-id="' + pid + '" aria-pressed="' + (x.p.id === fpT) + '" title="' + (x.p.id === fpT ? 'Stop focusing on this goal today' : 'Make this today\'s focus goal: its tasks come first') + '" aria-label="Today\'s focus">' + ic('pin') + '</button>' +
           '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
@@ -3116,7 +3212,7 @@
         '<button class="btn-primary" data-k="done">' + ic('trophy') + ' Goal completed</button>' +
         '<button class="btn-text" data-k="open">' + ic('target') + ' Open the full goal page</button>' +
         '<button class="btn-text" data-k="task">' + ic('plus') + ' Add a task for today</button>' +
-        (mt === 'hours' ? '<button class="btn-text" data-k="log">' + ic('clock') + ' Log time I worked</button>' : '') +
+        '<button class="btn-text" data-k="log">' + ic('clock') + ' Add time I worked</button>' +
         '<button class="btn-text" data-k="plan">' + ic('sparkles') + ' Plan the open tasks for me</button>' +
         '<button class="btn-text" data-k="next">' + ic('calendar') + ' Schedule the next step</button>' +
         (!g.completed && !g.paused ? '<button class="btn-text" data-k="focus">' + ic('pin') + (focusPid() === pid ? ' Stop focusing on it today' : ' Make it today\'s focus') + '</button>' : '') +
@@ -3161,19 +3257,58 @@
       };
     });
   }
-  function logGoalDialog(pid) {
+  function logGoalDialog(pid, recId) {
     const p = projectById(pid); if (!p) return;
-    const ts = (S.leaves[pid] || []).filter(t => !t.isDone && !t._arch);
-    if (!ts.length) { toast('This goal has no open task to log time on. Add a task first.'); dayDialog(S.today, pid); return; }
-    const st = status(pid), nx = st.next, pref = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : ts[0].id;
-    openModal('<h3>Log time: ' + h(p.title) + '</h3><p class="small muted" style="margin-top:0">Worked without the timer? Add the time here and your progress moves.</p>' +
-      '<label class="f">On which task<select id="lg-task">' + ts.map(t => '<option value="' + h(t.id) + '"' + (t.id === pref ? ' selected' : '') + '>' + h(t.title) + '</option>').join('') + '</select></label>' +
-      '<div class="f" style="margin-bottom:6px">How long</div><div class="lg-mins">' + [15, 30, 45, 60, 90, 120, 180].map(n => '<button class="btn-text" data-m="' + n + '">' + fmtMin(n) + '</button>').join('') + '</div>' +
-      '<form id="lg-form" class="gm-row"><label class="f">Or type the minutes<input type="number" id="lg-min" min="1" step="1" placeholder="50" /></label><button class="btn-primary" type="submit">Log</button><button class="btn-text" type="button" data-x>Close</button></form>', m => {
-      m.querySelector('[data-x]').onclick = closeModal;
-      const go = n => { const id = m.querySelector('#lg-task').value; closeModal(); logTime(id, n); };
-      m.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => go(+b.dataset.m); });
-      m.querySelector('#lg-form').onsubmit = e => { e.preventDefault(); const n = parseInt(m.querySelector('#lg-min').value, 10); if (!(n > 0)) { toast('Type how many minutes.'); return; } go(n); };
+    const g = goal(pid), old = recId ? manualRecs(pid).find(r => r.id === recId) : null;
+    if (recId && !old) return;
+    const ts = (S.leaves[pid] || []).filter(t => !t._arch).sort((x, y) => (x.isDone ? 1 : 0) - (y.isDone ? 1 : 0));
+    const oldMin = old ? Math.round((+old.durationMs || 0) / 60000) : 0, oldDay = old ? recDay(old) : S.today, od = old ? new Date(old.start) : null;
+    const ms = g.milestones || [];
+    openModal('<h3>' + (old ? 'Change time: ' : 'Add time: ') + h(p.title) + '</h3><p class="small muted" style="margin-top:0">Worked without the timer, for example on your phone? Add it here and it counts for this goal.</p>' +
+      '<form id="mt-form">' +
+      (old ? '<div class="f">On task<div><b>' + h(S.idx[old.taskId] ? S.idx[old.taskId].title : 'Task no longer here') + '</b></div></div>' :
+        '<label class="f">What did you do?<input type="text" id="mt-title" maxlength="200" placeholder="For example: Read chapter 3 on the phone" /></label>' +
+        (ts.length ? '<label class="f">Or pick a task you already have<select id="mt-task"><option value="">New entry (typed above)</option>' + ts.map(t => '<option value="' + h(t.id) + '">' + h(t.title) + (t.isDone ? ' (done)' : '') + '</option>').join('') + '</select></label>' : '') +
+        '<div id="mt-new">' + (ms.length ? '<label class="f">Sub-goal (optional)<select id="mt-ms"><option value="">None</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select></label>' : '') +
+        '<label class="ck"><input type="checkbox" id="mt-done" checked /> It is finished (mark as done)</label></div>') +
+      '<div class="f" style="margin-bottom:6px">Which day</div><div class="lg-mins"><button type="button" class="btn-text" data-d="' + S.today + '">Today</button><button type="button" class="btn-text" data-d="' + addDays(S.today, -1) + '">Yesterday</button>' +
+      '<input type="date" id="mt-day" aria-label="Day" max="' + S.today + '" min="' + addDays(S.today, -365) + '" value="' + oldDay + '" /></div>' +
+      '<div class="f" style="margin-bottom:6px">How long</div><div class="lg-mins">' + [15, 30, 45, 60, 90, 120, 180].map(n => '<button type="button" class="btn-text" data-m="' + n + '">' + fmtMin(n) + '</button>').join('') + '</div>' +
+      '<div class="gm-row"><label class="f">Hours<input type="number" id="mt-h" min="0" max="24" step="1" placeholder="0" value="' + (oldMin >= 60 ? Math.floor(oldMin / 60) : '') + '" /></label>' +
+      '<label class="f">Minutes<input type="number" id="mt-m" min="0" max="59" step="1" placeholder="45" value="' + (old ? oldMin % 60 : '') + '" /></label>' +
+      '<label class="f">Started at (optional)<input type="time" id="mt-start" value="' + (old && old.hasStart ? pad(od.getHours()) + ':' + pad(od.getMinutes()) : '') + '" /></label></div>' +
+      '<label class="f" style="margin-top:10px">Note (optional)<input type="text" id="mt-note" maxlength="300" placeholder="Where, what, how it went" value="' + h(old && old.note ? old.note : '') + '" /></label>' +
+      '<div class="gm-row" style="margin-top:12px"><span class="spacer"></span><button class="btn-text" type="button" data-x>Close</button><button class="btn-primary" type="submit">' + (old ? 'Save' : 'Add time') + '</button></div></form>', m => {
+      const $ = s2 => m.querySelector(s2);
+      $('[data-x]').onclick = closeModal;
+      const mark = () => {
+        const mins = (parseInt($('#mt-h').value, 10) || 0) * 60 + (parseInt($('#mt-m').value, 10) || 0), dv = $('#mt-day').value;
+        m.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === mins));
+        m.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === dv));
+      };
+      m.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { const n = +b.dataset.m; $('#mt-h').value = Math.floor(n / 60) || ''; $('#mt-m').value = n % 60; mark(); }; });
+      m.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => { $('#mt-day').value = b.dataset.d; mark(); }; });
+      ['#mt-h', '#mt-m', '#mt-day'].forEach(q2 => { $(q2).oninput = mark; });
+      const sel = $('#mt-task');
+      if (sel) sel.onchange = () => { const picked = !!sel.value; $('#mt-title').disabled = picked; $('#mt-new').style.display = picked ? 'none' : ''; };
+      mark();
+      $('#mt-form').onsubmit = async e => {
+        e.preventDefault();
+        const minutes = (parseInt($('#mt-h').value, 10) || 0) * 60 + (parseInt($('#mt-m').value, 10) || 0), day = $('#mt-day').value;
+        const st = $('#mt-start').value, sm = /^\d\d:\d\d$/.test(st) ? +st.slice(0, 2) * 60 + +st.slice(3) : null;
+        const o = { pid, day, minutes, startMin: sm, note: $('#mt-note').value };
+        if (!(minutes >= 1) || minutes > 1440) { toast('Type how long, between 1 minute and 24 hours.'); return; }
+        if (!validDay(day) || day > S.today) { toast('Pick today or a day in the past.'); return; }
+        if (old) { Object.assign(o, { taskId: old.taskId, recId: old.id, quiet: true }); }
+        else {
+          o.taskId = sel ? sel.value : ''; o.title = $('#mt-title').value; o.done = $('#mt-done').checked; o.msId = $('#mt-ms') ? $('#mt-ms').value : '';
+          if (!o.taskId && !o.title.trim()) { toast('Write what you did, or pick a task.'); $('#mt-title').focus(); return; }
+        }
+        closeModal();
+        if (old) { if (!(await deleteManual(old.id, true))) return; if (await saveManual(o)) toast('Saved.'); }
+        else await saveManual(o);
+      };
+      const f0 = $('#mt-title') || $('#mt-h'); if (f0) setTimeout(() => f0.focus(), 30);
     });
   }
   function todayCustomDialog() {
@@ -3232,6 +3367,8 @@
     'goal-done': el => completeGoal(el.dataset.id),
     'goal-menu': el => goalMenu(el.dataset.id),
     'goal-log': el => logGoalDialog(el.dataset.id),
+    'mt-edit': el => logGoalDialog(S.openGoalId, el.dataset.id),
+    'mt-del': async el => { if (await confirmBox('Remove this time?', 'It will be taken off the goal.')) deleteManual(el.dataset.id); },
     'task-done': async el => { const id = el.dataset.id, t = S.idx[id]; if (!t) return; await setDone(id, true); toast('Done: "' + t.title + '".', { label: 'Undo', fn: () => setDone(id, false) }); },
     'ms-done': el => sgMark(el.dataset.pid || S.openGoalId, el.dataset.id),
     'sg-rename': el => sgRenamePop(el),

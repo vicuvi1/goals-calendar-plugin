@@ -92,3 +92,7 @@ Every Super Productivity project is a goal. Tabs: Today, Goals, Calendar, Week (
 1. Get 2.1.0 installed (see Install state) and ask the user how it looks in their real theme; adjust what bothers them.
 2. Check the three unverified features in the real app.
 3. Collect the user's deadlines, exams and weekly hours, then help set up the three goals.
+
+## 2.19.0: time added by hand
+
+"Add time" on every goal card, in the goal menu and on the goal page (`logGoalDialog`, `saveManual`, `deleteManual`, `manualCardHtml` in `index.html`). The owner types what they did (a new task is created under the goal, optionally marked done and linked to a sub-goal) or picks an existing task, then a day (today or any past day, up to a year back), a length, and optionally a start time and a note. The time goes on the task's `timeSpentOnDay[day]`, so hours, reviews and calendars count it. A record with `mode: 'manual'` (plus optional `note`, `hasStart`) is stored next to the app's focus records in `focusLog_YYYY-MM`; these records are listed on the goal page ("Time added by hand") with edit and remove, and are not counted as focus sessions. Test: `dev/manual-time-test.js`.
