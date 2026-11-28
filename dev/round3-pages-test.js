@@ -123,7 +123,8 @@ function world(tasks, projects, store) {
   ok('x3 limits.today is 0 and summary.dayOff is true on a day off', HOSTD().limits.today === 0 && HOSTD().summary.dayOff === true);
   await tab('today');
   ok('x3 Today says it is a day off instead of a red limit', /today is a day off/.test(q('.hero-load').textContent) && !q('.hero-num.danger'), q('.hero-load').textContent);
-  ok('x3 a day off does not break the streak or nag', R.streak().today === true && !/nothing recorded today/.test(q('.hero').textContent));
+  // round 4: the streak is gone (calm rules); a day off still does not nag
+  ok('x3 a day off does not nag (and no streak is shown)', typeof R.streak === 'undefined' && !/streak|nothing recorded today/i.test(q('.hero').textContent));
   // unmark through the same dialog (opened from Today)
   q('[data-act=add-day][data-day="' + day(0) + '"]').click(); await wait(60);
   ok('x3 the dialog now offers "Not a day off"', /Not a day off/.test(q('#modal-root [data-off]').textContent) && /Day off/.test(q('#modal-root').textContent));
