@@ -234,6 +234,10 @@
   input[type=checkbox]:disabled { opacity: .4; cursor: not-allowed; }
   label.f, .f { display: flex; flex-direction: column; gap: 5px; font-size: .78rem; font-weight: 600; color: var(--text-color-muted); }
   label.f > input, label.f > select, label.f > textarea { font-size: .93rem; font-weight: 400; }
+  .hm { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; }
+  .hm input { width: 64px; font-size: .93rem; }
+  .hm.hm-c input { width: 54px; }
+  .hm-u { font-size: .8rem; color: var(--text-color-muted); }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 10px; }
   details > summary { cursor: pointer; font-weight: 600; font-size: .86rem; padding: 6px 0; color: var(--text-color-muted); }
   details[open] > summary { color: var(--text-color); }
@@ -1291,6 +1295,19 @@
     m = /^(\d+(?:\.\d+)?)\s*h(?:ours?)?\s*(?:(\d+)\s*m(?:in)?)?$/.exec(s); if (m) return Math.round(parseFloat(m[1]) * 60) + (+m[2] || 0);
     m = /^(\d+)\s*(?:m|min|minutes)?$/.exec(s); return m ? +m[1] : null;
   }
+  // A time box with hours and minutes. The hidden input keeps the total in minutes,
+  // so code that reads it (by its id or data attribute) is unchanged.
+  function hmField(label, attrs, min, compact) {
+    min = Math.max(0, Math.round(+min || 0)); const hh = Math.floor(min / 60), mm = min % 60, al = h(label || 'Time');
+    return '<div class="f hm-f">' + (label ? '<span>' + h(label) + '</span>' : '') + '<span class="hm' + (compact ? ' hm-c' : '') + '" data-hm><input type="hidden" ' + attrs + ' value="' + (min || '') + '" />' +
+      '<input type="number" class="hm-h" min="0" max="99" step="1" placeholder="0" aria-label="' + al + ', hours" value="' + (hh || '') + '" /><span class="hm-u">h</span>' +
+      '<input type="number" class="hm-m" min="0" max="59" step="1" placeholder="' + (min ? '0' : 'min') + '" aria-label="' + al + ', minutes" value="' + (min ? mm : '') + '" /><span class="hm-u">min</span></span></div>';
+  }
+  document.addEventListener('input', e => {
+    const t = e.target, w = t && t.closest && t.closest('[data-hm]'); if (!w || t.type === 'hidden') return;
+    const hd = w.querySelector('input[type=hidden]'), v = Math.round((+w.querySelector('.hm-h').value || 0) * 60 + (+w.querySelector('.hm-m').value || 0));
+    hd.value = v > 0 ? String(v) : ''; hd.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   // the usual limit of a weekday (0 = Sunday), days off not looked at
   function weekdayLimit(i) { const v = (S.set.dayLimits || [])[i]; return typeof v === 'number' ? v : 180; }
   function durText(min) { min = Math.max(0, Math.round(+min || 0)); return Math.floor(min / 60) + ':' + pad(min % 60); }
@@ -2389,7 +2406,7 @@
   function sgTaskPop(el) {
     const pid = S.openGoalId, m = sgFind(pid, el.dataset.id); if (!m) return;
     sgPop(el, '<label class="f">New task for "' + h(m.title) + '"<input type="text" data-t maxlength="300" placeholder="What needs doing?" /></label>' +
-      '<div class="row"><label class="f">Minutes<input type="number" data-min min="0" step="any" style="width:90px" /></label><label class="f">Day (optional)<input type="date" data-d /></label></div>' +
+      '<div class="row">' + hmField('Time', 'data-min', 0, true) + '<label class="f">Day (optional)<input type="date" data-d /></label></div>' +
       '<div class="btns"><button class="btn-primary" type="submit">Add task</button></div>', async p => {
       const title = p.querySelector('[data-t]').value.trim(), day = p.querySelector('[data-d]').value; if (!title) return;
       if (day && !validDay(day)) { toast('That date does not look right.'); return; }
@@ -3096,7 +3113,7 @@
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Sub-goal"><option value="">no sub-goal</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
     B.add = '<div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
-      '<input type="number" id="qa-min" placeholder="min" min="0" step="any" style="width:80px" aria-label="Estimated minutes" />' +
+      hmField('', 'id="qa-min"', 0, true) +
       '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
       '<button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +
@@ -3481,7 +3498,7 @@
         '<div class="dh"><span class="dn">' + h(label) + '</span>' + (off && !dots ? '<span class="off-tag" title="' + h(off.label || 'Day off') + '">' + h(off.label || 'Day off') + '</span>' : '') + (mins && !dots ? '<span class="mins">' + fmtMin(mins) + '</span>' : '') + '</div>';
       if (dots) {
         const mm = mk[d] || [];
-        grid += '<div class="dots">' + mm.map(m => '<span title="' + h(m.title) + '">' + (m.k === 'd' ? '' + ic('flag') + '' : '' + ic('milestone') + '') + '</span>').join('') +
+        grid += '<div class="dots">' + mm.map(m => '<span title="' + h(m.title) + '">' + (m.k === 'd' ? '' + ic('flag') : '' + ic('milestone')) + '</span>').join('') +
           items.slice(0, 5).map(u => '<span class="dot" style="background:' + h(u.pid ? colorOf(u.pid) : '#757575') + (u.open ? '' : ';opacity:.4') + '"></span>').join('') +
           (items.length > 5 ? '<span class="more">+' + (items.length - 5) + '</span>' : '') + '</div>' + (mins ? '<div class="more">' + fmtMin(mins) + '</div>' : '');
       } else {
@@ -3859,7 +3876,7 @@
       (list.length ? '<div style="margin:8px 0 12px">' + list.map(u => chipHtml(u, day, true)).join('') + '</div>' : '') +
       '<form id="ad-form"><label class="f">New task<input type="text" id="ad-title" required placeholder="What needs doing?" /></label>' +
       '<label class="f">Goal<select id="ad-goal">' + ps.map(p => '<option value="' + h(p.id) + '"' + (selGoal === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '<option value="">Inbox, no goal</option></select></label>' +
-      '<label class="f">Estimated minutes<input type="number" id="ad-min" min="0" step="any" value="30" /></label>' +
+      hmField('Estimated time', 'id="ad-min"', 30) +
       '<div class="btns"><button class="btn-primary" type="submit">Add task</button><button class="btn-text" type="button" data-x>Close</button><span class="spacer"></span>' +
       '<button class="btn-text" type="button" data-off title="' + (dayOff(day) ? 'Use this day for work again' : 'A free day: nothing is planned on it') + '">' + (dayOff(day) ? 'Not a day off' : 'Mark as day off') + '</button></div></form>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
@@ -4171,7 +4188,7 @@
     const g = goal(pid), order = [1, 2, 3, 4, 5, 6, 0];
     openModal('<h3>Repeating block</h3><p class="small muted">Creates a task that comes back on the days you choose, for example a study session.</p><form id="rp">' +
       '<label class="f">Title<input type="text" id="rp-title" required placeholder="Spanish study session" autofocus /></label>' +
-      '<label class="f">Minutes per session<input type="number" id="rp-min" min="1" step="any" value="45" /></label>' +
+      hmField('Time per session', 'id="rp-min"', 45) +
       '<div class="f"><span class="small" style="font-weight:600">On these days</span><div class="wd">' + order.map(d => '<label><input type="checkbox" data-wd="' + d + '"' + ([1, 3, 5].indexOf(d) >= 0 ? ' checked' : '') + ' />' + h(fmtDay(addDays('2024-01-07', d), { weekday: 'short' })) + '</label>').join('') + '</div></div>' +
       (g.deadline ? '<p class="small muted">It stops repeating at the goal deadline (' + h(fmtDay(g.deadline)) + ').</p>' : '') +
       '<div class="btns"><button class="btn-primary" type="submit">Create</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
@@ -5535,7 +5552,7 @@
     const wt = g.weekTimes || {};
     s += '<label class="f">Times a week, any day<input type="number" id="r4-wtn" min="0" max="21" step="1" placeholder="0" value="' + num(wt.n) + '" /></label>' +
       '<label class="f">Task for it<input type="text" id="r4-wtt" maxlength="120" placeholder="Speaking practice" value="' + h(wt.title || '') + '" /></label>' +
-      '<label class="f">Minutes each<input type="number" id="r4-wtm" min="0" step="any" value="' + num(wt.minutes) + '" /></label>';
+      hmField('Time each', 'id="r4-wtm"', wt.minutes);
     return s;
   }
   function r4SettingsNote(pid, g) {
@@ -5602,7 +5619,7 @@
       '<div class="small muted">Counts the time on its tasks, also time you add by hand.</div>' +
       '<div class="row"><label class="f">A number to count<input type="number" id="sgt-c" min="0" step="1" placeholder="50" value="' + num(c.total) + '" style="width:110px" /></label><label class="f spacer">What<input type="text" id="sgt-cu" maxlength="40" placeholder="exercises" value="' + h(c.unit || '') + '" /></label></div>' +
       (partsUsed(g) ? '<label class="f">Weight<input type="number" id="sgt-w" min="0" step="any" value="' + h(sgW(m)) + '" /></label><div class="small muted">How much it counts in the goal. 2 counts double, 1 is normal.</div>' : '') +
-      '<div class="row"><label class="f">Times a week<input type="number" id="sgt-wn" min="0" max="21" step="1" placeholder="0" value="' + num(wt.n) + '" style="width:90px" /></label><label class="f spacer">Task for it<input type="text" id="sgt-wt" maxlength="120" placeholder="Practice test" value="' + h(wt.title || '') + '" /></label><label class="f">Minutes<input type="number" id="sgt-wm" min="0" step="any" value="' + num(wt.minutes) + '" style="width:90px" /></label></div>' +
+      '<div class="row"><label class="f">Times a week<input type="number" id="sgt-wn" min="0" max="21" step="1" placeholder="0" value="' + num(wt.n) + '" style="width:90px" /></label><label class="f spacer">Task for it<input type="text" id="sgt-wt" maxlength="120" placeholder="Practice test" value="' + h(wt.title || '') + '" /></label>' + hmField('Time each', 'id="sgt-wm"', wt.minutes, true) + '</div>' +
       '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', md => {
       md.querySelector('[data-x]').onclick = closeModal;
       md.querySelector('#sgt').onsubmit = e => {
@@ -5660,7 +5677,7 @@
     const g = goal(pid), ms = sgSorted(g).filter(m => !m.done);
     openModal('<h3>Make numbered tasks</h3><p class="small muted">For example Chapter 1 to Chapter 12, each with the same time.</p><form id="nt">' +
       '<label class="f">Name<input type="text" id="nt-name" maxlength="100" placeholder="Chapter" required /></label>' +
-      '<div class="row"><label class="f">From<input type="number" id="nt-from" min="0" step="1" value="1" style="width:80px" /></label><label class="f">To<input type="number" id="nt-to" min="0" step="1" value="12" style="width:80px" /></label><label class="f">Minutes each<input type="number" id="nt-min" min="0" step="any" value="45" style="width:100px" /></label></div>' +
+      '<div class="row"><label class="f">From<input type="number" id="nt-from" min="0" step="1" value="1" style="width:80px" /></label><label class="f">To<input type="number" id="nt-to" min="0" step="1" value="12" style="width:80px" /></label>' + hmField('Time each', 'id="nt-min"', 45, true) + '</div>' +
       (ms.length ? '<label class="f">Sub-goal (optional)<select id="nt-ms"><option value="">no sub-goal</option>' + ms.map(x => '<option value="' + h(x.id) + '">' + h(x.title) + '</option>').join('') + '</select></label>' : '') +
       '<div class="row"><label class="f">First day (optional)<input type="date" id="nt-day" /></label><label class="f spacer">Then<select id="nt-spread"><option value="1">One a day</option><option value="2">Every second day</option><option value="fit">As many as fit in a day</option></select></label></div>' +
       '<p class="small muted" id="nt-sum"></p>' +
@@ -5693,10 +5710,10 @@
   }
   function selTimeDialog() {
     const ids = selIds(); if (!ids.length) return;
-    openModal('<h3>Set time for ' + nTasks(ids.length) + '</h3><form id="stm"><label class="f">Minutes each<input type="number" id="stm-min" min="0" max="1440" step="any" value="30" /></label>' +
+    openModal('<h3>Set time for ' + nTasks(ids.length) + '</h3><form id="stm">' + hmField('Time each', 'id="stm-min"', 30) +
       '<p class="small muted">This replaces the time estimate of every selected task.</p><div class="btns"><button class="btn-primary" type="submit">Set time</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', md => {
       md.querySelector('[data-x]').onclick = closeModal;
-      md.querySelector('#stm').onsubmit = e => { e.preventDefault(); const v = +md.querySelector('#stm-min').value; if (!(v >= 0) || v > 1440) { toast('Type minutes between 0 and 1440.'); return; } closeModal(); batchTime(ids, v); };
+      md.querySelector('#stm').onsubmit = e => { e.preventDefault(); const v = +md.querySelector('#stm-min').value; if (!(v >= 0) || v > 1440) { toast('Type a time up to 24 hours.'); return; } closeModal(); batchTime(ids, v); };
     });
   }
   // ----- b3: turn the missing hours of a sub-goal into sessions before its date -----
@@ -5720,7 +5737,7 @@
   }
   function sessionsDialog(pid, mid) {
     const m = sgFind(pid, mid); if (!m) return;
-    openModal('<h3>Plan sessions for "' + h(m.title) + '"</h3><form id="ss"><label class="f">Minutes per session<input type="number" id="ss-len" min="10" max="600" step="any" value="60" /></label><div id="ss-out"></div>' +
+    openModal('<h3>Plan sessions for "' + h(m.title) + '"</h3><form id="ss">' + hmField('Time per session', 'id="ss-len"', 60) + '<div id="ss-out"></div>' +
       '<div class="btns"><button class="btn-primary" type="submit" id="ss-ok">Create sessions</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', md => {
       const out = md.querySelector('#ss-out'), ok = md.querySelector('#ss-ok');
       const show = () => {

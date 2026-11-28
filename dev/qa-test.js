@@ -89,7 +89,10 @@ const api = {
   ok('s1 subtask select shows the parent\'s sub-goal', sel && sel.value === 'mEL', sel && sel.value);
 
   // 7. number fields in forms accept any minute value (step="5" blocked 12 minutes natively)
-  ok('n1 minute fields have no step constraint', ['#qa-min'].every(s => q(s) && q(s).getAttribute('step') === 'any') && !/type="number"[^>]*step="5"/.test(html));
+  ok('n1 time fields take hours and any minute', ['#qa-min'].every(s => q(s) && q(s).closest('[data-hm]') && q(s).closest('[data-hm]').querySelector('.hm-h')) && !/type="number"[^>]*step="5"/.test(html));
+  { const w = q('#qa-min').closest('[data-hm]'), hh = w.querySelector('.hm-h'), mm = w.querySelector('.hm-m'), win = hh.ownerDocument.defaultView;
+    hh.value = '2'; hh.dispatchEvent(new win.Event('input', { bubbles: true })); mm.value = '15'; mm.dispatchEvent(new win.Event('input', { bubbles: true }));
+    ok('n2 2 h 15 min is saved as 135 minutes', q('#qa-min').value === '135', q('#qa-min').value); }
 
   // 8. paste a list: "1h 30m" at the end is read as 90 minutes
   q('[data-act=bulk]').click(); await wait(40);
