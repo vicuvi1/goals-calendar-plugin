@@ -3299,7 +3299,41 @@
       lastReviewDay: S.set.lastReviewDay || '',
       // round 3, numbers only (this part can leave the device): sub-goals due in the next 3 days, and whether today is a day off
       subSoon: subGoalsSoon(3).length, dayOff: !!dayOff(day),
+      ...coachNumbers(day, mine),
     };
+  }
+  // round 4 (Telegram coach): more NUMBERS for the coach's messages. Never a title or a note: only counts, hours and days.
+  function coachNumbers(day, mine) {
+    const wr = weekRange(day), live = p => { const g = S.goals[p.id]; return !!(g && !g.paused && !g.archived && !g.completed); };
+    let weekMs = 0, todayMs = 0, last = '';
+    const worked = {};
+    mine.forEach(t => {
+      const o = t.timeSpentOnDay || {};
+      Object.keys(o).forEach(d => { const v = +o[d] || 0; if (!(v > 0) || !validDay(d) || d > day) return; worked[d] = 1; if (d >= wr[0]) weekMs += v; if (d === day) todayMs += v; if (d > last) last = d; });
+      if (t.isDone && t.doneOn) { const d = localDay(new Date(t.doneOn)); if (d <= day) { worked[d] = 1; if (d > last) last = d; } }
+    });
+    let targetWeekH = 0, dl = null, sub = null, behind = 0;
+    goalProjects().filter(live).forEach(p => {
+      const g = S.goals[p.id];
+      if (g.measure && g.measure.type === 'hours') targetWeekH += +g.measure.weekly || 0;
+      if (g.deadline && g.deadline >= day) { const n = diffDays(day, g.deadline); if (dl === null || n < dl) dl = n; }
+      (g.milestones || []).forEach(m => { if (m.date && !m.done && m.date >= day) { const n = diffDays(day, m.date); if (sub === null || n < sub) sub = n; } });
+      if (status(p.id).state === 'behind') behind++;
+    });
+    return {
+      hoursWeek: Math.round(weekMs / 360000) / 10, targetWeekH: Math.round(targetWeekH * 10) / 10,
+      nearestDeadlineDays: dl, nearestSubDays: sub, idleDays: last ? diffDays(last, day) : 0, behindCount: behind,
+      openToday: unitsOn(day).filter(u => u.open && !u.arch).length, todayLeftMin: Math.max(0, Math.round(limitFor(day) - todayMs / 60000)),
+      daysWorkedWeek: Object.keys(worked).filter(d => d >= wr[0] && d <= wr[1]).length,
+    };
+  }
+  // k4: the evening "Did you do your part today?" answers from the Telegram coach (the app leaves them in 'gcCoachCheckins')
+  function coachWeekLine(wr) {
+    let c = {}; try { c = JSON.parse(localStorage.getItem('gcCoachCheckins') || '{}') || {}; } catch (e) { return ''; }
+    const n = { yes: 0, partly: 0, no: 0 };
+    Object.keys(c).forEach(d => { if (d >= wr[0] && d <= wr[1] && (c[d] === 'yes' || c[d] === 'partly' || c[d] === 'no')) n[c[d]]++; });
+    if (!(n.yes + n.partly + n.no)) return '';
+    return '<div class="small muted coach-ci" style="margin-bottom:8px">Coach check-ins: ' + n.yes + ' yes · ' + n.partly + ' partly · ' + n.no + ' no</div>';
   }
   // open sub-goals with a date from today to n days ahead, nearest first (goals that are parked, archived or completed left out)
   function subGoalsSoon(n) {
@@ -3498,7 +3532,7 @@
       overdue.slice(0, 12).map(u => '<div class="small" style="margin-top:4px">• ' + h(u.t.title) + ' <span class="muted">was ' + h(fmtDay(u.day)) + '</span></div>').join('') + (overdue.length > 12 ? '<div class="small muted">…and ' + (overdue.length - 12) + ' more</div>' : '') + '</div>';
     const nt = S.set.reviewNotes[wr[0]] || {};
     view.innerHTML = html + '<div class="sec-h">' + ic('target') + ' Goal by goal</div><div class="rv-grid">' + cards + '</div>' +
-      '<div class="sec-h" style="margin-top:22px">' + ic('list') + ' Notes for this week</div><div class="card"><div class="rv-notes">' +
+      '<div class="sec-h" style="margin-top:22px">' + ic('list') + ' Notes for this week</div><div class="card">' + coachWeekLine(wr) + '<div class="rv-notes">' +
       '<label class="f">What went well?<textarea data-rn="good" rows="4" placeholder="One or two lines…">' + h(nt.good || '') + '</textarea></label>' +
       '<label class="f">What got in the way?<textarea data-rn="bad" rows="4" placeholder="Be honest, it is only for you…">' + h(nt.bad || '') + '</textarea></label>' +
       '<label class="f">What will I change next week?<textarea data-rn="next" rows="4" placeholder="One concrete change…">' + h(nt.next || '') + '</textarea></label>' + reviewOwnHtml(nt) + '</div>' +

@@ -44,7 +44,7 @@ const api = {
   ok('overdue counted', s.overdue === 1, String(s.overdue));
   ok('worked today (a task done today)', s.workedToday === true);
   ok('lastReviewDay passed through', s.lastReviewDay === day(-9), s.lastReviewDay);
-  ok('summary carries counts only, no titles', !/Due today|Overdue|Sub|Parked goal task/.test(JSON.stringify(s)));
+  ok('summary carries counts only, no titles', !/Due today|Overdue|Sub|Parked goal task/.test(JSON.stringify(Object.values(s))));
 
   // same rules as decide(): compare against plugin.js
   const src = fs.readFileSync(path.join(__dirname, '..', 'plugin.js'), 'utf8');
