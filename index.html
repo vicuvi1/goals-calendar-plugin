@@ -110,6 +110,8 @@
   .gm-row .f { flex: 1; min-width: 120px; margin-bottom: 0; }
   .lg-mins { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
   .lg-mins .btn-text.on { outline: 2px solid var(--pri); outline-offset: -2px; font-weight: 600; }
+  .ov-head { flex-wrap: wrap; row-gap: 4px; }
+  .ov-head h4 { white-space: nowrap; }
   .mt-row { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid var(--line); }
   .mt-row:first-of-type { border-top: 0; }
   .mt-main { flex: 1; min-width: 0; }
@@ -872,6 +874,9 @@
   const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'guide', 'settings'];
   function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
   function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
+  // 2.19.0: an open goal is part of the address too (&goal=<id>), so the sidebar's "Goals", the browser's Back and a reload all behave
+  function hostGoal() { const m = /[?&]goal=([^&]+)/.exec(hostHash()); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+  function hostKey(tab, gid) { return tab + (tab === 'goals' && gid ? '|' + gid : ''); }
   const HOST = { on: !!hostTab() };
   // The view is sandboxed and may not navigate the host window, so it changes the host's address through the
   // history API and tells the host's router, which listens for popstate.
@@ -1598,7 +1603,12 @@
   function render() {
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     view.className = 'v-' + S.tab;
-    if (HOST.on && hostTab() !== S.tab) { hostGo('/plugins/goals-calendar/index?tab=' + S.tab); HOST.seen = S.tab; }
+    if (HOST.on && !S.loading) {
+      if (S.openGoalId && (S.tab !== 'goals' || !projectById(S.openGoalId))) S.openGoalId = null;
+      const k = hostKey(S.tab, S.openGoalId);
+      if (hostKey(hostTab(), hostGoal()) !== k) hostGo('/plugins/goals-calendar/index?tab=' + S.tab + (S.openGoalId ? '&goal=' + encodeURIComponent(S.openGoalId) : ''));
+      HOST.seen = k;
+    }
     try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
@@ -1607,7 +1617,11 @@
     else if (S.tab === 'goals') { S.openGoalId && projectById(S.openGoalId) ? renderDetail() : (S.openGoalId = null, renderGoals()); }
     else if (S.tab === 'calendar') renderCalendar();
     else if (S.tab === 'review') renderReview();
-    else if (S.tab === 'year') renderYear();
+    else if (S.tab === 'year') {
+      renderYear();
+      // narrow screens scroll the roadmap sideways: open it with today in view
+      try { const rm = view.querySelector('.rm'), td = rm && rm.querySelector('.rm-today'); if (td && rm.scrollWidth > rm.clientWidth + 4) rm.scrollLeft = Math.max(0, td.offsetLeft - rm.clientWidth * 0.4); } catch (e) { /* ignore */ }
+    }
     else if (S.tab === 'guide') renderGuide();
     else renderSettings();
     publishToHost();
@@ -2375,7 +2389,7 @@
     const noFc = rows.filter(x => !x.st.fc && !x.st.reached);
     if (noFc.length && !tv.hide.fcnote) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="small">' + ic('alert') + ' No forecast yet for: <b>' + noFc.map(x => h(x.p.title)).join(', ') + '</b>. Open the goal and set a deadline and a target so I can tell you if you will make it.</div></div>';
     if (overdue.length && !tv.hide.overdue) {
-      html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row"><h4 class="spacer">' + ic('clock') + ' Overdue (' + overdue.length + ')</h4>' +
+      html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row ov-head"><h4 class="spacer">' + ic('clock') + ' Overdue (' + overdue.length + ')</h4>' +
         '<button class="btn-text" data-act="all-today">Move all to today</button><button class="btn-text" data-act="plan-overdue">Spread over this week</button></div>' +
         overdue.map(u => { const p = u.pid && projectById(u.pid); return '<div class="from">' + (p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' + h(p.title) + ' · ' : '') + 'was ' + h(fmtDay(u.day)) + '</div>' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true, overdue: true }); }).join('') + '</div>';
     }
@@ -2711,7 +2725,7 @@
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
-      '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
+      '<p class="small muted set-note">Reminders appear as a notification while the app is open (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
       (/Electron/.test(navigator.userAgent) ? '' : '<p class="small muted set-note">To get them when the app is closed: Settings → My Productivity → Reminders when the app is closed.</p>') +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
       '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
@@ -3981,13 +3995,14 @@
   }
   if (HOST.on) {
     S.tab = hostTab() || 'today';
+    if (S.tab === 'goals' && hostGoal()) S.openGoalId = hostGoal();
     document.documentElement.dataset.host = '1';
     const foot = document.getElementById('host-foot'); foot.hidden = false;
     foot.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (err) { /* ignore */ } });
     // The app's router changes its address without events this view can hear (pushState), so look every
     // quarter second. A change the view did not make itself means a sidebar click: follow it.
-    HOST.seen = S.tab;
-    const onHost = () => { const t = hostTab(); if (!t || t === HOST.seen) return; HOST.seen = t; if (t !== S.tab || S.openGoalId) { S.tab = t; S.openGoalId = null; closeModal(); try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); } catch (e) { /* ignore */ } render(); } };
+    HOST.seen = hostKey(S.tab, S.openGoalId);
+    const onHost = () => { const t = hostTab(); if (!t || S.loading) return; const og = t === 'goals' && hostGoal() ? hostGoal() : null, k = hostKey(t, og); if (k === HOST.seen) return; HOST.seen = k; if (t !== S.tab || (S.openGoalId || null) !== og) { S.tab = t; S.openGoalId = og; closeModal(); try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); } catch (e) { /* ignore */ } render(); } };
     setInterval(onHost, 250);
     try { window.parent.addEventListener('hashchange', onHost); window.parent.addEventListener('popstate', () => setTimeout(onHost, 0)); } catch (e) { /* not hosted */ }
   }
