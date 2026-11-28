@@ -325,7 +325,7 @@
   .fc-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
   .fc-row:first-of-type { border-top: 0; }
   .ai-step { font-size: .9rem; margin-bottom: 8px; }
-  #ai-prompt, #ai-in { width: 100%; box-sizing: border-box; font-size: .8rem; }
+  #ai-prompt, #ai-in, #ai-follow { width: 100%; box-sizing: border-box; font-size: .8rem; }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
   .mins { font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--track); white-space: nowrap; color: var(--text-color-muted); }
   .mins.red, .day.over .mins { background: var(--danger); color: #fff; }
@@ -1056,6 +1056,78 @@
   .dt-acts { display: flex; }
   .dt-acts .btn-text.ib { min-height: 28px; padding: 0 4px; }
   .dt-acts .btn-text.ib:disabled { opacity: .3; }
+  /* round 5: this week in charts (Week review) */
+  .wc { margin-bottom: 16px; }
+  .wc .tc-head { flex-wrap: wrap; }
+  .wc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; }
+  @media (max-width: 900px) { .wc-grid { grid-template-columns: minmax(0, 1fr); } }
+  .wc-box { min-width: 0; }
+  .wc-box h5 { margin: 0 0 10px; font-size: .84rem; font-weight: 700; }
+  .wc-p { position: relative; height: 120px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid color-mix(in srgb, var(--text-color) 35%, transparent); }
+  .wc-c { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; border-radius: 4px 4px 0 0; }
+  .wc-c:hover { background: var(--hover); }
+  .wc-c.off { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--text-color) 7%, transparent) 4px 6px); }
+  .wc-c.fut .wc-s { opacity: .45; }
+  .wc-s { width: 64%; max-width: 32px; display: flex; flex-direction: column-reverse; gap: 2px; min-height: 2px; }
+  .wc-s i { display: block; min-height: 2px; }
+  .wc-s i:last-child { border-radius: 4px 4px 0 0; }
+  .wc-lim { position: absolute; left: 8%; right: 8%; border-top: 1.5px dashed var(--text-color); opacity: .5; pointer-events: none; }
+  .wc-x { display: flex; gap: 6px; margin-top: 4px; font-size: .7rem; color: var(--text-color-muted); font-variant-numeric: tabular-nums; }
+  .wc-x > span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.35; white-space: nowrap; }
+  .wc-x b { font-weight: 600; color: var(--text-color); }
+  .wc-x em { font-style: normal; color: var(--ok); min-height: 1.35em; }
+  .wc-x .cur { color: var(--text-color); font-weight: 700; }
+  .wc-cap { margin-top: 8px; line-height: 1.4; }
+  .wc-share { display: flex; gap: 2px; height: 14px; border-radius: 99px; overflow: hidden; background: var(--track); }
+  .wc-share i { display: block; min-width: 3px; }
+  .wc-sl { display: grid; gap: 5px; margin-top: 10px; font-size: .84rem; }
+  .wc-sl > div { display: grid; grid-template-columns: 10px 38px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .wc-sl > div > i { width: 10px; height: 10px; border-radius: 3px; }
+  .wc-gt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-nums { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 16px; }
+  .wc-nums > div { display: flex; flex-direction: column; }
+  .wc-nums b { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+  .wc-parts i.pt0, .wc-pl i.pt0 { background: color-mix(in srgb, var(--pri) 45%, transparent); }
+  .wc-parts i.pt1, .wc-pl i.pt1 { background: color-mix(in srgb, var(--pri) 75%, transparent); }
+  .wc-parts i.pt2, .wc-pl i.pt2 { background: var(--pri); }
+  .wc-pl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: .8rem; }
+  .wc-pl span { display: inline-flex; align-items: center; gap: 6px; }
+  .wc-pl i { width: 10px; height: 10px; border-radius: 3px; }
+  .wc-cr { display: grid; grid-template-columns: 104px minmax(0, 1fr) 136px; gap: 10px; align-items: center; padding: 5px 0; }
+  .wc-cl { font-size: .84rem; font-weight: 600; }
+  .wc-cb { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .wc-cv { font-size: .84rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @media (max-width: 480px) { .wc-cr { grid-template-columns: 86px minmax(0, 1fr) 118px; gap: 8px; } .wc-x { font-size: .64rem; gap: 3px; } .wc-p { gap: 3px; } }
+  /* round 5: goal history */
+  #view.v-history { max-width: 1000px; }
+  .hs-top { margin-bottom: 8px; }
+  .hs-ys { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hs-y { font: inherit; color: var(--text-color); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 8px 12px; min-width: 130px; border: 1px solid var(--line); border-radius: 12px; background: transparent; cursor: pointer; text-align: left; }
+  .hs-y:hover { background: var(--hover); }
+  .hs-y i { display: block; height: 4px; border-radius: 99px; background: var(--pri); margin-top: 3px; }
+  .hs-yh { font-size: 1.2rem; margin: 24px 0 10px; display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; scroll-margin-top: 12px; }
+  .hs-line { position: relative; padding-left: 24px; }
+  .hs-line::before { content: ''; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--line); }
+  .hs-e { position: relative; margin-bottom: 12px; border-left: 4px solid var(--gc, var(--pri)); }
+  .hs-e::before { content: ''; position: absolute; left: -27px; top: 22px; width: 12px; height: 12px; border-radius: 50%; background: var(--gc, var(--pri)); }
+  .hs-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .hs-t { font-size: 1.02rem; min-width: 0; overflow-wrap: anywhere; }
+  .hs-k { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 700; padding: 2px 9px; border-radius: 99px; background: var(--track); color: var(--text-color-muted); }
+  .hs-k.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+  .hs-k .ic { width: 13px; height: 13px; }
+  .hs-d { margin-top: 4px; }
+  .hs-ap { border-bottom: 1px dotted currentColor; cursor: help; }
+  .hs-f { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 4px; font-size: .88rem; }
+  .hs-f b { font-weight: 800; }
+  .hs-q { margin: 6px 0 0; font-size: .88rem; overflow-wrap: anywhere; }
+  .hs-b { margin-top: 10px; }
+  .hs-b:empty { display: none; }
+  /* round 5: AI plan dialog */
+  .ai-help { margin-top: 6px; }
+  .ai-help summary { cursor: pointer; font-size: .84rem; color: var(--text-color-muted); }
+  .ai-pv { display: grid; gap: 4px; font-size: .88rem; }
+  .ai-pv ul { margin: 2px 0 0; padding-left: 18px; }
+  .ai-pv li { margin: 1px 0; }
 </style>
 </head>
 <body>
@@ -1072,7 +1144,7 @@
     <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
   </div>
   <div id="view" role="tabpanel"><div class="state muted">Loading…</div></div>
-  <div id="host-foot" class="host-foot" hidden><button type="button" data-tab="progress">Progress</button><button type="button" data-tab="guide">Guide</button><button type="button" data-tab="settings">Reminders and daily limits</button></div>
+  <div id="host-foot" class="host-foot" hidden><button type="button" data-tab="progress">Progress</button><button type="button" data-tab="history">History</button><button type="button" data-tab="guide">Guide</button><button type="button" data-tab="settings">Reminders and daily limits</button></div>
 </div>
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite"></div>
@@ -1084,7 +1156,7 @@
   const INBOX_ID = 'INBOX_PROJECT';
   // Host navigation: My Productivity has one sidebar entry per page and passes the page as ?tab= in its own
   // address. Then this view hides its tab row and keeps that address in step. Elsewhere nothing changes.
-  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'guide', 'settings'];
+  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'history', 'guide', 'settings'];
   function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
   function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
   // 2.19.0: an open goal is part of the address too (&goal=<id>), so the sidebar's "Goals", the browser's Back and a reload all behave
@@ -1963,6 +2035,7 @@
     }
     else if (S.tab === 'guide') renderGuide();
     else if (S.tab === 'progress') renderProgress();
+    else if (S.tab === 'history') renderHistory();
     else renderSettings();
     selApply(); kbApply(false);
     publishToHost();
@@ -2193,7 +2266,7 @@
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2><div class="small muted">Quarter ' + qr[2] + ': ' + q.length + ' active goal' + (q.length === 1 ? '' : 's') + '</div></div>' +
         '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
         tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
-        '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
+        '<span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       startHereHtml(fp) +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
@@ -2862,13 +2935,17 @@
   function normLookBack(o) {
     if (!o || typeof o !== 'object') return null;
     const s = v => typeof v === 'string' ? v.slice(0, 2000) : '', n = v => isFinite(+v) && +v >= 0 ? +v : 0;
-    return { worked: s(o.worked), change: s(o.change), hours: n(o.hours), tasksDone: n(o.tasksDone), days: n(o.days), finishedOn: validDay(String(o.finishedOn || '')) ? o.finishedOn : '', value: n(o.value), total: n(o.total), unit: s(o.unit).slice(0, 40) };
+    const out = { worked: s(o.worked), change: s(o.change), hours: n(o.hours), tasksDone: n(o.tasksDone), days: n(o.days), finishedOn: validDay(String(o.finishedOn || '')) ? o.finishedOn : '', value: n(o.value), total: n(o.total), unit: s(o.unit).slice(0, 40) };
+    // round 5 (optional, older look backs have none): sub-goals done / in total when the goal was completed, for the History page
+    if (o.sgTotal != null && n(o.sgTotal)) { out.sgTotal = Math.round(n(o.sgTotal)); out.sgDone = Math.min(out.sgTotal, Math.round(n(o.sgDone))); }
+    return out;
   }
   function lookBackNumbers(pid, finishedOn) {
     const st = status(pid), g = st.g, old = g.lookBack || {}, fin = finishedOn || S.today;
     const first = g.startDay || Object.keys(activeDays(pid)).sort()[0] || fin;
     return { worked: old.worked || '', change: old.change || '', hours: r1(spentMs(pid) / 3600000), tasksDone: (S.leaves[pid] || []).filter(t => t.isDone && !isRepeat(t)).length,
-      days: Math.max(1, diffDays(first, fin) + 1), finishedOn: fin, value: r1(st.value), total: r1(st.total), unit: unitLabel(g) };
+      days: Math.max(1, diffDays(first, fin) + 1), finishedOn: fin, value: r1(st.value), total: r1(st.total), unit: unitLabel(g),
+      sgDone: g.milestones.filter(m => m.done).length, sgTotal: g.milestones.length };
   }
   function lookBackShort(g) {
     const lb = g.lookBack; if (!lb) return '';
@@ -3578,7 +3655,7 @@
         (isCur && st.stalled && !st.reached ? '<div class="hint">' + ic('alert') + ' Nothing planned in the next 7 days. <button class="btn-text" data-act="next-step" data-id="' + h(p.id) + '">Schedule next step</button></div>' : '') +
         '<div class="btns"><button class="btn-text" data-act="open-goal" data-id="' + h(p.id) + '">Open goal</button></div></div>';
     }).join('');
-    html += '<div class="wk-top">' + weekReportHtml(wr, isCur, ps) + timeChartHtml(wr) + '</div>' + weekPairCardHtml(wr);
+    html += '<div class="wk-top">' + weekReportHtml(wr, isCur, ps) + timeChartHtml(wr) + '</div>' + weekPairCardHtml(wr) + weekChartsHtml(wr);
     if (isCur && overdue.length) html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row"><b class="spacer">' + ic('clock') + ' ' + overdue.length + ' task' + (overdue.length > 1 ? 's' : '') + ' slipped</b><button class="btn-primary" data-act="plan-overdue">Move to this week</button><button class="btn-text" data-act="plan-overdue-next">Move to next week</button></div>' +
       overdue.slice(0, 12).map(u => '<div class="small" style="margin-top:4px">• ' + h(u.t.title) + ' <span class="muted">was ' + h(fmtDay(u.day)) + '</span></div>').join('') + (overdue.length > 12 ? '<div class="small muted">…and ' + (overdue.length - 12) + ' more</div>' : '') + '</div>';
     const nt = S.set.reviewNotes[wr[0]] || {};
@@ -3614,7 +3691,7 @@
     const pos = d => clamp(diffDays(y0, d) / days * 100, 0, 100);
     const ps = goalProjects().filter(p => !goal(p.id).completed || (goal(p.id).deadline || '').slice(0, 4) === String(Y));
     const months = []; for (let m = 0; m < 12; m++) months.push(new Date(Y, m, 1).toLocaleDateString(undefined, { month: 'short' }));
-    let html = '<div class="row cal-head"><button class="btn-text ib" data-act="yr-prev" aria-label="Previous year">' + ic('left') + '</button><button class="btn-text" data-act="yr-today">This year</button><button class="btn-text ib" data-act="yr-next" aria-label="Next year">' + ic('right') + '</button><h3>' + Y + '</h3></div>';
+    let html = '<div class="row cal-head"><button class="btn-text ib" data-act="yr-prev" aria-label="Previous year">' + ic('left') + '</button><button class="btn-text" data-act="yr-today">This year</button><button class="btn-text ib" data-act="yr-next" aria-label="Next year">' + ic('right') + '</button><h3>' + Y + '</h3><span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button></div>';
     if (!ps.length) { view.innerHTML = html + '<div class="state"><h3>Nothing to show for ' + Y + '</h3><p class="muted">Create a goal with a start date and a deadline and it appears here as a bar across the year.</p><div class="btns" style="justify-content:center"><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div></div>'; return; }
 
     // 1. roadmap
@@ -4021,63 +4098,237 @@
     });
   }
   // ---------- plan a goal with an AI: copy a prompt, paste the answer back ----------
+  // The fixed line the AI writes right before the final code block (the importer looks for it too), and the
+  // message to send when an AI ended with a plan in words only.
+  const AI_MARK = 'COPY THIS INTO THE APP:';
+  const AI_FOLLOW = 'Now give me the final plan: write the line "' + AI_MARK + '" and under it ONE ```json code block, exactly in the format from my first message. Write nothing after the code block.';
   function aiPrompt() {
+    const t = S.today, D = n => addDays(t, n), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const lims = [1, 2, 3, 4, 5, 6, 0].map(i => cap(WD[i]).slice(0, 3) + ' ' + (weekdayLimit(i) ? fmtMin(weekdayLimit(i)) : 'no time')).join(', ');
+    const offs = (S.set.daysOff || []).filter(x => x.to >= t).slice(0, 12).map(x => (x.from === x.to ? x.from : x.from + ' to ' + x.to) + (x.label ? ' (' + x.label + ')' : ''));
+    const others = goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused; }).slice(0, 8).map(p => {
+      const g = goal(p.id), w = +g.measure.weekly || 0;
+      return '"' + p.title + '"' + (w && g.measure.type === 'hours' ? ' (about ' + r1(w) + ' h a week)' : g.weekTimes ? ' (' + g.weekTimes.n + ' times a week)' : '');
+    });
+    const ex = { title: 'Pass the B2 English exam', why: 'I want to apply for jobs abroad next year.', deadline: D(120), start: t, category: 'Study', priority: 'high',
+      measure: { type: 'hours', total: 90, unit: '', weekly: 6, start: 0 },
+      milestones: [{ title: 'Grammar basics done', date: D(35), hours: 25, note: 'Units 1 to 6 of the course book' }, { title: 'First mock exam', date: D(75), hours: 35 }, { title: 'Ready for the exam', date: D(115), hours: 30 }],
+      tasks: [{ title: 'Free online placement test', minutes: 20, day: t, milestone: 'Grammar basics done' }, { title: 'Unit 1 grammar exercises', minutes: 45, day: D(1), milestone: 'Grammar basics done' }, { title: 'Listening practice, part 1', minutes: 30, day: '', milestone: 'First mock exam' }] };
     return [
-      'You are my goal coach. Today is ' + S.today + '. Help me turn ONE big goal into a clear, realistic plan.',
+      'You are my goal coach. Help me turn ONE goal into an honest, realistic plan that I can paste into my planning app.',
       '',
-      'How to work with me:',
-      '1. Ask me questions ONE AT A TIME, in short simple language, and wait for my answer before the next one. Find out: what exactly I want and how we will know it is achieved; why it matters to me; where I am right now (my real starting level); my deadline; how many hours per week I can honestly give and on which days; what stopped me before; what I already have (courses, books, money, people who can help).',
-      '2. Ask between 6 and 10 questions. If an answer is vague, ask a follow-up question.',
-      '3. Then tell me honestly if the goal is realistic by my deadline with the time I have. Show the simple maths. If it is not realistic, propose a later deadline or a smaller target. Do not just agree with me.',
-      '4. Show me the plan in plain words: one measurable target, 3 to 5 milestones with dates, a weekly target, and the concrete tasks for the first two weeks. Ask me if I want changes.',
-      '5. When I say the plan is OK, write the FINAL PLAN as one JSON code block in exactly this format, and write nothing after it:',
+      'THE MOST IMPORTANT RULE: your final answer must end with the line "' + AI_MARK + '" and under it ONE ```json code block with the plan, in the exact format shown below. My app can only read that block. Never finish the plan without it.',
+      '',
+      'WHAT MY APP ALREADY KNOWS ABOUT ME',
+      '- Today is ' + cap(WD[parseDay(t).getDay()]) + ', ' + t + '.',
+      '- The most time I can give per day: ' + lims + '.',
+      offs.length ? '- My days off (no tasks on these days): ' + offs.join(', ') + '.' : '- I have no days off planned yet.',
+      others.length ? '- Goals I am already working on (they need time every week too): ' + others.join(', ') + '.' : '- I have no other active goals right now.',
+      '',
+      'STEP 1 - INTERVIEW ME',
+      'Ask me ONE question at a time, in short and simple words, and wait for my answer before the next one. If an answer is vague, ask a short follow-up. Usually 8 to 12 questions are enough. Find out:',
+      '1. What exactly I want to achieve, and how we will know it is done (a number, an exam, a result I can check).',
+      '2. Why it matters to me, in my own words.',
+      '3. My deadline, and any fixed dates before it (an exam, a registration, an interview, a trip).',
+      '4. Where I am right now: my real starting level and what I have already done.',
+      '5. How many hours I can honestly give on each day of the week (the limits above are the most, not a promise), and which days I cannot work on it at all.',
+      '6. What I already have: courses, books, apps, a teacher, money, people who can help.',
+      '7. What stopped me before, and what usually gets in the way.',
+      '8. How important this goal is next to my other goals: high, medium or low.',
+      '9. How I want to count progress: hours worked, a number I count myself (pages, applications, kilometres), finished tasks, or finished sub-goals.',
+      '',
+      'STEP 2 - DO THE HONEST MATHS AND SHOW IT (a few short lines)',
+      '- Estimate how many hours the whole goal needs from my starting level, and say how you estimated it.',
+      '- Hours I really have = my realistic hours per week x the weeks until the deadline, minus my days off and the time my other goals need.',
+      '- Keep about 20% as a buffer for tired days, illness and surprises: plan with at most 80% of the hours I really have.',
+      '- If the goal does not fit, tell me clearly and offer two concrete options: a later deadline (give the date) or a smaller goal (say exactly what). Do not just agree with me. Let me choose.',
+      '',
+      'STEP 3 - SHOW ME THE PLAN IN NORMAL WORDS',
+      '- One measurable finish line, and a weekly target that matches the maths.',
+      '- 3 to 6 sub-goals in order, each with a date before the deadline and the hours it needs (together they make the total). Fixed dates, such as an exam, become sub-goals.',
+      '- A weekly rhythm: which days, how long, and what kind of work on each.',
+      '- Concrete tasks for the first two weeks, each a real action with minutes ("Unit 4 grammar exercises, 45 min", not "study"). Make the first two or three tasks small (10 to 30 minutes) and put the first one on today, so I can start right away. Never plan more minutes on a day than my limit for that day, and nothing on my days off.',
+      '- A few later tasks without a day are fine; they go to my backlog.',
+      'Then ask me if I want changes, and change the plan until I say it is OK.',
+      '',
+      'STEP 4 - THE FINAL ANSWER',
+      'When I say the plan is OK (or ask for the final plan), repeat the plan in a few lines, then write the line "' + AI_MARK + '" and under it the plan as ONE ```json code block in exactly this format. Write NOTHING after the code block. If you are about to end your answer without the code block, add it.',
       '',
       '```json',
       '{',
       '  "title": "short name of the goal",',
-      '  "why": "one sentence, in my own words",',
+      '  "why": "why it matters to me",',
       '  "deadline": "YYYY-MM-DD",',
+      '  "start": "YYYY-MM-DD",',
+      '  "ongoing": false,',
       '  "category": "Study",',
       '  "priority": "high",',
-      '  "measure": { "type": "hours", "total": 150, "unit": "", "weekly": 6 },',
-      '  "milestones": [ { "title": "checkpoint name", "date": "YYYY-MM-DD" } ],',
-      '  "tasks": [ { "title": "concrete action", "minutes": 45, "day": "YYYY-MM-DD", "milestone": "checkpoint name" } ]',
+      '  "measure": { "type": "hours", "total": 120, "unit": "", "weekly": 6, "start": 0 },',
+      '  "measure2": { "type": "count", "total": 300, "unit": "pages", "weekly": 25 },',
+      '  "weekTimes": { "n": 3, "title": "name of the session", "minutes": 45 },',
+      '  "milestones": [',
+      '    { "title": "sub-goal name", "date": "YYYY-MM-DD", "hours": 30, "note": "what done means", "weight": 1, "count": { "total": 20, "unit": "pages" } }',
+      '  ],',
+      '  "tasks": [',
+      '    { "title": "concrete action", "minutes": 30, "day": "YYYY-MM-DD", "milestone": "sub-goal name" }',
+      '  ]',
       '}',
       '```',
       '',
       'Rules for the JSON:',
-      '- "measure.type" is one of: "hours" (time I study or practise, tracked with a timer), "count" (something I count myself, for example job applications; put the word in "unit"), or "tasks" (the goal is done when the task list is done; use total 0).',
-      '- "total" is the number for the whole goal. "weekly" is the target per week. Both must match the maths you showed me.',
-      '- "category" is one short word such as Study, Career, Health, Money or Personal. "priority" is "high", "medium" or "low"; ask me how important this goal is compared with my other goals.',
-      '- 3 to 5 milestones, all dated before the deadline.',
-      '- 10 to 25 tasks, each a concrete action of 15 to 120 minutes. Give a "day" only to tasks in the first two weeks, with at most these minutes per day: ' + [1, 2, 3, 4, 5, 6, 0].map(i => WD[i].slice(0, 3) + ' ' + weekdayLimit(i)).join(', ') + '.' + ((S.set.daysOff || []).some(x => x.to >= S.today) ? ' Give no task to these days off: ' + S.set.daysOff.filter(x => x.to >= S.today).slice(0, 12).map(x => x.from === x.to ? x.from : x.from + ' to ' + x.to).join(', ') + '.' : '') + ' Use "" for the others.',
-      '- "milestone" must be exactly one of the milestone titles, or "".',
-      '- Talk to me in the language I use, but keep the JSON keys in English.',
+      '- Dates are always "YYYY-MM-DD". Numbers are plain numbers, without units and without quotes.',
+      '- These fields are optional and can be left out: "start", "ongoing", "measure.start", "measure2", "weekTimes", and in a sub-goal "hours", "note", "weight", "count". Do not add other fields.',
+      '- "title": a short name for the goal (at most 80 characters). "why": one or two sentences, in my own words.',
+      '- "deadline": the final date. Only for a goal that never ends, use "" and "ongoing": true.',
+      '- "start": the day I start, usually today (' + t + ').',
+      '- "category": one short word such as Study, Career, Health, Money or Personal. "priority": "high", "medium" or "low".',
+      '- "measure.type": "hours" (time I work on it, tracked with a timer), "count" (a number I count myself; put the word in "unit", for example "pages"), "tasks" (done when all tasks are done; "total": 0) or "parts" (done when all sub-goals are done; "total": 0).',
+      '- "measure.total": the number for the whole goal. "measure.weekly": the target per week. "measure.start": how much is already done, for example 20 hours I studied before today.',
+      '- "measure2": a second number to watch, with the same fields, for example pages read while the main measure is hours.',
+      '- "weekTimes": a session I want to do a number of times each week, for example { "n": 3, "title": "Run", "minutes": 40 }.',
+      '- "milestones" are the sub-goals, in date order: "title", "date", "hours" (the hours this sub-goal needs), "note" (what done means), "weight" (1 is normal, 2 counts double), "count" (a number to reach inside this sub-goal).',
+      '- "tasks": "title", "minutes" (a number from 5 to 240), "day" ("YYYY-MM-DD" for the first two weeks, "" for the backlog) and "milestone" (exactly one of the sub-goal titles, or ""). At most 30 tasks.',
+      '- Talk to me in the language I write in, but keep every JSON key and the fixed values ("hours", "count", "tasks", "parts", "high", "medium", "low") in English. Titles and notes can be in my language.',
+      '',
+      'Example of a correct final answer (a different goal, only to show the format):',
+      '',
+      AI_MARK,
+      '```json',
+      JSON.stringify(ex, null, 2),
+      '```',
+      '',
+      'Remember: first the interview, ONE question at a time. At the very end: the line "' + AI_MARK + '" and one ```json code block, with nothing after it.',
       '',
       'Start now with your first question.'
     ].join('\n');
   }
-  function parseAiPlan(text) {
-    const a = text.indexOf('{'), b = text.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('I could not find the plan. Paste the whole last answer of the AI, including the part in curly brackets { }.');
-    let o;
-    // valid JSON first: Romanian text inside the strings may use „ ” quotes, which must stay as they are
-    const raw = text.slice(a, b + 1);
-    try { o = JSON.parse(raw); } catch (e0) {
-      try { o = JSON.parse(raw.replace(/[“”„]/g, '"')); } catch (e) { throw new Error('The plan is damaged or cut off. Ask the AI: "write the final JSON again, complete".'); }
+  // minutes from a number or from words: "45", "45 min", "1h 30m", "1.5 h", "1,5 ore", "1 oră și 30 de minute", "1:30"
+  function aiDurMin(v) {
+    if (typeof v === 'number') return isFinite(v) && v > 0 ? Math.round(v) : 0;
+    let s = String(v == null ? '' : v).toLowerCase().trim(); if (!s) return 0;
+    s = s.replace(/(\d),(\d)/g, '$1.$2').replace(/\s+de\s+/g, ' ')
+      .replace(/(\d)\s*(?:hours?|hrs?|ore|oră|ora|h)(?![a-zăâîșşțţ])/g, '$1h ').replace(/(\d)\s*(?:minutes?|minute|minut|mins?|m)(?![a-zăâîșşțţ])/g, '$1m')
+      .replace(/h\s*(?:și|si|and|,|\+)?\s*(?=\d)/g, 'h ').replace(/\s+/g, ' ').trim();
+    const p = parseDur(s); if (p != null && p > 0) return p;
+    const m = /^(\d+(?:\.\d+)?)h\s*(\d+)$/.exec(s); return m ? Math.round(parseFloat(m[1]) * 60) + +m[2] : 0;
+  }
+  // a) the JSON: from a ```json block (the last one first), from the marker line, or from the first { to the last }.
+  // Valid JSON is tried first (Romanian text may use „ ” inside the strings), then with trailing commas, // comment
+  // lines and curly quotes fixed.
+  function aiJsonParse(raw) {
+    const fix = s => s.replace(/^﻿/, '').replace(/ /g, ' ').replace(/^\s*\/\/.*$/gm, '').replace(/,\s*([}\]])/g, '$1');
+    for (const s of [raw, fix(raw), fix(raw.replace(/[“”„‟]/g, '"').replace(/[‘’]/g, "'"))]) {
+      try { const o = JSON.parse(s); if (o && typeof o === 'object' && !Array.isArray(o)) return o; } catch (e) { /* try the next way */ }
     }
-    if (o && o.goal && typeof o.goal === 'object') o = o.goal;
-    const str = v => typeof v === 'string' ? v.trim() : '';
-    const title = str(o.title); if (!title) throw new Error('The plan has no goal title.');
-    const m = o.measure && typeof o.measure === 'object' ? o.measure : {};
-    const type = ['hours', 'count', 'tasks'].indexOf(m.type) >= 0 ? m.type : 'tasks';
-    const num = v => { v = +v; return isFinite(v) && v > 0 ? v : 0; };
-    const milestones = (Array.isArray(o.milestones) ? o.milestones : []).filter(x => x && str(x.title)).slice(0, 20).map(x => ({ id: uid(), title: str(x.title), date: validDay(str(x.date)) ? str(x.date) : '' }));
-    const tasks = (Array.isArray(o.tasks) ? o.tasks : []).filter(x => x && str(x.title)).slice(0, 200).map(x => {
-      const ms = milestones.find(k => k.title.toLowerCase() === str(x.milestone).toLowerCase());
-      return { title: str(x.title), minutes: clamp(num(x.minutes), 0, 600), day: validDay(str(x.day)) && str(x.day) >= S.today ? str(x.day) : '', ms: ms ? ms.id : '' };
+    return null;
+  }
+  function aiFindJson(text) {
+    const t = String(text || ''), cands = [], add = s => { const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a >= 0 && b > a) cands.push(s.slice(a, b + 1)); };
+    const re = /```[^\n`]*\n?([\s\S]*?)```/g, blocks = []; let m;
+    while ((m = re.exec(t))) blocks.push(m[1]);
+    blocks.reverse().forEach(add);
+    const k = t.toUpperCase().lastIndexOf(AI_MARK.slice(0, -1)); if (k >= 0) add(t.slice(k));
+    add(t);
+    for (const c of cands) { const o = aiJsonParse(c); if (o) return { o, found: true }; }
+    return { o: null, found: cands.length > 0 || /\{\s*"/.test(t) };
+  }
+  function parseAiPlan(text) {
+    const r = aiFindJson(text);
+    if (r.o) return aiPlanFrom(r.o);
+    const pr = aiProsePlan(text);
+    if (pr) return pr;
+    if (r.found) throw new Error('The plan in curly brackets { } is damaged or cut off. Ask the AI: "Write the final JSON again, complete, in one code block."');
+    throw new Error('I could not find a plan in this text. Copy the whole last answer of the AI. If it has no code block, use "The AI did not give a code block?" below.');
+  }
+  function aiPlanFrom(o) {
+    if (o.goal && typeof o.goal === 'object') o = Object.assign({}, o.goal, !o.goal.milestones && o.milestones ? { milestones: o.milestones } : {}, !o.goal.tasks && o.tasks ? { tasks: o.tasks } : {});
+    const str = v => typeof v === 'string' ? v.trim() : typeof v === 'number' && isFinite(v) ? String(v) : '';
+    const num = v => { v = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : +v; return isFinite(v) && v > 0 ? v : 0; };
+    const day = v => validDay(str(v)) ? str(v) : '';
+    const meas = (m, main) => {
+      if (!m || typeof m !== 'object') return null;
+      const ty = str(m.type).toLowerCase(), type = R4_TYPES.indexOf(ty) >= 0 ? ty : main ? 'tasks' : ''; if (!type) return null;
+      const out = { type, total: type === 'tasks' || type === 'parts' ? 0 : num(m.total), unit: type === 'count' ? str(m.unit).slice(0, 40) : '', weekly: num(m.weekly) };
+      if ((type === 'hours' || type === 'count') && num(m.start)) out.start = num(m.start);
+      return out;
+    };
+    const measure = meas(o.measure, true) || { type: 'tasks', total: 0, unit: '', weekly: 0 };
+    let measure2 = meas(o.measure2, false); if (measure2 && measure2.type === measure.type && measure2.unit === measure.unit) measure2 = null;
+    const msIn = [o.milestones, o.subgoals, o.subGoals, o.sub_goals].find(Array.isArray) || [];
+    const milestones = msIn.filter(x => x && str(x.title)).slice(0, 20).map(x => {
+      const m = { id: uid(), title: str(x.title).slice(0, 120), date: day(x.date) }, note = str(x.note || x.description);
+      if (note) m.note = note.slice(0, 2000);
+      if (num(x.hours)) m.hours = Math.min(num(x.hours), 10000);
+      if (num(x.weight) && num(x.weight) !== 1) m.weight = Math.min(num(x.weight), 1000);
+      if (x.count && typeof x.count === 'object' && Math.round(num(x.count.total))) m.count = { total: Math.round(num(x.count.total)), unit: str(x.count.unit).slice(0, 40), log: {} };
+      const wt = normWeekTimes(x.weekTimes); if (wt) m.weekTimes = wt;
+      return m;
     });
-    return { title: title, why: str(o.why), deadline: validDay(str(o.deadline)) ? str(o.deadline) : '', measure: { type: type, total: type === 'tasks' ? 0 : num(m.total), unit: type === 'count' ? str(m.unit) : '', weekly: num(m.weekly) }, category: str(o.category).slice(0, 30), priority: ({ high: 1, medium: 2, low: 3 })[str(o.priority).toLowerCase()] || 2, milestones: milestones, tasks: tasks };
+    const msBy = s => { const k = fold(str(s)).trim(); return k ? milestones.find(m => fold(m.title).trim() === k) : null; };
+    const tasks = (Array.isArray(o.tasks) ? o.tasks : []).filter(x => x && str(x.title)).slice(0, 200).map(x => {
+      const ms = msBy(x.milestone != null ? x.milestone : x.subgoal != null ? x.subgoal : x['sub-goal']), d = day(x.day || x.date);
+      return { title: str(x.title).slice(0, 300), minutes: clamp(aiDurMin(x.minutes != null ? x.minutes : x.duration != null ? x.duration : x.time), 0, 600), day: d && d >= S.today ? d : '', ms: ms ? ms.id : '' };
+    });
+    const deadline = day(o.deadline), st = day(o.start || o.startDay);
+    return { title: str(o.title).slice(0, 120), why: str(o.why).slice(0, 2000), deadline, startDay: st && (!deadline || st <= deadline) ? st : S.today, ongoing: !deadline && o.ongoing === true,
+      measure, measure2, weekTimes: normWeekTimes(o.weekTimes), category: str(o.category).slice(0, 30), priority: ({ high: 1, medium: 2, low: 3, 1: 1, 2: 2, 3: 3 })[str(o.priority).toLowerCase()] || 2, milestones, tasks };
+  }
+  // b) no JSON at all (an AI that forgot the code block): read a plan written in words, in English or Romanian.
+  // It recognises the goal line (hours, deadline), the weekly target, the priority, sub-goal lines "Title (YYYY-MM-DD): note"
+  // and task lines "Monday, YYYY-MM-DD (90 min): title". Null when there is nothing plan-like.
+  function aiProsePlan(text) {
+    const DATE = /(\d{4}-\d{2}-\d{2})/, HRS = /(\d+(?:[.,]\d+)?)\s*(?:de\s+)?(?:ore|oră|ora|hours?|hrs?|h)(?![a-zăâîșşțţ])/i;
+    const DUR = /[(\[]\s*([\d.,:]+\s*(?:h|hr|hrs|hours?|ore|oră|ora|m|min|mins|minutes?|minute)?\b[^)\]]*)[)\]]\s*$|[–—-]\s*([\d.,]+\s*(?:h|hours?|ore|oră|min|minutes?|minute)\b.*)$/i;
+    const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\*\*|__|`/g, '').replace(/^\s*#+\s*/, '').trim()).filter(Boolean);
+    let sec = '', title = '', why = '', deadline = '', total = 0, weekly = 0, priority = 2, category = '';
+    const milestones = [], tasks = [];
+    const dateOut = s => s.replace(/\s*(?:,|–|—|-)?\s*(?:până\s+(?:pe|la|în)|pana\s+(?:pe|la|in)|by|until|before|deadline:?)\s*\d{4}-\d{2}-\d{2}.*$/i, '').replace(/\s*\(?\d{4}-\d{2}-\d{2}\)?\s*$/, '').trim();
+    lines.forEach(raw => {
+      const isB = /^(?:[-*•–·]|\d{1,2}[.)])\s+/.test(raw), l = raw.replace(/^(?:[-*•–·]|\d{1,2}[.)])\s*/, '').trim(), low = fold(l), hasDate = DATE.test(l);
+      if (!hasDate && (/:\s*$/.test(l) || l.length < 70)) {
+        if (/milestone|etap|sub-?goal|sub-?obiectiv|checkpoint|obiective intermediare|repere/.test(low)) { sec = 'ms'; return; }
+        if (/task|sarcin|first (two )?weeks?|primele|prima saptamana|pasi concreti|actiuni|to-?do/.test(low)) { sec = 'tasks'; return; }
+      }
+      // a task: "<weekday>, YYYY-MM-DD (90 min): title" (the weekday, the time and the separator are all optional)
+      let m = /^(?:([^\d,:()]{2,16}?)\s*,?\s+)?(\d{4}-\d{2}-\d{2})\s*(?:\(([^)]*)\))?\s*[:–—-]\s*(.+)$/.exec(l);
+      if (m && sec !== 'ms') {
+        let t = m[4].trim(), min = aiDurMin(m[3] || '');
+        const d2 = DUR.exec(t); if (d2) { const v = aiDurMin((d2[1] || d2[2] || '').trim()); if (v) { if (!min) min = v; t = t.slice(0, d2.index).trim(); } }
+        if (t) tasks.push({ title: t.replace(/[.;]$/, '').slice(0, 300), minutes: clamp(min, 0, 600), day: m[2] >= S.today ? m[2] : '', ms: '' });
+        return;
+      }
+      // a sub-goal: "Title (YYYY-MM-DD): what it means", or in the sub-goal part "Title – YYYY-MM-DD"
+      m = /^(.+?)\s*\(([^()]*?)(\d{4}-\d{2}-\d{2})([^()]*)\)\s*[:–—-]?\s*(.*)$/.exec(l);
+      if (m && !/^[^:]{2,40}:\s/.test(m[1] + ' ')) { milestones.push({ id: uid(), title: m[1].replace(/[:\s]+$/, '').slice(0, 120), date: m[3], note: m[5].trim().slice(0, 2000) }); return; }
+      if (sec === 'ms' && (m = /^(.+?)\s*[–—:-]\s*(?:până\s+(?:pe|la)\s+|by\s+|until\s+)?(\d{4}-\d{2}-\d{2})\s*[:–—-]?\s*(.*)$/i.exec(l))) { milestones.push({ id: uid(), title: m[1].trim().slice(0, 120), date: m[2], note: m[3].trim().slice(0, 2000) }); return; }
+      // "Key: value" lines
+      const kv = /^([^:]{2,40}):\s*(.+)$/.exec(l);
+      if (kv) {
+        const k = fold(kv[1]).trim(), v = kv[2].trim(), vl = fold(v), hm = HRS.exec(v), dm = DATE.exec(v);
+        if (/priorit/.test(k)) { priority = /high|mare|ridicat|inalt|maxim|top/.test(vl) ? 1 : /low|mic|scazut|redus/.test(vl) ? 3 : 2; return; }
+        if (/weekly|saptaman|per week|ritm/.test(k)) { if (hm) weekly = parseFloat(hm[1].replace(',', '.')); return; }
+        if (/^(why|de ce|motiv)/.test(k)) { why = v.slice(0, 2000); return; }
+        if (/categor/.test(k)) { category = v.split(/[\s,(]/)[0].slice(0, 30); return; }
+        if (/deadline|termen|data limita|data finala/.test(k)) { if (dm) deadline = dm[1]; return; }
+        if (/^(goal|title|objective|obiectiv|titlu|scop|tinta finala|finish line|measurable)/.test(k)) {
+          if (!title) title = dateOut(v).replace(/[.;]$/, '').slice(0, 120);
+          if (hm && !total) total = parseFloat(hm[1].replace(',', '.'));
+          if (dm && !deadline) deadline = dm[1];
+          return;
+        }
+      }
+      // in the task part, a line with a time but no date is a task for the backlog
+      if (sec === 'tasks' && isB) { const d2 = DUR.exec(l), v = d2 ? aiDurMin((d2[1] || d2[2] || '').trim()) : 0; if (v) tasks.push({ title: l.slice(0, d2.index).replace(/[:\s]+$/, '').slice(0, 300), minutes: clamp(v, 0, 600), day: '', ms: '' }); }
+      else if (sec === 'ms' && isB && !hasDate && l.length < 140) milestones.push({ id: uid(), title: l.split(/:\s/)[0].slice(0, 120), date: '', note: (l.split(/:\s/)[1] || '').slice(0, 2000) });
+    });
+    if (!milestones.length && !tasks.length) return null;
+    milestones.forEach(m => { if (!m.note) delete m.note; });
+    if (!deadline) deadline = milestones.map(m => m.date).filter(Boolean).sort().pop() || '';
+    // each dated task goes to the first sub-goal still ahead of it
+    const byDate = milestones.filter(m => m.date).sort((a, b) => a.date < b.date ? -1 : 1);
+    tasks.forEach(t => { const ms = t.day && byDate.find(m => m.date >= t.day); if (ms) t.ms = ms.id; });
+    return { title, why, deadline, startDay: S.today, ongoing: false, measure: total || weekly ? { type: 'hours', total, unit: '', weekly } : { type: 'tasks', total: 0, unit: '', weekly: 0 }, measure2: null, weekTimes: null,
+      category, priority, milestones, tasks: tasks.slice(0, 200), prose: true };
   }
   async function createAiGoal(pl) {
     const color = COLORS[goalProjects().length % COLORS.length];
@@ -4086,7 +4337,10 @@
       await loadActive(); buildIndex();
       const p = projectById(pid);
       if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); } catch (e2) { /* colour is optional */ } }
-      S.goals[pid] = normGoal({ deadline: pl.deadline, why: pl.why, startDay: S.today, measure: pl.measure, milestones: pl.milestones, category: pl.category, priority: pl.priority });
+      const ng = { deadline: pl.deadline, why: pl.why, startDay: pl.startDay || S.today, measure: pl.measure, milestones: pl.milestones, category: pl.category, priority: pl.priority, ongoing: !!pl.ongoing };
+      if (pl.measure2) ng.measure2 = pl.measure2;
+      if (pl.weekTimes) ng.weekTimes = pl.weekTimes;
+      S.goals[pid] = normGoal(ng);
       if (!(await saveGoal(pid))) return;
       let n = 0;
       for (const t of pl.tasks) { if (await createTask({ title: t.title, projectId: pid, minutes: t.minutes, dueDay: t.day, milestoneId: t.ms, quiet: true })) n++; }
@@ -4095,14 +4349,53 @@
       toast('Goal created with ' + pl.milestones.length + ' sub-goal' + (pl.milestones.length === 1 ? '' : 's') + ' and ' + n + ' task' + (n === 1 ? '' : 's') + '.');
     } catch (err) { toast('Could not create the goal: ' + errMsg(err)); }
   }
+  // What will be created, before anything is saved, with honest warnings (days over the limit, days off, dates after the deadline)
+  function aiPreviewHtml(plan) {
+    const g = plan.measure, fd = d => fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }), warn = [];
+    const dated = plan.tasks.filter(t => t.day).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0), backlog = plan.tasks.length - dated.length;
+    const msT = id => { const x = plan.milestones.find(k => k.id === id); return x ? x.title : ''; };
+    const per = {}; dated.forEach(t => { per[t.day] = (per[t.day] || 0) + t.minutes; });
+    const offD = Object.keys(per).filter(d => dayOff(d)), overD = Object.keys(per).filter(d => !dayOff(d) && per[d] + dayLoad(d) > limitFor(d));
+    if (plan.prose) warn.push('This was read from the AI\'s text, because there was no code block. Check it below; for the full plan, ask the AI for the code block.');
+    if (!plan.title) warn.push('The plan has no goal name. Type one above.');
+    if (!plan.deadline && !plan.ongoing) warn.push('No deadline, so there is no forecast until you add one in the goal settings.');
+    else if (g.type !== 'tasks' && g.type !== 'parts' && !g.total) warn.push('No target number, so there is no forecast until you add one in the goal settings.');
+    if (offD.length) warn.push('Tasks on a day off: ' + offD.sort().map(fd).join(', ') + '.');
+    if (overD.length) warn.push('More than your limit on ' + overD.sort().map(d => fd(d) + ' (' + fmtMin(per[d] + dayLoad(d)) + ' of ' + fmtMin(limitFor(d)) + ')').join(', ') + '.');
+    if (plan.deadline) {
+      const late = plan.milestones.filter(x => x.date && x.date > plan.deadline).length + dated.filter(t => t.day > plan.deadline).length;
+      if (late) warn.push(late + ' date' + (late === 1 ? ' is' : 's are') + ' after the deadline.');
+      if (g.type === 'hours' && g.total && plan.deadline > S.today) {
+        const weeks = Math.max(1, diffDays(S.today, plan.deadline) / 7), need = Math.max(0, g.total - (g.start || 0)) / weeks, have = [0, 1, 2, 3, 4, 5, 6].reduce((s, i) => s + weekdayLimit(i), 0) / 60;
+        if (need > have * 0.8) warn.push('It needs about ' + r1(need) + ' h a week, and your daily limits give ' + r1(have) + ' h a week in total. That leaves no room for anything else.');
+      }
+    }
+    const wk = M => r1(M.weekly) + ' ' + h(M.type === 'hours' ? 'h' : M.type === 'count' ? (M.unit || 'done') : M.type) + ' per week';
+    const meas = M => M.type === 'tasks' ? 'finish all tasks' : M.type === 'parts' ? 'finish all sub-goals' : r1(M.total) + ' ' + h(M.type === 'hours' ? 'hours' : (M.unit || 'done')) + (M.start ? ' (' + r1(M.start) + ' already done)' : '');
+    return '<div class="fc yes ai-pv"><div class="fc-h">' + ic('check') + ' Plan understood. This will be created:</div>' +
+      '<label class="f">Goal name<input type="text" id="ai-title" maxlength="120" value="' + h(plan.title) + '" placeholder="Name of the goal" /></label>' +
+      (plan.why ? '<div><span class="muted">Why:</span> ' + h(plan.why) + '</div>' : '') +
+      '<div>Deadline: <b>' + (plan.deadline ? h(fmtDay(plan.deadline, { month: 'short', day: 'numeric', year: 'numeric' })) : plan.ongoing ? 'ongoing, no end date' : 'none given') + '</b>' + (plan.category ? ' · ' + h(plan.category) : '') + ' · ' + h(PRI[plan.priority] || 'Medium') + ' priority</div>' +
+      '<div>Target: <b>' + meas(g) + '</b>' + (g.weekly ? ' · ' + wk(g) : '') + '</div>' +
+      (plan.measure2 ? '<div>Also counting: <b>' + meas(plan.measure2) + '</b>' + (plan.measure2.weekly ? ' · ' + wk(plan.measure2) : '') + '</div>' : '') +
+      (plan.weekTimes ? '<div>Every week: <b>' + h(plan.weekTimes.title) + '</b> ' + plan.weekTimes.n + ' times' + (plan.weekTimes.minutes ? ', ' + fmtMin(plan.weekTimes.minutes) + ' each' : '') + '</div>' : '') +
+      '<div>' + plan.milestones.length + ' sub-goal' + (plan.milestones.length === 1 ? '' : 's') + (plan.milestones.length ? ':' : '') + '</div>' +
+      (plan.milestones.length ? '<ul>' + plan.milestones.map(x => '<li><b>' + h(x.title) + '</b>' + (x.date ? ' · ' + h(fmtDay(x.date, { month: 'short', day: 'numeric', year: 'numeric' })) : '') + (x.hours ? ' · ' + r1(x.hours) + ' h' : '') + (x.count ? ' · ' + x.count.total + ' ' + h(x.count.unit || '') : '') + '</li>').join('') + '</ul>' : '') +
+      '<div>' + plan.tasks.length + ' task' + (plan.tasks.length === 1 ? '' : 's') + (plan.tasks.length ? ' (' + dated.length + ' on a day, ' + backlog + ' to the backlog)' : '') + (dated.length ? ':' : '') + '</div>' +
+      (dated.length ? '<ul>' + dated.slice(0, 8).map(t => '<li>' + h(fd(t.day)) + ' · ' + (t.minutes ? fmtMin(t.minutes) + ' · ' : '') + h(t.title) + (msT(t.ms) ? ' <span class="muted">(' + h(msT(t.ms)) + ')</span>' : '') + '</li>').join('') + (dated.length > 8 ? '<li class="muted">…and ' + (dated.length - 8) + ' more</li>' : '') + '</ul>' : '') + '</div>' +
+      warn.map(x => '<p class="warn">' + ic('alert') + ' ' + h(x) + '</p>').join('');
+  }
   function aiDialog() {
     if (!API.addProject) { toast('Your Super Productivity version cannot create projects from here.'); return; }
     openModal('<h3>Plan a goal with an AI</h3>' +
       '<div class="ai-step"><b>1. Copy this prompt</b> and paste it into any AI chat (Claude, ChatGPT, Gemini…). It will ask you questions and build an honest plan with you.</div>' +
       '<textarea id="ai-prompt" rows="6" readonly aria-label="Prompt to copy">' + h(aiPrompt()) + '</textarea>' +
       '<div class="btns" style="margin-top:8px"><button class="btn-primary" data-copy>' + ic('list') + ' Copy prompt</button><span class="small muted" id="ai-copied" role="status"></span></div>' +
-      '<div class="ai-step" style="margin-top:18px"><b>2. Paste the AI\'s final answer here</b> (the part in curly brackets { }).</div>' +
-      '<textarea id="ai-in" rows="6" placeholder="Paste the final plan here…" aria-label="Final plan from the AI"></textarea>' +
+      '<div class="ai-step" style="margin-top:18px"><b>2. Paste the AI\'s final answer here.</b> Copy the whole last answer of the AI, or just the block under "' + h(AI_MARK) + '". Both work.</div>' +
+      '<textarea id="ai-in" rows="6" placeholder="Paste the AI\'s last answer here…" aria-label="Final plan from the AI"></textarea>' +
+      '<details class="ai-help"><summary>The AI did not give a code block?</summary><p class="small" style="margin:6px 0">Send it this message, then copy its new answer. A plan written only in words is also read when possible, but the code block gives the full plan.</p>' +
+        '<textarea id="ai-follow" rows="3" readonly aria-label="Message to send to the AI">' + h(AI_FOLLOW) + '</textarea>' +
+        '<div class="btns" style="margin-top:6px"><button class="btn-text" type="button" data-copy2>' + ic('copy') + ' Copy this message</button><span class="small muted" id="ai-copied2" role="status"></span></div></details>' +
       '<div id="ai-prev"></div>' +
       '<div class="btns"><button class="btn-primary" data-check>Check the plan</button><button class="btn-text" data-x>Close</button></div>', m => {
       const prev = m.querySelector('#ai-prev'), pr = m.querySelector('#ai-prompt');
@@ -4115,17 +4408,21 @@
         m.querySelector('#ai-copied').textContent = ok ? 'Copied. Now paste it into the AI chat.' : 'Could not copy automatically. The text is selected: press Ctrl+C.';
       };
       m.querySelector('#ai-in').oninput = () => { plan = null; prev.innerHTML = ''; m.querySelector('[data-check]').textContent = 'Check the plan'; };
+      const fl = m.querySelector('#ai-follow');
+      fl.onfocus = () => fl.select();
+      m.querySelector('[data-copy2]').onclick = async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(fl.value); ok = true; } catch (e) { try { fl.focus(); fl.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+        m.querySelector('#ai-copied2').textContent = ok ? 'Copied. Paste it into the AI chat.' : 'The text is selected: press Ctrl+C.';
+      };
       m.querySelector('[data-check]').onclick = () => {
-        if (plan) { const pl = plan; closeModal(); createAiGoal(pl); return; }
+        if (plan) {
+          const ti = m.querySelector('#ai-title'), name = ti ? ti.value.trim().slice(0, 120) : plan.title;
+          if (!name) { toast('Give the goal a name first.'); if (ti) ti.focus(); return; }
+          const pl = Object.assign({}, plan, { title: name }); closeModal(); createAiGoal(pl); return;
+        }
         try { plan = parseAiPlan(m.querySelector('#ai-in').value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
-        const g = plan.measure, dated = plan.tasks.filter(t => t.day).length;
-        prev.innerHTML = '<div class="fc yes"><div class="fc-h">' + ic('check') + ' Plan understood</div>' +
-          '<div><b>' + h(plan.title) + '</b>' + (plan.why ? '<br>' + h(plan.why) : '') + '</div>' +
-          '<div>Deadline: <b>' + (plan.deadline ? h(fmtDay(plan.deadline, { month: 'short', day: 'numeric', year: 'numeric' })) : 'none given') + '</b></div>' +
-          '<div>Target: <b>' + (g.type === 'tasks' ? 'finish all tasks' : g.total + ' ' + h(g.type === 'hours' ? 'hours' : (g.unit || 'done'))) + '</b>' + (g.weekly ? ' · ' + g.weekly + ' per week' : '') + '</div>' +
-          '<div>' + plan.milestones.length + ' sub-goal' + (plan.milestones.length === 1 ? '' : 's') + (plan.milestones.length ? ': ' + plan.milestones.map(x => h(x.title)).join(', ') : '') + '</div>' +
-          '<div>' + plan.tasks.length + ' task' + (plan.tasks.length === 1 ? '' : 's') + ' (' + dated + ' with a day, the rest go to the backlog)</div></div>' +
-          (!plan.deadline || (g.type !== 'tasks' && !g.total) ? '<p class="warn">' + ic('alert') + ' The plan has no ' + (!plan.deadline ? 'deadline' : 'target number') + ', so there will be no forecast until you add it in the goal settings.</p>' : '');
+        prev.innerHTML = aiPreviewHtml(plan);
         m.querySelector('[data-check]').textContent = 'Create this goal';
       };
     });
@@ -6075,6 +6372,153 @@
     let fn = null; try { fn = window.parent !== window && window.parent.__pPrivacyToggle; } catch (err) { fn = null; }
     if (typeof fn === 'function') { e.preventDefault(); fn(); }
   }, true);
+  // ==================== round 5: the week in charts, goal history ====================
+  // ---------- w1: "This week in charts" on the Week review (time per day, share per goal, focus, time of day, usual week) ----------
+  function dayPartOf(ts) { const hr = new Date(ts).getHours(); return hr >= 5 && hr < 12 ? 0 : hr >= 12 && hr < 17 ? 1 : 2; }
+  // every record in the focus log (timer sessions and time added by hand) that started between a and b
+  function focusRecsIn(a, b) {
+    const out = [];
+    Object.keys(S.focusRaw || {}).forEach(k => {
+      let arr = []; try { arr = JSON.parse(S.focusRaw[k] || '[]'); } catch (e) { arr = []; }
+      (Array.isArray(arr) ? arr : []).forEach(r => { if (r && typeof r.start === 'number') { const d = recDay(r); if (d >= a && d <= b) out.push(r); } });
+    });
+    return out;
+  }
+  function doneIn(pid, a, b) { return (S.leaves[pid] || []).filter(t => { if (!t.isDone || !t.doneOn) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length; }
+  function stretchStats(a, b) {
+    let ms = 0, done = 0;
+    goalProjects().forEach(p => { ms += spentMs(p.id, a, b); done += doneIn(p.id, a, b); });
+    return { ms, done, focus: focusIn(a, b).n };
+  }
+  function weekChartsData(wr) {
+    const cur = S.today >= wr[0] && S.today <= wr[1], ps = goalProjects(), days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(wr[0], i), segs = ps.map(p => ({ p, ms: spentMs(p.id, d, d) })).filter(x => x.ms > 0);
+      days.push({ d, segs, ms: segs.reduce((s, x) => s + x.ms, 0), lim: limitFor(d), off: !!dayOff(d), done: ps.reduce((s, p) => s + doneIn(p.id, d, d), 0), future: d > S.today, today: d === S.today });
+    }
+    const goals = ps.map(p => ({ p, ms: spentMs(p.id, wr[0], wr[1]) })).filter(x => x.ms > 0).sort((x, y) => y.ms - x.ms);
+    const recs = focusRecsIn(wr[0], wr[1]), sms = recs.filter(r => r.mode !== 'manual').map(r => Math.max(0, +r.durationMs || 0));
+    const parts = [0, 0, 0]; recs.forEach(r => { parts[dayPartOf(r.start)] += Math.max(0, +r.durationMs || 0); });
+    // the four weeks before; while this week is still running, each is cut at the same weekday so the two compare fairly
+    const cut = cur ? diffDays(wr[0], S.today) : 6, prev = [];
+    for (let k = 1; k <= 4; k++) { const a = addDays(wr[0], -7 * k); prev.push(stretchStats(a, addDays(a, cut))); }
+    const avg = key => prev.reduce((s, x) => s + x[key], 0) / prev.length;
+    return { cur, days, goals, focus: { n: sms.length, ms: sms.reduce((a, b) => a + b, 0), longest: sms.length ? Math.max.apply(null, sms) : 0 }, parts,
+      now: stretchStats(wr[0], cur ? S.today : wr[1]), avg: { ms: avg('ms'), done: avg('done'), focus: avg('focus') }, hasPrev: prev.some(x => x.ms || x.done || x.focus) };
+  }
+  function weekChartsHtml(wr) {
+    const D = weekChartsData(wr), tot = D.days.reduce((s, x) => s + x.ms, 0), H = 3600000;
+    const short = ms => ms < H ? Math.round(ms / 60000) + 'm' : r1(ms / H) + 'h';
+    const maxMs = Math.max.apply(null, D.days.map(x => Math.max(x.ms, x.off ? 0 : x.lim * 60000)).concat([H]));
+    const pc = v => clamp(v / maxMs * 100, 0, 100).toFixed(1);
+    const over = D.days.filter(x => !x.off && x.lim > 0 && x.ms > x.lim * 60000 + 60000);
+    // a. time per day, the dashed tick is that day's limit
+    const cols = D.days.map(x => '<div class="wc-c' + (x.off ? ' off' : '') + (x.today ? ' cur' : '') + (x.future ? ' fut' : '') + '" title="' + h(fmtDay(x.d, { weekday: 'long', month: 'short', day: 'numeric' }) + ': ' + (x.ms ? fmtMin(x.ms / 60000) : 'nothing recorded') + (x.off ? ' · day off' : ' · limit ' + fmtMin(x.lim)) + ' · ' + x.done + ' task' + (x.done === 1 ? '' : 's') + ' done' + (x.segs.length > 1 ? ' (' + x.segs.map(s => s.p.title + ' ' + fmtMin(s.ms / 60000)).join(', ') + ')' : '')) + '">' +
+      (x.lim && !x.off ? '<i class="wc-lim" style="bottom:' + pc(x.lim * 60000) + '%"></i>' : '') +
+      (x.ms ? '<span class="wc-s" style="height:' + pc(x.ms) + '%">' + x.segs.map(s => '<i style="flex:' + s.ms + ' 0 0;background:' + h(colorOf(s.p.id)) + '"></i>').join('') + '</span>' : '') + '</div>').join('');
+    const xs = D.days.map(x => '<span' + (x.today ? ' class="cur"' : '') + '>' + h(fmtDay(x.d, { weekday: 'short' })) + '<b>' + (x.ms ? short(x.ms) : x.off ? 'off' : '–') + '</b><em>' + (x.done ? '✓ ' + x.done : '') + '</em></span>').join('');
+    const boxA = '<div class="wc-box wc-days"><h5>Time per day</h5><div class="wc-p" role="img" aria-label="' + h('Time per day: ' + D.days.map(x => fmtDay(x.d, { weekday: 'short' }) + ' ' + (x.ms ? fmtMin(x.ms / 60000) : x.off ? 'day off' : 'nothing') + ', ' + x.done + ' tasks done').join('; ')) + '">' + cols + '</div><div class="wc-x" aria-hidden="true">' + xs + '</div>' +
+      '<div class="small muted wc-cap">The dashed line is your limit for that day; ✓ is tasks done.' + (over.length ? ' Above the limit on ' + over.map(x => h(fmtDay(x.d, { weekday: 'long' }))).join(', ') + '.' : '') + '</div></div>';
+    // b. share of the week per goal
+    const boxB = '<div class="wc-box"><h5>Time by goal</h5>' + (D.goals.length ? '<div class="wc-share" role="img" aria-label="' + h('Share of the time per goal: ' + D.goals.map(x => x.p.title + ' ' + Math.round(x.ms / tot * 100) + '%').join(', ')) + '">' +
+      D.goals.map(x => '<i style="flex:' + x.ms + ' 0 0;background:' + h(colorOf(x.p.id)) + '" title="' + h(x.p.title + ': ' + fmtMin(x.ms / 60000)) + '"></i>').join('') + '</div><div class="wc-sl">' +
+      D.goals.map(x => '<div><i style="background:' + h(colorOf(x.p.id)) + '"></i><b>' + Math.round(x.ms / tot * 100) + '%</b><span class="wc-gt" title="' + h(x.p.title) + '">' + h(x.p.title) + '</span><span class="muted">' + fmtMin(x.ms / 60000) + '</span></div>').join('') + '</div>'
+      : '<div class="small muted">No time recorded ' + (D.cur ? 'yet this week' : 'that week') + '.</div>') + '</div>';
+    // c. focus sessions and d. when in the day the work happened
+    const pt = D.parts.reduce((a, b) => a + b, 0), PN = ['Morning', 'Afternoon', 'Evening'], PT = ['5:00 to 12:00', '12:00 to 17:00', 'after 17:00'];
+    const boxC = '<div class="wc-box"><h5>Focus sessions</h5>' + (D.focus.n ? '<div class="wc-nums"><div><b>' + D.focus.n + '</b><span class="small muted">session' + (D.focus.n === 1 ? '' : 's') + '</span></div><div><b>' + fmtMin(D.focus.ms / D.focus.n / 60000) + '</b><span class="small muted">on average</span></div><div><b>' + fmtMin(D.focus.longest / 60000) + '</b><span class="small muted">longest</span></div></div>'
+      : '<div class="small muted" style="margin-bottom:12px">No focus sessions ' + (D.cur ? 'yet this week' : 'that week') + '. They come from the timer.</div>') +
+      '<h5>When you work</h5>' + (pt ? '<div class="wc-share wc-parts" role="img" aria-label="' + h(PN.map((n, i) => n + ' ' + Math.round(D.parts[i] / pt * 100) + '%').join(', ')) + '">' + D.parts.map((v, i) => v ? '<i class="pt' + i + '" style="flex:' + v + ' 0 0" title="' + h(PN[i] + ' (' + PT[i] + '): ' + fmtMin(v / 60000)) + '"></i>' : '').join('') + '</div>' +
+        '<div class="wc-pl">' + PN.map((n, i) => '<span><i class="pt' + i + '"></i>' + n + ' <b>' + Math.round(D.parts[i] / pt * 100) + '%</b></span>').join('') + '</div><div class="small muted wc-cap">From the start times of your timer sessions and time added by hand.</div>'
+        : '<div class="small muted">Shows up once you use the timer.</div>') + '</div>';
+    // e. next to the average of the four weeks before
+    const cmp = (lab, now, avg, fmt) => { const mx = Math.max(now, avg) || 1, d = now - avg, same = Math.abs(d) < (fmt === 't' ? 15 * 60000 : 0.5);
+      const f = v => fmt === 't' ? fmtMin(v / 60000) : String(r1(v));
+      return '<div class="wc-cr"><span class="wc-cl">' + lab + '</span><span class="wc-cb" aria-hidden="true"><span class="wp-b prev"><i style="width:' + Math.round(avg / mx * 100) + '%"></i></span><span class="wp-b now"><i style="width:' + Math.round(now / mx * 100) + '%;background:var(--pri)"></i></span></span>' +
+        '<span class="wc-cv"><b>' + f(now) + '</b> <span class="muted">' + (same ? 'about the same' : (d > 0 ? '+' : '−') + f(Math.abs(d))) + '</span></span></div>'; };
+    const boxE = '<div class="wc-box"><h5>Next to your usual week</h5>' + (D.hasPrev ? cmp('Time', D.now.ms, D.avg.ms, 't') + cmp('Tasks done', D.now.done, D.avg.done) + cmp('Focus sessions', D.now.focus, D.avg.focus) +
+      cbLegend([['', 'Average of the 4 weeks before', 'pl'], ['', D.cur ? 'This week so far' : 'This week', 'pri']]) + (D.cur ? '<div class="small muted wc-cap">Compared up to the same weekday, so a week that is still running is not judged too early.</div>' : '')
+      : '<div class="small muted">Nothing recorded in the four weeks before, so there is nothing to compare with yet.</div>') + '</div>';
+    return '<div class="card wc"><div class="tc-head"><h4>' + ic('chart') + ' ' + (D.cur ? 'This week in charts' : 'That week in charts') + '</h4><span class="small muted">' + fmtMin(tot / 60000) + ' on your goals</span></div><div class="wc-grid">' + boxA + boxB + boxC + boxE + '</div></div>';
+  }
+
+  // ---------- h1: goal history, a life timeline of finished goals ----------
+  // Numbers come from the snapshot kept when the goal was completed (g.lookBack), or from the tasks when the
+  // live numbers are higher (time logged after finishing). Older goals without a saved finish date use the last
+  // day with recorded work, or the deadline, and say "about".
+  function spanText(days) {
+    if (days < 14) return days + ' day' + (days === 1 ? '' : 's');
+    if (days < 60) return Math.round(days / 7) + ' weeks';
+    const mo = Math.round(days / 30.44); if (mo < 12) return mo + ' months';
+    const y = Math.floor(mo / 12), r = mo % 12; return y + ' year' + (y === 1 ? '' : 's') + (r ? ' ' + r + ' month' + (r === 1 ? '' : 's') : '');
+  }
+  function histItem(p) {
+    const pid = p.id, g = S.goals[pid], lb = g.lookBack, kind = g.completed ? 'done' : g.archived ? 'archived' : 'parked';
+    const ad = Object.keys(activeDays(pid)).filter(validDay).sort(), last = ad.length ? ad[ad.length - 1] : '';
+    let fin = g.completed ? (g.completedOn || (lb && lb.finishedOn) || '') : last, approx = false;
+    if (g.completed && !validDay(fin)) { fin = last || g.deadline || ''; approx = !!fin; }
+    if (!validDay(fin)) fin = '';
+    const start = validDay(g.startDay || '') && (!fin || g.startDay <= fin) ? g.startDay : (ad[0] || '');
+    const snap = g.completed && lb ? lb : null, sgDone = g.milestones.filter(m => m.done).length;
+    return { p, pid, g, kind, fin, approx, start,
+      days: snap && snap.days && !approx ? snap.days : start && fin ? diffDays(start, fin) + 1 : 0,
+      hours: r1(Math.max(snap ? snap.hours : 0, spentMs(pid) / 3600000)),
+      tasks: Math.max(snap ? snap.tasksDone : 0, (S.leaves[pid] || []).filter(t => t.isDone && !isRepeat(t)).length),
+      sgDone: Math.max(snap && snap.sgDone ? snap.sgDone : 0, sgDone), sgTotal: Math.max(snap && snap.sgTotal ? snap.sgTotal : 0, g.milestones.length),
+      value: snap ? snap.value : 0, total: snap ? snap.total : 0, unit: snap ? snap.unit : '' };
+  }
+  function historyItems(show) {
+    return S.projects.filter(p => p.id !== INBOX_ID && S.goals[p.id] && (S.goals[p.id].completed || (show === 'all' && (S.goals[p.id].archived || S.goals[p.id].paused))))
+      .map(histItem).sort((a, b) => a.fin < b.fin ? 1 : a.fin > b.fin ? -1 : 0);
+  }
+  function histEntryHtml(x) {
+    const g = x.g, lb = g.lookBack, fd = d => fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' }), cut = (t, n) => h(t.length > n ? t.slice(0, n - 1) + '…' : t);
+    const end = x.fin ? (x.approx ? '<span class="hs-ap" title="No finish date was saved for this goal. This is the last day with recorded work, or the deadline.">about ' + h(fd(x.fin)) + '</span>' : h(fd(x.fin))) : (x.kind === 'done' ? 'finish date unknown' : 'nothing recorded');
+    const fact = (v, l) => '<span><b>' + v + '</b> ' + l + '</span>';
+    const rs = resSorted(g).slice(0, 3), cm = g.comments.slice().sort((a, b) => b.at - a.at)[0];
+    return '<article class="card hs-e" style="--gc:' + h(colorOf(x.pid)) + '"><div class="hs-h"><b class="hs-t">' + h(x.p.title) + '</b>' + (g.category ? '<span class="cat">' + h(g.category) + '</span>' : '') +
+      (x.kind === 'done' ? '<span class="hs-k ok">' + ic('trophy') + ' Finished</span>' : '<span class="hs-k">' + (x.kind === 'archived' ? 'Archived' : 'Parked') + '</span>') + '</div>' +
+      '<div class="small muted hs-d">' + (x.kind !== 'done' && !x.fin ? (x.start ? 'Started ' + h(fd(x.start)) + ' · ' : '') + 'nothing recorded yet'
+        : (x.start ? h(fd(x.start)) : 'start unknown') + ' → ' + (x.kind === 'done' ? '' : 'last work ') + end + (x.days ? ' · ' + (x.approx ? 'about ' : '') + spanText(x.days) : '')) + '</div>' +
+      '<div class="hs-f">' + fact(hTxt(x.hours), 'recorded') + fact(x.tasks, 'task' + (x.tasks === 1 ? '' : 's') + ' done') + (x.sgTotal ? fact(x.sgDone + ' of ' + x.sgTotal, 'sub-goals') : '') +
+        (x.total > 0 && x.unit ? fact(r1(x.value) + ' / ' + r1(x.total), h(x.unit)) : '') + '</div>' +
+      (g.why ? '<p class="hs-q"><span class="muted">Why:</span> ' + cut(g.why, 400) + '</p>' : '') +
+      (rs.length ? '<p class="hs-q"><span class="muted">Results:</span> ' + rs.map(r => '<b>' + h(resVal(r)) + '</b>' + (r.label ? ' ' + h(r.label) : '') + ' <span class="muted">(' + h(fmtDay(r.date, { month: 'short', day: 'numeric', year: 'numeric' })) + ')</span>').join(' · ') + '</p>' : '') +
+      (lb && lb.worked ? '<p class="hs-q"><span class="muted">What worked:</span> ' + cut(lb.worked, 400) + '</p>' : '') +
+      (lb && lb.change ? '<p class="hs-q"><span class="muted">Next time:</span> ' + cut(lb.change, 400) + '</p>' : '') +
+      (cm ? '<p class="hs-q"><span class="muted">Last note:</span> ' + cut(cm.text, 240) + '</p>' : '') +
+      '<div class="btns hs-b">' + (projectById(x.pid) ? '<button class="btn-text" data-act="open-goal" data-id="' + h(x.pid) + '">Open goal</button>' : '') +
+        (x.kind === 'done' && !(lb && (lb.worked || lb.change)) ? '<button class="btn-text" data-act="lb-edit" data-id="' + h(x.pid) + '">' + ic('edit') + ' Write a look back</button>' : '') + '</div></article>';
+  }
+  function renderHistory() {
+    const show = S.histShow === 'all' ? 'all' : 'done', items = historyItems(show), done = items.filter(x => x.kind === 'done');
+    let html = '<div class="pg-head"><h1>History</h1><span class="spacer"></span>' + segBtns('hist-show', 's', show, [['done', 'Finished'], ['all', 'Also parked and archived']], 'Which goals to show') + '</div>';
+    if (!items.length) {
+      view.innerHTML = html + '<div class="state"><h3>No finished goals yet</h3><p class="muted">When you mark a goal as completed it is kept here, year by year, with its dates, hours, tasks and look back.</p><div class="btns" style="justify-content:center"><button class="btn-text" data-act="go-tab" data-t="goals">Open Goals</button></div></div>';
+      return;
+    }
+    const years = {}; items.forEach(x => { const y = x.fin ? x.fin.slice(0, 4) : 'No date'; (years[y] = years[y] || []).push(x); });
+    const yk = Object.keys(years).sort((a, b) => a === 'No date' ? 1 : b === 'No date' ? -1 : a < b ? 1 : -1);
+    const yDone = y => years[y].filter(x => x.kind === 'done'), yH = y => years[y].reduce((s, x) => s + (x.kind === 'done' ? x.hours : 0), 0);
+    const maxH = Math.max.apply(null, yk.map(yH).concat([1])), totH = done.reduce((s, x) => s + x.hours, 0), totT = done.reduce((s, x) => s + x.tasks, 0);
+    const first = done.filter(x => x.fin).map(x => x.fin).sort()[0];
+    const num = (v, l) => '<div class="wr-n"><b>' + v + '</b><span class="small muted">' + l + '</span></div>';
+    html += '<div class="card hs-top"><div class="wr-nums">' + num(done.length, 'goal' + (done.length === 1 ? '' : 's') + ' finished') + num(hTxt(totH), 'recorded on them') + num(totT, 'tasks done') +
+      (first ? num(h(first.slice(0, 4)), 'first one finished') : '') + '</div>' +
+      '<div class="hs-ys" role="list">' + yk.filter(y => yDone(y).length).map(y => '<button type="button" role="listitem" class="hs-y" data-act="hist-year" data-y="' + h(y) + '"><b>' + h(y) + '</b><span class="small muted">' + yDone(y).length + ' finished · ' + hTxt(yH(y)) + '</span><i style="width:' + Math.max(4, Math.round(yH(y) / maxH * 100)) + '%"></i></button>').join('') + '</div></div>';
+    yk.forEach(y => {
+      html += '<section class="hs-yr" id="hs-y-' + h(y.replace(/\W/g, '')) + '"><h2 class="hs-yh">' + h(y) + '<span class="small muted">' + [yDone(y).length ? yDone(y).length + ' finished' : '', years[y].length > yDone(y).length ? (years[y].length - yDone(y).length) + ' parked or archived' : '', yH(y) ? hTxt(yH(y)) : ''].filter(Boolean).join(' · ') + '</span></h2>' +
+        '<div class="hs-line">' + years[y].map(histEntryHtml).join('') + '</div></section>';
+    });
+    view.innerHTML = html + '<div class="small muted pg-foot">Finished goals keep their numbers: the hours, tasks and sub-goals are saved with the goal when you mark it completed, so they stay here even after its tasks are archived.</div>';
+  }
+  Object.assign(acts, {
+    'hist-show': el => { S.histShow = el.dataset.s === 'all' ? 'all' : 'done'; render(); },
+    'hist-year': el => { const s = document.getElementById('hs-y-' + String(el.dataset.y).replace(/\W/g, '')); try { if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { /* ignore */ } },
+  });
+  Object.assign(window.__gcTest, { weekChartsData: an => weekChartsData(weekRange(an || S.today)), historyItems: s => historyItems(s), spanText: n => spanText(n), lookBackNumbers: pid => lookBackNumbers(pid),
+    aiPrompt: () => aiPrompt(), aiDurMin: v => aiDurMin(v), aiPreviewHtml: pl => aiPreviewHtml(pl), aiFollow: AI_FOLLOW, aiMark: AI_MARK });
+
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();
