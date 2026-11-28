@@ -1131,7 +1131,7 @@
   /* ===== round 6 "look": calm colours, one warning per card, week strip, tighter Today, readable charts ===== */
   /* U1: red (--danger) is kept for things due in the next 2 days. Behind, late, overdue and over the limit use a calm amber.
      The -ink versions are for text: mixed with the text colour they keep 4.5:1 on cards in light and dark themes. */
-  :root { --late: var(--amber); --late-ink: color-mix(in srgb, var(--amber) 62%, var(--text-color, #222)); --ok-ink: color-mix(in srgb, var(--ok) 72%, var(--text-color, #222)); }
+  :root { --late: var(--amber); --late-ink: color-mix(in srgb, var(--amber) 50%, var(--text-color, #222)); --ok-ink: color-mix(in srgb, var(--ok) 55%, var(--text-color, #222)); --danger-ink: color-mix(in srgb, var(--danger) 80%, var(--text-color, #222)); --pri-ink: color-mix(in srgb, var(--pri) 75%, var(--text-color, #222)); }
   .lt { color: var(--late-ink); }
   .badge.behind, .badge.fc-no, .badge.fc-risk { background: color-mix(in srgb, var(--late) 17%, transparent); color: var(--late-ink); }
   .badge.fc-no { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--late) 55%, transparent); }
@@ -1154,7 +1154,7 @@
   .pl-wk.over, .day.over { border-color: color-mix(in srgb, var(--late) 60%, var(--line)); background: color-mix(in srgb, var(--late) 7%, var(--surface)); }
   .mins.red, .day.over .mins { background: color-mix(in srgb, var(--late) 22%, transparent); color: var(--late-ink); }
   .chip.overdue { box-shadow: inset 0 0 0 1.5px var(--late); }
-  .ex.soon .ex-n, .dl.soon .dl-n { color: var(--danger); }
+  .ex.soon .ex-n, .dl.soon .dl-n { color: var(--danger-ink); }
   .ex.week .ex-n, .dl.week .dl-n { color: var(--late-ink); }
   .rm-today, .mt-today { background: var(--pri); } .rm-today span, .mt-today-l { color: var(--pri); }
   /* U4 + U10: Today rows without a time drop the "any time" column; tighter spacing so a typical day fits a laptop */
@@ -1197,7 +1197,7 @@
   .wk-d .wk-b { height: 4px; border-radius: 99px; background: var(--track); overflow: hidden; }
   .wk-d .wk-b i { display: block; height: 100%; border-radius: 99px; background: var(--pri); }
   .wk-d.today { border-color: var(--pri); box-shadow: inset 0 0 0 1px var(--pri); }
-  .wk-d.today .wk-w { color: var(--pri); }
+  .wk-d.today .wk-w { color: var(--pri-ink); }
   .wk-d.past { opacity: .62; }
   .wk-d.past .wk-b i { background: color-mix(in srgb, var(--text-color) 35%, transparent); }
   .wk-d.over .wk-b i { background: var(--late); } .wk-d.over .wk-h { color: var(--late-ink); }
