@@ -673,7 +673,8 @@
   .rm-head { margin-bottom: 10px; gap: 8px 12px; } .rm-nav { display: inline-flex; align-items: center; gap: 2px; } .rm-range { font-size: .88rem; white-space: nowrap; }
   .rm.z3 .rm-months, .rm.z3 .rm-body { min-width: 0; } .rm.z6 .rm-months, .rm.z6 .rm-body { min-width: 480px; }
   .rv-tools { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .sel-ck { display: flex; align-items: center; padding: 0 4px 0 2px; cursor: pointer; } .sel-ck input { width: 20px; height: 20px; }
+  .sel-ck { display: flex; align-items: center; padding: 0 4px 0 2px; cursor: pointer; } .sel-ck input { width: 20px; height: 20px; border-radius: 6px; }
+  .sel-ck input:hover:not(:disabled) { border-color: var(--pri); } .sel-ck input:checked { background: var(--pri); border-color: var(--pri); }
   .ov-row { display: flex; align-items: center; } .ov-row > .task { flex: 1; min-width: 0; }
   .sel-mode .kf .task > input[data-done], .sel-mode .kf .task button { display: none; }
   .sel-mode .chip { cursor: pointer; } .chip.sel { outline: 2px solid var(--pri); outline-offset: -2px; }
@@ -685,6 +686,7 @@
   .kb-row { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; font-size: .92rem; } .kb-keys { flex: 0 0 76px; }
   kbd { font: inherit; font-size: .8rem; font-weight: 700; padding: 1px 7px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--track); }
   .td-left > .card.section { margin-top: 0; }
+  .ov-head h4.spacer { flex: 1 0 auto; } /* narrow screens: the buttons wrap under the title instead of covering it */
   @media (max-width: 560px) { .ck-grid { grid-template-columns: 1fr; } .start-line { flex-wrap: wrap; gap: 6px 12px; } .start-line .eyebrow { flex-basis: 100%; } .sl-t, .sl-g { white-space: normal; } }
 
   /* ---------- goal page + week report additions (g1 g2 g3 g4 g6 k1 i1 i2 i4) ---------- */

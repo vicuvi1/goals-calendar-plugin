@@ -76,7 +76,7 @@ function world(tasks, projects, store) {
   ok('x2 the two old fields follow Monday and Saturday', SET().dailyLimitMin === 200 && SET().weekendLimitMin === 60);
   ok('x2 unknown settings keys are kept (goalPage)', SET().goalPage && SET().goalPage.keep === 'me');
   ok('x2 limitFor uses the new numbers', R.limitFor(nextWd(3)) === 90 && R.limitFor(nextWd(0)) === 45 && R.limitFor(nextWd(1)) === 200);
-  ok('x2 no direct use of the old fields outside the limit code', (html.match(/S\.set\.(dailyLimitMin|weekendLimitMin)/g) || []).length <= 3, (html.match(/S\.set\.(dailyLimitMin|weekendLimitMin)/g) || []).length);
+  ok('x2 the old fields are only written, never read, outside the limit code', (html.match(/S\.set\.(dailyLimitMin|weekendLimitMin)(?!\s*=[^=])/g) || []).length === 0, html.match(/.{60}S\.set\.(dailyLimitMin|weekendLimitMin)(?!\s*=[^=]).{40}/g));
 
   // ---------- e2: limits for the app ----------
   let hd = HOSTD();
