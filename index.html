@@ -2049,6 +2049,7 @@
         : (st.reached || size === 'detailed' ? '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' : '')) +
       '<button class="btn-text" data-act="open-goal" data-id="' + pid + '">' + ic('calendar') + (size === 'compact' ? ' Open' : ' Open the plan') + '</button>' +
       (live && !g.paused ? '<button type="button" class="btn-text gc-fbtn' + (isF ? ' on' : '') + '" data-act="focus" data-id="' + pid + '" aria-pressed="' + isF + '" title="' + (isF ? 'Stop focusing on this goal today' : 'Make this today\'s focus goal') + '">' + ic('pin') + (size !== 'normal' ? '' : isF ? ' Focused' : ' Focus') + '</button>' : '') +
+      (live ? '<button type="button" class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer" aria-label="Add time">' + ic('clock') + (size === 'compact' ? '' : ' Add time') + '</button>' : '') +
       (live ? '<span class="spacer"></span><button class="btn-text" data-act="goal-menu" data-id="' + pid + '">More…</button>' : '') + '</div></div></div>';
   }
 
