@@ -367,7 +367,9 @@ function world(tasks, projects, store) {
 
   // ---------- v9: roadmap zoom ----------
   await tab('year');
-  ok('v9 the roadmap has a Year / 6 months / 3 months switch', qa('[data-act=road-zoom]').map(b => b.textContent).join('|') === 'Year|6 months|3 months' && q('[data-act=road-zoom][data-z=year]').getAttribute('aria-pressed') === 'true');
+  // since the Year page polish the roadmap first fits the goals when they do not span the year; Year is one click away
+  ok('v9 the roadmap has a Fit / Year / 6 months / 3 months switch, Fit chosen at first', qa('[data-act=road-zoom]').map(b => b.textContent).join('|') === 'Fit|Year|6 months|3 months' && q('[data-act=road-zoom][data-z=fit]').getAttribute('aria-pressed') === 'true');
+  q('[data-act=road-zoom][data-z=year]').click(); await wait(100);
   const barW = () => parseFloat(q('.rm-row[data-id=p1] .rm-bar').style.width);
   const wYear = barW();
   ok('v9 year view: 12 months and the today line', qa('.rm-months span').length === 12 && !!q('.rm-today') && !q('[data-act=road-prev]'));

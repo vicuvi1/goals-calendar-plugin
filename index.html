@@ -124,25 +124,65 @@
   .today-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 18px; align-items: start; }
   .today-side > .card { margin-top: 0 !important; margin-bottom: 14px !important; }
   @media (max-width: 1050px) { .today-grid { grid-template-columns: 1fr; } }
-  .rm { overflow-x: auto; }
-  .rm-months, .rm-body { min-width: 720px; }
-  .rm-months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); padding-bottom: 6px; }
-  .rm-body { position: relative; padding: 6px 0; border-top: 1px solid var(--line); }
+  /* year: roadmap with a fixed name column on the left and the time line on the right */
+  .rm { --rm-lc: 210px; overflow-x: auto; }
+  .rm-mh { display: grid; grid-template-columns: var(--rm-lc) minmax(0, 1fr); }
+  .rm-corner { position: sticky; left: 0; z-index: 3; background: var(--surface); }
+  .rm-head h4 { flex: 1 0 auto; }
+  .rm-months { display: grid; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); padding-bottom: 6px; }
+  .rm-months span { padding-left: 6px; white-space: nowrap; overflow: hidden; }
+  .rm-body { position: relative; border-top: 1px solid var(--line); }
+  .rm-foot { height: 6px; } .rm-foot .rm-corner { height: 100%; } .has-today .rm-foot { height: 24px; }
+  .rm-lines { position: absolute; top: 0; bottom: 0; left: var(--rm-lc); right: 0; pointer-events: none; }
   .rm-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
-  .rm-today { position: absolute; top: -4px; bottom: 0; width: 2px; background: var(--danger); z-index: 2; border-radius: 2px; }
-  .rm-row { position: relative; height: 34px; margin: 6px 0; cursor: pointer; }
-  .rm-bar { position: absolute; top: 3px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--gc) 26%, transparent); border: 1px solid color-mix(in srgb, var(--gc) 60%, transparent); overflow: hidden; }
-  .rm-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--gc); opacity: .75; }
-  .rm-bar > span { position: relative; display: block; padding: 0 9px; line-height: 26px; font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rm-bar.parked { opacity: .45; border-style: dashed; }
-  .rm-ms { position: absolute; top: 26px; width: 9px; height: 9px; margin-left: -5px; background: var(--text-color); transform: rotate(45deg); border-radius: 2px; z-index: 1; box-shadow: 0 0 0 2px var(--surface); }
-  .mp-row { display: grid; grid-template-columns: auto minmax(120px, 1.2fr) auto minmax(160px, 2fr); gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+  .rm-today { position: absolute; top: 0; bottom: 20px; width: 2px; margin-left: -1px; background: var(--danger); z-index: 2; border-radius: 2px; }
+  .rm-today span { position: absolute; bottom: -19px; left: 1px; transform: translateX(-50%); font-size: .68rem; font-weight: 700; font-style: normal; color: var(--danger); white-space: nowrap; }
+  .rm-row { display: grid; grid-template-columns: var(--rm-lc) minmax(0, 1fr); align-items: center; height: 46px; cursor: pointer; }
+  .rm-row:hover .rm-nt, .rm-row:focus-visible .rm-nt { text-decoration: underline; text-underline-offset: 3px; }
+  .rm-name { position: sticky; left: 0; z-index: 3; background: var(--surface); display: flex; align-items: center; gap: 8px; min-width: 0; height: 100%; padding-right: 12px; font-size: .86rem; font-weight: 600; }
+  .rm-nt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .rm-track { position: relative; height: 100%; }
+  .rm-bar { position: absolute; top: 9px; height: 28px; border-radius: 7px; background: color-mix(in srgb, var(--gc) 20%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gc) 55%, transparent); overflow: hidden; transition: border-color .12s; }
+  .rm-row:hover .rm-bar { border-color: var(--gc); }
+  .rm-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--gc); opacity: .7; }
+  .rm-bar > span { position: relative; display: block; padding: 0 8px; line-height: 26px; font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .rm-bar.parked { opacity: .5; border-style: dashed; }
+  .rm-lbl { position: absolute; top: 9px; line-height: 28px; font-size: .78rem; font-weight: 700; white-space: nowrap; padding: 0 6px; color: var(--text-color-muted); }
+  .rm-ms { position: absolute; top: 32px; width: 9px; height: 9px; margin-left: -4.5px; background: var(--text-color); transform: rotate(45deg); border-radius: 2px; z-index: 1; box-shadow: 0 0 0 2px var(--surface); }
+  .rm-ms.multi { width: 11px; height: 11px; margin-left: -5.5px; top: 31px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--text-color), 0 0 0 2px var(--surface); }
+  @media (max-width: 700px) { .rm { --rm-lc: 104px; } .rm-name { font-size: .8rem; gap: 6px; padding-right: 8px; } .rm.wide .rm-in { min-width: 580px; } }
+  /* year: the two cards side by side share one look: header, rows with a hairline between, footer at the bottom */
+  .yr-card { display: flex; flex-direction: column; }
+  .yr-h { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: 36px; margin-bottom: 8px; }
+  .yr-h h4 { margin: 0; flex: 1 1 auto; white-space: nowrap; }
+  .yr-h select { width: auto; max-width: 240px; min-height: 34px; }
+  .yr-row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .yr-note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; font-size: .84rem; line-height: 1.45; color: var(--text-color-muted); }
+  .yr-note svg { color: var(--amber); flex: none; width: 15px; height: 15px; margin-top: 2px; }
+  .qf-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qf-btn { min-height: 30px; padding: 0 12px; font-size: .84rem; }
+  .mp-nav { display: inline-flex; align-items: center; gap: 2px; }
+  .mp-nav .btn-text { border-color: transparent; color: var(--text-color-muted); min-height: 32px; }
+  .mp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(150px, 1fr) auto; gap: 12px; }
   .mp-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mp-bar .bar { margin: 0 0 3px; }
-  @media (max-width: 800px) { .mp-row { grid-template-columns: auto 1fr; } .mp-row > label, .mp-bar { grid-column: 1 / -1; } }
-  .hm-wrap { overflow-x: auto; margin-top: 12px; padding-bottom: 4px; }
-  .hm { display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; width: 100%; min-width: 700px; }
-  .hm-c { border-radius: 3px; background: var(--track); aspect-ratio: 1; }
+  .mp-bar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mp-bar .bar { flex: 1; margin: 0; min-width: 40px; }
+  .mp-n { white-space: nowrap; }
+  .mp-in { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+  .mp-in input[type=number] { width: 58px; min-height: 30px; height: 30px; padding: 3px 8px; text-align: right; }
+  .hm-in > span:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  .mp-tot { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: .9rem; }
+  .yr-foot { margin-top: auto; padding-top: 10px; }
+  @media (max-width: 640px) { .mp-row { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 2px; } .mp-row .mp-in { grid-column: 3; grid-row: 1; } .mp-row .mp-bar { grid-column: 2 / -1; grid-row: 2; } }
+  /* year: time squares, one per day, weeks as columns, weekday names on the left */
+  .hm-wrap { overflow-x: auto; margin-top: 10px; padding-bottom: 4px; }
+  .hm-in { --hm-r: 15px; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 6px; }
+  .hm-wd { position: sticky; left: 0; z-index: 1; background: var(--surface); display: grid; grid-template-rows: repeat(7, var(--hm-r)); gap: 3px; font-size: .68rem; color: var(--text-color-muted); }
+  .hm-wd span { display: flex; align-items: center; line-height: 1; white-space: nowrap; overflow: hidden; }
+  .hm-g { display: grid; grid-template-rows: repeat(7, var(--hm-r)); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+  .hm-g .hm-c { aspect-ratio: auto; }
+  @media (max-width: 700px) { .hm-in { --hm-r: 10px; min-width: 640px; } }
+  .hm-c { border-radius: 3px; background: color-mix(in srgb, var(--text-color, #222) 6%, transparent); aspect-ratio: 1; }
   .hm-c.out { background: transparent; }
   .hm-c.l1 { background: color-mix(in srgb, var(--hc) 30%, transparent); } .hm-c.l2 { background: color-mix(in srgb, var(--hc) 52%, transparent); }
   .hm-c.l3 { background: color-mix(in srgb, var(--hc) 76%, transparent); } .hm-c.l4 { background: var(--hc); }
@@ -498,18 +538,8 @@
   .legend { margin-top: 14px; }
 
   /* year */
-  .yr-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; margin-top: 16px; align-items: start; }
-  @media (max-width: 1100px) { .yr-2 { grid-template-columns: 1fr; } }
-  .rm-months span { padding-left: 6px; }
-  .rm-row { height: 38px; }
-  .rm-bar { top: 4px; height: 30px; transition: border-color .12s; }
-  .rm-row:hover .rm-bar { border-color: var(--gc); }
-  .rm-bar > span { line-height: 28px; font-size: .82rem; }
-  .rm-lbl { position: absolute; top: 4px; line-height: 30px; font-size: .82rem; font-weight: 700; white-space: nowrap; padding: 0 10px; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
-  .rm-ms { top: 29px; }
-  .mp-row { padding: 10px 0; }
-  .hm-in { min-width: 700px; }
-  .hm { min-width: 0; }
+  .yr-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; margin-top: 16px; align-items: stretch; }
+  @media (max-width: 1100px) { .yr-2 { grid-template-columns: minmax(0, 1fr); } }
   .hm-mo { display: grid; gap: 3px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); margin-bottom: 6px; }
   .hm-mo span { white-space: nowrap; min-width: 0; grid-row: 1; }
   .hm-leg { display: inline-flex; align-items: center; gap: 4px; margin-left: 14px; vertical-align: middle; }
@@ -674,9 +704,7 @@
   .off-sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px dashed var(--line); vertical-align: -2px; background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--text-color) 14%, transparent) 3px 6px); }
   .ob-row { display: flex; align-items: center; gap: 2px; } .ob-row .ck { flex: 1; min-width: 0; }
   .ob-b { min-height: 30px; padding: 0 6px; border-color: transparent; color: var(--text-color-muted); } .ob-b svg { transform: rotate(90deg); } .ob-b:disabled { opacity: .25; }
-  .rm-head { margin-bottom: 10px; gap: 8px 12px; } .rm-nav { display: inline-flex; align-items: center; gap: 2px; } .rm-range { font-size: .88rem; white-space: nowrap; }
-  .rm.z3 .rm-months, .rm.z3 .rm-body { min-width: 0; } .rm.z6 .rm-months, .rm.z6 .rm-body { min-width: 480px; }
-  .rv-tools { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .rm-head { margin-bottom: 10px; gap: 8px 12px; } .rm-nav { display: inline-flex; align-items: center; gap: 2px; } .rm-range { font-size: .88rem; white-space: nowrap; }  .rv-tools { display: flex; justify-content: flex-end; margin-top: 14px; }
   .sel-ck { display: flex; align-items: center; padding: 0 4px 0 2px; cursor: pointer; } .sel-ck input { width: 20px; height: 20px; border-radius: 6px; }
   .sel-ck input:hover:not(:disabled) { border-color: var(--pri); } .sel-ck input:checked { background: var(--pri); border-color: var(--pri); }
   .ov-row { display: flex; align-items: center; } .ov-row > .task { flex: 1; min-width: 0; }
@@ -1521,7 +1549,8 @@
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
     normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs);
-    set.roadZoom = set.roadZoom === '6m' || set.roadZoom === '3m' ? set.roadZoom : 'year';
+    set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
+    if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)
     S.goalSort = set.cards.sort;
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
@@ -1924,8 +1953,13 @@
     else if (S.tab === 'review') renderReview();
     else if (S.tab === 'year') {
       renderYear();
-      // narrow screens scroll the roadmap sideways: open it with today in view
-      try { const rm = view.querySelector('.rm'), td = rm && rm.querySelector('.rm-today'); if (td && rm.scrollWidth > rm.clientWidth + 4) rm.scrollLeft = Math.max(0, td.offsetLeft - rm.clientWidth * 0.4); } catch (e) { /* ignore */ }
+      // narrow screens scroll the roadmap and the time squares sideways: open them with today in view
+      try {
+        [['.rm', '.rm-today', 0.55], ['.hm-wrap', '.hm-c.now', 0.8]].forEach(([w, t, at]) => {
+          const box = view.querySelector(w), td = box && box.querySelector(t);
+          if (td && box.scrollWidth > box.clientWidth + 4) box.scrollLeft = Math.max(0, td.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft - box.clientWidth * at);
+        });
+      } catch (e) { /* ignore */ }
     }
     else if (S.tab === 'guide') renderGuide();
     else if (S.tab === 'progress') renderProgress();
@@ -3558,6 +3592,20 @@
   }
 
   // ---------- year: roadmap, quarter focus, month plan, heatmap ----------
+  // the days a 'Fit' roadmap shows for these goals: a little before the first start to a little after the last deadline
+  // (today is pulled in when it is close by), at least six weeks; null when no goal has dates
+  function roadFitRange(gs, today) {
+    if (!gs.length) return null;
+    let lo = '', hi = '';
+    gs.forEach(g => { const a = g.startDay && g.startDay <= g.deadline ? g.startDay : g.deadline; if (!lo || a < lo) lo = a; if (!hi || g.deadline > hi) hi = g.deadline; });
+    if (today && today < lo && diffDays(today, lo) <= 45) lo = today;
+    if (today && today > hi && diffDays(hi, today) <= 45) hi = today;
+    const pad = Math.max(5, Math.round(diffDays(lo, hi) * 0.06));
+    let a = addDays(lo, -pad), b = addDays(hi, pad);
+    if (diffDays(a, b) < 41) { const c = Math.ceil((41 - diffDays(a, b)) / 2); a = addDays(a, -c); b = addDays(b, c); }
+    return [a, b];
+  }
+  if (window.__gcTest) window.__gcTest.roadFitRange = (gs, today) => roadFitRange(gs, today);
   function renderYear() {
     const thisYear = +S.today.slice(0, 4);
     if (!S.yearAnchor) S.yearAnchor = thisYear;
@@ -3570,39 +3618,57 @@
     if (!ps.length) { view.innerHTML = html + '<div class="state"><h3>Nothing to show for ' + Y + '</h3><p class="muted">Create a goal with a start date and a deadline and it appears here as a bar across the year.</p><div class="btns" style="justify-content:center"><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div></div>'; return; }
 
     // 1. roadmap
-    // the roadmap can show the whole year, or zoom in to 6 or 3 months (remembered in the settings)
-    const zoom = S.set.roadZoom === '6m' || S.set.roadZoom === '3m' ? S.set.roadZoom : 'year', zn = zoom === '6m' ? 6 : zoom === '3m' ? 3 : 12;
+    // the roadmap can fit the goals (from a little before the first start to a little after the last deadline, crossing into
+    // the next year when needed), show the whole year, or zoom in to 6 or 3 months. A choice is remembered in the settings.
+    // Until the user picks one (roadPick), it fits the goals when they do not span the year; saved '6m' / '3m' were always picked.
+    const gA = g => g.startDay && g.startDay <= g.deadline ? g.startDay : g.deadline;
+    const fit = roadFitRange(ps.filter(p => { const g = goal(p.id); return g.deadline && gA(g) <= y1 && g.deadline >= y0; }).map(p => goal(p.id)), Y === thisYear ? S.today : '');
+    const zPick = ['fit', '6m', '3m'].indexOf(S.set.roadZoom) >= 0 ? S.set.roadZoom : 'year';
+    const zoom = zPick === 'year' && !S.set.roadPick ? (fit && diffDays(fit[0], fit[1]) < 300 ? 'fit' : 'year') : zPick === 'fit' && !fit ? 'year' : zPick, zn = zoom === '6m' ? 6 : zoom === '3m' ? 3 : 12;
     let r0 = y0, r1 = y1;
-    if (zoom !== 'year') {
+    if (zoom === 'fit') { r0 = fit[0]; r1 = fit[1]; }
+    else if (zoom !== 'year') {
       if (!S.roadStart || S.roadYear !== Y || S.roadZ !== zoom) { const t = parseDay(S.today); S.roadStart = Y === thisYear ? localDay(new Date(t.getFullYear(), t.getMonth() - (zn === 6 ? 2 : 1), 1)) : Y + '-01-01'; S.roadYear = Y; S.roadZ = zoom; }
       r0 = S.roadStart; const a0 = parseDay(r0); r1 = localDay(new Date(a0.getFullYear(), a0.getMonth() + zn, 0));
     }
-    const rdays = diffDays(r0, r1) + 1, rpos = d => clamp(diffDays(r0, d) / rdays * 100, 0, 100), rA = parseDay(r0);
-    const rmM = []; for (let i = 0; i < zn; i++) { const d = new Date(rA.getFullYear(), rA.getMonth() + i, 1), e = new Date(rA.getFullYear(), rA.getMonth() + i + 1, 0); rmM.push({ a: localDay(d), n: e.getDate(), t: d.toLocaleDateString(undefined, { month: 'short' }) + (zoom !== 'year' && (i === 0 || d.getMonth() === 0) ? ' ' + d.getFullYear() : '') }); }
+    const rdays = diffDays(r0, r1) + 1, rpos = d => clamp(diffDays(r0, d) / rdays * 100, 0, 100);
+    // one column per month, as wide as the days of it that are in view; a sliver of a month at either end gets no name.
+    // The range in the header names the years; January says its year too when the view crosses into it
+    const rmM = [];
+    for (let d = parseDay(r0); localDay(d) <= r1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+      const s = localDay(d), e = localDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)), n = diffDays(s, e > r1 ? r1 : e) + 1;
+      rmM.push({ a: s, n, t: n >= 6 ? d.toLocaleDateString(undefined, { month: 'short' }) + (zoom !== 'year' && d.getMonth() === 0 && s > r0 ? ' ' + d.getFullYear() : '') : '' });
+    }
     const rLabel = zoom === 'year' ? String(Y) : fmtDay(r0, { month: 'short', year: 'numeric' }) + ' – ' + fmtDay(r1, { month: 'short', year: 'numeric' }), todayIn = S.today >= r0 && S.today <= r1;
-    const zb = (k, t) => '<button class="' + (zoom === k ? 'btn-primary' : 'btn-text') + '" data-act="road-zoom" data-z="' + k + '" aria-pressed="' + (zoom === k) + '">' + t + '</button>';
-    const dated = ps.filter(p => { const g = goal(p.id); return g.deadline && (g.startDay || g.deadline) <= r1 && g.deadline >= r0; });
+    const zb = (k, t, tip) => '<button class="' + (zoom === k ? 'btn-primary' : 'btn-text') + '" data-act="road-zoom" data-z="' + k + '" aria-pressed="' + (zoom === k) + '"' + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</button>';
+    const dated = ps.filter(p => { const g = goal(p.id); return g.deadline && gA(g) <= r1 && g.deadline >= r0; });
     const undated = ps.filter(p => dated.indexOf(p) < 0 && !goal(p.id).deadline && !goal(p.id).completed && !goal(p.id).ongoing);
     html += '<div class="card"><div class="row rm-head"><h4 class="spacer" style="margin:0">' + ic('flag') + ' Roadmap</h4>' +
-      (zoom !== 'year' ? '<span class="rm-nav"><button class="btn-text ib" data-act="road-prev" aria-label="Earlier months">' + ic('left') + '</button><b class="rm-range">' + h(rLabel) + '</b><button class="btn-text ib" data-act="road-next" aria-label="Later months">' + ic('right') + '</button></span>' : '') +
-      '<div class="seg" role="group" aria-label="How much time the roadmap shows">' + zb('year', 'Year') + zb('6m', '6 months') + zb('3m', '3 months') + '</div></div>' +
-      '<div class="rm z' + zn + '"><div class="rm-months" style="grid-template-columns:' + rmM.map(m => 'minmax(0,' + m.n + 'fr)').join(' ') + '">' + rmM.map(m => '<span>' + h(m.t) + '</span>').join('') + '</div>' +
-      '<div class="rm-body">' + rmM.map(m => '<i class="rm-grid" style="left:' + rpos(m.a) + '%"></i>').join('') +
-      (todayIn ? '<i class="rm-today" style="left:' + rpos(S.today) + '%" title="Today"></i>' : '') +
+      (zoom === 'fit' ? '<b class="rm-range">' + h(rLabel) + '</b>' : zoom !== 'year' ? '<span class="rm-nav"><button class="btn-text ib" data-act="road-prev" aria-label="Earlier months">' + ic('left') + '</button><b class="rm-range">' + h(rLabel) + '</b><button class="btn-text ib" data-act="road-next" aria-label="Later months">' + ic('right') + '</button></span>' : '') +
+      '<div class="seg" role="group" aria-label="How much time the roadmap shows">' + (fit ? zb('fit', 'Fit', 'Just the months your goals cover') : '') + zb('year', 'Year') + zb('6m', '6 months') + zb('3m', '3 months') + '</div></div>' +
+      '<div class="rm' + (zoom === 'year' || rmM.length > 7 ? ' wide' : '') + '"><div class="rm-in"><div class="rm-mh"><span class="rm-corner"></span><div class="rm-months" style="grid-template-columns:' + rmM.map(m => 'minmax(0,' + m.n + 'fr)').join(' ') + '">' + rmM.map(m => '<span>' + h(m.t) + '</span>').join('') + '</div></div>' +
+      '<div class="rm-body' + (todayIn ? ' has-today' : '') + '"><div class="rm-lines">' + rmM.filter(m => m.a > r0).map(m => '<i class="rm-grid" style="left:' + rpos(m.a) + '%"></i>').join('') +
+      (todayIn ? '<i class="rm-today" style="left:' + rpos(S.today) + '%" title="Today"><span>Today</span></i>' : '') + '</div>' +
       (dated.length ? dated.map(p => {
-        const g = goal(p.id), st = status(p.id), a = g.startDay && g.startDay <= g.deadline ? g.startDay : g.deadline;
-        const l = rpos(a < r0 ? r0 : a), r = rpos(g.deadline > r1 ? (zoom === 'year' ? r1 : addDays(r1, 1)) : addDays(g.deadline, 1)), w = Math.max(r - l, 0.8), out = w < 22, txt = h(p.title) + ' · ' + st.pct + '%' + (g.paused ? ' · parked' : '');
-        return '<div class="rm-row" role="button" tabindex="0" data-act="open-goal" data-id="' + h(p.id) + '"><div class="rm-bar' + (g.paused ? ' parked' : '') + '" style="left:' + l + '%;width:' + w + '%;--gc:' + h(colorOf(p.id)) + '" title="' + h(p.title) + ': ' + h(fmtDay(a)) + ' to ' + h(fmtDay(g.deadline)) + '"><i style="width:' + st.pct + '%"></i>' + (out ? '' : '<span>' + txt + '</span>') + '</div>' + (out ? '<span class="rm-lbl" style="' + (l > 50 ? 'right:' + (100 - l) + '%' : 'left:' + (l + w) + '%') + '">' + txt + '</span>' : '') +
-          g.milestones.filter(m => m.date && m.date >= r0 && m.date <= r1).map(m => '<b class="rm-ms" style="left:' + rpos(m.date) + '%" title="' + h(m.title) + ' · ' + h(fmtDay(m.date)) + '"></b>').join('') + '</div>';
-      }).join('') : '<div class="small muted" style="padding:14px 0">No goal has dates inside ' + h(rLabel) + '.</div>') + '</div></div>' +
-      '<div class="small muted" style="margin-top:8px">Each bar runs from a goal\'s start to its deadline; the filled part is progress. Diamonds are sub-goals' + (todayIn ? ', the vertical line is today' : '') + '.</div>' +
+        const g = goal(p.id), st = status(p.id), a = gA(g);
+        const l = rpos(a < r0 ? r0 : a), r = rpos(g.deadline > r1 ? addDays(r1, 1) : addDays(g.deadline, 1)), w = Math.max(r - l, 0.8), pt = st.pct + '%' + (g.paused ? ' · parked' : ''), inside = w >= (g.paused ? 20 : 12);
+        // sub-goals a few days apart share one diamond (its tooltip lists them all) so they do not pile up
+        const cl = []; g.milestones.filter(m => m.date && m.date >= r0 && m.date <= r1).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0)
+          .forEach(m => { const x = rpos(m.date), c = cl[cl.length - 1]; if (c && x - c.x0 < 3.5) c.ms.push(m); else cl.push({ x0: x, ms: [m] }); });
+        return '<div class="rm-row" role="button" tabindex="0" data-act="open-goal" data-id="' + h(p.id) + '" aria-label="' + h(p.title) + ', ' + h(fmtDay(a)) + ' to ' + h(fmtDay(g.deadline)) + ', ' + st.pct + '% done">' +
+          '<span class="rm-name" title="' + h(p.title) + '"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="rm-nt">' + h(p.title) + '</span></span><div class="rm-track">' +
+          '<div class="rm-bar' + (g.paused ? ' parked' : '') + '" style="left:' + l + '%;width:' + w + '%;--gc:' + h(colorOf(p.id)) + '" title="' + h(p.title) + ': ' + h(fmtDay(a)) + ' to ' + h(fmtDay(g.deadline)) + '"><i style="width:' + st.pct + '%"></i>' + (inside ? '<span>' + pt + '</span>' : '') + '</div>' +
+          (inside ? '' : '<span class="rm-lbl" style="' + (l + w > 82 ? 'right:' + (100 - l) + '%' : 'left:' + (l + w) + '%') + '">' + pt + '</span>') +
+          cl.map(c => '<b class="rm-ms' + (c.ms.length > 1 ? ' multi' : '') + '" style="left:' + (c.ms.reduce((s, m) => s + rpos(m.date), 0) / c.ms.length) + '%" title="' + c.ms.map(m => h(m.title) + ' · ' + h(fmtDay(m.date))).join('&#10;') + '"></b>').join('') + '</div></div>';
+      }).join('') : '<div class="small muted" style="padding:14px 0">No goal has dates inside ' + h(rLabel) + '.</div>') + '<div class="rm-mh rm-foot"><span class="rm-corner"></span></div></div></div></div>' +
+      '<div class="small muted" style="margin-top:8px">Each bar runs from a goal\'s start to its deadline; the filled part is progress. Diamonds are sub-goals' + (todayIn ? ', the red line is today' : '') + '.</div>' +
       (undated.length ? '<div class="hint">' + ic('alert') + ' Not on the roadmap because they have no deadline: ' + undated.map(p => h(p.title)).join(', ') + '.</div>' : '') + '</div>';
 
     // 2. quarter focus
     const q = activeThisQuarter(), qr = quarterRange(S.today);
-    html += '<div class="yr-2"><div class="card' + (q.length > 3 ? ' alert-card' : '') + '"><h4>' + ic('target') + ' Focus for quarter ' + qr[2] + ' (' + h(fmtDay(qr[0], { month: 'short', day: 'numeric' })) + ' – ' + h(fmtDay(qr[1], { month: 'short', day: 'numeric' })) + ')</h4>' +
-      (q.length > 3 ? '<p class="danger" style="margin:0 0 8px">' + q.length + ' goals are active this quarter. More than three usually means none gets finished. Park the ones that can wait.</p>' : '') +
-      (q.length ? q.map(p => '<div class="row" style="padding:4px 0"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="spacer">' + h(p.title) + '</span>' + badge(status(p.id)) + '<button class="btn-text" data-act="toggle-park" data-id="' + h(p.id) + '">Park</button></div>').join('') : '<div class="small muted">No active goals this quarter.</div>') +
+    html += '<div class="yr-2"><div class="card yr-card yr-focus"><div class="yr-h"><h4>' + ic('target') + ' Focus for quarter ' + qr[2] + '</h4><span class="small muted">' + h(fmtDay(qr[0], { month: 'short', day: 'numeric' })) + ' – ' + h(fmtDay(qr[1], { month: 'short', day: 'numeric' })) + '</span></div>' +
+      (q.length > 3 ? '<p class="yr-note">' + ic('alert') + '<span>' + q.length + ' goals are active this quarter. With more than three, usually none gets finished. Park the ones that can wait.</span></p>' : '') +
+      (q.length ? q.map(p => '<div class="yr-row qf-row"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="qf-t" title="' + h(p.title) + '">' + h(p.title) + '</span>' + badge(status(p.id)) + '<button class="btn-text qf-btn" data-act="toggle-park" data-id="' + h(p.id) + '">Park</button></div>').join('') : '<div class="small muted">No active goals this quarter.</div>') +
       (() => { const parked = goalProjects().filter(p => goal(p.id).paused && !goal(p.id).completed); return parked.length ? '<div class="small muted" style="margin-top:8px">Parked: ' + parked.map(p => h(p.title) + ' <button class="btn-text" style="min-height:26px;padding:0 8px" data-act="toggle-park" data-id="' + h(p.id) + '">Resume</button>').join(' ') + '</div>' : ''; })() + '</div>';
 
     // 3. month plan
@@ -3612,12 +3678,14 @@
     const rowsMp = act.map(p => {
       const g = goal(p.id), plan = +g.monthPlan[pm] || 0, real = spentMs(p.id, pmA, pmB) / 3600000;
       planTot += plan; realTot += real;
-      return '<div class="mp-row"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="mp-t">' + h(p.title) + '</span>' +
-        '<label class="small muted row" style="gap:6px">Planned<input type="number" min="0" step="1" data-mp="' + h(p.id) + '" value="' + (plan || '') + '" placeholder="0" aria-label="Planned hours for ' + h(p.title) + '" style="width:76px" /> h</label>' +
-        '<div class="mp-bar"><div class="bar thin" style="--gc:' + h(colorOf(p.id)) + '"><div class="fill" style="width:' + (plan ? clamp(Math.round(real / plan * 100), 0, 100) : 0) + '%"></div></div><span class="small ' + (plan && real >= plan ? '' : 'muted') + '">' + (Math.round(real * 10) / 10) + ' h logged' + (plan ? ' of ' + plan + ' h' + (real >= plan ? ' ✓' : '') : '') + '</span></div></div>';
+      // logged against planned: a bar only when there is a plan, otherwise just the logged time
+      return '<div class="yr-row mp-row"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="mp-t" title="' + h(p.title) + '">' + h(p.title) + '</span>' +
+        '<div class="mp-bar">' + (plan ? '<div class="bar thin" style="--gc:' + h(colorOf(p.id)) + '"><div class="fill" style="width:' + clamp(Math.round(real / plan * 100), 0, 100) + '%"></div></div>' : '') +
+          '<span class="mp-n small' + (real > 0 ? '' : ' muted') + '">' + (plan ? fmtMin(real * 60) + ' <span class="muted">of ' + plan + 'h</span>' + (real >= plan ? ' ✓' : '') : real > 0 ? fmtMin(real * 60) + ' <span class="muted">logged</span>' : 'Nothing logged') + '</span></div>' +
+        '<label class="mp-in small muted">Plan<input type="number" min="0" step="1" data-mp="' + h(p.id) + '" value="' + (plan || '') + '" placeholder="–" aria-label="Planned hours for ' + h(p.title) + '" />h</label></div>';
     }).join('');
-    html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">' + ic('clock') + ' Month plan</h4><button class="btn-text ib" data-act="mp-prev" aria-label="Previous month">' + ic('left') + '</button><b>' + h(fmtDay(pmA, { month: 'long', year: 'numeric' })) + '</b><button class="btn-text ib" data-act="mp-next" aria-label="Next month">' + ic('right') + '</button></div>' +
-      (act.length ? rowsMp + '<div class="small muted" style="margin-top:8px">Total: ' + (Math.round(realTot * 10) / 10) + ' h logged of ' + planTot + ' h planned. Logged hours come from the timer and from "Log 15 / 30 min".</div>' : '<div class="small muted" style="margin-top:8px">No active goals to plan.</div>') + '</div></div>';
+    html += '<div class="card yr-card"><div class="yr-h"><h4>' + ic('clock') + ' Month plan</h4><span class="mp-nav"><button class="btn-text ib" data-act="mp-prev" aria-label="Previous month">' + ic('left') + '</button><b>' + h(fmtDay(pmA, { month: 'long', year: 'numeric' })) + '</b><button class="btn-text ib" data-act="mp-next" aria-label="Next month">' + ic('right') + '</button></span></div>' +
+      (act.length ? rowsMp + '<div class="mp-tot"><b>Total</b><span>' + fmtMin(realTot * 60) + ' logged' + (planTot ? ' of ' + planTot + 'h planned' : '') + '</span></div><div class="small muted yr-foot">Type the hours you mean to spend on each goal this month. Logged time comes from the timer and from "Log 15 / 30 min".</div>' : '<div class="small muted" style="margin-top:8px">No active goals to plan.</div>') + '</div></div>';
 
     // 4. heatmap
     const hg = S.heatGoal && projectById(S.heatGoal) ? S.heatGoal : '';
@@ -3631,8 +3699,10 @@
     }
     const nW = Math.ceil((diffDays(first, y1) + 1) / 7); let mo = '';
     for (let w = 0; w < nW; w++) { const e = addDays(first, w * 7 + 6); if (+e.slice(0, 4) === Y && +e.slice(8, 10) <= 7) mo += '<span style="grid-column:' + (w + 1) + '">' + h(months[+e.slice(5, 7) - 1]) + '</span>'; }
-    html += '<div class="card section" style="--hc:' + h(hg ? colorOf(hg) : 'var(--pri)') + '"><div class="row"><h4 class="spacer" style="margin:0">' + ic('sun') + ' Time spent in ' + Y + '</h4><select id="heat-goal" aria-label="Show time for"><option value="">All goals</option>' + goalProjects().map(p => '<option value="' + h(p.id) + '"' + (hg === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '</select></div>' +
-      '<div class="hm-wrap"><div class="hm-in"><div class="hm-mo" style="grid-template-columns:repeat(' + nW + ',minmax(0,1fr))">' + mo + '</div><div class="hm">' + cells + '</div></div></div>' +
+    // weekday names beside rows 1, 3 and 5 when those are Monday, Wednesday and Friday (the rows follow the week start)
+    const wdl = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = parseDay(addDays(first, i)); return [1, 3, 5].indexOf(d.getDay()) >= 0 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : ''; });
+    html += '<div class="card section yr-card" style="--hc:' + h(hg ? colorOf(hg) : 'var(--pri)') + '"><div class="yr-h"><h4>' + ic('sun') + ' Time spent in ' + Y + '</h4><select id="heat-goal" aria-label="Show time for"><option value="">All goals</option>' + goalProjects().map(p => '<option value="' + h(p.id) + '"' + (hg === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '</select></div>' +
+      '<div class="hm-wrap"><div class="hm-in"><span></span><div class="hm-mo" style="grid-template-columns:repeat(' + nW + ',minmax(0,1fr))">' + mo + '</div><div class="hm-wd" aria-hidden="true">' + wdl.map(t => '<span>' + h(t) + '</span>').join('') + '</div><div class="hm-g">' + cells + '</div></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + (activeDays ? fmtMin(totMs / 60000) + ' on ' + activeDays + ' day' + (activeDays === 1 ? '' : 's') + '. One square is one day. <span class="hm-leg">Less <i class="hm-c"></i><i class="hm-c l1"></i><i class="hm-c l2"></i><i class="hm-c l3"></i><i class="hm-c l4"></i> More</span>' : 'No time recorded in ' + Y + ' yet. Use the timer or "Log 15 / 30 min" on a task and the squares fill in.') + '</div></div>';
     view.innerHTML = html;
   }
@@ -5947,7 +6017,7 @@
     'sel-done': () => batchDone(selIds()),
     csv: () => csvDialog(),
     'kb-help': () => kbHelp(),
-    'road-zoom': async el => { const z = el.dataset.z === '6m' || el.dataset.z === '3m' ? el.dataset.z : 'year'; if (S.set.roadZoom === z) return; S.set.roadZoom = z; S.roadStart = null; render(); await saveSettings(); },
+    'road-zoom': async el => { const z = ['fit', '6m', '3m'].indexOf(el.dataset.z) >= 0 ? el.dataset.z : 'year'; if (S.set.roadZoom === z && S.set.roadPick) return; S.set.roadZoom = z; S.set.roadPick = true; S.roadStart = null; render(); await saveSettings(); },
     'road-prev': () => { const d = parseDay(S.roadStart), n = S.set.roadZoom === '6m' ? 6 : 3; S.roadStart = localDay(new Date(d.getFullYear(), d.getMonth() - n, 1)); render(); },
     'road-next': () => { const d = parseDay(S.roadStart), n = S.set.roadZoom === '6m' ? 6 : 3; S.roadStart = localDay(new Date(d.getFullYear(), d.getMonth() + n, 1)); render(); },
     'doff-del': async el => {
