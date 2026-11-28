@@ -5525,8 +5525,7 @@
     const wn = v('wtn'), wtt = v('wtt'), wm = v('wtm');
     if (wn !== null) {
       if (!(r4Num(wn) >= 1)) delete g.weekTimes;
-      else if (!(wtt || '').trim()) { if (id === 'r4-wtn' || id === 'r4-wtt') toast('Write the task name for "times a week".'); }
-      else g.weekTimes = normWeekTimes({ n: wn, title: wtt, minutes: wm });
+      else if ((wtt || '').trim()) g.weekTimes = normWeekTimes({ n: wn, title: wtt, minutes: wm });
     }
     if (!(await saveGoal(pid))) { S.goals[pid] = normGoal(JSON.parse(snap)); render(); return; }
     if (id === 'r4-m2type') { render(); return; }
