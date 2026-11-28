@@ -47,7 +47,7 @@ const api = {
   ok('card bar: one segment per sub-goal', qa('.goal-card[data-id=p1] .sgb-s').length === 4);
   ok('card bar: next highlighted, none done yet', qa('.goal-card[data-id=p1] .sgb-s.nx').length === 1 && !q('.goal-card[data-id=p1] .sgb-s.on') && /0 \/ 4 sub-goals · Atestare AM in 3 days/.test(txt('.goal-card[data-id=p1] .sgb')), txt('.goal-card[data-id=p1] .sgb'));
   ok('card date line: nearest sub-goal first, final as second line', /3 days left · Atestare AM/.test(txt('.goal-card[data-id=p1] .gc-near')) && /Final: .* · 45 days/.test(txt('.goal-card[data-id=p1] .gc-final')), txt('.goal-card[data-id=p1] .gc-days'));
-  ok('late sub-goal shown in red as "2 days late"', !!q('.goal-card[data-id=p2] .gc-near.danger') && /Test oral · 2 days late/.test(txt('.goal-card[data-id=p2] .gc-near')), txt('.goal-card[data-id=p2] .gc-days'));
+  ok('late sub-goal shown as "2 days late" (round 6: amber or grey, never red)', !q('.goal-card[data-id=p2] .gc-near.danger') && /Test oral · 2 days late/.test(txt('.goal-card[data-id=p2] .gc-near')), txt('.goal-card[data-id=p2] .gc-days'));
   ok('card date popover still edits the goal start/deadline', (() => { q('.goal-card[data-id=p1] [data-act=card-dl]').click(); return !!q('.pop [data-dl]') && q('.pop [data-dl]').value === day(45); })());
   doc.body.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true })); await wait(20);
 
@@ -176,7 +176,7 @@ const api = {
   q('[data-tab=today]').click(); await wait(80);
   ok('Today card shows the sub-goal bar', qa('.gd[data-id=p1] .sgb-s').length === 5 && qa('.gd[data-id=p1] .sgb-s.on').length === 3, txt('.gd[data-id=p1] .sgb'));
   ok('Today card: nearest sub-goal first, final second', /6 days left · Atestare ALGA/.test(txt('.gd[data-id=p1] .gd-days')) && /Final: .* · 45 days/.test(txt('.gd[data-id=p1] .gd-days small')), txt('.gd[data-id=p1] .gd-days'));
-  ok('Today late sub-goal in red', /Test oral · 2 days late/.test(txt('.gd[data-id=p2] .gd-near.danger')), txt('.gd[data-id=p2] .gd-days'));
+  ok('Today late sub-goal shown (round 6: never red)', /Test oral · 2 days late/.test(txt('.gd[data-id=p2] .gd-near')) && !q('.gd[data-id=p2] .gd-near.danger'), txt('.gd[data-id=p2] .gd-days'));
   ok('exam countdown counts to the next sub-goal', /Atestare ALGA/.test(txt('.ex-strip')) && /Final:/.test(txt('.ex-strip')), txt('.ex-strip'));
   const dlTick = q('.dl-strip [data-act=ms-done][data-id=mL]');
   ok('Next deadlines lists the sub-goal with a tick', !!dlTick);

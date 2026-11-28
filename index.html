@@ -6927,7 +6927,7 @@
     const list = r6WhatList(T);
     if (!list.length) return s + '<div class="small muted" style="margin-top:8px">No open task in your goals for now. Add one with the box below.</div></div>';
     const it = list[R6.whatK % list.length], u = it.u, p = projectById(u.pid);
-    return s + '<div class="r6-pick" style="--gc:' + h(colorOf(u.pid)) + '"><b class="r6-pick-t">' + h(u.t.title) + '</b><div class="small muted">' + h(p ? p.title : '') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : ' · no estimate') + '</div>' +
+    return s + '<div class="r6-pick" style="--gc:' + h(colorOf(u.pid)) + '"><b class="r6-pick-t">' + h(u.t.title) + '</b><div class="small muted">' + h(p ? p.title : '') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : u.t.timeEstimate ? '' : ' · no estimate') + '</div>' +
       '<div class="small" style="margin-top:4px">' + h(it.why.join(' · ')) + '</div><div class="r6-acts">' +
       (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(r6TrackId(u)) + '">' + ic('play') + ' Start</button>' : '') +
       (list.length > 1 ? '<button class="btn-text" data-act="r6-what-next">Another (' + ((R6.whatK % list.length) + 1) + ' of ' + list.length + ')</button>' : '') +
@@ -6978,6 +6978,7 @@
       const m = g.milestones.find(x => x.id === el.dataset.sg); if (!m || m.done || !m.date || m.lateOk === m.date || el.querySelector('.r6-late')) return;
       const dEl = el.querySelector('.sg-date .lt, .sg-date .danger'); if (dEl) dEl.textContent = 'date passed';
       const at = el.querySelector('.sg-date'); if (!at) return;
+      const mk0 = el.querySelector('.sg-acts .sg-mark'); if (mk0) mk0.hidden = true; // the question has its own Mark done
       at.insertAdjacentHTML('afterend', '<div class="r6-late" role="group" aria-label="The date of this sub-goal has passed"><div class="small"><b>The date has passed.</b> What now?</div><div class="r6-acts">' +
         '<button class="btn-primary" data-act="r6-late-move" data-id="' + h(m.id) + '">' + ic('calendar') + ' New date</button>' +
         '<button class="btn-text" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '">' + ic('check') + ' Mark done</button>' +
@@ -7479,6 +7480,7 @@
     '.r6-mk-add{display:grid;gap:6px;margin-top:10px}.r6-mk-add .btn-text{justify-self:start}.r6-mk-g{margin-top:8px}.r6-mist-today{margin-bottom:14px}' +
     '.r6-rc{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.r6-rc:first-of-type{border-top:0}.r6-rc .spacer{min-width:0}.r6-behind{margin-top:14px;border-left:4px solid var(--amber)}' +
     '.r6-guess{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;color:var(--text-color-muted)}.r6-guess b{color:var(--text-color)}.r6-guess .btn-text{min-height:28px;padding:0 10px}' +
+    '.r6-cd3{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}' +
     '.r6-part-n{gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.r6-part-n input{width:64px}' +
     '.r6-start .r6-st{padding:6px 0;gap:10px;align-items:center}.r6-start .r6-st+.r6-st{border-top:1px solid var(--line)}.r6-st-n{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem;background:color-mix(in srgb,var(--gc) 18%,transparent);flex:none}.r6-st.done{opacity:.55}' +
     '.r6-td{border-top:1px solid var(--line);padding:8px 0}.r6-fac .r6-row{padding:5px 0}' +
