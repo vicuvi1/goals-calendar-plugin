@@ -1133,6 +1133,9 @@
      The -ink versions are for text: mixed with the text colour they keep 4.5:1 on cards in light and dark themes. */
   :root { --late: var(--amber); --late-ink: color-mix(in srgb, var(--amber) 50%, var(--text-color, #222)); --ok-ink: color-mix(in srgb, var(--ok) 55%, var(--text-color, #222)); --danger-ink: color-mix(in srgb, var(--danger) 80%, var(--text-color, #222)); --pri-ink: color-mix(in srgb, var(--pri) 75%, var(--text-color, #222)); }
   .lt { color: var(--late-ink); }
+  /* warning text (e.g. "Nothing scheduled", .gc-slip) and the overdue card text use the readable ink, not the raw colour */
+  .warn, .gc-slip, .pri.p2, .badge.fc-risk { color: var(--late-ink); }
+  .od-card, .od-card .muted { color: var(--text-color); }
   .badge.behind, .badge.fc-no, .badge.fc-risk { background: color-mix(in srgb, var(--late) 17%, transparent); color: var(--late-ink); }
   .badge.fc-no { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--late) 55%, transparent); }
   .badge.ok, .hs-k.ok { color: var(--ok-ink); }
