@@ -179,7 +179,7 @@ const boot = async () => {
   ok('F10 a #goal typed by hand wins', t.parseQuick('Read #spanish am').pid === 'p2');
   ok('F10 "am" inside a word is left alone', t.parseQuick('Camera fix').title === 'Camera fix' && !t.parseQuick('Camera fix').pid);
   await tab('today');
-  ok('F10 hints for the add box (round 9 N1: in the "?" next to the title)', /Your words: am Analiza matematica/.test(q('#ql').closest('.card').querySelector('h4 .r9-q').getAttribute('data-tip')));
+  ok('F10 hints for the add box (round 9 N1: in the "?" next to the title)', /Your words: am Analiza matematica/.test(q('#ql').closest('.card').querySelector('h4 .r9-q').getAttribute('data-r9tip')));
   q('#ql-text').value = 'Mock exam !exam !new am'; ev(q('#ql'), 'submit'); await wait(200);
   const last = added[added.length - 1];
   ok('F10 add box creates the task in the goal with the tags (existing one reused, new one made)', last && last.title === 'Mock exam' && last.projectId === 'p1' && last.tagIds && last.tagIds[0] === 'tg1' && last.tagIds.length === 2 && tags.some(x => x.title === 'Brand new'), JSON.stringify(last));

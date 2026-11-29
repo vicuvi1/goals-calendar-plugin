@@ -7301,7 +7301,7 @@
     const pref = { weekly: 0, deadline: 1, sgdrop: 2, target: 3 }, opts = recoverOptions(pid).options.filter(o => o.btn).sort((a, b) => pref[a.k] - pref[b.k]).slice(0, 3);
     if (!opts.length) return '';
     R6.rc = { pid, opts };
-    return '<div class="card section r6-behind"><h4>' + ic('alert') + ' ' + r9s.label + ': pick one way back' + r9Tip('Worked out on this device from what you really did in the last 4 weeks. You can undo it.') + '</h4>' + opts.map((o, i) => '<div class="r6-rc"><div class="spacer"><b>' + h(o.title) + '</b><div class="small">' + o.text + '</div></div><button class="btn-text" data-act="r6-rc" data-i="' + i + '">' + h(o.btn) + '</button></div>').join('') +
+    return '<div class="card section r6-behind"><h4>' + ic('alert') + ' ' + r9s.label + ': pick one way back' + r9Help('Worked out on this device from what you really did in the last 4 weeks. You can undo it.') + '</h4>' + opts.map((o, i) => '<div class="r6-rc"><div class="spacer"><b>' + h(o.title) + '</b><div class="small">' + o.text + '</div></div><button class="btn-text" data-act="r6-rc" data-i="' + i + '">' + h(o.btn) + '</button></div>').join('') +
       '</div>';
   }
 
@@ -9868,7 +9868,7 @@
   function r9TooManyHtml(n) {
     if (!r9TooManyDue(n)) return '';
     return '<div class="r9-line r9-many">' + ic('target') + '<span>' + n + ' goals active this quarter, more than ' + fxNumWord(maxGoals()) + '. Park what can wait?' +
-      r9Tip('With more than ' + fxNumWord(maxGoals()) + ' goals at once, usually none gets finished. You can change this number in Settings.') + '</span>' +
+      r9Help('With more than ' + fxNumWord(maxGoals()) + ' goals at once, usually none gets finished. You can change this number in Settings.') + '</span>' +
       '<button class="btn-text" data-act="r9-q-ok">Got it</button></div>';
   }
 
@@ -9876,7 +9876,7 @@
   function r9Short(g) { return g && typeof g.short === 'string' ? g.short.trim().slice(0, 6) : ''; }
   function r9Name(pid, tight) { const p = projectById(pid), sh = tight ? r9Short(goal(pid)) : ''; return sh || (p ? p.title : ''); }
   function r9ShortField(g) {
-    return '<label class="f">Short name' + r9Tip('Up to 6 letters, for example AM. Shown where the full name does not fit.') + '<input type="text" id="r9-short" maxlength="6" placeholder="AM" value="' + h(r9Short(g)) + '" /></label>';
+    return '<label class="f">Short name' + r9Help('Up to 6 letters, for example AM. Shown where the full name does not fit.') + '<input type="text" id="r9-short" maxlength="6" placeholder="AM" value="' + h(r9Short(g)) + '" /></label>';
   }
   view.addEventListener('change', async e => {
     const t = e.target; if (!t || t.id !== 'r9-short' || !S.openGoalId) return;
@@ -9905,8 +9905,8 @@
     const inN = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
     if (g.completed) return g.completedOn ? 'Completed ' + sd(g.completedOn) : 'Completed';
     if (st.planned) return 'Starts ' + sd(g.startDay) + ' · ' + inN(diffDays(S.today, g.startDay));
-    const ni = nearInfo(g);
-    if (ni && !ni.late && (!g.deadline || ni.m.date < g.deadline)) return '<b>' + h(ni.m.title) + '</b> ' + inN(ni.n) + ' · ' + sd(ni.m.date);
+    const nx = sgSorted(g).find(m => !m.done && m.date && m.date >= S.today);
+    if (nx && (!g.deadline || nx.date < g.deadline)) return '<b>' + h(nx.title) + '</b> ' + inN(diffDays(S.today, nx.date)) + ' · ' + sd(nx.date);
     if (!g.deadline) return g.ongoing ? 'Ongoing, no end date' : 'No deadline yet';
     const n = diffDays(S.today, g.deadline);
     return n < 0 ? 'Deadline passed · ' + sd(g.deadline) : 'Deadline ' + inN(n) + ' · ' + sd(g.deadline);
@@ -9937,7 +9937,54 @@
   }
 
   // N1 a small "?" next to a title instead of a grey sentence under it (click, Enter or hover shows the text)
-  function r9Tip(text) { return '<button type="button" class="r9-q" data-act="r9-tip" data-tip="' + h(text) + '" title="' + h(text) + '" aria-label="About this: ' + h(text) + '">?</button>'; }
+  // N1 (shared with round 9 B, identical copy of B's helper: keep ONE copy at merge): a small "?" next to a title
+  // instead of a grey sentence under it (hover, focus or tap shows the text)
+  // r9Tip(el) shows data-r9tip (lines split on \n, optional bold heading in data-r9h) in one floating box,
+  // kept inside the window. The roadmap bars and diamonds use the same box.
+  const R9B = { tipEl: null, tipFor: null, pinned: false, mpOpen: {} };
+  function r9Txt(html) { const t = document.createElement('template'); t.innerHTML = String(html || ''); return (t.content.textContent || '').replace(/\s+/g, ' ').trim(); }
+  function r9Help(text, label) {
+    const tx = r9Txt(text); if (!tx) return '';
+    return '<button type="button" class="r9-q" data-r9tip="' + h(tx) + '" aria-label="' + h(label || 'What this shows') + '">?</button>';
+  }
+  function r9TipBox() {
+    if (R9B.tipEl && R9B.tipEl.isConnected) return R9B.tipEl;
+    const d = document.createElement('div'); d.id = 'r9-tip'; d.setAttribute('role', 'tooltip'); d.hidden = true; document.body.appendChild(d);
+    return (R9B.tipEl = d);
+  }
+  function r9TipHide() {
+    const d = R9B.tipEl; if (d) d.hidden = true;
+    if (R9B.tipFor) { try { R9B.tipFor.removeAttribute('aria-describedby'); } catch (e) { /* ignore */ } }
+    R9B.tipFor = null; R9B.pinned = false;
+  }
+  function r9Tip(el) {
+    const d = r9TipBox(), hd = el.getAttribute('data-r9h') || '', lines = String(el.getAttribute('data-r9tip') || '').split('\n').filter(Boolean);
+    if (!hd && !lines.length) return;
+    d.innerHTML = (hd ? '<b>' + h(hd) + '</b>' : '') + lines.map(x => '<span>' + h(x) + '</span>').join('');
+    d.hidden = false; R9B.tipFor = el; el.setAttribute('aria-describedby', 'r9-tip');
+    try {
+      const r = el.getBoundingClientRect(), W = window.innerWidth || 800, tw = d.offsetWidth || 240, th = d.offsetHeight || 40;
+      let top = r.top - th - 8; if (top < 6) top = r.bottom + 8;
+      d.style.top = Math.max(6, top) + 'px'; d.style.left = clamp(r.left + r.width / 2 - tw / 2, 6, Math.max(6, W - tw - 6)) + 'px';
+    } catch (e) { /* ignore */ }
+  }
+  // the element that owns a tip: itself or a parent with data-r9tip; a roadmap row (focus by keyboard) shows its bar's tip
+  function r9TipOwner(t) {
+    if (!t || !t.closest) return null;
+    const own = t.closest('[data-r9tip]'); if (own) return own;
+    const row = t.closest('.rm-row'); return row && t === row ? row.querySelector('.rm-bar[data-r9tip]') : null;
+  }
+  document.addEventListener('mouseover', e => { if (R9B.pinned) return; const o = r9TipOwner(e.target); if (o && o !== R9B.tipFor) r9Tip(o); else if (!o && R9B.tipFor) r9TipHide(); });
+  document.addEventListener('focusin', e => { const o = r9TipOwner(e.target); if (o) r9Tip(o); else if (R9B.tipFor) r9TipHide(); });
+  document.addEventListener('focusout', e => { if (R9B.tipFor && !R9B.pinned) { const o = r9TipOwner(e.target); if (o === R9B.tipFor) r9TipHide(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && R9B.tipFor) r9TipHide(); });
+  document.addEventListener('click', e => {
+    const q = e.target && e.target.closest && e.target.closest('.r9-q');
+    if (q) { e.preventDefault(); if (R9B.tipFor === q && R9B.pinned) r9TipHide(); else { r9Tip(q); R9B.pinned = true; } return; }
+    if (R9B.pinned) r9TipHide();
+  }, true);
+  window.addEventListener('scroll', () => { if (R9B.tipFor) r9TipHide(); }, true);
+
   function r9Tips() {
     view.querySelectorAll('.card p.small.muted, .card div.small.muted, .card p.muted').forEach(el => {
       if (el.closest('.r9-keep, form, .r9-dl, .goal-card, .r8-need, .r8p-need, .task, .tl-row')) return;
@@ -9946,8 +9993,8 @@
       const card = el.closest('.card'), head = card && card.querySelector('h4, h3');
       if (!head || head.contains(el) || !card.contains(head)) return;
       const q = head.querySelector('.r9-q');
-      if (q) { const all = q.getAttribute('data-tip') + ' ' + t; q.setAttribute('data-tip', all); q.title = all; q.setAttribute('aria-label', 'About this: ' + all); }
-      else head.insertAdjacentHTML('beforeend', r9Tip(t));
+      if (q) q.setAttribute('data-r9tip', q.getAttribute('data-r9tip') + '\n' + t);
+      else head.insertAdjacentHTML('beforeend', r9Help(t));
       el.remove();
     });
   }
@@ -9985,8 +10032,9 @@
     const qh = view.querySelector('.quick-hint'), inp = view.querySelector('#ql-text'); if (!qh || !inp) return;
     inp.placeholder = 'Add a task: Grammar unit 4 #spanish tomorrow 45m';
     const hd = inp.closest('.card') && inp.closest('.card').querySelector('h4');
+    if (hd && hd.parentNode.classList.contains('row')) hd.parentNode.classList.add('r9-tdh'); // phones: the title on its own line above the buttons
     const qw = qh.querySelector('.fx-qw'), words = qw ? ' ' + qw.textContent.replace(/^\s*·\s*/, '').trim() + '.' : ' Your own words can be taught in Settings.';
-    if (hd) hd.insertAdjacentHTML('beforeend', r9Tip('One line: the title, #goal, a day (today, tomorrow, Friday, a date) and a time like 45m or 1h 30m.' + words));
+    if (hd) hd.insertAdjacentHTML('beforeend', r9Help('One line: the title, #goal, a day (today, tomorrow, Friday, a date) and a time like 45m or 1h 30m.' + words));
     qh.remove();
   }
   function r9aAfter() {
@@ -9998,7 +10046,6 @@
   }
   Object.assign(acts, {
     'r9-st': el => r9StPop(el),
-    'r9-tip': el => openPop(el, '<div class="r9-pn">' + h(el.getAttribute('data-tip') || '') + '</div>'),
     'r9-wn': () => { S.r9Wn = true; render(); const f = view.querySelector('.r6-wn button'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } },
     'r9-wn-x': () => { S.r9Wn = false; R6.whatT = 0; R6.whatK = 0; render(); },
     'r9-q-ok': async () => { const old = S.set.r9QuarterOk; S.set.r9QuarterOk = r9QKey(); if (await saveSettings()) render(); else { if (old === undefined) delete S.set.r9QuarterOk; else S.set.r9QuarterOk = old; } },
@@ -10008,15 +10055,18 @@
     // round 9 A: status badge as a button, its popover, "?" tips
     'button.badge.r9-st{border:0;font:inherit;font-size:.74rem;font-weight:700;cursor:pointer;min-height:0;line-height:1.4}button.badge.r9-st:focus-visible{outline:2px solid var(--pri);outline-offset:2px}' +
     '.r9-pn{padding:0 6px 6px;max-width:280px;line-height:1.45}.r9-pb{margin:4px 6px 4px}' +
-    '.r9-q{display:inline-grid;place-items:center;width:18px;height:18px;min-height:0;padding:0;margin-left:6px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--text-color-muted);font:600 .7rem/1 inherit;cursor:help;vertical-align:middle;text-transform:none;letter-spacing:0}' +
-    '.r9-q:hover,.r9-q:focus-visible{color:var(--text-color);border-color:var(--text-color-muted)}' +
+    // shared with round 9 B (same rules): the "?" button and its tip box
+    'button.r9-q{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;min-height:0;min-width:0;padding:0;margin:0 0 0 2px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text-color-muted);font-size:.68rem;font-weight:700;line-height:1;letter-spacing:0;text-transform:none;cursor:help;box-shadow:none;vertical-align:middle}' +
+    'button.r9-q::after{content:"";position:absolute;inset:-9px}button.r9-q:hover,button.r9-q[aria-describedby]{color:var(--text-color);border-color:color-mix(in srgb,var(--text-color) 45%,transparent)}' +
+    '#r9-tip{position:fixed;z-index:1000;top:0;left:0;max-width:min(300px,calc(100vw - 12px));box-sizing:border-box;padding:8px 11px;border-radius:9px;background:var(--surface);color:var(--text-color);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.16);font-size:.8rem;line-height:1.4;pointer-events:none;display:flex;flex-direction:column;gap:2px;text-align:left}#r9-tip[hidden]{display:none}#r9-tip b{font-weight:700}' +
+    '.r9-q{margin-left:6px}' +
     // A2 attention line, G1 quiet note, T1/T4 one-line rows
     '.r9-attn{color:var(--late-ink,var(--text-color-muted));margin-top:2px}' +
     '.r9-line{display:flex;align-items:center;gap:8px;padding:6px 4px;margin:0 0 12px;color:var(--text-color-muted);flex-wrap:wrap}.r9-line .ic{flex:none}.r9-line .pill-link{color:var(--text-color)}.r9-line .btn-text{min-height:30px}' +
-    '.r9-many{margin:0 0 14px}' +
+    '.r9-many{margin:0 0 14px;flex-wrap:nowrap}.r9-many>span{flex:0 1 auto;min-width:0}' +
     // T2 deadlines list
     '.r9-dl{padding:4px 0}.r9-dr{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px 8px 10px;border-left:4px solid var(--gc);cursor:pointer}' +
-    '.r9-dr+.r9-dr{border-top:1px solid var(--line)}.r9-dr:hover{background:var(--hover)}.r9-dn{display:flex;flex-direction:column;line-height:1.1}.r9-dn b{font-size:1.25rem}.r9-dn span{font-size:.7rem;color:var(--text-color-muted)}' +
+    '.r9-dr .dl-ok{position:static;flex-shrink:0}.r9-dr+.r9-dr{border-top:1px solid var(--line)}.r9-dr:hover{background:var(--hover)}.r9-dn{display:flex;flex-direction:column;line-height:1.1}.r9-dn b{font-size:1.25rem}.r9-dn span{font-size:.7rem;color:var(--text-color-muted)}' +
     '.r9-dr.soon .r9-dn b{color:var(--danger)}.r9-dr.late .r9-dn b,.r9-dr.late .r9-dn span{color:var(--late-ink,var(--danger))}' +
     '.r9-dm{display:flex;flex-direction:column;min-width:0}.r9-dm b,.r9-dm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r9-dm b{font-weight:600}' +
     '.r9-ex{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-color-muted);margin-left:4px}.r9-dl .dl-more{margin:6px 10px}' +
@@ -10028,7 +10078,8 @@
     '.goals-grid{align-items:stretch}.r9-card{display:flex;flex-direction:column;gap:10px}.r9-card .gc-head{align-items:flex-start;gap:12px;margin:0}.r9-card .gc-t{flex:1;min-width:0}' +
     '.r9-card h3{margin:0;font-size:1rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.r9-pin .ic{width:14px;height:14px;margin-right:4px;vertical-align:-2px;color:var(--gc)}' +
     '.r9-prog .bar{margin:0 0 6px}.r9-pl{display:flex;align-items:center;gap:8px}.r9-plus{min-height:26px;padding:0 10px}' +
-    '.r9-card .gc-days{align-self:flex-start;text-align:left}.r9-warn{display:flex;align-items:center;gap:8px;color:var(--late-ink,var(--text-color));line-height:1.35}.r9-warn .ic{flex:none}.r9-warn .btn-text{flex:none;min-height:28px}' +
+    '.r9-card .gc-days{align-self:flex-start;text-align:left;min-height:0;padding:2px 4px;margin:-2px -4px}.r9-warn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--late-ink,var(--text-color));line-height:1.35}.r9-warn .ic{flex:none}.r9-warn .spacer{flex:1 1 150px}.r9-warn .btn-text{flex:none;min-height:28px;margin-left:auto}' +
+    '@media (max-width:560px){.r9-tdh{flex-wrap:wrap}.r9-tdh h4{flex:1 1 100%;margin-bottom:4px!important}}' +
     '.goal-card.r9-card .r9-acts{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
     // F1 the same title size on Today, Goals, the goal page and the Planner
     '.hero h1,.pg-h h2,.pg-t h2{font-size:1.45rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:0}' +
