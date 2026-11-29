@@ -155,7 +155,7 @@ const api = {
   ok('o4 a day reads: worked, by hand with its note, finished task', /Worked 1h/.test(txt(q('.dy-day'))) && /30m added by hand: on the bus/.test(txt(q('.dy-day'))) && /Finished: Old unit/.test(txt(q('.dy-day'))), txt(q('.dy-day')));
   q('[data-act=dy-more]').click(); await wait(50);
   ok('o4 "Show more" shows the older days', qa('.dy-card .dy-day').length === 20 && !q('[data-act=dy-more]'));
-  ok('o4 the diary is read-only', !q('.dy-card input, .dy-card textarea, .dy-card [data-act]:not([data-act=dy-more])'));
+  ok('o4 the diary is read-only', !q('.dy-card input, .dy-card textarea, .dy-card [data-act]:not([data-act=dy-more]):not([data-act=r11a-rec])')); // round 11 A4: "Time records" opens a dialog, the diary itself stays read-only
 
   // ---------- o3: results ----------
   await openGoal('p2');

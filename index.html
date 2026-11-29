@@ -2304,6 +2304,7 @@
     selApply(); r6After(); r8After(); kbApply(false);
     r9aAfter(); // round 9 A: Today Day menu, "I have time…", "?" tips
     r12After(); // round 12 UI: done tasks fold, goal cards open from the ring and title, Guide link in Settings
+    r11aAfter(); // round 11 A: timer and deadline lines, Time records, weekly target, Check my data
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -2357,8 +2358,9 @@
     if (st.stalled && (iss === undefined || iss === 'stalled')) s += '<div class="hint">' + ic('alert') + ' Nothing planned in the next 7 days. <button class="btn-text" data-act="next-step" data-id="' + h(pid) + '">Schedule next step</button></div>';
     return s;
   }
-  function countBtns(pid, g) {
+  function countBtns(pid, g, onToday) {
     if (g.measure.type !== 'count' || g.completed) return '';
+    if (onToday) return r11aCountBtns(pid, g); // round 11 A9: +1, +5 and today's number on Today
     return '<button class="btn-primary ib" data-act="log" data-id="' + h(pid) + '" data-n="1" aria-label="Add one ' + h(unitLabel(g)) + '">+1 ' + h(unitLabel(g)) + '</button>' +
       ((+g.log[S.today] || 0) > 0 ? '<button class="btn-text ib" data-act="log" data-id="' + h(pid) + '" data-n="-1" aria-label="Remove one">−1</button><span class="small muted">' + (+g.log[S.today]) + ' today</span>' : '');
   }
@@ -3607,7 +3609,7 @@
     if (weekly.length && !tv.hide.weekly) side += '<div class="card section" style="margin-top:0"><h4>Count this week</h4>' + weekly.map(x => {
       const g = x.st.g, wp = x.st.weekTarget ? clamp(Math.round(x.st.weekVal / x.st.weekTarget * 100), 0, 100) : 0;
       return '<div style="margin-bottom:12px"><div class="row"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><b class="spacer">' + h(x.p.title) + '</b>' +
-        '<span class="small muted">' + fmtVal(g, x.st.weekVal) + (x.st.weekTarget ? ' / ' + fmtVal(g, x.st.weekTarget) : '') + ' ' + h(unitLabel(g)) + (x.st.weekTarget && x.st.weekVal >= x.st.weekTarget ? ' ✓' : '') + '</span>' + countBtns(x.p.id, g) + '</div>' +
+        '<span class="small muted">' + fmtVal(g, x.st.weekVal) + (x.st.weekTarget ? ' / ' + fmtVal(g, x.st.weekTarget) : '') + ' ' + h(unitLabel(g)) + (x.st.weekTarget && x.st.weekVal >= x.st.weekTarget ? ' ✓' : '') + '</span>' + countBtns(x.p.id, g, true) + '</div>' +
         (x.st.weekTarget ? '<div class="bar thin" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="fill" style="width:' + wp + '%"></div></div>' : '') + '</div>';
     }).join('') + '</div>';
     const stalled = rows.filter(x => x.st.stalled && !x.st.reached); side += TB('stalled');
@@ -3867,7 +3869,7 @@
     let totH = 0, totT = 0, hit = 0, withT = 0;
     const cards = ps.map(p => {
       const g = goal(p.id), st = status(p.id), ls = S.leaves[p.id] || [], ul = h(unitLabel(g));
-      let ms = 0; ls.forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= wr[0] && d <= wr[1] && typeof o[d] === 'number') ms += o[d]; }); });
+      const ms = spentMs(p.id, wr[0], wr[1]); // round 11 A5: the one rule for a goal's time
       const doneN = ls.filter(t => t.isDone && t.doneOn && logicalDay(t.doneOn) >= wr[0] && logicalDay(t.doneOn) <= wr[1]).length;
       const wv = valueIn(p.id, wr[0], wr[1]), wt = +g.measure.weekly || 0;
       const planned = (S.unitsBy[p.id] || []).filter(u => u.open && !u.arch && u.day >= wr[0] && u.day <= wr[1]).length;
@@ -3996,7 +3998,8 @@
     // 4. heatmap
     const hg = S.heatGoal && projectById(S.heatGoal) ? S.heatGoal : '';
     const perDay = {}; let maxMs = 0, totMs = 0, activeDays = 0;
-    (hg ? [projectById(hg)] : goalProjects()).forEach(p => (S.leaves[p.id] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= y0 && d <= y1 && o[d] > 0) perDay[d] = (perDay[d] || 0) + o[d]; }); }));
+    if (hg) (S.leaves[hg] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= y0 && d <= y1 && o[d] > 0) perDay[d] = (perDay[d] || 0) + o[d]; }); });
+    else Object.assign(perDay, r11aDays(y0, y1)); // round 11 A5: all goals = everything worked, the same total as the other pages
     Object.keys(perDay).forEach(d => { maxMs = Math.max(maxMs, perDay[d]); totMs += perDay[d]; activeDays++; });
     // r9 B (P2): the squares start at the first recorded day of the year, or show the last 6 months when that is shorter
     const hmFrom = r9HeatFrom(Object.keys(perDay), Y, y0, y1), first = wkStart(hmFrom); let cells = '';
@@ -4725,7 +4728,7 @@
     const openToday = todayU.filter(u => u.open), overdue = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today);
     const pending = openToday.concat(overdue);
     const canTick = u => !(u.kind === 'parent' && u.subs.some(x => !x.isDone));
-    let ms = 0; goalProjects().forEach(p => { ms += spentMs(p.id, S.today, S.today); });
+    const ms = dayTotalMs(S.today); // round 11 A5: everything worked today, as on Today
     const gname = u => { const p = u.pid && projectById(u.pid); return p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' : ''; };
     const cand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === tomorrow || !u.day || pending.indexOf(u) >= 0)).sort((a, b) => (a.day === tomorrow ? 0 : 1) - (b.day === tomorrow ? 0 : 1) || byDayThenCreated(a, b));
     openModal('<h3>Close the day</h3><p class="small muted">' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + ' · ' + fmtMin(ms / 60000) + ' recorded · ' + todayU.filter(u => !u.open).length + ' of ' + todayU.length + ' tasks done</p>' +
@@ -5094,6 +5097,7 @@
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
       const ft = document.getElementById('set-ft'); if (ft) S.set.focusTimer = ft.value !== '0';
       const de = document.getElementById('set-de'); if (de) { if (de.checked) delete S.set.doneEst; else S.set.doneEst = false; } // r7: optional, default on
+      r11aReadSettings(); // round 11 A1: "How long did it take?" (optional, default on)
       lkFmtRead(); // round 6 U11: date style and clock
       if (await saveSettings()) { buildIndex(); render(); toast('Settings saved.'); }
     },
@@ -5353,8 +5357,8 @@
 
   // i1: the week in ten seconds
   function weekReportHtml(wr, isCur, ps) {
-    const perDay = {}; let tot = 0, hit = 0, withT = 0, doneAll = 0;
-    goalProjects().forEach(p => (S.leaves[p.id] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= wr[0] && d <= wr[1] && o[d] > 0) { perDay[d] = (perDay[d] || 0) + o[d]; tot += o[d]; } }); }));
+    // round 11 A5/A6: everything worked (the same rule as every page), with the time outside the goals as "Other"
+    const perDay = r11aDays(wr[0], wr[1]), oth = r11aOtherMs(wr[0], wr[1]); let tot = r11aWorkMs(wr[0], wr[1]), hit = 0, withT = 0, doneAll = 0;
     const best = Object.keys(perDay).sort((x, y) => perDay[y] - perDay[x] || (x < y ? -1 : 1))[0];
     const rows = ps.map(p => {
       const g = goal(p.id), st = status(p.id), wv = valueIn(p.id, wr[0], wr[1]), wt = +g.measure.weekly || 0, ms = spentMs(p.id, wr[0], wr[1]);
@@ -5383,13 +5387,13 @@
     const num = (v, l) => '<div class="wr-n"><b>' + v + '</b><span class="small muted">' + l + '</span></div>';
     const fw = focusIn(wr[0], wr[1]);
     return '<div class="card wr"><h4>' + ic('chart') + ' ' + (isCur ? 'Your week so far' : 'That week in short') + '</h4><div class="wr-nums">' +
-      num(fmtMin(tot / 60000), 'on your goals') + num(best ? h(fmtDay(best, { weekday: 'short' })) : '–', best ? 'best day · ' + fmtMin(perDay[best] / 60000) : 'best day') +
+      num(fmtMin(tot / 60000), oth > 0 ? 'worked · ' + fmtMin((tot - oth) / 60000) + ' on goals' : 'on your goals') + num(best ? h(fmtDay(best, { weekday: 'short' })) : '–', best ? 'best day · ' + fmtMin(perDay[best] / 60000) : 'best day') +
       (withT ? num(hit + ' of ' + withT, 'weekly targets reached') : '') + num(String(doneAll), 'task' + (doneAll === 1 ? '' : 's') + ' done') +
       (fw.n ? num(String(fw.n), 'focus session' + (fw.n === 1 ? '' : 's') + (fw.best ? ' · best ' + h(fmtDay(fw.best, { weekday: 'short' })) + ' (' + fw.bestN + ')' : '')) : '') + '</div>' +
       rows.map(x => '<div class="wr-row" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="wr-t"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span title="' + h(x.p.title) + '">' + h(x.p.title) + '</span></div>' +
         '<div class="wr-v">' + (x.wt ? '<b>' + fmtVal(x.g, x.wv) + ' / ' + fmtVal(x.g, x.wt) + ' ' + h(ul(x.g)) + '</b>' + (x.wv >= x.wt ? ' ✓' : '') + '<div class="bar"><div class="fill" style="width:' + clamp(Math.round(x.wv / x.wt * 100), 0, 100) + '%"></div></div>'
           : '<b>' + fmtVal(x.g, x.wv) + ' ' + h(ul(x.g)) + '</b> <span class="muted small">no target</span>') +
-          '<div class="muted small">' + fmtMin(x.ms / 60000) + ' · ' + x.done + ' task' + (x.done === 1 ? '' : 's') + ' done</div></div>' + pill(x.st) + '</div>').join('') +
+          '<div class="muted small">' + fmtMin(x.ms / 60000) + ' · ' + x.done + ' task' + (x.done === 1 ? '' : 's') + ' done</div></div>' + pill(x.st) + '</div>').join('') + r11aOtherRow(oth) +
       '<div class="wr-sug">' + ic('sparkles') + '<span>' + sug + '</span></div>' +
       (S.set.lastReviewDay ? '<div class="small muted" style="margin-top:8px">Last review: ' + h(fmtDay(S.set.lastReviewDay, { month: 'short', day: 'numeric' })) + '</div>' : '') + '</div>';
   }
@@ -5600,7 +5604,7 @@
   // ---------- c6: this week next to last week ----------
   function weekPairData(wr) {
     const pa = addDays(wr[0], -7), pb = addDays(wr[1], -7), cur = S.today >= wr[0] && S.today <= wr[1], cut = cur ? addDays(S.today, -7) : pb;
-    const rows = goalProjects().map(p => ({ p, now: spentMs(p.id, wr[0], cur ? S.today : wr[1]) / 3600000, prev: spentMs(p.id, pa, pb) / 3600000, same: spentMs(p.id, pa, cut) / 3600000 })).filter(x => x.now > 0 || x.prev > 0);
+    const rows = r11aTimeProjects().map(p => ({ p, now: spentMs(p.id, wr[0], cur ? S.today : wr[1]) / 3600000, prev: spentMs(p.id, pa, pb) / 3600000, same: spentMs(p.id, pa, cut) / 3600000 })).filter(x => x.now > 0 || x.prev > 0);
     rows.forEach(x => { x.diff = x.now - (cur ? x.same : x.prev); });
     return { cur, rows };
   }
@@ -5621,7 +5625,7 @@
 
   // ---------- c8: where my time went, week by week, split by goal ----------
   function stackCardHtml(weeks) {
-    const ps = allGoalProjects(), data = weeks.map(w => ({ a: w[0], segs: ps.map(p => ({ p, v: spentMs(p.id, w[0], w[1]) / 3600000 })) }));
+    const ps = r11aTimeProjects(), data = weeks.map(w => ({ a: w[0], segs: ps.map(p => ({ p, v: spentMs(p.id, w[0], w[1]) / 3600000 })) }));
     const totBy = {}; data.forEach(x => x.segs.forEach(s => { totBy[s.p.id] = (totBy[s.p.id] || 0) + s.v; }));
     const used = ps.filter(p => totBy[p.id] > 0), all = used.reduce((s, p) => s + totBy[p.id], 0), avg = all / weeks.length;
     const cols = data.map((x, i) => { const t = x.segs.reduce((s, q) => s + q.v, 0);
@@ -5675,7 +5679,7 @@
   function timeChartHtml(wr) {
     const r = S.chartRange === 'month' ? 'month' : 'week', an = S.reviewAnchor || S.today;
     const a = r === 'week' ? wr[0] : an.slice(0, 8) + '01', b = r === 'week' ? wr[1] : localDay(new Date(+an.slice(0, 4), +an.slice(5, 7), 0));
-    const rows = goalProjects().map(p => ({ p, ms: spentMs(p.id, a, b) })).filter(x => x.ms > 0).sort((x, y) => y.ms - x.ms);
+    const rows = r11aTimeProjects().map(p => ({ p, ms: spentMs(p.id, a, b) })).filter(x => x.ms > 0).sort((x, y) => y.ms - x.ms);
     const max = rows.length ? rows[0].ms : 1, tot = rows.reduce((s, x) => s + x.ms, 0);
     const when = r === 'week' ? 'this week' : 'in ' + fmtDay(a, { month: 'long' });
     return '<div class="card tc"><div class="tc-head"><h4>' + ic('clock') + ' Time per goal' + r9Help('Time from the timer and time logged on tasks.') + '</h4><div class="seg"><button class="' + (r === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="tc-range" data-r="week" aria-pressed="' + (r === 'week') + '">Week</button>' +
@@ -6612,11 +6616,11 @@
   function doneIn(pid, a, b) { return (S.leaves[pid] || []).filter(t => { if (!t.isDone || !t.doneOn) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length; }
   function stretchStats(a, b) {
     let ms = 0, done = 0;
-    goalProjects().forEach(p => { ms += spentMs(p.id, a, b); done += doneIn(p.id, a, b); });
+    r11aTimeProjects().forEach(p => { ms += spentMs(p.id, a, b); done += doneIn(p.id, a, b); });
     return { ms, done, focus: focusIn(a, b).n };
   }
   function weekChartsData(wr) {
-    const cur = S.today >= wr[0] && S.today <= wr[1], ps = goalProjects(), days = [];
+    const cur = S.today >= wr[0] && S.today <= wr[1], ps = r11aTimeProjects(), days = [];
     for (let i = 0; i < 7; i++) {
       const d = addDays(wr[0], i), segs = ps.map(p => ({ p, ms: spentMs(p.id, d, d) })).filter(x => x.ms > 0);
       days.push({ d, segs, ms: segs.reduce((s, x) => s + x.ms, 0), lim: limitFor(d), off: !!dayOff(d), done: ps.reduce((s, p) => s + doneIn(p.id, d, d), 0), future: d > S.today, today: d === S.today });
@@ -6905,11 +6909,13 @@
   function snapUndo(s, msg) { return { label: 'Undo', fn: async () => { await snapRestore(s); toast(msg || 'Undone.'); } }; }
   async function r6DoneToggle(id, v) {
     const t = S.idx[id]; if (!t) return;
+    const r11aHad = tSpent(t) > 0; // round 11 A1
     await setDone(id, v);
     const c = r7Quiet[id]; delete r7Quiet[id]; // r7: the planned time that was counted with this tick, undone with it
     if (S.idx[id] && !!S.idx[id].isDone === v) {
       const gp = c && projectById(c.pid);
       toast((v ? 'Done: "' : 'Not done: "') + t.title + '".' + (c ? ' ' + r7Min(c.est) + ' added to "' + (gp ? gp.title : 'the goal') + '".' : ''), { label: 'Undo', fn: async () => { if (c) await r7Uncredit([c]); await setDone(id, !v); } });
+      if (v && !r11aHad) r11aAsk(id); // round 11 A1: "How long did it take?" chips under the task
     }
   }
   document.addEventListener('keydown', e => {
@@ -10997,6 +11003,576 @@
     '</style>');
   if (window.__gcTest) window.__gcTest.r12 = { mix: R12_MIX, folds: () => r12Folds(), calm: () => r12Calm() };
   // ==================== end of round 12 UI ====================
+  // ==================== round 11 A: time you can rely on (accuracy) ====================
+  // A1 "How long did it take?" chips after ticking a goal task with no time · A2 a timer left running · A3 a time check
+  // in Close the day · A4 Time records of a day (edit, move, delete, one Undo) · A5 one rule for time totals · A6 "Other"
+  // (time outside the goals) · A7 a suggested weekly target · A8 Check my data · A9 +5 and today's count · D4 Romanian
+  // public holidays · R2 a quiet deadline heads-up on Today.
+  // Settings (optional, old data loads unchanged): S.set.r11aAsk (false: no chips), S.set.r11aHeads { key: day dismissed },
+  // S.set.r11aNoWk { pid: 1 } (weekly target suggestion dismissed). Per device (localStorage): gc_r11a_sit, gc_r11a_runs.
+  const R11A = { OTHER: '__other__', ask: null, askT: null, seen: null, rec: null };
+  R11A.otherP = { id: R11A.OTHER, title: 'Other (no goal)', theme: { primary: '#9e9e9e' } };
+  function r11aLeaf(t) { return !!t && !(t.subTaskIds || []).some(id => S.idx[id]); }
+
+  // ---------- A5: one rule for time ----------
+  // Every page asks the same two things:
+  //   r11aWorkMs(a, b)     everything worked from day a to day b (all tasks: goals, Inbox, archived goals, no project)
+  //   spentMs(pid, a, b)   one goal's time (its leaf tasks), as before; spentMs(R11A.OTHER, a, b) = time outside the active goals
+  // Leaf tasks only (a parent's time is its subtasks' time), numbers > 0 on real days. One walk per render pass.
+  function r11aMap() {
+    const c = R9P.depth && !R9P.off && R9P.m; if (c && c.r11a) return c.r11a;
+    const m = {};
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if (!r11aLeaf(t)) return;
+      const o = t.timeSpentOnDay || {}, pid = projectOf(t) || '';
+      Object.keys(o).forEach(d => { const v = o[d]; if (typeof v !== 'number' || !(v > 0) || !validDay(d)) return; const x = m[d] || (m[d] = {}); x[pid] = (x[pid] || 0) + v; });
+    });
+    if (c) c.r11a = m; return m;
+  }
+  function r11aSum(a, b, keep) {
+    const m = r11aMap(); let ms = 0;
+    Object.keys(m).forEach(d => { if (d < a || d > b) return; const x = m[d]; Object.keys(x).forEach(k => { if (!keep || keep(k)) ms += x[k]; }); });
+    return ms;
+  }
+  function r11aWorkMs(a, b) { return r11aSum(a, b || a); }
+  function r11aGoalIds() { const o = {}; goalProjects().forEach(p => { o[p.id] = 1; }); return o; }
+  function r11aOtherMs(a, b) { const gs = r11aGoalIds(); return r11aSum(a || '0000-00-00', b || '9999-99-99', k => !gs[k]); }
+  function r11aDays(a, b) { const m = r11aMap(), o = {}; Object.keys(m).forEach(d => { if (d < a || d > b) return; let s = 0; Object.keys(m[d]).forEach(k => { s += m[d][k]; }); if (s > 0) o[d] = s; }); return o; }
+  // the goals plus one "Other" row: charts that list goals use this so their totals add up to everything worked (A6)
+  function r11aTimeProjects() { return goalProjects().concat([R11A.otherP]); }
+  dayTotalMs = day => r11aWorkMs(day, day);
+  const r11aSpent0 = spentMs; spentMs = function (pid, a, b) { return pid === R11A.OTHER ? r11aOtherMs(a, b) : r11aSpent0(pid, a, b); };
+  const r11aColor0 = colorOf; colorOf = function (pid) { return pid === R11A.OTHER ? '#9e9e9e' : r11aColor0(pid); };
+  function r11aOtherRow(ms) {
+    return ms > 0 ? '<div class="wr-row r11a-orow" style="--gc:#9e9e9e"><div class="wr-t"><span class="dot" style="background:#9e9e9e"></span><span>Other (no goal)</span></div>' +
+      '<div class="wr-v"><b>' + fmtMin(ms / 60000) + '</b> <span class="muted small">Inbox and tasks outside your goals</span></div></div>' : '';
+  }
+
+  // ---------- shared: change the time of tasks (one updateTask per task), with one Undo ----------
+  function r11aTot(o) { return Object.keys(o).reduce((s, d) => s + (+o[d] || 0), 0); }
+  function r11aSet(id, day, ms) { const t = S.idx[id], o = Object.assign({}, (t && t.timeSpentOnDay) || {}); ms = Math.round(+ms || 0); if (ms > 0) o[day] = ms; else delete o[day]; return { id, o }; }
+  function r11aAdd(id, day, ms) { const t = S.idx[id]; return r11aSet(id, day, (+((t && t.timeSpentOnDay) || {})[day] || 0) + ms); }
+  // list: [{ id, o }] (the new timeSpentOnDay of each task). Returns what puts it back, in the order to apply.
+  async function r11aApply(list) {
+    const undo = [];
+    for (const x of list) {
+      const t = S.idx[x.id]; if (!t || t._arch) continue;
+      const prev = Object.assign({}, t.timeSpentOnDay || {}), sum = r11aTot(x.o);
+      await API.updateTask(x.id, { timeSpentOnDay: x.o, timeSpent: sum });
+      t.timeSpentOnDay = x.o; t.timeSpent = sum; undo.unshift({ id: x.id, o: prev });
+    }
+    buildIndex(); S.sig = signature(); return undo;
+  }
+  async function r11aUndo(u) { try { await r11aApply(u); } catch (e) { toast('Could not undo: ' + errMsg(e)); } if (!busy()) render(); r11aRecPaint(); }
+  async function r11aDo(list, msg) {
+    let u; try { u = await r11aApply(list); } catch (e) { toast('Could not change the time: ' + errMsg(e)); buildIndex(); if (!busy()) render(); return null; }
+    if (!busy()) render();
+    if (msg) toast(msg, { label: 'Undo', fn: () => r11aUndo(u) });
+    return u;
+  }
+
+  // ---------- A1: "How long did it take?" ----------
+  // Right after ticking a goal task done that had no time, a row of chips shows under it for about 8 seconds:
+  // its planned time (already counted by round 7, so it is marked), 15m, 30m, 1h, Other…. A chip sets today's time
+  // on the task. Ignoring it keeps round 7 (the planned time counts if set, else nothing). Off in Settings.
+  function r11aAskOk(t) { return S.set.r11aAsk !== false && !!t && !!t.isDone && !t._arch && r11aLeaf(t) && !!r7GoalOf(t); }
+  function r11aAsk(id) {
+    const t = S.idx[id]; if (!r11aAskOk(t)) return;
+    R11A.ask = { id, day: S.today, est: +t.timeEstimate || 0, other: false };
+    r11aAskPaint(); r11aAskTimer(8000);
+  }
+  function r11aAskTimer(ms) {
+    clearTimeout(R11A.askT);
+    R11A.askT = setTimeout(() => {
+      const el = view.querySelector('.r11a-ask');
+      let hold = false; try { hold = !!el && (el.matches(':hover') || el.contains(document.activeElement)); } catch (e) { /* ignore */ }
+      if (hold) { r11aAskTimer(2500); return; }
+      r11aAskEnd();
+    }, ms);
+  }
+  function r11aAskEnd() { clearTimeout(R11A.askT); R11A.ask = null; view.querySelectorAll('.r11a-ask').forEach(e => e.remove()); }
+  function r11aAskHtml(a) {
+    const est = a.est >= 60000 ? a.est : 0, t = S.idx[a.id], cur = +((t && t.timeSpentOnDay) || {})[a.day] || 0;
+    const chip = ms => '<button type="button" class="r11a-chip' + (ms === cur ? ' on' : '') + '" data-act="r11a-pick" data-ms="' + ms + '" aria-pressed="' + (ms === cur) + '"' + (ms === est ? ' title="Your planned time"' : '') + '>' + fmtMin(ms / 60000) + '</button>';
+    const list = (est ? [est] : []).concat([15, 30, 60].map(m => m * 60000).filter(ms => ms !== est));
+    return '<div class="r11a-ask" role="group" aria-label="How long did it take?"><span class="r11a-q">How long did it take?</span>' + list.map(chip).join('') +
+      (a.other ? '<form class="r11a-oth" id="r11a-oth-f"><input type="text" id="r11a-oth" placeholder="40m or 1:20" aria-label="How long, for example 40m or 1:20" autocomplete="off" /><button class="btn-text" type="submit">OK</button></form>'
+        : '<button type="button" class="r11a-chip" data-act="r11a-other">Other…</button>') +
+      '<button type="button" class="btn-text ib r11a-x" data-act="r11a-ask-x" aria-label="Not now" title="Not now">' + ic('x') + '</button></div>';
+  }
+  function r11aAskPaint() {
+    const a = R11A.ask; if (!a) return;
+    view.querySelectorAll('.r11a-ask').forEach(e => e.remove());
+    const ck = Array.prototype.find.call(view.querySelectorAll('input[data-done]'), x => x.dataset.done === a.id); if (!ck) return;
+    const row = ck.closest('.tl-row') || ck.closest('.kf') || ck.closest('.task'); if (!row) return;
+    row.insertAdjacentHTML('afterend', r11aAskHtml(a));
+  }
+  async function r11aPick(ms) {
+    const a = R11A.ask; if (!a || !(ms > 0)) return;
+    const t = S.idx[a.id]; r11aAskEnd(); if (!t) return;
+    if ((+(t.timeSpentOnDay || {})[a.day] || 0) === ms) { toast(fmtMin(ms / 60000) + ' recorded on "' + t.title + '".'); return; }
+    await r11aDo([r11aSet(a.id, a.day, ms)], fmtMin(ms / 60000) + ' recorded on "' + t.title + '" today.');
+  }
+  view.addEventListener('submit', e => {
+    if (e.target.id !== 'r11a-oth-f') return; e.preventDefault();
+    const v = parseDur(document.getElementById('r11a-oth').value);
+    if (!(v >= 1 && v <= 1440)) { toast('Type how long, like 40m, 1h 20m or 1:20.'); return; }
+    r11aPick(v * 60000);
+  });
+
+  // ---------- A2: a timer left running ----------
+  // The plugin API has no "what is tracking now" call. It does fire currentTaskChange (only while this view is open), and
+  // each refresh shows each task's time today. A "sitting" is one task growing, no faster than the clock, with no other task
+  // growing in between; it ends when the timer moves to another task or nothing grows for 15 minutes. A sitting over 2 h
+  // gets one quiet line on Today. Kept per device (the timer runs on one device).
+  const R11A_SIT = 'gc_r11a_sit', R11A_RUNS = 'gc_r11a_runs', R11A_LONG = 2 * 3600000;
+  function r11aLs(k, d) { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function r11aLsPut(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: no timer check on this device */ } }
+  function r11aTodayMs() { const o = {}; (S.tasks || []).forEach(t => { if (!t || !t.id || !r11aLeaf(t)) return; const v = +(t.timeSpentOnDay || {})[S.today] || 0; if (v > 0) o[t.id] = v; }); return o; }
+  function r11aFlag(sit, day) {
+    const runs = r11aLs(R11A_RUNS, []).filter(r => r && r.day >= addDays(S.today, -2));
+    const r = runs.find(x => x.id === sit.id && x.day === day && x.from === sit.from);
+    if (r) r.gain = Math.max(r.gain, sit.gain); else runs.push({ id: sit.id, day, base: sit.base, gain: sit.gain, from: sit.from });
+    r11aLsPut(R11A_RUNS, runs.slice(-20));
+  }
+  function r11aWatch(now) {
+    if (!S.dataOk) return;
+    now = now || Date.now();
+    const st = r11aLs(R11A_SIT, null), cur = r11aTodayMs();
+    if (!st || st.day !== S.today || typeof st.at !== 'number' || !st.ms || typeof st.ms !== 'object') { r11aLsPut(R11A_SIT, { at: now, day: S.today, ms: cur, sit: null }); return; }
+    const el = Math.max(0, now - st.at), grew = Object.keys(cur).filter(id => cur[id] > (+st.ms[id] || 0) + 1000);
+    let sit = st.sit && typeof st.sit === 'object' ? st.sit : null;
+    if (grew.length === 1 && cur[grew[0]] - (+st.ms[grew[0]] || 0) <= el + 120000) { // one task grew, no faster than the clock: a timer
+      const id = grew[0], d = cur[id] - (+st.ms[id] || 0);
+      if (sit && sit.id === id && st.at - sit.last < 15 * 60000) { sit.gain += d; sit.last = now; }
+      else sit = { id, base: +st.ms[id] || 0, gain: d, from: st.at, last: now };
+    } else if (grew.length) sit = null; // other work, or time added by hand: not one sitting
+    else if (sit && now - sit.last > 15 * 60000) sit = null;
+    if (sit && sit.gain > R11A_LONG) r11aFlag(sit, S.today);
+    r11aLsPut(R11A_SIT, { at: now, day: S.today, ms: cur, sit });
+  }
+  function r11aOnCurrent(p) {
+    const st = r11aLs(R11A_SIT, null); if (!st || !st.sit || st.day !== S.today) return;
+    const prev = p && p.previous, cur = p && p.current;
+    if (cur && cur.id === st.sit.id && !(prev && prev.id === st.sit.id)) return; // the same task goes on
+    if (prev && prev.id === st.sit.id) { const v = +((prev.timeSpentOnDay || {})[S.today]) || 0; if (v - st.sit.base > st.sit.gain) st.sit.gain = v - st.sit.base; st.ms[prev.id] = Math.max(+st.ms[prev.id] || 0, v); }
+    if (st.sit.gain > R11A_LONG) r11aFlag(st.sit, S.today);
+    st.sit = null; r11aLsPut(R11A_SIT, st);
+  }
+  try { const r = API && API.registerHook && API.registerHook('currentTaskChange', p => { try { r11aOnCurrent(p); } catch (e) { /* ignore */ } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ }
+  function r11aRuns() {
+    return r11aLs(R11A_RUNS, []).filter(r => r && !r.kept && r.day >= addDays(S.today, -1) && r.day <= S.today && S.idx[r.id] && !S.idx[r.id]._arch &&
+      (+(S.idx[r.id].timeSpentOnDay || {})[r.day] || 0) >= r.base + r.gain * 0.9);
+  }
+  function r11aRunKey(r) { return r.id + '|' + r.day + '|' + r.from; }
+  function r11aRunHtml(r) {
+    const t = S.idx[r.id], est = +t.timeEstimate || 0, k = h(r11aRunKey(r));
+    const cuts = [15, 30, 60, 90, 120].map(m => m * 60000).concat(est >= 60000 ? [est] : []).filter((v, i, l) => v < r.gain && l.indexOf(v) === i).sort((a, b) => a - b);
+    const def = est >= 60000 && est < r.gain ? est : (cuts.filter(v => v <= 3600000).pop() || cuts[0]);
+    return '<div class="r9-line r11a-run" data-k="' + k + '">' + ic('clock') + '<span class="spacer">Timer ran <b>' + fmtMin(r.gain / 60000) + '</b> on "' + h(t.title) + '"' + (r.day !== S.today ? ' yesterday' : '') + '</span>' +
+      '<button class="btn-text" data-act="r11a-run-keep" data-k="' + k + '">Keep</button>' +
+      (cuts.length ? '<span class="r11a-cut"><button class="btn-text" data-act="r11a-run-cut" data-k="' + k + '">Cut to</button><select data-r11a-cut aria-label="Cut the timer run to">' +
+        cuts.map(v => '<option value="' + v + '"' + (v === def ? ' selected' : '') + '>' + fmtMin(v / 60000) + (v === est ? ' (planned)' : '') + '</option>').join('') + '</select></span>' : '') +
+      '<button class="btn-text" data-act="r11a-run-rm" data-k="' + k + '" title="Takes away the ' + fmtMin(r.gain / 60000) + ' this timer run added">Remove the extra</button></div>';
+  }
+  function r11aRunFind(k) { return r11aRuns().find(r => r11aRunKey(r) === k) || null; }
+
+  // ---------- A3 / A8: problems in the time records, each with a fix in place ----------
+  function r11aDayIssues(day) {
+    const noTime = [], odd = [];
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if (!t || t._arch || !r11aLeaf(t)) return;
+      if (t.isDone && t.doneOn && logicalDay(t.doneOn) === day && !(tSpent(t) > 0)) noTime.push(t);
+      const v = +(t.timeSpentOnDay || {})[day] || 0; if (v > 4 * 3600000) odd.push({ t, ms: v, day });
+    });
+    return { noTime, odd };
+  }
+  function r11aChips(kind, t, day, list, pre) {
+    return list.map(ms => '<button type="button" class="r11a-chip" data-r11fix="' + kind + '" data-id="' + h(t.id) + '" data-day="' + h(day || '') + '" data-ms="' + ms + '">' + (pre || '') + fmtMin(ms / 60000) + '</button>').join('');
+  }
+  function r11aTimeChips(t, day) { const est = +t.timeEstimate || 0; return r11aChips('time', t, day, (est >= 60000 ? [est] : []).concat([15, 30, 60].map(m => m * 60000).filter(v => v !== est))); }
+  function r11aCutChips(t, day, ms) { return r11aChips('cut', t, day, [2, 1].map(x => x * 3600000).filter(v => v < ms), 'Cut to ') + '<button type="button" class="r11a-chip" data-r11fix="keep" data-id="' + h(t.id) + '">Keep</button>'; }
+  function r11aRow(t, info, chips) {
+    const pid = projectOf(t) || '';
+    return '<div class="r11a-row" data-rid="' + h(t.id) + '"><span class="r11a-rt"><span class="dot" style="background:' + h(pid ? colorOf(pid) : '#9e9e9e') + '"></span><span class="r11a-tt" title="' + h(t.title) + '">' + h(t.title) + '</span>' +
+      (info ? '<span class="small muted r11a-ti">' + info + '</span>' : '') + '</span><span class="r11a-cs">' + chips + '</span></div>';
+  }
+  // a fix: returns the text for the row when it worked
+  async function r11aFix(b) {
+    const k = b.dataset.r11fix, id = b.dataset.id, t = S.idx[id], ms = +b.dataset.ms || 0, day = b.dataset.day;
+    if (k === 'rec') { r11aRecDialog(day); return ''; }
+    if (!t) return '';
+    if (k === 'keep') return 'Kept as it is.';
+    if (k === 'time' || k === 'cut') return (await r11aDo([r11aSet(id, day, ms)], (k === 'cut' ? 'Cut to ' : '') + fmtMin(ms / 60000) + ' on "' + t.title + '" (' + fmtDay(day) + ').')) ? fmtMin(ms / 60000) + ' recorded.' : '';
+    if (k === 'est') {
+      const prev = +t.timeEstimate || 0;
+      try { await API.updateTask(id, { timeEstimate: ms }); t.timeEstimate = ms; buildIndex(); S.sig = signature(); }
+      catch (e) { toast('Could not set the planned time: ' + errMsg(e)); return ''; }
+      toast('Planned ' + fmtMin(ms / 60000) + ' for "' + t.title + '".', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { timeEstimate: prev }); t.timeEstimate = prev; buildIndex(); S.sig = signature(); if (!busy()) render(); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
+      return fmtMin(ms / 60000) + ' planned.';
+    }
+    if (k === 'goal') {
+      const sel = b.closest('.r11a-row').querySelector('select[data-r11goal]'), pid = sel && sel.value, p = pid && projectById(pid); if (!p) { toast('Pick a goal first.'); return ''; }
+      const was = t.projectId || INBOX_ID;
+      try { await API.updateTask(id, { projectId: pid }); t.projectId = pid; buildIndex(); S.sig = signature(); }
+      catch (e) { toast('Could not move the task: ' + errMsg(e)); return ''; }
+      toast('"' + t.title + '" moved to "' + p.title + '".', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { projectId: was }); t.projectId = was; buildIndex(); S.sig = signature(); if (!busy()) render(); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
+      return 'Moved to "' + p.title + '".';
+    }
+    if (k === 'del') { await r10Delete(id); return S.idx[id] ? '' : 'Deleted.'; }
+    return '';
+  }
+  async function r11aFixClick(e) {
+    const b = e.target && e.target.closest && e.target.closest('[data-r11fix]'); if (!b || b.disabled) return;
+    e.preventDefault(); e.stopPropagation();
+    const row = b.closest('.r11a-row'), ctl = row ? row.querySelectorAll('button,select') : [];
+    ctl.forEach(x => { x.disabled = true; });
+    const txt = await r11aFix(b);
+    if (row && txt && document.contains(row)) { row.classList.add('fixed'); row.querySelector('.r11a-cs').innerHTML = '<span class="small r11a-ok">' + ic('check') + ' ' + h(txt) + '</span>'; }
+    else ctl.forEach(x => { x.disabled = false; });
+  }
+  // A3: Close the day gets a first step when today has finished tasks without time or a timer over 4 h on one task
+  function r11aCloseStep() {
+    const m = modalRoot.querySelector('.modal'); if (!m || m.querySelector('.r11a-cd')) return;
+    const is = r11aDayIssues(S.today); if (!is.noTime.length && !is.odd.length) return;
+    m.querySelectorAll('h4').forEach(x => { if (/^\d+\./.test(x.textContent)) x.textContent = x.textContent.replace(/^(\d+)\./, (s, n) => (+n + 1) + '.'); });
+    const rows = is.noTime.map(t => r11aRow(t, 'done, no time', r11aTimeChips(t, S.today))).concat(is.odd.map(x => r11aRow(x.t, fmtMin(x.ms / 60000) + ' today', r11aCutChips(x.t, S.today, x.ms)))).join('');
+    const html = '<h4 style="margin:14px 0 6px">1. Check today\'s time</h4><div class="r11a-cd">' + rows + '</div>';
+    const first = m.querySelector('h4'), btns = m.querySelector('.btns');
+    if (first) first.insertAdjacentHTML('beforebegin', html); else if (btns) btns.insertAdjacentHTML('beforebegin', html);
+    const box = m.querySelector('.r11a-cd'); if (box) box.addEventListener('click', r11aFixClick);
+  }
+  const r11aClose0 = closeDayDialog;
+  closeDayDialog = function () { r11aClose0(); try { r11aCloseStep(); } catch (e) { console.warn('goals-calendar: time check failed', errMsg(e)); } };
+
+  // ---------- A4: Time records of a day ----------
+  function r11aRecList(day) {
+    const out = [];
+    Object.keys(S.idx).forEach(k => { const t = S.idx[k]; if (!r11aLeaf(t)) return; const v = +(t.timeSpentOnDay || {})[day] || 0; if (v > 0) out.push({ t, ms: v, pid: projectOf(t) || '' }); });
+    return out.sort((a, b) => b.ms - a.ms || (a.t.title < b.t.title ? -1 : 1));
+  }
+  // where time can be moved: open tasks, and tasks finished on that day or with time on it (grouped by goal)
+  function r11aMoveOpts(day) {
+    const by = {}, gs = r11aGoalIds();
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if (!t || t._arch || !r11aLeaf(t)) return;
+      if (t.isDone && !(t.doneOn && logicalDay(t.doneOn) === day) && !(+(t.timeSpentOnDay || {})[day] > 0)) return;
+      const pid = projectOf(t) || ''; (by[pid] = by[pid] || []).push(t);
+    });
+    const keys = Object.keys(by).sort((a, b) => (gs[b] ? 1 : 0) - (gs[a] ? 1 : 0));
+    return keys.map(pid => { const p = projectById(pid); return '<optgroup label="' + h(p ? p.title : 'No project') + '">' + by[pid].slice(0, 80).map(t => '<option value="' + h(t.id) + '">' + h(t.title.length > 60 ? t.title.slice(0, 59) + '…' : t.title) + '</option>').join('') + '</optgroup>'; }).join('');
+  }
+  function r11aRecBody(day) {
+    const list = r11aRecList(day), tot = r11aWorkMs(day, day), oth = r11aOtherMs(day, day), opts = list.some(x => !x.t._arch) ? r11aMoveOpts(day) : '';
+    return '<div class="r11a-rtot">' + (list.length ? 'Total: <b>' + fmtMin(tot / 60000) + '</b>' + (oth > 0 ? ' <span class="muted">· ' + fmtMin((tot - oth) / 60000) + ' on goals, ' + fmtMin(oth / 60000) + ' other</span>' : '') : 'No time recorded on this day.') + '</div>' +
+      list.map(x => {
+        const p = x.pid && projectById(x.pid), ro = x.t._arch;
+        return '<div class="r11a-rec" data-id="' + h(x.t.id) + '"><span class="r11a-rt"><span class="dot" style="background:' + h(x.pid ? colorOf(x.pid) : '#9e9e9e') + '"></span><span class="r11a-rn"><b title="' + h(x.t.title) + '">' + h(x.t.title) + '</b><span class="small muted">' + h(p ? p.title : 'No project') + (ro ? ' · archived, read only' : '') + '</span></span></span>' +
+          (ro ? '<span class="r11a-ro">' + fmtMin(x.ms / 60000) + '</span>' :
+            '<span class="r11a-ctl"><input type="text" class="r11a-min" data-r11rec="min" value="' + durText(x.ms / 60000) + '" aria-label="Time on ' + h(x.t.title) + ', hours:minutes" inputmode="numeric" autocomplete="off" />' +
+            '<select data-r11rec="mv" aria-label="Move this time to another task"><option value="">Move to…</option>' + opts + '</select>' +
+            '<button type="button" class="btn-text ib" data-r11rec="del" aria-label="Delete this time" title="Delete this time">' + ic('trash') + '</button></span>') + '</div>';
+      }).join('');
+  }
+  function r11aRecPaint() {
+    const box = document.getElementById('r11a-recs'); if (!box || !R11A.rec) return;
+    box.innerHTML = r11aRecBody(R11A.rec.day);
+    const u = modalRoot.querySelector('[data-r11undo]'); if (u) u.disabled = !R11A.rec.undo.length;
+  }
+  async function r11aRecChange(list) {
+    if (!R11A.rec) return;
+    try { const u = await r11aApply(list); if (u.length) R11A.rec.undo.push(u); }
+    catch (e) { toast('Could not change the time: ' + errMsg(e)); buildIndex(); }
+    r11aRecPaint();
+  }
+  function r11aRecAll() { return R11A.rec ? R11A.rec.undo.slice().reverse().reduce((a, u) => a.concat(u), []) : []; }
+  function r11aRecDialog(day) {
+    day = validDay(day || '') && day <= S.today ? day : S.today;
+    R11A.rec = { day, undo: [] };
+    const nav = '<span class="spacer"></span><button class="btn-text ib" data-r11day="' + addDays(day, -1) + '" aria-label="Day before" title="Day before">' + ic('left') + '</button>' +
+      (day < S.today ? '<button class="btn-text ib" data-r11day="' + addDays(day, 1) + '" aria-label="Day after" title="Day after">' + ic('right') + '</button>' : '');
+    openModal('<h3>Time records · ' + h(fmtDay(day, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h3><p class="small muted">The time recorded on each task that day. Type a new time (1:30 or 45m), move it to another task, or delete it.</p>' +
+      '<div class="r11a-recs" id="r11a-recs">' + r11aRecBody(day) + '</div>' +
+      '<div class="btns"><button class="btn-primary" data-x autofocus>Done</button><button class="btn-text" data-r11undo disabled>Undo my changes</button>' + nav + '</div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-r11undo]').onclick = async () => { const u = r11aRecAll(); if (!u.length) return; R11A.rec.undo = []; try { await r11aApply(u); } catch (e) { toast('Could not undo: ' + errMsg(e)); buildIndex(); } r11aRecPaint(); toast('Your changes to this day are undone.'); };
+      m.querySelectorAll('[data-r11day]').forEach(b => { b.onclick = () => { const d = b.dataset.r11day; closeModal(); r11aRecDialog(d); }; });
+      m.addEventListener('change', e => {
+        const el = e.target, row = el.closest && el.closest('.r11a-rec'); if (!row || !R11A.rec) return;
+        const id = row.dataset.id, t = S.idx[id], d = R11A.rec.day; if (!t) return;
+        const cur = +(t.timeSpentOnDay || {})[d] || 0;
+        if (el.dataset.r11rec === 'min') {
+          const v = parseDur(el.value);
+          if (v == null || v > 1440) { toast('Type a time like 1:30, 45m or 1h 20m.'); el.value = durText(cur / 60000); return; }
+          if (Math.round(cur / 60000) === v) return;
+          r11aRecChange([r11aSet(id, d, v * 60000)]);
+        } else if (el.dataset.r11rec === 'mv' && el.value && el.value !== id && S.idx[el.value]) r11aRecChange([r11aSet(id, d, 0), r11aAdd(el.value, d, cur)]);
+      });
+      m.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.r11rec === 'min') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } });
+      m.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-r11rec=del]'); if (!b || !R11A.rec) return;
+        const row = b.closest('.r11a-rec'); r11aRecChange([r11aSet(row.dataset.id, R11A.rec.day, 0)]);
+      });
+    }, () => {
+      const u = r11aRecAll(), n = u.length; R11A.rec = null;
+      render();
+      if (n) toast('Time records changed.', { label: 'Undo', fn: () => r11aUndo(u) });
+    });
+  }
+  // the day dialog of the Calendar gets a "Time records" button (today and earlier days)
+  const r11aDay0 = dayDialog;
+  dayDialog = function (day, forGoal) {
+    r11aDay0(day, forGoal);
+    if (!validDay(day || '') || day > S.today) return;
+    const m = modalRoot.querySelector('.modal'), sp = m && m.querySelector('#ad-form .btns .spacer'); if (!sp) return;
+    const ms = r11aWorkMs(day, day);
+    sp.insertAdjacentHTML('afterend', '<button class="btn-text" type="button" data-r11a-rec>' + ic('clock') + ' Time records' + (ms ? ' · ' + fmtMin(ms / 60000) : '') + '</button>');
+    m.querySelector('[data-r11a-rec]').onclick = () => { closeModal(); r11aRecDialog(day); };
+  };
+
+  // ---------- A7: a weekly target for every goal ----------
+  // Goals without one get "Set 3.5 h a week?": from what is left ÷ the weeks to the deadline, or for an ongoing goal
+  // (or one without a deadline) from the pace of the last 4 weeks. One tap sets it; "Not now" hides it for that goal.
+  function r11aWkSuggest(pid) {
+    const g = S.goals[pid]; if (!g || g.completed || g.paused || g.archived) return null;
+    const type = g.measure.type; if (['hours', 'count', 'tasks'].indexOf(type) < 0 || +g.measure.weekly > 0) return null;
+    if (S.set.r11aNoWk && S.set.r11aNoWk[pid]) return null;
+    const st = status(pid); let v = 0, why = '';
+    if (st.need > 0) { v = st.need; why = 'what is left, spread over the weeks to the deadline'; }
+    else if (st.ongoing || !g.deadline) { v = valueIn(pid, addDays(S.today, -27), S.today) / 4; why = 'your pace over the last 4 weeks'; }
+    if (!(v > 0)) return null;
+    v = type === 'hours' ? Math.max(0.5, Math.round(v * 2) / 2) : Math.max(1, Math.round(v));
+    return { v, why, txt: type === 'hours' ? v + ' h' : v + ' ' + unitLabel(g) };
+  }
+  function r11aWkHtml(pid) {
+    const s = r11aWkSuggest(pid); if (!s) return '';
+    return '<div class="r11a-wk" data-pid="' + h(pid) + '">' + ic('target') + '<span class="spacer">Set <b>' + h(s.txt) + ' a week</b>?' + r9Help('Suggested from ' + s.why + '. You can change it any time in Goal settings.') + '</span>' +
+      '<button class="btn-text" data-act="r11a-wk" data-pid="' + h(pid) + '" data-v="' + s.v + '">Set it</button><button class="btn-text ib" data-act="r11a-wk-x" data-pid="' + h(pid) + '" aria-label="Not now" title="Not now">' + ic('x') + '</button></div>';
+  }
+
+  // ---------- A8: Check my data ----------
+  function r11aChecks() {
+    const gs = r11aGoalIds(), from30 = addDays(S.today, -30), from90 = addDays(S.today, -90), out = { nogoal: [], notime: [], noest: [], dup: [], long: [], timers: [] };
+    const seen = {};
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if (!t || t._arch || !r11aLeaf(t)) return;
+      const pid = projectOf(t) || '';
+      if (!t.isDone && !t.parentId && (!pid || pid === INBOX_ID)) out.nogoal.push(t);
+      if (t.isDone && t.doneOn && logicalDay(t.doneOn) >= from30 && !(tSpent(t) > 0)) out.notime.push(t);
+      if (!t.isDone && gs[pid] && !isRepeat(t) && !(+t.timeEstimate > 0)) out.noest.push(t);
+      if (gs[pid] && !isRepeat(t)) { const key = pid + '\u0001' + fold(t.title).trim().replace(/\s+/g, ' '); (seen[key] = seen[key] || []).push(t); }
+      const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= from30 && d <= S.today && +o[d] > 4 * 3600000) out.timers.push({ t, day: d, ms: +o[d] }); });
+    });
+    Object.keys(seen).forEach(key => { const l = seen[key]; if (l.length > 1) l.sort((a, b) => (a.created || 0) - (b.created || 0)).slice(1).forEach(t => out.dup.push({ t, first: l[0] })); });
+    const dm = r11aDays(from90, S.today); Object.keys(dm).sort().reverse().forEach(d => { if (dm[d] > 12 * 3600000) out.long.push({ day: d, ms: dm[d] }); });
+    out.notime.sort((a, b) => (b.doneOn || 0) - (a.doneOn || 0)); out.timers.sort((a, b) => a.day < b.day ? 1 : -1);
+    return out;
+  }
+  function r11aCheckBody() {
+    const c = r11aChecks(), MAX = 15, gp = goalProjects().filter(p => !goal(p.id).completed);
+    const goalSel = '<select data-r11goal aria-label="Goal"><option value="">Pick a goal…</option>' + gp.map(p => '<option value="' + h(p.id) + '">' + h(p.title) + '</option>').join('') + '</select>';
+    const sec = (title, list, row, help) => list.length ? '<section class="r11a-cs-sec"><h4>' + h(title) + ' <span class="muted small">(' + list.length + ')</span>' + (help ? r9Help(help) : '') + '</h4>' + list.slice(0, MAX).map(row).join('') + (list.length > MAX ? '<div class="small muted">…and ' + (list.length - MAX) + ' more. Fix these first.</div>' : '') + '</section>' : '';
+    const dayBtn = d => '<button type="button" class="r11a-chip" data-r11fix="rec" data-id="" data-day="' + h(d) + '">Open time records</button>';
+    const html = sec('Open tasks without a goal', c.nogoal, t => r11aRow(t, '', goalSel + '<button type="button" class="r11a-chip" data-r11fix="goal" data-id="' + h(t.id) + '">Move</button>'), 'Tasks in the Inbox (or no project) that are still open. Moving one to a goal makes it count there.') +
+      sec('Finished without time (last 30 days)', c.notime, t => r11aRow(t, h(fmtDay(logicalDay(t.doneOn))), r11aTimeChips(t, logicalDay(t.doneOn))), 'Goals that count hours miss this work. A chip records the time on the day the task was finished.') +
+      sec('Open goal tasks without planned time', c.noest, t => r11aRow(t, h((projectById(projectOf(t)) || {}).title || ''), r11aChips('est', t, '', [15, 30, 60].map(m => m * 60000))), 'Plans and forecasts guess 30 minutes for these.') +
+      sec('Same title twice in a goal', c.dup, x => r11aRow(x.t, h((projectById(projectOf(x.t)) || {}).title || '') + (x.t.isDone ? ' · done' : ''), typeof API.deleteTask === 'function' && !(x.t.subTaskIds || []).length ? '<button type="button" class="r11a-chip" data-r11fix="del" data-id="' + h(x.t.id) + '">Delete this copy</button>' : ''), 'The newer copy is listed. Deleting it can be undone.') +
+      sec('Days with more than 12 hours (last 90 days)', c.long, x => '<div class="r11a-row"><span class="r11a-rt"><span class="r11a-tt">' + h(fmtDay(x.day, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</span><span class="small muted r11a-ti">' + fmtMin(x.ms / 60000) + '</span></span><span class="r11a-cs">' + dayBtn(x.day) + '</span></div>') +
+      sec('Timers over 4 hours on one task (last 30 days)', c.timers, x => r11aRow(x.t, h(fmtDay(x.day)) + ' · ' + fmtMin(x.ms / 60000), r11aCutChips(x.t, x.day, x.ms)));
+    return html || '<p class="hint" style="color:var(--ok)">' + ic('check') + ' Everything looks right: no gaps or odd numbers found.</p>';
+  }
+  function r11aCheckDialog() {
+    openModal('<h3>Check my data</h3><p class="small muted">Gaps and odd numbers in your tasks and time, each with a fix right here.</p><div id="r11a-chk">' + r11aCheckBody() + '</div>' +
+      '<div class="btns"><button class="btn-primary" data-x autofocus>Done</button><button class="btn-text" data-r11again>Check again</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-r11again]').onclick = () => { const b = document.getElementById('r11a-chk'); if (b) b.innerHTML = r11aCheckBody(); };
+      m.addEventListener('click', r11aFixClick);
+    }, () => render());
+  }
+
+  // ---------- A9: count goals on Today: +1, +5, today's number to edit, and another day's number ----------
+  function r11aCountBtns(pid, g) {
+    const ul = h(unitLabel(g)), n = +g.log[S.today] || 0;
+    return '<span class="r11a-cnt"><button class="btn-primary ib" data-act="log" data-id="' + h(pid) + '" data-n="1" aria-label="Add one ' + ul + '">+1 ' + ul + '</button>' +
+      '<button class="btn-text ib" data-act="log" data-id="' + h(pid) + '" data-n="5" aria-label="Add five ' + ul + '">+5</button>' +
+      '<label class="r11a-today small muted">today <input type="number" min="0" step="1" inputmode="numeric" data-r11a-cnt="' + h(pid) + '" value="' + n + '" aria-label="Today\'s number of ' + ul + '" /></label>' +
+      '<button class="btn-text ib" data-act="r11a-cnt-day" data-id="' + h(pid) + '" aria-label="Correct another day" title="Correct another day">' + ic('calendar') + '</button></span>';
+  }
+  async function r11aSetCount(pid, day, v) {
+    const g = goal(pid), prev = g.log[day], ul = unitLabel(g);
+    v = Math.max(0, Math.round(+v || 0));
+    if ((+prev || 0) === v) return true;
+    if (v) g.log[day] = v; else delete g.log[day];
+    if (!(await saveGoal(pid))) { if (prev == null) delete g.log[day]; else g.log[day] = prev; return false; }
+    render();
+    toast((day === S.today ? 'Today' : fmtDay(day)) + ': ' + v + ' ' + ul + '.', { label: 'Undo', fn: async () => { if (prev == null) delete goal(pid).log[day]; else goal(pid).log[day] = prev; if (await saveGoal(pid)) render(); } });
+    return true;
+  }
+  function r11aCountDay(el) {
+    const pid = el.dataset.id, g = goal(pid), d0 = addDays(S.today, -1);
+    openPop(el, '<form class="r11a-cpop" id="r11a-cpop"><div class="small" style="font-weight:600;margin-bottom:6px">Correct a day</div><label class="f">Day<input type="date" id="r11a-cd" max="' + S.today + '" value="' + d0 + '" /></label>' +
+      '<label class="f">How many ' + h(unitLabel(g)) + '<input type="number" id="r11a-cn" min="0" step="1" value="' + (+g.log[d0] || 0) + '" /></label><div class="btns"><button class="btn-primary" type="submit">Save</button></div></form>', p => {
+      const d = p.querySelector('#r11a-cd'), n = p.querySelector('#r11a-cn');
+      d.onchange = () => { if (validDay(d.value)) n.value = +goal(pid).log[d.value] || 0; };
+      p.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        if (!validDay(d.value) || d.value > S.today) { toast('Pick today or a day before.'); return; }
+        const v = n.value === '' ? NaN : +n.value; if (!(v >= 0) || v > 100000) { toast('Type a number, 0 or more.'); return; }
+        closePop(); await r11aSetCount(pid, d.value, v);
+      };
+    });
+  }
+  view.addEventListener('change', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.r11aCnt) return;
+    const v = el.value === '' ? 0 : +el.value; if (!(v >= 0)) { render(); return; }
+    r11aSetCount(el.dataset.r11aCnt, S.today, v);
+  });
+
+  // ---------- D4: Romanian public holidays (built in, no network) ----------
+  // Codul muncii art. 139: Jan 1-2, Jan 6-7, Jan 24, Orthodox Good Friday, Easter (Sunday, Monday), May 1, June 1,
+  // Pentecost (Sunday, Monday), Aug 15, Nov 30, Dec 1, Dec 25-26. Orthodox Easter: Meeus' Julian rule + 13 days (1900-2099).
+  function r11aOrthodoxEaster(y) {
+    const a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7, mo = Math.floor((d + e + 114) / 31), da = (d + e + 114) % 31 + 1;
+    return addDays(y + '-' + pad(mo) + '-' + pad(da), 13);
+  }
+  function r11aRoHolidays(y) {
+    const E = r11aOrthodoxEaster(y), f = (md, l) => ({ d: y + '-' + md, l });
+    return [f('01-01', 'New Year'), f('01-02', 'New Year'), f('01-06', 'Epiphany (Boboteaza)'), f('01-07', 'St John (Sf. Ioan)'), f('01-24', 'Union Day'),
+      { d: addDays(E, -2), l: 'Orthodox Good Friday' }, { d: E, l: 'Orthodox Easter' }, { d: addDays(E, 1), l: 'Orthodox Easter' }, f('05-01', 'Labour Day'), f('06-01', 'Children\'s Day'),
+      { d: addDays(E, 49), l: 'Pentecost (Rusalii)' }, { d: addDays(E, 50), l: 'Pentecost (Rusalii)' }, f('08-15', 'Assumption (Sf. Maria)'), f('11-30', 'St Andrew'), f('12-01', 'National Day'),
+      f('12-25', 'Christmas'), f('12-26', 'Christmas')].sort((p, q) => p.d < q.d ? -1 : p.d > q.d ? 1 : 0);
+  }
+  // consecutive days with the same name become one range
+  function r11aRoRanges(years) {
+    const out = [];
+    years.forEach(y => r11aRoHolidays(y).forEach(x => { const l = out[out.length - 1]; if (l && l.label === x.l && addDays(l.to, 1) === x.d) l.to = x.d; else if (!(l && l.from <= x.d && x.d <= l.to)) out.push({ from: x.d, to: x.d, label: x.l }); }));
+    return out;
+  }
+  async function r11aAddRo() {
+    const Y = +S.today.slice(0, 4), add = r11aRoRanges([Y, Y + 1]).filter(r => r.to >= S.today && !(S.set.daysOff || []).some(x => x.from <= r.from && r.to <= x.to));
+    if (!add.length) { toast('The Romanian public holidays of ' + Y + ' and ' + (Y + 1) + ' are already in your days off.'); return; }
+    const prev = JSON.stringify(S.set.daysOff || []);
+    S.set.daysOff = normDaysOff((S.set.daysOff || []).concat(add));
+    if (!(await saveSettings())) { S.set.daysOff = JSON.parse(prev); return; }
+    refreshDaysOff(); if (S.tab !== 'settings') render();
+    toast(add.length + ' public holiday' + (add.length === 1 ? '' : 's') + ' added as days off.', { label: 'Undo', fn: async () => { S.set.daysOff = normDaysOff(JSON.parse(prev)); if (await saveSettings()) { refreshDaysOff(); if (S.tab !== 'settings') render(); } } });
+  }
+
+  // ---------- R2: a quiet deadline heads-up on Today (3 days before, while work is left; dismissable per item) ----------
+  function r11aHeads() {
+    const off = S.set.r11aHeads || {}, out = [];
+    goalProjects().forEach(p => {
+      const g = goal(p.id); if (g.completed || g.paused) return;
+      const open = (S.leaves[p.id] || []).filter(t => !t.isDone && !t._arch && !isRepeat(t));
+      g.milestones.forEach(m => {
+        if (m.done || !m.date) return; const n = diffDays(S.today, m.date); if (n < 0 || n > 3) return;
+        const left = open.filter(t => msOf(g, t) === m.id).reduce((s, t) => s + remMin(t), 0), key = p.id + '|' + m.id + '|' + m.date;
+        if (left > 0 && !off[key]) out.push({ key, pid: p.id, title: m.title, n, left });
+      });
+      if (g.deadline) { const n = diffDays(S.today, g.deadline); const left = open.reduce((s, t) => s + remMin(t), 0), key = p.id + '||' + g.deadline;
+        if (n >= 0 && n <= 3 && left > 0 && !off[key]) out.push({ key, pid: p.id, title: p.title, n, left, final: true }); }
+    });
+    return out.sort((a, b) => a.n - b.n || b.left - a.left);
+  }
+  function r11aLeftTxt(min) { return min >= 60 ? (Math.round(min / 6) / 10) + ' h' : Math.round(min) + ' min'; }
+  function r11aHeadHtml(x) {
+    return '<div class="r9-line r11a-head" style="--gc:' + h(colorOf(x.pid)) + '">' + ic(x.final ? 'flag' : 'milestone') + '<span class="spacer"><b>' + h(x.title) + '</b>' + (x.final ? ' (deadline)' : '') + ' ' + h(r7When(x.n)) + ' · ' + r11aLeftTxt(x.left) + ' left</span>' +
+      '<button class="btn-text" data-act="open-goal" data-id="' + h(x.pid) + '">Open</button><button class="btn-text ib" data-act="r11a-head-x" data-k="' + h(x.key) + '" aria-label="Dismiss" title="Dismiss">' + ic('x') + '</button></div>';
+  }
+
+  // ---------- after each render: lines and buttons on the pages ----------
+  function r11aAfter() {
+    try {
+      if (S.loading || S.error || !S.dataOk) return;
+      if (S.tasks !== R11A.seen) { R11A.seen = S.tasks; r11aWatch(); } // A2: one look per data load
+      if (S.tab === 'today') {
+        const grid = view.querySelector('.td-grid');
+        const lines = r11aRuns().map(r11aRunHtml).concat(r11aHeads().slice(0, 3).map(r11aHeadHtml)).join('');
+        if (grid && lines) grid.insertAdjacentHTML('beforebegin', '<div class="r11a-lines">' + lines + '</div>');
+        const menu = view.querySelector('.r9-day .r9-menu'), cu = menu && menu.querySelector('[data-act=tv-custom]');
+        if (menu && !menu.querySelector('[data-act=r11a-rec]')) (cu ? cu : menu.lastChild).insertAdjacentHTML(cu ? 'beforebegin' : 'afterend', '<button class="btn-text r9-mi" data-act="r11a-rec" data-day="' + S.today + '">' + ic('clock') + ' Time records</button>');
+        const hl = view.querySelector('.hero-load');
+        if (hl) { // A6: the split of today's time
+          const all = r11aWorkMs(S.today, S.today), oth = r11aOtherMs(S.today, S.today);
+          if (all > 0) hl.title = hl.title.replace(/^Done today: [^.]*\./, 'Done today: ' + fmtMin(all / 60000) + ' (' + fmtMin((all - oth) / 60000) + ' on goals, ' + fmtMin(oth / 60000) + ' other).');
+          const sm = hl.querySelector(':scope > .small.muted'); if (oth > 0 && sm) sm.insertAdjacentHTML('beforeend', '<span class="r11a-oth"> · ' + fmtMin(oth / 60000) + ' outside goals</span>');
+        }
+        if (R11A.ask) r11aAskPaint();
+      } else if (S.tab === 'goals' && S.openGoalId) {
+        const s2 = view.querySelector('#g-summary2'), wk = r11aWkHtml(S.openGoalId); if (s2 && wk) s2.insertAdjacentHTML('beforeend', wk);
+        view.querySelectorAll('.dy-day[data-day]').forEach(d => { const hd = d.querySelector('.dy-h'); if (hd && d.dataset.day <= S.today && r11aWorkMs(d.dataset.day, d.dataset.day) > 0) hd.insertAdjacentHTML('beforeend', '<button type="button" class="btn-text r11a-dyr" data-act="r11a-rec" data-day="' + h(d.dataset.day) + '">Time records</button>'); });
+      } else if (S.tab === 'goals' && R11A.ask) r11aAskPaint();
+      else if (S.tab === 'review') {
+        view.querySelectorAll('.rv-card').forEach(c => { const b = c.querySelector('[data-act=open-goal][data-id]'), wk = b && r11aWkHtml(b.dataset.id); if (wk) (b.closest('.btns') || b).insertAdjacentHTML('beforebegin', wk); });
+      } else if (S.tab === 'planner') {
+        const hd = view.querySelector('.r8p-h'); if (hd && !hd.querySelector('[data-act=r11a-check]')) hd.insertAdjacentHTML('beforeend', '<button type="button" class="r8p-ln" data-act="r11a-check">Check my data</button>');
+      } else if (S.tab === 'settings') {
+        const de = document.getElementById('set-de'), note = de && de.closest('label') && de.closest('label').nextElementSibling;
+        if (note && !document.getElementById('set-r11a-ask')) note.insertAdjacentHTML('afterend', '<label class="ck" style="margin-top:10px"><input type="checkbox" id="set-r11a-ask"' + (S.set.r11aAsk !== false ? ' checked' : '') + ' /> After I tick a goal task with no time, ask how long it took</label>' +
+          '<p class="small muted set-note">A row of time chips shows under the task for a few seconds. Ignore it and the rule above applies.</p>');
+        const df = document.getElementById('doff-form'), Y = +S.today.slice(0, 4);
+        if (df && !view.querySelector('[data-act=r11a-ro]')) df.insertAdjacentHTML('afterend', '<div class="btns r11a-robtn"><button class="btn-text" type="button" data-act="r11a-ro">' + ic('flag') + ' Add Romanian public holidays (' + Y + ', ' + (Y + 1) + ')</button></div>');
+        const tools = view.querySelector('.rv-tools'); if (tools && !tools.querySelector('[data-act=r11a-check]')) tools.insertAdjacentHTML('afterbegin', '<button class="btn-text" data-act="r11a-check">' + ic('check') + ' Check my data</button>');
+      }
+    } catch (e) { console.warn('goals-calendar: round 11 A extras failed', errMsg(e)); }
+  }
+  function r11aReadSettings() { const el = document.getElementById('set-r11a-ask'); if (el) { if (el.checked) delete S.set.r11aAsk; else S.set.r11aAsk = false; } }
+  Object.assign(acts, {
+    'r11a-pick': el => r11aPick(+el.dataset.ms),
+    'r11a-other': () => { if (!R11A.ask) return; R11A.ask.other = true; r11aAskPaint(); r11aAskTimer(20000); const i = document.getElementById('r11a-oth'); if (i) { try { i.focus(); } catch (e) { /* ignore */ } } },
+    'r11a-ask-x': () => r11aAskEnd(),
+    'r11a-run-keep': el => { const runs = r11aLs(R11A_RUNS, []); runs.forEach(r => { if (r && r11aRunKey(r) === el.dataset.k) r.kept = true; }); r11aLsPut(R11A_RUNS, runs); render(); },
+    'r11a-run-cut': el => {
+      const r = r11aRunFind(el.dataset.k), sel = el.closest('.r11a-run').querySelector('select[data-r11a-cut]'), v = sel ? +sel.value : 0; if (!r || !(v > 0)) return;
+      const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base + v)], 'The timer run on "' + t.title + '" now counts ' + fmtMin(v / 60000) + '.');
+    },
+    'r11a-run-rm': el => { const r = r11aRunFind(el.dataset.k); if (!r) return; const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base)], fmtMin(r.gain / 60000) + ' taken off "' + t.title + '".'); },
+    'r11a-rec': el => r11aRecDialog(el.dataset.day || S.today),
+    'r11a-check': () => r11aCheckDialog(),
+    'r11a-wk': async el => {
+      const pid = el.dataset.pid, v = +el.dataset.v, g = goal(pid); if (!(v > 0)) return;
+      const old = g.measure.weekly; g.measure.weekly = v;
+      if (!(await saveGoal(pid))) { g.measure.weekly = old; return; }
+      render(); toast('Weekly target set: ' + v + ' ' + unitLabel(g) + ' a week.', { label: 'Undo', fn: async () => { goal(pid).measure.weekly = old; if (await saveGoal(pid)) render(); } });
+    },
+    'r11a-wk-x': async el => { const pid = el.dataset.pid; S.set.r11aNoWk = Object.assign({}, S.set.r11aNoWk || {}, { [pid]: 1 }); render(); await saveSettings(); },
+    'r11a-cnt-day': el => r11aCountDay(el),
+    'r11a-ro': () => r11aAddRo(),
+    'r11a-head-x': async el => {
+      const o = {}; Object.keys(S.set.r11aHeads || {}).forEach(k => { const d = k.split('|')[2]; if (d && d >= S.today) o[k] = S.set.r11aHeads[k]; }); // forget the ones whose day is over
+      o[el.dataset.k] = S.today; S.set.r11aHeads = o; render(); await saveSettings();
+    },
+  });
+  if (window.__gcTest) window.__gcTest.r11a = { workMs: (a, b) => r11aWorkMs(a, b), otherMs: (a, b) => r11aOtherMs(a, b), goalMs: (pid, a, b) => spentMs(pid, a, b), ask: id => r11aAsk(id), askState: () => R11A.ask && Object.assign({}, R11A.ask), askEnd: () => r11aAskEnd(),
+    watch: now => r11aWatch(now), onCurrent: p => r11aOnCurrent(p), runs: () => r11aRuns(), dayIssues: d => { const x = r11aDayIssues(d || S.today); return { noTime: x.noTime.map(t => t.id), odd: x.odd.map(o => o.t.id) }; },
+    rec: d => r11aRecDialog(d), check: () => r11aCheckDialog(), checks: () => { const c = r11aChecks(); return { nogoal: c.nogoal.map(t => t.id), notime: c.notime.map(t => t.id), noest: c.noest.map(t => t.id), dup: c.dup.map(x => x.t.id), long: c.long.map(x => x.day), timers: c.timers.map(x => x.t.id + '@' + x.day) }; },
+    wk: pid => r11aWkSuggest(pid), easter: y => r11aOrthodoxEaster(y), ro: y => r11aRoHolidays(y), roRanges: ys => r11aRoRanges(ys), heads: () => r11aHeads().map(x => ({ key: x.key, title: x.title, n: x.n, left: x.left })), setCount: (pid, d, v) => r11aSetCount(pid, d, v) };
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    // A1 chips under the ticked task
+    '.r11a-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 8px 34px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--pri) 7%,transparent);animation:r11aIn .18s ease-out}' +
+    '@keyframes r11aIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.r11a-ask{animation:none}}' +
+    '.r11a-q{font-size:.82rem;color:var(--text-color-muted);margin-right:2px}' +
+    '.r11a-chip{font:inherit;font-size:.8rem;min-height:28px;padding:2px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface,var(--card-bg));color:var(--text-color);cursor:pointer;white-space:nowrap}' +
+    '.r11a-chip:hover{background:var(--hover)}.r11a-chip.on{border-color:var(--pri);color:var(--pri);font-weight:600}.r11a-chip:focus-visible{outline:2px solid var(--pri);outline-offset:1px}.r11a-chip:disabled{opacity:.55;cursor:default}' +
+    '.r11a-oth{display:inline-flex;gap:4px;align-items:center;margin:0}.r11a-oth input{width:110px;min-height:28px;padding:2px 8px}.r11a-x{margin-left:auto}' +
+    // A2 / R2 lines on Today
+    '.r11a-lines{margin:0 0 6px}.r11a-lines .r9-line{margin:0 0 4px}.r11a-run .spacer,.r11a-head .spacer{min-width:0;flex:1 1 200px}.r11a-cut{display:inline-flex;align-items:center;gap:2px}.r11a-cut select{min-height:30px;padding:2px 6px;font-size:.84rem;width:auto}' +
+    '.r11a-head .ic:first-child{color:var(--gc)}' +
+    // A3 / A8 rows with a fix
+    '.r11a-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 2px;border-top:1px solid var(--line)}.r11a-row:first-child{border-top:0}.r11a-cd{margin-bottom:6px}' +
+    '.r11a-rt{display:flex;align-items:center;gap:8px;flex:1 1 100%;min-width:0}.r11a-tt{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:30%}.r11a-ti{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r11a-rt .dot{flex:none}' +
+    '.r11a-cs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:16px}.r11a-cs select{min-height:28px;max-width:200px;font-size:.84rem}.r11a-ok{color:var(--ok);display:inline-flex;align-items:center;gap:4px}.r11a-row.fixed .r11a-tt{color:var(--text-color-muted)}' +
+    '.r11a-cs-sec{margin:0 0 14px}.r11a-cs-sec h4{margin:0 0 4px;display:flex;align-items:center;gap:6px}#r11a-chk{max-height:min(60vh,560px);overflow:auto}' +
+    // A4 time records
+    '.r11a-rtot{margin:0 0 8px}.r11a-rec{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line)}.r11a-rn{display:grid;min-width:0}.r11a-rn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.r11a-ctl{display:flex;align-items:center;gap:6px;margin-left:auto}.r11a-min{width:72px;text-align:right;min-height:32px}.r11a-ctl select{max-width:150px;min-width:0;min-height:32px;font-size:.84rem}.r11a-ro{margin-left:auto;color:var(--text-color-muted)}.r11a-recs{max-height:min(58vh,520px);overflow:auto}' +
+    // A7, A9, D4, diary
+    '.r11a-wk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--pri) 6%,transparent)}.r11a-wk .spacer{flex:1 1 140px}' +
+    '.r11a-cnt{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.r11a-today{display:inline-flex;align-items:center;gap:4px}.r11a-today input{width:58px;min-height:28px;padding:2px 6px;text-align:right}' +
+    '.r11a-cpop{min-width:200px;padding:4px 6px}.r11a-robtn{margin-top:6px}.r11a-dyr{min-height:24px;padding:0 8px;font-size:.78rem;margin-left:6px}' +
+    '@media (max-width:560px){.r11a-ask{margin-left:0}.r11a-ctl{margin-left:0;width:100%;min-width:0}.r11a-ctl select{flex:1 1 0;max-width:none;width:0}.r11a-ctl .ib{flex:none}}' +
+    '</style>');
+  // ==================== end of round 11 A ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
