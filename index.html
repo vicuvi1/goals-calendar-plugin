@@ -2207,20 +2207,22 @@
   }
 
   // spread tasks over days without going past each day's limit
-  function makePlan(units, from, boundOf) {
-    const load = {}, L = d => (d in load) ? load[d] : (load[d] = dayLoad(d));
+  function makePlan(units, from, boundOf, opt) {
+    // round 14: the autopilot passes opt { cap(d), skip(d), pick(u, d, bound, m, L, cap), minOf(u), load }; without opt nothing changes
+    opt = opt || {}; const cap = opt.cap || limitFor, no = d => !!dayOff(d) || !!(opt.skip && opt.skip(d));
+    const load = opt.load || {}, L = d => (d in load) ? load[d] : (load[d] = dayLoad(d));
     const out = [];
     units.forEach(u => {
-      const m = Math.max(r13PlanMin(u), 5); // round 13 K2: the real time when "Plan with my real times" is on
+      const m = Math.max(opt.minOf ? opt.minOf(u) : r13PlanMin(u), 5); // round 13 K2: the real time when "Plan with my real times" is on
       let bound = boundOf(u), late = false;
       if (!bound || bound < from) { late = !!bound; bound = addDays(from, 13); }
       if (diffDays(from, bound) > 366) bound = addDays(from, 366);
       let chosen = null;
-      for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; } }
-      if (chosen) chosen = r13PreferDay(u, chosen, bound, m, L); // round 13 K1: hard work goes to your best days (at most 3 days later)
+      for (let d = from; d <= bound; d = addDays(d, 1)) { if (!no(d) && cap(d) > 0 && L(d) + m <= cap(d)) { chosen = d; break; } }
+      if (chosen) chosen = (opt.pick || r13PreferDay)(u, chosen, bound, m, L, cap); // round 13 K1: hard work goes to your best days (at most 3 days later)
       let over = false;
-      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (dayOff(d)) continue; if (dayOff(chosen) || L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
-      for (let i = 0; i < 400 && dayOff(chosen); i++) chosen = addDays(chosen, 1); // every day in reach is a day off: first working day after
+      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (no(d)) continue; if (no(chosen) || L(d) - cap(d) < L(chosen) - cap(chosen)) chosen = d; } }
+      for (let i = 0; i < 400 && no(chosen); i++) chosen = addDays(chosen, 1); // every day in reach is a day off: first working day after
       load[chosen] = L(chosen) + m;
       out.push({ u, day: chosen, over, late, m });
     });
@@ -2311,6 +2313,7 @@
     r11gAfter(); // round 11 G: the Notes button on the goal page, the monthly check switch in Settings
     r11tAfter(); // round 11 T: rename in place, note icons, Select on the goal page, search and trash links
     r13After(); // round 13: Inbox goal suggestions, best hours, real times, the week's one insight
+    r14After(); // round 14: the autopilot (What now, Proposed plan, repaired day, Day menu items, pins, Planner card)
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -3654,6 +3657,8 @@
       weekStart: S.set.weekStart === 0 ? 0 : 1, reviewWd: typeof S.set.reviewWd === 'number' ? S.set.reviewWd : -1,
       // r8 Part P, a number only: how many rows "What needs planning" on the Planner page has (the app's sidebar shows a calm dot)
       planNeed: (() => { try { return r8Needs().length; } catch (e) { return 0; } })(),
+      // round 14 D1/D4, an id and minutes only (no title): the task "What now?" would pick, for the app's "next task after the timer"
+      nextTask: (() => { try { return r14NextTask(); } catch (e) { return null; } })(),
       ...coachNumbers(day, mine),
     };
   }
@@ -6503,6 +6508,7 @@
     openModal('<h3>Keyboard</h3><p class="small muted" style="margin-top:0">On Today, on the list of goals and in the Calendar. The keys work when you are not typing in a box.</p>' +
       row(['↑', '↓'], 'Move the marker between tasks and goals (also <kbd>j</kbd> and <kbd>k</kbd>)') + row(['Enter'], 'Open the marked task or goal') + row(['x'], 'Mark the task done (press again to undo)') +
       row(['t'], 'Move the task to tomorrow') + row(['l'], 'Add time to the goal') + row(['n'], 'Write a new task') +
+      row(['w'], 'What now? One task to start') + row(['p'], 'Pin the task to its day (the autopilot leaves it)') + row(['a'], 'Accept the proposed plan on Today') + // round 14
       row(['F2'], 'Rename the marked task (or click its title)') + row(['Ctrl', 'K'], 'Search tasks, goals, sub-goals, notes and the diary') + // round 11 T
       row(['?'], 'Show this list') + row(['Esc'], 'Close a window') +
       '<div class="btns"><button class="btn-primary" data-x>Close</button></div>', m => { m.querySelector('[data-x]').onclick = closeModal; });
@@ -6915,7 +6921,7 @@
   function snapTake(o) {
     o = o || {};
     return { goals: (o.pids || []).filter((p, i, a) => p && a.indexOf(p) === i).map(pid => [pid, JSON.stringify(goal(pid))]),
-      tasks: (o.tasks || []).map(id => S.idx[id]).filter(Boolean).map(t => [t.id, { dueDay: t.dueDay || null, isDone: !!t.isDone, projectId: t.projectId || null }]),
+      tasks: (o.tasks || []).map(id => S.idx[id]).filter(Boolean).map(t => [t.id, { dueDay: t.dueDay || null, isDone: !!t.isDone, projectId: t.projectId || null, dueWithTime: t.dueWithTime || null }]), // round 14: the time too
       set: (o.set || []).map(k => [k, S.set[k] === undefined ? undefined : JSON.stringify(S.set[k])]), created: [] };
   }
   async function snapRestore(s) {
@@ -6923,6 +6929,7 @@
     for (const [id, f] of s.tasks) {
       const t = S.idx[id]; if (!t || t._arch) continue; const ch = {};
       if ((t.dueDay || null) !== f.dueDay) ch.dueDay = f.dueDay;
+      if ('dueWithTime' in f && (t.dueWithTime || null) !== f.dueWithTime) { ch.dueWithTime = f.dueWithTime; if (!f.dueWithTime) ch.dueDay = f.dueDay; } // round 14: a time the autopilot gave goes back
       if (!!t.isDone !== f.isDone) ch.isDone = f.isDone;
       if (f.projectId && (t.projectId || null) !== f.projectId) ch.projectId = f.projectId;
       if (Object.keys(ch).length) { try { await API.updateTask(id, ch); Object.assign(t, ch); } catch (e) { /* keep going */ } }
@@ -10354,7 +10361,7 @@
     return head + it('edit', 'Edit…', 'edit', arch, lock) +
       it('done', t.isDone ? 'Reopen' : 'Mark done', 'check', arch || (!t.isDone && openKids.length > 0), lock || (!t.isDone && openKids.length ? 'Finish its sub-tasks first' : '')) +
       (!t.isDone && API.startTracking ? it('focus', 'Start focus', 'play', arch, lock) : '') + sep +
-      it('move', 'Move to', 'calendar', arch, lock) + it('dup', 'Duplicate', 'copy') + it('goal', 'Move to another goal…', 'target', arch || !!(t.parentId && S.idx[t.parentId]), lock || (t.parentId ? 'A sub-task stays with its parent task' : '')) +
+      it('move', 'Move to', 'calendar', arch, lock) + (arch || t.isDone ? '' : it('pin', apPinned(id) ? 'Unpin from its day' : 'Pin to its day', 'pin', false, 'The autopilot never moves a pinned task (key P)')) /* round 14 G4 */ + it('dup', 'Duplicate', 'copy') + it('goal', 'Move to another goal…', 'target', arch || !!(t.parentId && S.idx[t.parentId]), lock || (t.parentId ? 'A sub-task stays with its parent task' : '')) +
       (typeof API.deleteTask === 'function' ? sep + it('del', kids.length ? 'Delete…' : 'Delete', 'trash', arch, lock) : '');
   }
   function r10Place(el, x, y) {
@@ -10413,6 +10420,7 @@
     else if (k === 'mv-week') r10MoveTo(id, addDays(wkStart(S.today), 7));
     else if (k === 'mv-none') r10MoveTo(id, null);
     else if (k === 'dup') r10Duplicate(id);
+    else if (k === 'pin') apPinToggle(id); // round 14 G4
     else if (k === 'del') r10Delete(id);
   }
   // right-click; a long press on touch (Android also sends contextmenu then: only one menu opens)
@@ -13356,6 +13364,703 @@
   if (window.__gcTest) window.__gcTest.r15 = { force: v => { R15.force = v == null ? null : !!v; }, log: () => R15.log.slice(), clear: () => { R15.log.length = 0; }, rect: fn => { R15.rect = fn || (el => el.getBoundingClientRect()); },
     on: () => r15On(), lis: a => [...r15Lis(a)].sort((x, y) => x - y), pages: () => Object.keys(R15.pages), prog: k => (R15.pages[k || r15PageKey()] || { prog: {} }).prog, booted: () => R15.booted };
   // ==================== end of round 15 motion ====================
+  // ==================== round 14: the autopilot ====================
+  // DESIGN. One engine; every feature goes through it.
+  //   apRun(kind, opts) → a proposal { id, kind, auto, rows: [{ id, from, to, fromAt, toAt, min, why, newTask? }], note, askPart }.
+  //     kinds: repair (R1 missed day), rollover (D6), sick (R2), tomorrow (D2 draft), week (W3 shape / W6 kept alive), must (R4),
+  //     times (D3 start times between fixed events). It never invents its own planner: day choice is makePlan() (round 3) with
+  //     opt { cap, skip, pick, minOf, load }, minutes are r13PlanMin (K2 real times), best days/hours are r13Best/r13Hard (K1).
+  //   Rules inside the engine:
+  //     G4 locked, never moved: a pin (S.set.ap.pin[id]), a fixed time (dueWithTime), an exam task (R8_EXAM title), done/archived.
+  //        Sub-goal and exam dates are goal data, the engine only moves tasks, so they never move.
+  //     G6 an automatic run (opts.auto) skips days the autopilot already changed today (S.set.ap.touched); a run by hand does not.
+  //     W4 the buffer weekday (ap.buf) has capacity 0 for normal placement; slips (repair, rollover, sick, must) try it first.
+  //     W2 fair share: a goal over its share of a week's capacity (+15%, +30m) goes to the next week when its date allows.
+  //     L2 real capacity: cap(d) = min(limit, the tracked average of that weekday, last 8 weeks) once 3 of them have time.
+  //     L4 learned placement: the weekday the owner moves a goal's tasks to (3+ moves, half of them); part of day from sessions.
+  //     D5 hard, long tasks (r13Hard, 45m+) go to best days; in D3 to best hours, or the one-time morning/evening answer.
+  //   G1 apPreview(prop) shows before → after rows with G3 "why", each with a tick; nothing changes until Apply.
+  //   G2 apApply(prop, rows) is one snapshot (snapTake / snapRestore, the run-undo of recovery and AI plans): one Undo per run.
+  //   G7 every applied run goes into localStorage 'gcApLog' (14 days, ids and reasons only; titles are read at view time).
+  //   G5 ap.level off | suggest (default) | apply: automatic runs (R1 on open, D2 evening / Close the day, D6 at the end time)
+  //     do nothing / show a card / apply and show "Autopilot moved 3 tasks · See · Undo". Buttons always ask with a preview.
+  //   D1 What now (key W, Today button) and summary.nextTask {id, minutes} for the app (D4). Keys: W, P (pin), A (accept).
+  // Data (all optional, inside S.set.ap): level, buf (weekday | -1), endAt, draftAt ('HH:MM'), part ('morning'|'evening'),
+  //   real (bool, default on), fairOn (bool, default on), fair {pid: %}, shapes [{id,name,min[7],goals[]}], aiTitles (bool),
+  //   pin {id:1}, mv {id: times pushed}, learn {pid: [7]}, r5 {id: true}, touched {day, days[]}, draft {for, at, rows[]},
+  //   seen (day R1 was answered), rolled (day D6 was answered), must {week, list[{id, from}]}.
+  const R14 = { now: 0, applying: false, snaps: {}, tags: {}, lastMv: {}, saveT: 0, repair: null, repairDone: null, roll: null, flags: {}, capKey: '', cap: null, nowK: 0, busy: false };
+  const AP_LOG = 'gcApLog', AP_LEVELS = [['off', 'Off'], ['suggest', 'Suggest'], ['apply', 'Apply']];
+  const apNow = () => R14.now || Date.now();
+  const apMinOf = hm => { const m = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+  const apHmOf = min => pad(Math.floor(min / 60) % 24) + ':' + pad(Math.round(min) % 60);
+  const apMinNow = () => { const d = new Date(apNow()); return d.getHours() * 60 + d.getMinutes(); };
+  const apPl = (n, w, pl) => n + ' ' + (n === 1 ? w : (pl || w + 's'));
+  const apCapz = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  function apCfg() {
+    let a = S.set.ap; if (!a || typeof a !== 'object' || Array.isArray(a)) a = S.set.ap = {};
+    ['pin', 'mv', 'learn', 'r5', 'fair'].forEach(k => { if (!a[k] || typeof a[k] !== 'object' || Array.isArray(a[k])) a[k] = {}; });
+    if (!Array.isArray(a.shapes)) a.shapes = [];
+    return a;
+  }
+  function apLevel() { const v = (S.set.ap || {}).level; return v === 'off' || v === 'apply' ? v : 'suggest'; }
+  function apBufWd() { const v = (S.set.ap || {}).buf; return typeof v === 'number' && v >= 0 && v <= 6 ? v : -1; }
+  function apPinned(id) { const a = S.set.ap; return !!(a && a.pin && a.pin[id]); }
+  function apIsExam(u) { return !!(u && u.t && R8_EXAM.test(u.t.title || '')); }
+  // G4: why a unit must stay where it is ('' = free to move)
+  function apLock(u) {
+    if (!u || !u.open || u.arch) return 'done';
+    if (apPinned(u.id) || (u.t && u.t.parentId && apPinned(u.t.parentId))) return 'pinned';
+    if (u.timed) return 'fixed time';
+    if (apIsExam(u)) return 'exam';
+    return '';
+  }
+  function apBound(u) { if (!u || !u.pid || !S.goals[u.pid]) return ''; const g = goal(u.pid), ms = msOf(g, u.t), m = ms && g.milestones.find(x => x.id === ms); return (m && !m.done && m.date) || g.deadline || ''; }
+  function apTouched() { const tc = (S.set.ap || {}).touched; return tc && tc.day === S.today && Array.isArray(tc.days) ? tc.days : []; }
+  function apWdName(d) {
+    if (!d) return 'no day'; const n = diffDays(S.today, d);
+    if (n === 0) return 'today'; if (n === 1) return 'tomorrow'; if (n === -1) return 'yesterday';
+    if (n > 1 && n < 7) return apCapz(WD[parseDay(d).getDay()]);
+    return fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  // L2: the minutes really tracked on a weekday (last 8 of them before today), once 3 of them have time; null = not known
+  function apRealCap(wd) {
+    const key = S.today + '|' + (S.sig || '');
+    if (R14.capKey !== key) {
+      R14.capKey = key; R14.cap = [0, 1, 2, 3, 4, 5, 6].map(w => {
+        let d = addDays(S.today, -1); while (parseDay(d).getDay() !== w) d = addDays(d, -1);
+        let sum = 0, n = 0; for (let i = 0; i < 8; i++, d = addDays(d, -7)) { if (dayOff(d)) continue; const m = dayTotalMs(d) / 60000; sum += m; if (m > 0) n++; }
+        return n >= 3 ? Math.max(30, Math.round(sum / 8 * 1.15 / 5) * 5) : null;
+      });
+    }
+    return R14.cap[wd];
+  }
+  // the minutes the autopilot may fill on a day: the limit (days off, periods), the real capacity (L2), the buffer day (W4)
+  function apCap(d, slip) {
+    const lim = limitFor(d); if (!(lim > 0)) return 0;
+    const wd = parseDay(d).getDay();
+    if (!slip && wd === apBufWd()) return 0;
+    const rc = (S.set.ap || {}).real === false ? null : apRealCap(wd);
+    return rc != null ? Math.min(lim, rc) : lim;
+  }
+  // W2: each active goal's rough share of the week (owner's % or, by default, weekly hour targets, else priority)
+  function apFairGoals() { return goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused && !g.archived; }); }
+  function apFairDefault(pid) { const g = goal(pid); return g.measure && g.measure.type === 'hours' && +g.measure.weekly > 0 ? +g.measure.weekly : ({ 1: 3, 2: 2, 3: 1 })[g.priority] || 2; }
+  function apFairShares() {
+    const gs = apFairGoals(); if (gs.length < 2) return {};
+    const own = (S.set.ap || {}).fair || {}, anyOwn = gs.some(p => +own[p.id] > 0);
+    const w = {}; let tot = 0;
+    gs.forEach(p => { const v = anyOwn ? Math.max(0, +own[p.id] || 0) : apFairDefault(p.id); w[p.id] = v; tot += v; });
+    if (!(tot > 0)) return {};
+    Object.keys(w).forEach(k => { w[k] = w[k] / tot; }); return w;
+  }
+  // L4: the weekday the owner keeps moving this goal's tasks to (null = nothing learned yet)
+  function apLearnWd(pid) {
+    const l = ((S.set.ap || {}).learn || {})[pid]; if (!Array.isArray(l)) return null;
+    const tot = l.reduce((a, b) => a + (+b || 0), 0); if (tot < 3) return null;
+    let bi = 0; for (let i = 1; i < 7; i++) if ((+l[i] || 0) > (+l[bi] || 0)) bi = i;
+    return (+l[bi] || 0) >= 3 && l[bi] / tot >= 0.5 ? bi : null;
+  }
+  // L4 part of day: when the owner really works on a goal (focus sessions, round 13), once 5 sessions agree 60%
+  const AP_PARTS = { morning: [8 * 60, 12 * 60], afternoon: [12 * 60, 17 * 60], evening: [17 * 60, 22 * 60] };
+  function apLearnPart(pid) {
+    try {
+      const l = r13Sessions().list.filter(x => x.pid === pid); if (l.length < 5) return '';
+      const c = { morning: 0, afternoon: 0, evening: 0 }; l.forEach(x => { const hr = new Date(x.start).getHours(); c[hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening']++; });
+      const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return c[k] / l.length >= 0.6 ? k : '';
+    } catch (e) { return ''; }
+  }
+  function apHard(u, m) { return S.set.r13BestPlan !== false && !!u && !!u.pid && r13Hard(u.pid) && m >= 45; }
+  function apMin(u) { return Math.max(5, Math.min(r13PlanMin(u), 600)); }
+  // G3: one short reason per placement
+  function apWhy(kind, u, b, m, to, over, tags) {
+    const p = [];
+    if (kind === 'repair') p.push('missed ' + apWdName(u.day)); else if (kind === 'rollover') p.push('not finished ' + (u.day === S.today ? 'today' : apWdName(u.day)));
+    else if (kind === 'sick') p.push('today is off'); else if (kind === 'must') p.push('not urgent this week');
+    if (b && b >= S.today) p.push('due ' + apWdName(b));
+    p.push(fmtMin(m) + ' needed');
+    p.push(over ? 'no day had room, ' + apWdName(to) + ' is the least full' : apWdName(to) + ' had room');
+    (tags || []).forEach(t => p.push(t));
+    return apCapz(p.join(', '));
+  }
+  function apOrder(a, b) {
+    const x = apBound(a) || '9999', y = apBound(b) || '9999'; if (x !== y) return x < y ? -1 : 1;
+    const pa = a.pid && S.goals[a.pid] ? goal(a.pid).priority : 3, pb = b.pid && S.goals[b.pid] ? goal(b.pid).priority : 3;
+    return (pa - pb) || byDayThenCreated(a, b);
+  }
+  // ---------- the engine ----------
+  function apRun(kind, opts) {
+    opts = opts || {};
+    const T = S.today, auto = !!opts.auto, touched = auto ? apTouched() : [];
+    if (kind === 'times') return apTimesRun(opts.day || T, opts);
+    const slip = /^(repair|rollover|sick|must)$/.test(kind), tom = addDays(T, 1), nw = addDays(wkStart(T), 7), nwEnd = addDays(nw, 6), we = addDays(nw, -1);
+    const free = u => !apLock(u) && touched.indexOf(u.day) < 0;
+    const live = u => u.open && !u.arch && (!u.pid || !S.goals[u.pid] || !(goal(u.pid).paused || goal(u.pid).completed));
+    const goalU = u => u.pid && u.pid !== INBOX_ID;
+    let from = T, units = [], onlyDay = '', boundOf = apBound, fill = false;
+    const shape = opts.shape || null;
+    if (kind === 'repair') units = S.units.filter(u => live(u) && u.day && u.day < T && free(u));
+    else if (kind === 'rollover') { from = tom; units = S.units.filter(u => live(u) && u.day && u.day <= T && free(u)); }
+    else if (kind === 'sick') { from = tom; units = S.units.filter(u => live(u) && u.day === T && !apLock(u)); }
+    else if (kind === 'tomorrow') {
+      from = tom; onlyDay = opts.day || tom; fill = true; boundOf = () => onlyDay; from = onlyDay;
+      units = S.units.filter(u => live(u) && free(u) && goalU(u) && (!u.day || u.day < T || (opts.withToday !== false && u.day === T)) && u.day !== onlyDay);
+    } else if (kind === 'week') {
+      from = nw; fill = true; boundOf = () => nwEnd;
+      units = S.units.filter(u => live(u) && free(u) && goalU(u) && !u.day && (!shape || !shape.goals.length || shape.goals.indexOf(u.pid) >= 0));
+    } else if (kind === 'must') {
+      from = nw; const near = addDays(we, 7);
+      units = S.units.filter(u => live(u) && u.day && u.day >= T && u.day <= we && free(u) && !(apBound(u) && apBound(u) <= near));
+      boundOf = u => { const b = apBound(u); return b && b > nwEnd ? b : nwEnd; };
+    }
+    units = units.slice().sort((a, b) => kind === 'tomorrow' ? ((a.day && a.day < T ? 0 : a.day === T ? 1 : 2) - (b.day && b.day < T ? 0 : b.day === T ? 1 : 2)) || apOrder(a, b) : apOrder(a, b));
+    if (kind === 'tomorrow' && touched.indexOf(onlyDay) >= 0) units = [];
+    const shareOf = (S.set.ap || {}).fairOn === false || kind === 'week' && shape ? {} : apFairShares(), bufWd = apBufWd();
+    const cap = d => {
+      if (touched.indexOf(d) >= 0) return 0;
+      if (onlyDay && d !== onlyDay) return 0;
+      if (shape && d >= nw && d <= nwEnd) return dayOff(d) ? 0 : Math.max(0, +shape.min[parseDay(d).getDay()] || 0);
+      return apCap(d, slip);
+    };
+    // the run starts from today's load without the tasks it is moving
+    const load = {}; units.forEach(u => { if (u.day) { if (!(u.day in load)) load[u.day] = dayLoad(u.day); load[u.day] -= u.min || 0; } });
+    const wkUse = {}, wkCap = {};
+    const useOf = (pid, w) => { const k = pid + '|' + w; if (!(k in wkUse)) wkUse[k] = plannedMinIn(w, addDays(w, 6), pid) - units.filter(u => u.pid === pid && u.day && u.day >= w && u.day <= addDays(w, 6)).reduce((s, u) => s + (u.min || 0), 0); return wkUse[k]; };
+    const capOf = w => { if (!(w in wkCap)) { let c = 0; for (let i = 0; i < 7; i++) c += apCap(addDays(w, i), false); wkCap[w] = c; } return wkCap[w]; };
+    const pick = (u, d0, bound, m, L, cp) => {
+      const tags = [], fits = d => cp(d) > 0 && L(d) + m <= cp(d);
+      const look = (start, test, span) => { for (let x = start, i = 0; i <= span && x <= bound; i++, x = addDays(x, 1)) if (test(x) && fits(x)) return x; return null; };
+      let d = d0;
+      if (slip && bufWd >= 0) { const b = look(from, x => parseDay(x).getDay() === bufWd, 6); if (b) { d = b; tags.push('buffer day'); } }
+      if (!tags.length && u.pid && shareOf[u.pid] != null) {
+        const w = wkStart(d);
+        if (useOf(u.pid, w) + m > shareOf[u.pid] * capOf(w) * 1.15 + 30 && bound >= addDays(w, 7)) { const nx = look(addDays(w, 7), () => true, 6); if (nx) { d = nx; tags.push('fair share'); } }
+      }
+      if (!tags.length && u.pid) { const lw = apLearnWd(u.pid); if (lw != null) { const b = look(d, x => parseDay(x).getDay() === lw, 6); if (b) { d = b; tags.push('learned from your moves'); } } }
+      if (!tags.length && apHard(u, m)) { const bd = r13Best(); if (bd && bd.days.length && bd.days.length < 6) { const b = look(d, x => bd.days.indexOf(parseDay(x).getDay()) >= 0, 3); if (b) { d = b; tags.push('one of your best days'); } } }
+      if (u.pid) { const w = wkStart(d); useOf(u.pid, w); wkUse[u.pid + '|' + w] += m; }
+      R14.tags[u.id] = tags; return d;
+    };
+    const opt = { cap, load, pick, minOf: apMin };
+    const rows = [];
+    units.forEach(u => {
+      R14.tags[u.id] = [];
+      const before = Object.assign({}, load), p = makePlan([u], from, boundOf, opt)[0];
+      if (!p) return;
+      if (fill && (p.over || p.day !== (onlyDay || p.day) || p.day > (kind === 'week' ? nwEnd : p.day))) { Object.keys(load).forEach(k => { if (!(k in before)) delete load[k]; else load[k] = before[k]; }); return; }
+      if (p.day === u.day) return;
+      const b = apBound(u);
+      rows.push({ id: u.id, from: u.day || '', to: p.day, min: p.m, over: !!p.over, why: apWhy(kind, u, b, p.m, p.day, p.over, R14.tags[u.id]) });
+    });
+    let note = '';
+    if (kind === 'week') apKeepAlive(rows, nw, nwEnd, cap, load);
+    if (kind === 'week' && shape) note = 'Shape "' + shape.name + '": ' + [1, 2, 3, 4, 5, 6, 0].map(i => r8Cap(WD[i]).slice(0, 3) + ' ' + fmtMin(+shape.min[i] || 0)).join(' · ');
+    return { id: uid(), kind, at: apNow(), auto, rows, note, opts };
+  }
+  // W6: a goal with no time for 7 days gets one small task in next week's draft, marked "kept alive"
+  function apQuietGoals() {
+    const T = S.today, a = addDays(T, -6);
+    return apFairGoals().filter(p => { const g = goal(p.id); if (g.startDay && g.startDay > a) return false; if (spentMs(p.id, a, T) > 0) return false; return !(S.leaves[p.id] || []).some(t => t.isDone && t.doneOn && logicalDay(t.doneOn) >= a); });
+  }
+  function apKeepAlive(rows, nw, nwEnd, cap, load) {
+    const L = d => (d in load) ? load[d] : (load[d] = dayLoad(d));
+    apQuietGoals().forEach(p => {
+      const pid = p.id, mine = rows.find(r => S.unitById[r.id] && S.unitById[r.id].pid === pid);
+      if (mine) { if (!mine.alive) { mine.alive = true; mine.why += ', kept alive'; } return; } // the draft already gives it time: say why it matters
+      if ((S.unitsBy[pid] || []).some(u => u.open && u.day && u.day >= S.today && u.day <= nwEnd)) return; // work is already planned
+      let best = null; for (let d = nw; d <= nwEnd; d = addDays(d, 1)) { if (cap(d) <= 0) continue; if (!best || L(d) - cap(d) < L(best) - cap(best)) best = d; }
+      if (!best) return;
+      const u = (S.unitsBy[pid] || []).filter(x => x.open && !x.arch && !x.day && !apLock(x)).sort((x, y) => apMin(x) - apMin(y))[0];
+      if (u) { const m = apMin(u); load[best] = L(best) + m; rows.push({ id: u.id, from: '', to: best, min: m, why: apCapz('no time for ' + r9Name(pid, true) + ' in 7 days, ' + fmtMin(m) + ', ' + apWdName(best) + ' had room, kept alive'), alive: true }); }
+      else { load[best] = L(best) + 20; rows.push({ id: 'new:' + pid, newTask: { title: 'Small step: ' + r9Name(pid, true), pid, min: 20 }, from: '', to: best, min: 20, why: 'No time for 7 days, one small new task, kept alive', alive: true }); }
+    });
+  }
+  // D3: start times for flexible tasks between the fixed ones, 10-minute breaks kept; D5: hard long tasks in best hours
+  function apTimesRun(day, opts) {
+    opts = opts || {};
+    const a = S.set.ap || {}, T = S.today, BR = 10, touched = opts.auto ? apTouched() : [];
+    let st = apMinOf(a.dayFrom) != null ? apMinOf(a.dayFrom) : 9 * 60, end = apMinOf(a.endAt) != null ? apMinOf(a.endAt) : 21 * 60;
+    if (day === T) st = Math.max(st, Math.ceil((apMinNow() + 5) / 15) * 15);
+    if (end <= st) end = Math.min(24 * 60 - 1, st + 60);
+    const busy = [];
+    S.units.forEach(u => { if (u.day !== day || !u.timed || u.arch) return; const s = new Date(u.t.dueWithTime); const m0 = s.getHours() * 60 + s.getMinutes(); busy.push([m0 - BR, m0 + Math.max(15, Math.round((u.t.timeEstimate || 0) / 60000) || 30) + BR]); });
+    const extra = opts.extraIds || [];
+    const flex = S.units.filter(u => (u.day === day || extra.indexOf(u.id) >= 0) && u.open && !u.arch && !u.timed && !apPinned(u.id) && !apIsExam(u) && touched.indexOf(day) < 0)
+      .map(u => ({ u, m: Math.min(apMin(u), 240) }));
+    const b = r13Best(), part = a.part === 'morning' || a.part === 'evening' ? a.part : '';
+    const bestW = b && b.from >= 0 ? [b.from * 60, (b.to + 1) * 60] : part ? AP_PARTS[part] : null, bestWhy = b ? 'your best hours' : part ? 'you think best in the ' + part : '';
+    flex.sort((x, y) => (apHard(y.u, y.m) - apHard(x.u, x.m)) || apOrder(x.u, y.u));
+    const free = (s, m) => !busy.some(([x, y]) => s < y && s + m > x);
+    const find = (w, m) => { const lo = Math.max(st, w ? w[0] : st), hi = Math.min(end, w ? w[1] : end); for (let s = lo; s + m <= hi; s += 5) if (free(s, m)) return s; return null; };
+    const rows = []; let left = 0;
+    flex.forEach(({ u, m }) => {
+      let s = null, why = '';
+      if (apHard(u, m) && bestW) { s = find(bestW, m); if (s != null) why = 'Long and hard, ' + bestWhy; }
+      if (s == null) { const lp = apLearnPart(u.pid); if (lp) { s = find(AP_PARTS[lp], m); if (s != null) why = 'Learned: you work on it in the ' + lp; } }
+      if (s == null) { s = find(null, m); if (s != null) { const nx = busy.filter(([x]) => x >= s + m).sort((p, q) => p[0] - q[0])[0]; why = 'Free gap' + (nx ? ' before ' + r13AtText(apHmOf(nx[0] + BR)) : ''); } }
+      if (s == null) { left++; return; }
+      busy.push([s, s + m + BR]);
+      rows.push({ id: u.id, from: u.day || day, to: day, fromAt: '', toAt: apHmOf(s), min: m, why: why + ', ' + fmtMin(m) + ', 10-min break kept' });
+    });
+    rows.sort((x, y) => x.toAt < y.toAt ? -1 : 1);
+    return { id: uid(), kind: 'times', at: apNow(), auto: !!opts.auto, rows, note: left ? apPl(left, 'task') + ' did not fit before ' + r13AtText(apHmOf(end)) + '.' : '', askPart: !b && !part && flex.length > 0, day, opts };
+  }
+
+  // ---------- G1 preview, G2 apply + one undo, G7 log ----------
+  function apTitle(r) { if (r.newTask) return r.newTask.title; const t = S.idx[r.id]; return t ? t.title : '(gone)'; }
+  function apMoveText(r) {
+    if (r.toAt) return (r.fromAt ? r13AtText(r.fromAt) : 'no time') + ' → ' + r13AtText(r.toAt);
+    return (r.newTask ? 'new' : apWdName(r.from)) + ' → ' + apWdName(r.to);
+  }
+  function apRowsHtml(rows, ticks) {
+    return '<div class="r14-rows">' + rows.map((r, i) => {
+      const u = S.unitById[r.id], pid = r.newTask ? r.newTask.pid : u && u.pid, inner = '<span class="r14-rm"><span class="r14-rt">' + (pid ? '<span class="dot" style="background:' + h(colorOf(pid)) + '"></span>' : '') + '<b>' + h(apTitle(r)) + '</b>' + (r.alive ? ' <span class="r14-tag">kept alive</span>' : '') + '</span>' +
+        '<span class="r14-mv">' + h(apMoveText(r)) + (r.over ? ' <span class="warn">over limit</span>' : '') + '</span><span class="r14-why small muted">' + h(r.why || '') + '</span></span>';
+      return ticks ? '<label class="r14-r"><input type="checkbox" data-r14r="' + i + '" checked aria-label="' + h(apTitle(r)) + '" />' + inner + '</label>' : '<div class="r14-r">' + inner + '</div>';
+    }).join('') + '</div>';
+  }
+  // o: { title, intro, empty, timesDay (D3 optional per run), pre, post, set, after, ok }
+  function apPreview(prop, o) {
+    o = o || {};
+    if (!prop.rows.length && !prop.askPart) { if (o.onEmpty) o.onEmpty(); else toast(o.empty || 'Nothing to move. Your plan already fits.'); return; }
+    const askH = prop.askPart ? '<div class="r14-ask small"><span>When do you think best?</span><button class="btn-text" data-r14part="morning">Morning</button><button class="btn-text" data-r14part="evening">Evening</button></div>' : '';
+    openModal('<h3>' + ic('sparkles') + ' ' + h(o.title || 'Autopilot') + '</h3>' + (o.intro ? '<p class="small muted r14-intro">' + h(o.intro) + '</p>' : '') + askH +
+      (prop.rows.length ? apRowsHtml(prop.rows, true) : '<p class="small muted">Nothing to place.</p>') + (prop.note ? '<p class="small muted">' + h(prop.note) + '</p>' : '') +
+      (o.timesDay ? '<label class="ck r14-tm"><input type="checkbox" id="r14-times" /> <span>Also give start times around fixed tasks (10-min breaks)</span></label>' : '') +
+      '<div class="btns"><button class="btn-primary" data-ok>' + h(o.ok || 'Apply') + '</button><button class="btn-text" data-x>Cancel</button><span class="spacer"></span><span class="small muted" id="r14-cnt" role="status"></span></div>', m => {
+      m.classList.add('r14-pm');
+      const cnt = () => { const n = m.querySelectorAll('[data-r14r]:checked').length; m.querySelector('#r14-cnt').textContent = n + ' of ' + prop.rows.length; m.querySelector('[data-ok]').disabled = !n && !o.allowNone; };
+      m.querySelectorAll('[data-r14r]').forEach(c => { c.onchange = cnt; }); if (prop.rows.length) cnt();
+      m.querySelectorAll('[data-r14part]').forEach(b => { b.onclick = async () => { apCfg().part = b.dataset.r14part; await saveSettings(); closeModal(); apPreview(apRun(prop.kind, prop.opts), o); }; });
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-ok]').onclick = async () => {
+        const keep = prop.rows.filter((r, i) => { const c = m.querySelector('[data-r14r="' + i + '"]'); return c && c.checked; });
+        const td = o.timesDay && m.querySelector('#r14-times') && m.querySelector('#r14-times').checked ? o.timesDay : '';
+        closeModal();
+        const res = await apApply(prop, keep, { timesDay: td, pre: o.pre, post: o.post, set: o.set });
+        apToast(res, prop);
+        if (o.after) o.after(res);
+      };
+    });
+  }
+  async function apApply(prop, rows, o) {
+    o = o || {};
+    const ids = rows.filter(r => !r.newTask).map(r => r.id);
+    if (o.timesDay) S.units.forEach(u => { if (u.day === o.timesDay || ids.indexOf(u.id) >= 0) ids.push(u.id); });
+    const snap = snapTake({ tasks: ids.filter((x, i, l) => l.indexOf(x) === i), set: ['ap'].concat(o.set || []) });
+    const done = [];
+    const setTime = async r => { const t = S.idx[r.id]; if (!t || t._arch) return false; const ts = r10At(r.to, r.toAt); if (!ts) return false; try { await API.updateTask(r.id, { dueWithTime: ts, dueDay: null }); t.dueWithTime = ts; t.dueDay = null; return true; } catch (e) { return false; } };
+    R14.applying = true;
+    try {
+      if (o.pre) await o.pre();
+      for (const r of rows) {
+        if (r.newTask) { const id = await createTask({ title: r.newTask.title, projectId: r.newTask.pid, minutes: r.newTask.min, dueDay: r.to, quiet: true }); if (id && typeof id === 'string') { snap.created.push(id); done.push(Object.assign({}, r, { id })); } continue; }
+        if (r.toAt) { if (await setTime(r)) done.push(r); continue; }
+        const u = S.unitById[r.id]; if (!u || apLock(u) || (u.day || '') === (r.to || '')) continue; // G4: checked again at apply time
+        if (await scheduleUnit(r.id, r.to || null, true)) done.push(r);
+      }
+      if (o.timesDay) {
+        buildIndex();
+        const tp = apTimesRun(o.timesDay, { manual: true });
+        for (const r of tp.rows) if (await setTime(r)) done.push(r);
+      }
+    } finally { R14.applying = false; }
+    const a = apCfg();
+    if (!a.touched || a.touched.day !== S.today || !Array.isArray(a.touched.days)) a.touched = { day: S.today, days: [] };
+    done.forEach(r => [r.from, r.to].forEach(d => { if (d && a.touched.days.indexOf(d) < 0) a.touched.days.push(d); }));
+    if (o.post) o.post(a, done);
+    await saveSettings();
+    const logId = apLogAdd(prop, done);
+    R14.snaps[logId] = snap;
+    apMotion(done.map(r => r.id));
+    await hardReload();
+    return { n: done.length, done, snap, logId, auto: !!prop.auto };
+  }
+  // round 15 animations (merged later): a soft highlight on what moved; does nothing when absent
+  function apMotion(ids) { try { if (window.__gcMotion && typeof window.__gcMotion.mark === 'function' && ids.length) window.__gcMotion.mark(ids.filter(Boolean)); } catch (e) { /* motion is a nicety */ } }
+  async function apUndo(logId) {
+    const s = R14.snaps[logId]; if (!s) { toast('This run can no longer be undone here.'); return; }
+    delete R14.snaps[logId]; apMotion(s.tasks.map(x => x[0]).concat(s.created)); await snapRestore(s); apLogMark(logId); toast('Undone. Every task is back.');
+  }
+  function apToast(res, prop) {
+    if (!res) return;
+    const root = document.getElementById('toast-root'); if (!root) return;
+    if (!res.n) { toast('Nothing was changed.'); return; }
+    const msg = (res.auto ? 'Autopilot moved ' : 'Moved ') + apPl(res.n, 'task');
+    root.innerHTML = '<div class="toast r14-toast"><span>' + h(msg) + '</span><button type="button" data-see>See</button><button type="button" data-undo>Undo</button></div>';
+    const ue = undoPush(msg, () => apUndo(res.logId));
+    root.querySelector('[data-see]').onclick = () => { root.innerHTML = ''; apLogDialog(res.logId); };
+    root.querySelector('[data-undo]').onclick = () => { root.innerHTML = ''; undoDrop(ue); apUndo(res.logId); };
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { root.innerHTML = ''; }, 10000);
+  }
+  // G7: the local log (this device only; ids, days and reasons, no titles)
+  const AP_KIND = { repair: 'Missed day repaired', rollover: 'End-of-day roll-over', sick: 'Sick or off today', tomorrow: 'Tomorrow\'s plan', week: 'Next week drafted', must: 'Must-do week', back: 'Must-do week ended', times: 'Start times' };
+  function apLogGet() { let l = []; try { l = JSON.parse(localStorage.getItem(AP_LOG) || '[]'); } catch (e) { l = []; } const lim = apNow() - 14 * 86400000; return (Array.isArray(l) ? l : []).filter(x => x && x.at >= lim); }
+  function apLogSet(l) { try { localStorage.setItem(AP_LOG, JSON.stringify(l.slice(-200))); } catch (e) { /* storage blocked: no log */ } }
+  function apLogAdd(prop, done) {
+    const id = uid(), l = apLogGet();
+    l.push({ id, at: apNow(), kind: prop.kind, auto: !!prop.auto, rows: done.map(r => ({ id: r.id, from: r.from || '', to: r.to || '', toAt: r.toAt || '', why: String(r.why || '').slice(0, 160), n: r.newTask ? 1 : 0 })) });
+    apLogSet(l); return id;
+  }
+  function apLogMark(id) { const l = apLogGet(); l.forEach(x => { if (x.id === id) x.undone = true; }); apLogSet(l); }
+  function apLogDialog(focusId) {
+    const l = apLogGet().slice().reverse();
+    const runH = x => '<div class="r14-lg' + (x.id === focusId ? ' on' : '') + '"><div class="r14-lh"><b>' + h(fmtDay(localDay(new Date(x.at)), { weekday: 'short', month: 'short', day: 'numeric' })) + ' ' + h(fmtTime(new Date(x.at))) + '</b> · ' + h(AP_KIND[x.kind] || x.kind) + (x.auto ? ' · automatic' : '') +
+      ' · <span class="muted">' + (x.undone ? 'undone' : apPl(x.rows.length, 'change')) + '</span><span class="spacer"></span>' + (!x.undone && R14.snaps[x.id] ? '<button class="btn-text" data-r14undo="' + h(x.id) + '">Undo</button>' : '') + '</div>' +
+      apRowsHtml(x.rows.map(r => Object.assign({}, r, r.n ? { newTask: { title: S.idx[r.id] ? S.idx[r.id].title : 'New task', pid: S.idx[r.id] ? projectOf(S.idx[r.id]) : '' } } : {})), false) + '</div>';
+    openModal('<h3>' + ic('list') + ' Autopilot log</h3><p class="small muted r14-intro">What the autopilot changed in the last 14 days. Kept on this device only.</p>' +
+      (l.length ? '<div class="r14-log">' + l.map(runH).join('') + '</div>' : '<p class="small muted">Nothing yet.</p>') + '<div class="btns"><button class="btn-primary" data-x>Close</button></div>', m => {
+      m.classList.add('r14-pm');
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-r14undo]').forEach(b => { b.onclick = async () => { closeModal(); await apUndo(b.dataset.r14undo); }; });
+      const on = m.querySelector('.r14-lg.on'); if (on) { try { on.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    });
+  }
+
+  // ---------- G4 pins; moves are counted (R5) and learned (L4) ----------
+  function apSaveSoon() { clearTimeout(R14.saveT); R14.saveT = setTimeout(() => { saveSettings(); }, 700); }
+  async function apPinToggle(id) {
+    const t = S.idx[id]; if (!t) return;
+    const a = apCfg(), on = !a.pin[id];
+    if (on) a.pin[id] = 1; else delete a.pin[id];
+    if (!(await saveSettings())) return;
+    render();
+    toast(on ? 'Pinned' + (ownDay(t) ? ' to ' + apWdName(ownDay(t)) : '') + '. The autopilot leaves it there.' : 'Unpinned.', { label: 'Undo', fn: async () => { const b = apCfg(); if (on) delete b.pin[id]; else b.pin[id] = 1; if (await saveSettings()) render(); } });
+  }
+  function apNoteMove(id, from, to) {
+    const a = apCfg(), lm = R14.lastMv[id], t = S.idx[id], pid = t ? projectOf(t) : null;
+    if (lm && (lm.from || '') === (to || '') && (lm.to || '') === (from || '') && apNow() - lm.at < 60000) { // an Undo of the last move
+      if (lm.pushed) a.mv[id] = Math.max(0, (a.mv[id] || 0) - 1);
+      if (lm.wd != null && Array.isArray(a.learn[lm.pid])) a.learn[lm.pid][lm.wd] = Math.max(0, (a.learn[lm.pid][lm.wd] || 0) - 1);
+      delete R14.lastMv[id]; if (!R14.applying) apSaveSoon(); return;
+    }
+    const pushed = !!(from && to && to > from); if (pushed) a.mv[id] = (a.mv[id] || 0) + 1;
+    let wd = null;
+    if (!R14.applying && to && pid && pid !== INBOX_ID && S.goals[pid]) { wd = parseDay(to).getDay(); const l = Array.isArray(a.learn[pid]) && a.learn[pid].length === 7 ? a.learn[pid] : (a.learn[pid] = [0, 0, 0, 0, 0, 0, 0]); l[wd] = (+l[wd] || 0) + 1; }
+    R14.lastMv[id] = { from, to, at: apNow(), pushed, wd, pid };
+    const ks = Object.keys(a.mv); if (ks.length > 300) ks.forEach(k => { if (!S.idx[k] || S.idx[k].isDone) delete a.mv[k]; });
+    if (!R14.applying) apSaveSoon();
+  }
+  const r14Sched0 = scheduleUnit;
+  scheduleUnit = async function (id, day, quiet) {
+    const t0 = S.idx[id], from = t0 ? ownDay(t0) : null;
+    const ok = await r14Sched0(id, day, quiet);
+    if (ok && (day || null) !== (from || null)) { try { apNoteMove(id, from, day || null); } catch (e) { /* counting is a nicety */ } }
+    return ok;
+  };
+
+  // ---------- D1 What now? (key W, a button on Today) ----------
+  function apNowList() {
+    const left = limitFor(S.today) > 0 ? Math.max(15, Math.round(limitFor(S.today) - dayTotalMs(S.today) / 60000)) : 30;
+    return { left, list: r6WhatList(left) };
+  }
+  function apNowWhy(it, left) {
+    const u = it.u, b = apBound(u), m = u.min || 25;
+    if (b && b >= S.today && diffDays(S.today, b) <= 3) return 'Due ' + apWdName(b) + (m <= left ? ', fits the ' + fmtMin(left) + ' left today' : '');
+    if (u.day && u.day < S.today) return 'Overdue since ' + apWdName(u.day);
+    if (u.day === S.today) return 'Planned for today' + (m <= left ? ', fits the ' + fmtMin(left) + ' left' : '');
+    return apCapz(it.why[0] || 'next in line');
+  }
+  function r14NextTask() { const l = apNowList().list; return l.length ? { id: trackIdOf(l[0].u), minutes: Math.round(l[0].u.min || 0) } : null; }
+  function apNowDialog(k) {
+    const r = apNowList(), l = r.list; R14.nowK = k || 0;
+    if (!l.length) { openModal('<div class="r14-now"><div class="eyebrow">What now?</div><p>No open task in your goals. Add one first.</p><div class="btns"><button class="btn-primary" data-x>Close</button></div></div>', m => { m.classList.add('r14-nowm'); m.querySelector('[data-x]').onclick = closeModal; }); return; }
+    const it = l[R14.nowK % l.length], u = it.u, p = projectById(u.pid);
+    openModal('<div class="r14-now" style="--gc:' + h(colorOf(u.pid)) + '"><div class="eyebrow">What now?</div><h3 class="r14-nt">' + h(u.t.title) + '</h3>' +
+      '<div class="small muted">' + h(p ? p.title : '') + (u.min ? ' · ' + fmtMin(u.min) : '') + '</div><p class="r14-nr">' + h(apNowWhy(it, r.left)) + '</p>' +
+      '<div class="btns">' + (API.startTracking ? '<button class="btn-primary" data-go autofocus>' + ic('play') + ' Start timer</button>' : '') + (l.length > 1 ? '<button class="btn-text" data-an>Another</button>' : '') + '<button class="btn-text" data-x>Close</button></div>' +
+      '<div class="small muted r14-keys"><kbd>Enter</kbd> start · <kbd>Esc</kbd> close</div></div>', m => {
+      m.classList.add('r14-nowm');
+      const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { closeModal(); track(trackIdOf(u)); };
+      const an = m.querySelector('[data-an]'); if (an) an.onclick = () => apNowDialog(R14.nowK + 1);
+      m.querySelector('[data-x]').onclick = closeModal;
+    });
+  }
+
+  // ---------- D2 tomorrow's draft; R1 missed day; D6 roll-over; automatic runs (G5) ----------
+  function apDraftMake() {
+    const tom = addDays(S.today, 1), p = apRun('tomorrow', { auto: true, withToday: true, day: tom });
+    if (!p.rows.length) return false;
+    apCfg().draft = { for: tom, at: apNow(), rows: p.rows.map(r => ({ id: r.id, min: r.min, why: r.why })) };
+    return true;
+  }
+  function apDraftRows() {
+    const d = (S.set.ap || {}).draft; if (!d || d.for !== S.today || !Array.isArray(d.rows)) return [];
+    return d.rows.map(r => { const u = S.unitById[r.id]; return u && !apLock(u) && u.day !== S.today ? { id: r.id, from: u.day || '', to: S.today, min: r.min, why: r.why } : null; }).filter(Boolean);
+  }
+  function apDraftProp() { return { id: uid(), kind: 'tomorrow', at: apNow(), auto: false, rows: apDraftRows(), note: '' }; }
+  const apDraftPost = a => { a.draft = null; };
+  async function apAccept() { const p = apDraftProp(); if (!p.rows.length) return; apToast(await apApply(p, p.rows, { post: apDraftPost }), p); }
+  async function apAuto() {
+    if (R14.busy || S.loading || S.error || !S.dataOk || modalRoot.innerHTML) return;
+    const lv = apLevel(); if (lv === 'off') return;
+    const a = apCfg(), T = S.today, tom = addDays(T, 1), mins = apMinNow(), F = R14.flags;
+    R14.busy = true;
+    try {
+      // R1: once a day, when earlier days have unfinished planned tasks
+      if (a.seen !== T && F.repair !== T) {
+        F.repair = T; const p = apRun('repair', { auto: true });
+        if (p.rows.length) {
+          if (lv === 'apply') { const res = await apApply(p, p.rows, { post: b => { b.seen = T; } }); R14.repairDone = { res, rows: res.done }; R14.repair = null; render(); apToast(res, p); }
+          else { R14.repair = p; render(); }
+        }
+      }
+      // D2: tomorrow's draft, after the evening time or once the day is closed; shown tomorrow as "Proposed"
+      if (((a.draftAt && apMinOf(a.draftAt) != null && mins >= apMinOf(a.draftAt)) || S.set.lastCloseDay === T) && !(a.draft && a.draft.for === tom) && F.draft !== tom) {
+        F.draft = tom; if (apDraftMake()) await saveSettings();
+      }
+      // D6: at the chosen end time, unfinished tasks to the next free days
+      if (a.endAt && apMinOf(a.endAt) != null && mins >= apMinOf(a.endAt) && a.rolled !== T && F.roll !== T) {
+        F.roll = T; const p = apRun('rollover', { auto: true });
+        if (p.rows.length) {
+          if (lv === 'apply') { const res = await apApply(p, p.rows, { post: b => { b.rolled = T; } }); apToast(res, p); }
+          else { R14.roll = p; render(); }
+        }
+      }
+    } catch (e) { console.warn('goals-calendar: autopilot failed', errMsg(e)); } finally { R14.busy = false; }
+  }
+  function apRepairCard() {
+    const p = R14.repair, d = R14.repairDone;
+    if (d && d.rows.length) return '<div class="card r14-card" role="status"><div class="r14-ch">' + ic('sparkles') + '<b>Missed day repaired</b><span class="spacer"></span><button class="btn-text" data-act="ap-undo" data-id="' + h(d.res.logId) + '">Undo</button><button class="btn-text ib" data-act="ap-repair-x" aria-label="Close" title="Close">' + ic('x') + '</button></div>' + apRowsHtml(d.rows, false) + '</div>';
+    if (!p || !p.rows.length || (S.set.ap || {}).seen === S.today) return '';
+    return '<div class="card r14-card"><div class="r14-ch">' + ic('sparkles') + '<span class="spacer"><b>' + apPl(p.rows.length, 'task') + ' from earlier days.</b> Move ' + (p.rows.length === 1 ? 'it' : 'them') + ' to free days?</span>' +
+      '<button class="btn-primary" data-act="ap-repair">See moves</button><button class="btn-text ib" data-act="ap-repair-no" aria-label="Not today" title="Not today">' + ic('x') + '</button></div></div>';
+  }
+  function apDraftCard() {
+    const rows = apDraftRows(); if (!rows.length) return '';
+    const min = rows.reduce((s, r) => s + (r.min || 0), 0), names = rows.slice(0, 3).map(r => apTitle(r));
+    return '<div class="card r14-card r14-prop"><div class="r14-ch"><span class="r14-badge">Proposed</span><span class="spacer"><b>Today: ' + apPl(rows.length, 'more task') + ' · ' + fmtMin(min) + '</b><span class="small muted r14-nm">' + h(names.join(' · ') + (rows.length > 3 ? ' …' : '')) + '</span></span>' +
+      '<button class="btn-primary" data-act="ap-accept" title="Accept (A)">Accept</button><button class="btn-text" data-act="ap-change">Change</button><button class="btn-text ib" data-act="ap-draft-x" aria-label="Drop the proposal" title="Drop">' + ic('x') + '</button></div></div>';
+  }
+  function apRollLine() {
+    const p = R14.roll; if (!p || !p.rows.length || (S.set.ap || {}).rolled === S.today) return '';
+    return '<div class="r9-line r14-line">' + ic('clock') + '<span class="spacer">Day\'s end: ' + apPl(p.rows.length, 'task') + ' still open.</span><button class="btn-text" data-act="ap-roll">Roll over</button><button class="btn-text ib" data-act="ap-roll-no" aria-label="Not today" title="Not today">' + ic('x') + '</button></div>';
+  }
+  // ---------- R2 sick or off today ----------
+  async function apSick() {
+    const T = S.today; if (dayOff(T)) { toast('Today is already a day off.'); return; }
+    const p = apRun('sick', { manual: true });
+    const pre = async () => { S.set.daysOff = normDaysOff((S.set.daysOff || []).concat([{ from: T, to: T, label: 'Off' }])); };
+    if (!p.rows.length) { const s = snapTake({ set: ['daysOff'] }); await pre(); if (await saveSettings()) { render(); toast('Today is a day off. Forecasts are updated.', snapUndo(s)); } return; }
+    apPreview(p, { title: 'Sick or off today', intro: 'Today becomes a day off. Its tasks go to the next free days, within your limits. Goal forecasts update at once.', ok: 'Mark off and move', pre, set: ['daysOff'], allowNone: true });
+  }
+  // ---------- R4 must-do week ----------
+  function apMustOn() { const m = (S.set.ap || {}).must; return !!(m && m.week === wkStart(S.today) && Array.isArray(m.list)); }
+  function apMustStart() {
+    const p = apRun('must', { manual: true }), wk = wkStart(S.today);
+    apPreview(p, { title: 'Must-do week', intro: 'This week keeps exams, near deadlines, pinned and fixed-time tasks. The rest waits in next week. You can bring it back.', ok: 'Park them',
+      empty: 'Nothing to park: this week has only must-do tasks.', post: (a, done) => { a.must = { week: wk, list: done.map(r => ({ id: r.id, from: r.from })) }; } });
+  }
+  async function apMustBack() {
+    const m = (S.set.ap || {}).must; if (!m) return;
+    const rows = (m.list || []).map(x => { const u = S.unitById[x.id]; if (!u || !u.open || u.arch) return null; const to = x.from && x.from >= S.today ? x.from : S.today; return u.day === to ? null : { id: x.id, from: u.day || '', to, min: u.min, why: 'Back from the must-do week' }; }).filter(Boolean);
+    const p = { id: uid(), kind: 'back', at: apNow(), auto: false, rows, note: '' };
+    const res = await apApply(p, rows, { post: a => { a.must = null; } });
+    apToast(res, p); if (!res.n) toast('Must-do week ended.');
+  }
+  function apMustLine() {
+    if (!apMustOn()) return '';
+    const n = S.set.ap.must.list.filter(x => S.unitById[x.id] && S.unitById[x.id].open).length;
+    return '<div class="r9-line r14-line">' + ic('flag') + '<span class="spacer">Must-do week · ' + apPl(n, 'task') + ' parked in next week</span><button class="btn-text" data-act="ap-must-list">List</button><button class="btn-text" data-act="ap-must-back">Bring back</button></div>';
+  }
+  // ---------- R5 pushed three times ----------
+  function apR5Id() {
+    const a = S.set.ap || {}, mv = a.mv || {}, done = a.r5 || {};
+    return Object.keys(mv).find(id => mv[id] >= 3 && !done[id] && S.unitById[id] && S.unitById[id].open && !S.unitById[id].arch) || '';
+  }
+  function apR5Card() {
+    const id = apR5Id(); if (!id) return '';
+    const u = S.unitById[id];
+    return '<div class="card r14-card r14-r5" data-id="' + h(id) + '"><div class="r14-ch">' + ic('repeat') + '<span class="spacer"><b>"' + h(u.t.title) + '"</b> moved ' + S.set.ap.mv[id] + ' times. What would help?</span></div>' +
+      '<div class="r14-acts"><button class="btn-text" data-act="ap-r5" data-k="split" data-id="' + h(id) + '">Split in two</button><button class="btn-text" data-act="ap-r5" data-k="small" data-id="' + h(id) + '">Make it smaller</button>' +
+      (u.kind === 'leaf' ? '<button class="btn-text" data-act="ap-r5" data-k="time" data-id="' + h(id) + '">Give it a time</button>' : '') + '<button class="btn-text" data-act="ap-r5" data-k="drop" data-id="' + h(id) + '">Drop it</button>' +
+      '<button class="btn-text" data-act="ap-r5" data-k="keep" data-id="' + h(id) + '">Keep as is</button></div></div>';
+  }
+  async function apR5Do(id, k, el) {
+    const t = S.idx[id], u = S.unitById[id]; if (!t || !u) return;
+    const a = apCfg(), mark = async () => { a.r5[id] = true; await saveSettings(); };
+    if (k === 'keep') { await mark(); render(); return; }
+    if (k === 'drop') { await mark(); await r10Delete(id); return; }
+    if (k === 'time') {
+      openPop(el, '<form class="r14-tf"><label class="f">Start at<input type="time" id="r14-tt" value="18:00" required /></label><button class="btn-primary" type="submit">Set</button></form>', p => {
+        const f = p.querySelector('form'), i = p.querySelector('#r14-tt'); setTimeout(() => { try { i.focus(); } catch (e) { /* ignore */ } }, 20);
+        f.onsubmit = async e => { e.preventDefault(); const v = i.value; if (apMinOf(v) == null) return; closePop(); const s = snapTake({ tasks: [id], set: ['ap'] }); a.r5[id] = true; await saveSettings(); await r13SetTime(id, u.day || S.today, v); await hardReload(); toast('Fixed at ' + r13AtText(v) + '.', snapUndo(s)); };
+      });
+      return;
+    }
+    const est = t.timeEstimate || 0, half = Math.max(10 * 60000, Math.round((est || 50 * 60000) / 2 / 300000) * 300000);
+    const before = { timeEstimate: est }, s = snapTake({ set: ['ap'] });
+    try {
+      await API.updateTask(id, { timeEstimate: half }); t.timeEstimate = half;
+      if (k === 'split') { const nid = await createTask({ title: t.title + ' (part 2)', projectId: projectOf(t), minutes: half / 60000, dueDay: null, quiet: true }); if (nid && typeof nid === 'string') s.created.push(nid); }
+    } catch (e) { toast('Could not change the task: ' + errMsg(e)); return; }
+    a.r5[id] = true; await saveSettings(); await hardReload();
+    toast(k === 'split' ? 'Split: two parts of ' + fmtMin(half / 60000) + '. Part 2 waits without a day.' : 'Now ' + fmtMin(half / 60000) + '.', { label: 'Undo', fn: async () => { try { await API.updateTask(id, before); } catch (e) { /* keep going */ } await snapRestore(s); toast('Undone.'); } });
+  }
+  // ---------- W3 week shapes ----------
+  function apShapeOfWeek() {
+    const wr = weekRange(S.today), min = [0, 0, 0, 0, 0, 0, 0], goals = {};
+    for (let d = wr[0]; d <= wr[1]; d = addDays(d, 1)) {
+      const wd = parseDay(d).getDay(); min[wd] = Math.round(Math.max(plannedMinOn(d, null, { all: true }), dayTotalMs(d) / 60000) / 15) * 15;
+      S.units.forEach(u => { if (u.day === d && u.pid && u.pid !== INBOX_ID) goals[u.pid] = 1; });
+    }
+    return { min, goals: Object.keys(goals).filter(pid => projectById(pid)) };
+  }
+  function apShapeText(sh) { return [1, 2, 3, 4, 5, 6, 0].map(i => r8Cap(WD[i]).slice(0, 2) + ' ' + (sh.min[i] ? fmtMin(sh.min[i]) : '–')).join(' · '); }
+  // ---------- L5 richer AI prompt: real pace, real capacity per weekday, often-pushed work (numbers; titles only if allowed) ----------
+  function apAiLines() {
+    const L = []; let est = 0, real = 0, n = 0;
+    Object.keys(S.leaves || {}).forEach(pid => (S.leaves[pid] || []).forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; n++; } }));
+    if (n >= 3) L.push('- My real pace: finished tasks took about ' + (Math.round(real / est * 10) / 10) + 'x my estimate (' + n + ' tasks).');
+    const caps = [1, 2, 3, 4, 5, 6, 0].map(i => { const c = apRealCap(i); return c != null ? r8Cap(WD[i]).slice(0, 3) + ' ' + c + ' min' : ''; }).filter(Boolean);
+    if (caps.length) L.push('- Time I really work per weekday (last 8 weeks): ' + caps.join(', ') + '. Plan within these, not only my limits.');
+    const a = S.set.ap || {}, mv = a.mv || {}, pushed = Object.keys(mv).filter(id => mv[id] >= 2 && S.idx[id] && !S.idx[id].isDone);
+    if (pushed.length) {
+      const by = {}; pushed.forEach(id => { const p = projectOf(S.idx[id]), nm = p && projectById(p) ? projectById(p).title : 'no goal'; by[nm] = (by[nm] || 0) + 1; });
+      L.push('- Often pushed: ' + apPl(pushed.length, 'open task') + ' moved 2 or more times (' + Object.keys(by).map(k => k + ' ' + by[k]).join(', ') + ')' + (a.aiTitles ? ': ' + pushed.slice(0, 8).map(id => '"' + String(S.idx[id].title).slice(0, 60) + '"').join(', ') : '') + '. Make these smaller or give them a fixed time.');
+    }
+    return L;
+  }
+  const r14Facts0 = r8BaseFacts;
+  r8BaseFacts = function () { const L = r14Facts0(); try { return L.concat(apAiLines()); } catch (e) { return L; } };
+
+  // ---------- the Planner card ----------
+  function apCardHtml() {
+    const a = S.set.ap || {}, lv = apLevel(), buf = apBufWd(), sh = Array.isArray(a.shapes) ? a.shapes : [], fs = apFairGoals(), share = apFairShares(), own = a.fair || {}, anyOwn = fs.some(p => +own[p.id] > 0);
+    const caps = [1, 2, 3, 4, 5, 6, 0].map(i => { const c = apRealCap(i); return c != null ? r8Cap(WD[i]).slice(0, 2) + ' ' + fmtMin(Math.min(c, weekdayLimit(i))) : ''; }).filter(Boolean);
+    const learned = fs.map(p => { const w = apLearnWd(p.id); return w != null ? r9Name(p.id, true) + ' → ' + r8Cap(WD[w]).slice(0, 3) : ''; }).filter(Boolean);
+    const lvTxt = { off: 'Does nothing by itself. The buttons still work.', suggest: 'Proposes; nothing moves until you press Apply.', apply: 'Applies small repairs and tells you, with Undo.' }[lv];
+    return '<section class="card r8p-c r14-ap"><h4>' + ic('sparkles') + ' Autopilot</h4>' +
+      '<div class="r14-seg" role="radiogroup" aria-label="Autopilot level">' + AP_LEVELS.map(([k, t]) => '<button type="button" role="radio" aria-checked="' + (lv === k) + '" class="r14-sb' + (lv === k ? ' on' : '') + '" data-act="ap-level" data-k="' + k + '">' + t + '</button>').join('') + '</div>' +
+      '<p class="small muted r14-lt">' + h(lvTxt) + '</p>' +
+      '<div class="r14-acts"><button class="btn-text" data-act="ap-week">Draft next week</button><button class="btn-text" data-act="ap-times">Times for today</button><button class="btn-text" data-act="ap-log">Autopilot log</button></div>' +
+      '<details class="r14-f"><summary>Days and times</summary><div class="r14-fg">' +
+      '<label class="f">Buffer day (kept free)<select data-apset="buf"><option value="-1">None</option>' + wdOrder().map(i => '<option value="' + i + '"' + (buf === i ? ' selected' : '') + '>' + r8Cap(WD[i]) + '</option>').join('') + '</select></label>' +
+      '<label class="f">Day ends at<input type="time" data-apset="endAt" value="' + h(a.endAt || '') + '" /></label>' +
+      '<label class="f">Draft tomorrow after<input type="time" data-apset="draftAt" value="' + h(a.draftAt || '') + '" /></label>' +
+      '<label class="f">I think best in the<select data-apset="part"><option value="">Not set</option><option value="morning"' + (a.part === 'morning' ? ' selected' : '') + '>Morning</option><option value="evening"' + (a.part === 'evening' ? ' selected' : '') + '>Evening</option></select></label></div>' +
+      '<label class="ck"><input type="checkbox" data-apset="real"' + (a.real !== false ? ' checked' : '') + ' /> <span>Plan with the hours I really track per weekday</span></label>' +
+      (caps.length ? '<div class="small muted r14-cap">Real: ' + h(caps.join(' · ')) + '</div>' : '') + (learned.length ? '<div class="small muted">Learned from your moves: ' + h(learned.join(', ')) + '</div>' : '') + '</details>' +
+      (fs.length >= 2 ? '<details class="r14-f"><summary>Fair share</summary><label class="ck"><input type="checkbox" data-apset="fairOn"' + (a.fairOn !== false ? ' checked' : '') + ' /> <span>Keep a fair share of each week</span></label><div class="r14-fair">' +
+        fs.map(p => '<label class="r14-fr"><span class="dot" style="background:' + h(colorOf(p.id)) + '"></span><span class="r14-fn" title="' + h(p.title) + '">' + h(r9Name(p.id, true)) + '</span><input type="number" min="0" max="100" step="1" data-apfair="' + h(p.id) + '" value="' + (anyOwn && +own[p.id] > 0 ? +own[p.id] : '') + '" placeholder="' + Math.round((share[p.id] || 0) * 100) + '" aria-label="Share of the week for ' + h(p.title) + ', percent" /><span class="small muted">%</span></label>').join('') + '</div>' +
+        '<div class="small muted">Empty: from your weekly targets and priorities.</div></details>' : '') +
+      '<details class="r14-f"><summary>Week shapes</summary>' + (sh.length ? sh.map(x => '<div class="r14-sh"><span class="r14-shn"><b>' + h(x.name) + '</b><span class="small muted">' + h(apShapeText(x)) + '</span></span><button class="btn-text" data-act="ap-shape-use" data-id="' + h(x.id) + '">Next week</button><button class="btn-text ib" data-act="ap-shape-del" data-id="' + h(x.id) + '" aria-label="Delete the shape ' + h(x.name) + '" title="Delete">' + ic('x') + '</button></div>').join('') : '<div class="small muted">Save how a typical week looks (exam week, work week, holiday), then lay out next week the same way.</div>') +
+      '<form class="r14-shf"><input type="text" id="r14-shname" maxlength="30" placeholder="Name, e.g. Exam week" aria-label="Name of the week shape" autocomplete="off" /><button class="btn-text" type="submit">Save this week</button></form></details>' +
+      '<label class="ck"><input type="checkbox" id="r14-must"' + (apMustOn() ? ' checked' : '') + ' /> <span>Must-do week (exams and deadlines only)</span></label>' +
+      '<label class="ck"><input type="checkbox" data-apset="aiTitles"' + (a.aiTitles ? ' checked' : '') + ' /> <span>Titles of often-moved tasks in AI prompts</span></label></section>';
+  }
+  view.addEventListener('change', async e => {
+    const t = e.target; if (!t || !t.closest || !t.closest('.r14-ap')) return;
+    const a = apCfg();
+    if (t.id === 'r14-must') { t.checked = apMustOn(); if (apMustOn()) apMustBack(); else apMustStart(); return; }
+    if (t.dataset.apfair) { const v = Math.round(+t.value); if (t.value === '' || !(v > 0)) delete a.fair[t.dataset.apfair]; else a.fair[t.dataset.apfair] = clamp(v, 1, 100); await saveSettings(); return; }
+    const k = t.dataset.apset; if (!k) return;
+    if (k === 'buf') { const v = +t.value; if (v >= 0) a.buf = v; else delete a.buf; }
+    else if (k === 'endAt' || k === 'draftAt') { if (apMinOf(t.value) != null) a[k] = t.value; else delete a[k]; }
+    else if (k === 'part') { if (t.value) a.part = t.value; else delete a.part; }
+    else if (k === 'real' || k === 'fairOn') { if (t.checked) delete a[k]; else a[k] = false; }
+    else if (k === 'aiTitles') { if (t.checked) a.aiTitles = true; else delete a.aiTitles; }
+    if (await saveSettings()) { const s = view.querySelector('#r8p-saved'); if (s) s.textContent = 'Saved.'; }
+  });
+  view.addEventListener('submit', async e => {
+    const f = e.target; if (!f || !f.classList || !f.classList.contains('r14-shf')) return;
+    e.preventDefault();
+    const nm = (f.querySelector('#r14-shname').value || '').trim().slice(0, 30) || 'Week of ' + fmtDay(wkStart(S.today), { month: 'short', day: 'numeric' });
+    const a = apCfg(), x = apShapeOfWeek(); a.shapes = a.shapes.filter(s => s.name !== nm).concat([{ id: uid(), name: nm, min: x.min, goals: x.goals }]).slice(-6);
+    if (await saveSettings()) { render(); toast('Saved "' + nm + '".'); }
+  });
+
+  // ---------- keys: W what now, P pin, A accept ----------
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || S.loading || S.error || modalRoot.innerHTML || popEl) return;
+    const t = e.target, k = e.key; if (t && t.closest && t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]')) return;
+    if (k === 'w') { e.preventDefault(); apNowDialog(0); return; }
+    if (k === 'a' && S.tab === 'today' && apDraftRows().length) { e.preventDefault(); apAccept(); return; }
+    if (k === 'p' && S.kb && /^task:/.test(S.kb.key || '') && S.kb.tab === S.tab) { const id = S.kb.key.slice(5); if (S.idx[id] && !S.idx[id].isDone) { e.preventDefault(); apPinToggle(id); } }
+  });
+
+  Object.assign(acts, {
+    'ap-now': () => apNowDialog(0),
+    'ap-level': async el => { const a = apCfg(); if (el.dataset.k === 'suggest') delete a.level; else a.level = el.dataset.k; if (await saveSettings()) render(); },
+    'ap-week': () => apPreview(apRun('week', { manual: true }), { title: 'Draft next week', intro: 'Tasks without a day go into next week, within your limits, real hours and fair share. Quiet goals get one small task.', empty: 'Nothing to place in next week.' }),
+    'ap-times': () => apPreview(apRun('times', { manual: true, day: S.today }), { title: 'Times for today', intro: 'Flexible tasks get start times between the fixed ones, with 10-minute breaks. Long, hard tasks go to your best hours.', empty: 'No flexible task to give a time today.' }),
+    'ap-log': () => apLogDialog(),
+    'ap-sick': () => apSick(),
+    'ap-roll': () => { const p = apRun('rollover', { manual: true }); apPreview(p, { title: 'Roll over unfinished tasks', intro: 'Open tasks of today and earlier go to the best next free days.', empty: 'Nothing open to roll over.', post: a => { a.rolled = S.today; } }); R14.roll = null; },
+    'ap-roll-no': async () => { R14.roll = null; apCfg().rolled = S.today; await saveSettings(); render(); },
+    'ap-draft': () => { const tom = addDays(S.today, 1); apPreview(apRun('tomorrow', { manual: true, day: tom }), { title: 'Draft tomorrow', intro: 'Tomorrow is filled within its limit: overdue tasks, today\'s open ones, then the next steps of your goals.', empty: 'Tomorrow is already full, or nothing waits.', timesDay: tom }); },
+    'ap-must': () => { if (apMustOn()) apMustBack(); else apMustStart(); },
+    'ap-must-back': () => apMustBack(),
+    'ap-must-list': () => { const m = S.set.ap.must; openModal('<h3>' + ic('flag') + ' Parked this week</h3>' + apRowsHtml(m.list.filter(x => S.unitById[x.id]).map(x => ({ id: x.id, from: x.from, to: S.unitById[x.id].day || '', why: '' })), false) + '<div class="btns"><button class="btn-primary" data-act="ap-must-back" data-x>Bring back</button><button class="btn-text" data-x>Close</button></div>', mm => { mm.classList.add('r14-pm'); mm.querySelectorAll('[data-x]').forEach(b => { b.onclick = () => { closeModal(); if (b.dataset.act) apMustBack(); }; }); }); },
+    'ap-repair': () => { const p = R14.repair; if (!p) return; apPreview(apRun('repair', { manual: true }), { title: 'Missed day', intro: 'Unfinished tasks from earlier days go to free days' + (apBufWd() >= 0 ? ', the buffer day first.' : '.'), post: a => { a.seen = S.today; }, after: () => { R14.repair = null; } }); },
+    'ap-repair-no': async () => { R14.repair = null; apCfg().seen = S.today; await saveSettings(); render(); },
+    'ap-repair-x': () => { R14.repairDone = null; render(); },
+    'ap-undo': el => { R14.repairDone = null; apUndo(el.dataset.id); },
+    'ap-accept': () => apAccept(),
+    'ap-change': () => { const p = apDraftProp(); apPreview(p, { title: 'Proposed for today', intro: 'Untick what you do not want. Nothing changes until you apply.', post: apDraftPost, timesDay: S.today }); },
+    'ap-draft-x': async () => { apCfg().draft = null; await saveSettings(); render(); },
+    'ap-r5': el => apR5Do(el.dataset.id, el.dataset.k, el),
+    'ap-shape-use': el => { const sh = (apCfg().shapes || []).find(x => x.id === el.dataset.id); if (!sh) return; apPreview(apRun('week', { manual: true, shape: sh }), { title: 'Next week like "' + sh.name + '"', intro: 'Next week is laid out with this shape\'s hours per day and goals.', empty: 'Nothing waits for next week in these goals.' }); },
+    'ap-shape-del': async el => { const a = apCfg(), s = snapTake({ set: ['ap'] }); a.shapes = a.shapes.filter(x => x.id !== el.dataset.id); if (await saveSettings()) { render(); toast('Shape deleted.', snapUndo(s)); } },
+  });
+
+  function r14After() {
+    try {
+      if (S.loading || S.error || !S.dataOk) return;
+      if (S.tab === 'today') {
+        const hc = view.querySelector('.hero-close'), dm = hc && hc.querySelector('.r9-day');
+        if (hc && !hc.querySelector('[data-act=ap-now]')) { const b = '<span class="r14-nw"><button class="btn-text" data-act="ap-now" title="What now? (W)">' + ic('play') + ' What now?</button></span>'; /* a wrapper: the Day menu takes only bare buttons */ if (dm) dm.insertAdjacentHTML('beforebegin', b); else hc.insertAdjacentHTML('beforeend', b); }
+        const mn = dm && dm.querySelector('.r9-menu');
+        if (mn && !mn.querySelector('[data-act=ap-sick]')) {
+          const it = (k, i, t) => '<button class="btn-text r9-mi" data-act="' + k + '">' + ic(i) + ' ' + t + '</button>';
+          mn.insertAdjacentHTML('beforeend', '<div class="r14-msep" role="separator"></div>' + it('ap-sick', 'sun', dayOff(S.today) ? 'Today is off' : 'Sick or off today') + it('ap-roll', 'clock', 'Roll over unfinished') + it('ap-draft', 'sparkles', 'Draft tomorrow') + it('ap-times', 'clock', 'Times for today') + it('ap-must', 'flag', apMustOn() ? 'End must-do week' : 'Must-do week'));
+        }
+        const ql = view.querySelector('#ql'), pc = ql && ql.closest('.card'), anchor = view.querySelector('.alert-card') || pc;
+        const top = apRepairCard() + apDraftCard() + apRollLine() + apMustLine();
+        if (anchor && top && !view.querySelector('.r14-top')) anchor.insertAdjacentHTML('beforebegin', '<div class="r14-top">' + top + '</div>');
+        const r5 = apR5Card(); if (r5 && pc && !view.querySelector('.r14-r5')) pc.insertAdjacentHTML('beforebegin', r5);
+      } else if (S.tab === 'planner') {
+        const side = view.querySelector('.r8p-side'); if (side && !view.querySelector('.r14-ap')) side.insertAdjacentHTML('afterbegin', apCardHtml());
+      }
+      // G4: a small pin on pinned tasks, wherever a task row is drawn
+      const pins = (S.set.ap || {}).pin || {};
+      if (Object.keys(pins).length) view.querySelectorAll('input[data-done]').forEach(c => { if (!pins[c.dataset.done]) return; const tt = c.closest('.task'), sp = tt && tt.querySelector('.t'); if (sp && !sp.querySelector('.r14-pin')) sp.insertAdjacentHTML('beforeend', ' <span class="r14-pin" title="Pinned: the autopilot leaves it" aria-label="Pinned">' + ic('pin') + '</span>'); });
+      setTimeout(() => { apAuto(); }, 0);
+    } catch (e) { console.warn('goals-calendar: round 14 extras failed', errMsg(e)); }
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.r14-top{display:grid;gap:10px;margin-bottom:14px}.r14-top .r9-line{margin:0}' +
+    '.r14-card{padding:12px 16px}.r14-ch{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}.r14-ch > .ic{color:var(--pri);flex:none}.r14-ch .spacer{min-width:180px}' +
+    '.r14-nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}' +
+    '.r14-badge{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--pri);border:1px solid var(--pri);border-radius:999px;padding:1px 8px}' +
+    '.r14-acts{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:6px}' +
+    '.r14-rows{display:grid;gap:0;margin:8px 0;max-height:min(52vh,460px);overflow:auto}' +
+    '.r14-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:8px 2px;border-top:1px solid var(--line);cursor:pointer}.r14-r:first-child{border-top:0}div.r14-r{grid-template-columns:minmax(0,1fr);cursor:default}' +
+    '.r14-r input{margin-top:3px}.r14-rm{display:grid;gap:1px;min-width:0}.r14-rt{display:flex;align-items:center;gap:6px;min-width:0}.r14-rt b{font-weight:600;overflow-wrap:anywhere}.r14-rt .dot{width:8px;height:8px;flex:none}' +
+    '.r14-mv{font-size:.9rem}.r14-why{overflow-wrap:anywhere}.r14-tag{font-size:.72rem;color:var(--text-color-muted);border:1px solid var(--line);border-radius:999px;padding:0 7px;white-space:nowrap}' +
+    '.modal.r14-pm{max-width:620px}.r14-intro{margin-top:0}.r14-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px}.r14-tm{margin-top:6px}' +
+    '.modal.r14-nowm{max-width:560px}.r14-now{padding:14px 6px 4px;border-left:4px solid var(--gc,var(--pri));padding-left:18px}.r14-now .r14-nt{font-size:1.45rem;line-height:1.3;margin:6px 0 4px;display:block}' +
+    '.r14-nr{font-size:1.02rem;margin:14px 0 6px}.r14-keys{margin-top:10px}.r14-keys kbd{font-size:.75rem}' +
+    '.r14-msep{height:1px;background:var(--line);margin:4px 0}' +
+    '.r14-pin{color:var(--text-color-muted)}.r14-pin .ic{width:13px;height:13px;vertical-align:-2px}' +
+    '.r14-toast button + button{margin-left:2px}' +
+    '.r14-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;margin:2px 0 4px}.r14-sb{background:none;border:0;border-radius:999px;padding:4px 14px;font:inherit;color:var(--text-color);cursor:pointer;min-height:0}.r14-sb:hover{background:var(--hover)}.r14-sb.on{background:var(--pri);color:var(--palette-primary-contrast-500,#fff)}' +
+    '.r14-lt{margin:2px 0 6px}.r14-f{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}.r14-f summary{cursor:pointer;font-weight:600;font-size:.92rem;padding:2px 0}' +
+    '.r14-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.r14-cap{margin-top:4px}' +
+    '.r14-fair{display:grid;gap:4px;margin:6px 0}.r14-fr{display:flex;align-items:center;gap:8px}.r14-fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r14-fr input{width:70px}' +
+    '.r14-sh{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.r14-shn{flex:1;min-width:0;display:grid}.r14-shn .small{overflow-wrap:anywhere}' +
+    '.r14-shf{display:flex;gap:6px;margin-top:8px}.r14-shf input{flex:1;min-width:0}' +
+    '.r14-log{display:grid;gap:10px;max-height:60vh;overflow:auto}.r14-lg{border:1px solid var(--line);border-radius:10px;padding:8px 12px}.r14-lg.on{border-color:var(--pri)}.r14-lh{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.r14-lg .r14-rows{max-height:none;margin:4px 0 0}' +
+    '.r14-tf{display:flex;align-items:flex-end;gap:8px;padding:4px}' +
+    '.r14-ap{min-width:0}.r14-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.r14-fg input,.r14-fg select{min-width:0;width:100%;box-sizing:border-box}' +
+    '@media (max-width:600px){.r14-nw ~ .r9-day .r9-menu{left:auto;right:0}.r14-ch .spacer{flex:1 1 100%}.r14-now .r14-nt{font-size:1.25rem}.r14-fg{grid-template-columns:1fr 1fr}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r14 = { run: (k, o) => apRun(k, o || { manual: true }), apply: (p, rows, o) => apApply(p, rows || p.rows, o), undo: id => apUndo(id), preview: (p, o) => apPreview(p, o), log: () => apLogGet(),
+    lock: id => apLock(S.unitById[id]), cap: (d, slip) => apCap(d, slip), realCap: wd => apRealCap(wd), fair: () => apFairShares(), learnWd: pid => apLearnWd(pid), learnPart: pid => apLearnPart(pid), next: () => r14NextTask(),
+    nowList: () => apNowList().list.map(x => x.u.id), draft: () => apDraftMake(), draftRows: () => apDraftRows(), auto: () => apAuto(), quiet: () => apQuietGoals().map(p => p.id), ai: () => apAiLines(),
+    shapeOfWeek: () => apShapeOfWeek(), pin: id => apPinToggle(id), sched: (id, d) => scheduleUnit(id, d, true), r5: () => apR5Id(), mustOn: () => apMustOn(), mustBack: () => apMustBack(),
+    setNow: ts => { R14.now = ts || 0; }, cfg: () => apCfg(), flags: () => R14, host: () => hostSummary() };
+  // ==================== end of round 14 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };

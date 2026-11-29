@@ -165,7 +165,7 @@ function world(tasks, projects, store) {
   // summary: a count only
   const sum = HOSTD().summary;
   ok('o7 summary.subSoon counts open sub-goals due within 3 days', sum.subSoon === 1, sum);
-  ok('o7 the summary holds no names', !/Mock|exam|Spanish|Unit|Trip/i.test(JSON.stringify(sum)) && Object.keys(sum).every(k => typeof sum[k] !== 'object'), sum);
+  ok('o7 the summary holds no names', !/Mock|exam|Spanish|Unit|Trip/i.test(JSON.stringify(sum)) && Object.keys(sum).every(k => typeof sum[k] !== 'object' || (k === 'nextTask' && (sum[k] === null || Object.keys(sum[k]).join() === 'id,minutes'))), sum); // round 14: nextTask = { id, minutes }
 
   // ---------- e6: search data ----------
   const se = HOSTD().search;
