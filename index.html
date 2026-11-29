@@ -10591,7 +10591,7 @@
       tile('Tasks done', String(rv.tasksDone), '') +
       tile('Sub-goals', rv.subs.length ? rv.doneIn.length + ' of ' + rv.subs.length : '–', rv.subs.length ? (rv.late.length ? rv.late.length + ' late' : 'on time') : 'none due') + '</div>';
     if (rv.weeks.length > 1) {
-      const wt = +g.measure.weekly || 0, step = Math.max(1, Math.ceil(rv.weeks.length / 8)), isH = rv.type === 'hours';
+      const wt = +g.measure.weekly || 0, step = Math.max(1, Math.ceil(rv.weeks.length / (narrow() ? 4 : 8))), isH = rv.type === 'hours';
       const cols = rv.weeks.map((x, i) => ({ lab: i % step === 0 ? md(x.w) : '', cur: x.a <= S.today && x.b >= S.today, tip: md(x.a) + ' – ' + md(x.b) + ': ' + r10Fv(g, x.v), bars: [{ segs: [{ v: x.v, c: col }] }] }));
       o += '<div class="r10-chart">' + cbChart({ cols, line: wt, lineLab: wt ? fmtVal(g, wt) + ' ' + rv.unit + '/wk' : '', height: 96, yl: isH ? undefined : v => String(r1(v)),
         aria: 'Done per week from ' + md(rv.from) + ' to ' + md(rv.end) + ': ' + r10Fv(g, rv.done) + ' in total', table: srTable('Done per week', ['Week', 'Done'], rv.weeks.map(x => [x.a, r10Fv(g, x.v)])) }) + '</div>';
@@ -10599,13 +10599,13 @@
     const ln = (icon, text) => '<div class="r10-ln small">' + ic(icon) + '<span>' + text + '</span></div>';
     if (rv.best.length) o += ln('trophy', 'Best week' + (rv.best.length > 1 ? 's' : '') + ': ' + rv.best.map(b => h(md(b.w)) + ' · ' + h(r10Fv(g, b.v))).join(', '));
     if (rv.res.length) { const a = rv.res[0], b = rv.res[rv.res.length - 1]; o += ln('chart', 'Results: ' + (rv.res.length > 1 ? h(resVal(a)) + ' → ' : '') + '<b>' + h(resVal(b)) + '</b> (' + rv.res.length + ')'); }
-    if (rv.notes) o += ln('note', rv.notes + ' note' + (rv.notes === 1 ? '' : 's') + ' and comment' + (rv.notes === 1 ? '' : 's') + ' in this period');
+    if (rv.notes) o += ln('note', r8Pl(rv.notes, 'note') + ' in this period');
     const left = [rv.left != null ? '<b>' + h(r10Fv(g, rv.left)) + '</b>' : '', rv.openTasks ? r8Pl(rv.openTasks, 'open task') : '', rv.openSubs.length ? r8Pl(rv.openSubs.length, 'sub-goal') : ''].filter(Boolean);
     o += ln('flag', left.length ? 'Left: ' + left.join(' · ') : 'Nothing is left. The target is reached.');
     if (rv.subs.length) o += '<div class="r10-sgs">' + rv.subs.map(m => { const lt = rv.late.indexOf(m) >= 0, dn = !!m.done; return '<div class="r10-sg' + (dn ? ' done' : lt ? ' late' : '') + '">' + ic(dn ? 'check' : 'milestone') + '<span class="r10-sgt">' + h(m.title) + '</span><span class="small muted">' + (m.date ? h(md(m.date)) : '') + (dn && typeof m.done === 'string' ? ' · done ' + h(md(m.done)) : lt ? ' · late' : '') + '</span></div>'; }).join('') + '</div>';
     return o;
   }
-  function r10Choice(k, icon, title, sub) { return '<button type="button" class="r10-c" data-r10="' + k + '">' + ic(icon) + '<b>' + h(title) + '</b><span class="small muted">' + h(sub) + '</span></button>'; }
+  function r10Choice(k, icon, title, sub) { return '<button type="button" class="r10-c" data-r10="' + k + '"' + (k === 'extend' ? ' autofocus' : '') + '>' + ic(icon) + '<b>' + h(title) + '</b><span class="small muted">' + h(sub) + '</span></button>'; }
   function r10ReviewDialog(pid, from, to) {
     const p = projectById(pid); if (!p) return;
     const f0 = validDay(from) ? from : r10DefFrom(pid), t0 = validDay(to) ? to : S.today;
@@ -10646,8 +10646,11 @@
     return g.deadline ? 'Deadline ' + fmtDay(g.deadline, { month: 'short', day: 'numeric' }) : 'No deadline';
   }
   function r10PickDialog() {
-    const rows = allGoalProjects().filter(p => !goal(p.id).archived).map(p => ({ p, st: status(p.id) })).map(x => Object.assign(x, { due: r10Due(x.p.id, x.st) }));
-    rows.sort((a, b) => (b.due - a.due) || ((a.st.g.deadline || '9999') < (b.st.g.deadline || '9999') ? -1 : (a.st.g.deadline || '9999') > (b.st.g.deadline || '9999') ? 1 : 0));
+    // near or past its deadline first, then all sub-goals done, then active goals, then finished ones (latest first)
+    const rank = x => { const g = x.st.g; return g.completed ? 3 : x.due && g.deadline && x.st.daysLeft != null && x.st.daysLeft <= 14 ? 0 : x.due ? 1 : 2; };
+    const rows = allGoalProjects().filter(p => !goal(p.id).archived).map(p => ({ p, st: status(p.id) })).map(x => Object.assign(x, { due: r10Due(x.p.id, x.st) })).map(x => Object.assign(x, { r: rank(x) }));
+    const key = x => x.r === 3 ? String(99999999 - +(x.st.g.completedOn || '0').replace(/-/g, '')) : x.st.g.deadline || '9999';
+    rows.sort((a, b) => (a.r - b.r) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
     openModal('<h3>Continue a goal</h3>' + (rows.length ? '<div class="r10-pk">' + rows.map(x => '<button type="button" class="r10-pg" data-id="' + h(x.p.id) + '"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span class="r10-pn"><b>' + h(x.p.title) + '</b><span class="small muted">' + h(r10DueWhy(x.st)) + '</span></span>' + ic('right') + '</button>').join('') + '</div>' : '<p class="muted">Add a goal first.</p>') +
       '<div class="btns"><span class="spacer"></span><button class="btn-text" type="button" data-x>Close</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
@@ -10687,6 +10690,9 @@
       const need = () => { const dl = m.querySelector('#r10-dl').value, n = r10NeedWeek(pid, tot(), dl), el = m.querySelector('#r10-need');
         el.innerHTML = !validDay(dl) ? '' : n == null ? (tot() > st.value ? '' : 'The target is already reached.') : 'Needed: <b>' + h(fmtVal(g, n) + ' ' + ul) + '</b> a week' + (rv.pace > 0 ? ' <span class="muted">(you did ' + h(fmtVal(g, rv.pace)) + ')</span>' : '') + '.'; };
       need();
+      // until the owner picks a date, the suggested deadline follows the target total
+      let dlTouched = false; m.querySelector('#r10-dl').addEventListener('input', () => { dlTouched = true; });
+      const totI = m.querySelector('#r10-tot'); if (totI) totI.addEventListener('input', () => { if (!dlTouched) m.querySelector('#r10-dl').value = r10Suggest(pid, rv, tot()); });
       m.addEventListener('input', need); m.addEventListener('change', need);
       m.addEventListener('click', async e => {
         const b = e.target.closest('[data-r10]'); if (!b) return; const k = b.dataset.r10;
@@ -10698,6 +10704,7 @@
           if (!validDay(dl) || dl < S.today) { err.textContent = 'Pick a new deadline from today on.'; return; }
           const rows = [...m.querySelectorAll('.r10-sr')].map(r => ({ title: r.querySelector('.r10-sn').value.trim(), date: r.querySelector('.r10-sd').value, hours: parseFloat(r.querySelector('.r10-sh').value) || 0 })).filter(r => r.title);
           if (rows.some(r => r.date && !validDay(r.date))) { err.textContent = 'A sub-goal date does not look right.'; return; }
+          const after = rows.find(r => r.date && r.date > dl); if (after) { err.textContent = '"' + after.title + '" is after the new deadline. Move one of the two dates.'; return; }
           const T2 = canTot ? parseFloat((m.querySelector('#r10-tot') || {}).value) : NaN;
           await r10Extend(pid, rv, { deadline: dl, total: T2 > 0 ? T2 : 0, subs: rows });
         }
@@ -10738,7 +10745,7 @@
     openModal('<div class="r10"><h3>' + ic('fwd') + ' Next stage</h3><div class="r10-gn small muted">After "' + h(p.title) + '"</div>' +
       '<label class="f">Name<input type="text" id="r10-nt" maxlength="120" value="' + h(r10NextTitle(p.title)) + '" /></label>' +
       '<div class="r10-row"><label class="f">Deadline<input type="date" id="r10-nd" min="' + S.today + '" value="' + h(addDays(S.today, len)) + '" /></label>' +
-      (canTot ? '<label class="f">Target (' + h(ul) + ')<input type="number" id="r10-ntot" min="0" step="any" placeholder="' + h(r4r(rv.done) || '') + '" /></label>' : '') + '</div>' +
+      (canTot ? '<label class="f">Target (' + h(ul) + ')<input type="number" id="r10-ntot" min="0" step="any" /></label>' : '') + '</div>' +
       '<div class="small muted">Same category, priority, colour and way of measuring.</div>' +
       (g.completed ? '' : '<label class="ck"><input type="checkbox" id="r10-close"' + (closeDef ? ' checked' : '') + ' /> Mark "' + h(p.title) + '" as completed</label>') +
       '<p class="danger small" id="r10-err" role="alert"></p>' +
@@ -10858,13 +10865,14 @@
     '.r10-c .ic{grid-row:span 2;margin-top:2px;color:var(--pri)}.r10-c:hover{background:var(--hover)}.r10-c span{overflow-wrap:anywhere}' +
     '.r10-sug{margin:-4px 0 12px}.r10-sh2{font-size:.8rem;font-weight:700;margin-bottom:6px}.r10-subs{border:1px solid var(--line);border-radius:12px;padding:10px 12px}' +
     '.r10-sr{display:grid;grid-template-columns:minmax(0,1fr) 148px 70px auto;gap:6px;margin-bottom:6px;align-items:center}.r10-noh .r10-sh{display:none}.r10-noh .r10-sr{grid-template-columns:minmax(0,1fr) 148px auto}' +
-    '@media (max-width:560px){.r10-sr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 60px auto}.r10-sr .r10-sn{grid-column:1/-1}.r10-noh .r10-sr{grid-template-columns:minmax(0,1fr) auto}}' +
+    '@media (max-width:560px){.r10-sr{grid-template-columns:minmax(0,1fr) 64px auto}.r10-sr .r10-sn{grid-column:1/-1}.r10-noh .r10-sr{grid-template-columns:minmax(0,1fr) auto}}' +
     '.r10-need{margin-top:12px;min-height:1.3em}.r10 .danger:empty{display:none}.r10 .ck{margin-top:10px}' +
     '.r10-pk{display:grid;gap:4px;margin:6px 0}.r10-pg{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-color);font:inherit;text-align:left;cursor:pointer}' +
     '.r10-pg:hover{background:var(--hover)}.r10-pn{flex:1;min-width:0;display:grid}.r10-pn b{font-weight:600;overflow-wrap:anywhere}.r10-pg .dot{flex:none}' +
     '.r10-lks{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}.r10-lk{font:inherit;font-size:.8rem;background:none;border:1px solid var(--line);border-radius:999px;padding:1px 10px;min-height:24px;color:var(--text-color-muted);cursor:pointer}.r10-lk:hover{color:var(--text-color);background:var(--hover)}' +
-    '.r10-band{position:absolute;top:50%;height:22px;transform:translateY(-50%);border-radius:6px;background:color-mix(in srgb,var(--text-color) 7%,transparent);border:1px dashed color-mix(in srgb,var(--text-color) 22%,transparent);pointer-events:auto;z-index:0;overflow:hidden}' +
-    '.r10-band span{position:absolute;left:6px;top:50%;transform:translateY(-50%);font-size:.66rem;color:var(--text-color-muted);white-space:nowrap}' +
+    // under the line and its labels, so nothing overlaps; the box grows by one row when a past stage exists
+    '.mt-in:has(.r10-band){margin-bottom:24px}.r10-band{position:absolute;top:calc(100% + 4px);height:18px;box-sizing:border-box;border-radius:6px;background:color-mix(in srgb,var(--text-color) 6%,transparent);border-top:2px solid color-mix(in srgb,var(--text-color) 22%,transparent);z-index:0;overflow:hidden;display:flex;align-items:center}' +
+    '.r10-band span{padding:0 6px;font-size:.66rem;color:var(--text-color-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
     '</style>');
   if (window.__gcTest) window.__gcTest.r10 = { open: (id, x, y) => r10Open(id, x || 50, y || 50), rowOf: el => r10RowOf(el), edit: (id, f) => r10EditDialog(id, f), moveTo: (id, d) => r10MoveTo(id, d), dup: id => r10Duplicate(id), del: id => r10Delete(id),
     review: (pid, a, b) => r10Review(pid, a, b), reviewDialog: (pid, a, b) => r10ReviewDialog(pid, a, b), extend: (pid, rv, o) => r10Extend(pid, rv || r10Review(pid), o), nextTitle: t => r10NextTitle(t), stageNo: pid => r10StageNo(pid),
