@@ -41,7 +41,8 @@ const api = {
   // Goals page: calm cards with one row of buttons
   q('[data-tab=goals]').click(); await wait(60);
   const card = pid => q('.goal-card[data-id=' + pid + ']');
-  ok('each card has Goal completed, Open and More in one row', ['p1', 'p2'].every(pid => ['goal-done', 'open-goal', 'goal-menu'].every(a => !!card(pid).querySelector('.r9-acts [data-act=' + a + ']'))));
+  // round 12 G6: the card itself (ring, title) opens the goal; no separate Open button
+  ok('each card has Goal completed and More in one row, the card opens the goal', ['p1', 'p2'].every(pid => ['goal-done', 'goal-menu'].every(a => !!card(pid).querySelector('.r9-acts [data-act=' + a + ']')) && card(pid).dataset.act === 'open-goal' && !card(pid).querySelector('.r9-acts [data-act=open-goal]')));
   card('p2').querySelector('[data-act=goal-done]').click(); await wait(60);
   ok('goal completed from its card', G('goal_p2').completed === true);
   card('p2').querySelector('[data-act=toggle-complete]').click(); await wait(60);

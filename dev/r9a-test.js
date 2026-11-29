@@ -69,7 +69,7 @@ const api = {
   ok('A1 every card badge uses the same word', Object.keys(want).filter(pid => card(pid)).every(pid => txt(card(pid).querySelector('.badge')) === want[pid]), Object.keys(want).map(pid => card(pid) ? pid + ':' + txt(card(pid).querySelector('.badge')) : pid + ':-').join(' '));
   ok('A2 no counter chips', !q('.tiles'));
   ok('A2 one short attention line: "3 behind · 2 off course"', txt(q('.r9-attn')) === '3 behind · 2 off course', txt(q('.r9-attn')));
-  ok('G2 calm cards: at most one warning each, buttons Goal completed / Open / More in one row', qa('.r9-card').length >= 8 && qa('.r9-card').every(c => c.querySelectorAll('.r9-warn').length <= 1 && ['goal-done', 'open-goal', 'goal-menu'].every(a => c.querySelector('.r9-acts [data-act=' + a + ']')) || c.querySelector('[data-act=toggle-complete]')));
+  ok('G2 calm cards: at most one warning each, buttons Goal completed / More in one row (round 12: the card opens the goal)', qa('.r9-card').length >= 8 && qa('.r9-card').every(c => c.querySelectorAll('.r9-warn').length <= 1 && ['goal-done', 'goal-menu'].every(a => c.querySelector('.r9-acts [data-act=' + a + ']')) || c.querySelector('[data-act=toggle-complete]')));
   ok('G2 the card shows the next sub-goal when it comes before the deadline', /Examen AM in 3 days/.test(txt(card('gOk').querySelector('.gc-days'))), txt(card('gOk').querySelector('.gc-days')));
   ok('G3 no "last 8 weeks" chart before 2 weeks have data', !card('gGap').querySelector('.hist') && !card('gNew').querySelector('.hist'));
 

@@ -2303,6 +2303,7 @@
     else renderSettings();
     selApply(); r6After(); r8After(); kbApply(false);
     r9aAfter(); // round 9 A: Today Day menu, "I have time…", "?" tips
+    r12After(); // round 12 UI: done tasks fold, goal cards open from the ring and title, Guide link in Settings
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -3179,7 +3180,7 @@
     const days = diaryDays(pid), g = goal(pid), n = S.diaryN && S.diaryN.pid === pid ? S.diaryN.n : 14, show = days.slice(0, n);
     const li = (icon, html) => '<li>' + ic(icon) + '<span>' + html + '</span></li>';
     return '<div class="section card dy-card"><h4>' + ic('calendar') + ' Diary</h4>' +
-      (!days.length ? lkEmpty('Nothing recorded yet. Work, finished tasks and comments show up here day by day.', 'goal-log', 'Add time', ' data-id="' + h(pid) + '"') : '') +
+      (!days.length ? lkEmpty('Nothing recorded yet.', 'goal-log', 'Add time', ' data-id="' + h(pid) + '"') : '') +
       show.map(d => { const k = diffDays(d.day, S.today), man = d.manual.reduce((a, r) => a + (+r.durationMs || 0), 0);
         return '<div class="dy-day" data-day="' + d.day + '"><div class="dy-h"><b>' + h(fmtDay(d.day, { weekday: 'short', month: 'short', day: 'numeric', year: d.day.slice(0, 4) === S.today.slice(0, 4) ? undefined : 'numeric' })) + '</b>' + (k === 0 ? ' <span class="small muted">today</span>' : k === 1 ? ' <span class="small muted">yesterday</span>' : '') + '</div><ul class="dy-l">' +
           (d.ms > 0 ? li('clock', 'Worked <b>' + fmtMin(d.ms / 60000) + '</b>' + (man > 0 ? ' <span class="muted">· ' + fmtMin(man / 60000) + ' added by hand' + (d.manual.some(r => r.note) ? ': ' + h(d.manual.filter(r => r.note).map(r => r.note).join(', ')) : '') + '</span>' : '')) : man > 0 ? li('clock', fmtMin(man / 60000) + ' added by hand') : '') +
@@ -3540,8 +3541,9 @@
   function lkHeroLoad(mins, lim, offT) {
     const done = Math.round(dayTotalMs(S.today) / 60000), over = mins + done > lim && !offT, base = Math.max(lim, mins + done, 1);
     const tip = 'Done today: ' + fmtMin(done) + ' (timer and time added by hand). Left: ' + fmtMin(mins) + ' planned on open tasks. ' + (offT ? 'Today is a day off.' : 'Your daily limit: ' + fmtMin(lim) + '.');
-    return '<div class="hero-load" title="' + h(tip) + '"><div class="hero-num' + (over ? ' lt' : '') + '">' + (done ? fmtMin(done) : '0m') + ' <span class="muted small" style="font-weight:400">done</span> · ' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">left</span></div>' +
-      '<div class="small muted">' + (offT ? 'today is a day off' : 'limit ' + fmtMin(lim) + ' a day') + fxLimitNote(S.today) + '</div>' +
+    // round 12 D2: today's box in the week strip shows what is done; this line shows what is left and the limit (a click opens the limits)
+    return '<div class="hero-load" title="' + h(tip) + '"><div class="hero-num' + (over ? ' lt' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">left</span></div>' +
+      '<button type="button" class="small muted r12-lim" data-act="go-tab" data-t="settings" aria-label="' + h((offT ? 'Today is a day off' : 'Limit ' + fmtMin(lim) + ' a day') + '. Change daily limits') + '">' + (offT ? 'today is a day off' : 'limit ' + fmtMin(lim) + ' a day') + fxLimitNote(S.today) + '</button>' +
       '<div class="bar thin lk-2"><div class="fill lk-done" style="width:' + clamp(Math.round(done / base * 100), 0, 100) + '%"></div><div class="fill lk-left" style="width:' + clamp(Math.round(mins / base * 100), 0, 100) + '%' + (over ? ';background:var(--late)' : '') + '"></div></div></div>';
   }
   function renderToday() {
@@ -3583,7 +3585,7 @@
       '<button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>' +
       '<form class="quick" id="ql"><input type="text" id="ql-text" placeholder="Add a task in one line" aria-label="Add a task in one line" autocomplete="off" /><button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="small muted quick-hint">Example: Grammar unit 4 #spanish tomorrow 45m' + fxQuickHint() + '</div>' + fxTplRow(S.today);
-    if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : ' Add a task above, or add tasks to a goal.') + (!canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add a task</button></div>' : '') + (canPlan && !overdue.length ?'<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
+    if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : '') + (!canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add a task</button></div>' : '') + (canPlan && !overdue.length ?'<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
       // r7: the owner's own order (drag or Alt+↑/↓) wins; tasks with a fixed time keep their time order
@@ -3917,7 +3919,7 @@
     // r9 B (F1): the title like the other pages, the year between its arrows
     let html = '<div class="cal-head r9-head"><h1 class="r9-t">Year</h1><span class="r9-nav"><button class="btn-text ib" data-act="yr-prev" aria-label="Previous year">' + ic('left') + '</button><b>' + Y + '</b><button class="btn-text ib" data-act="yr-next" aria-label="Next year">' + ic('right') + '</button></span>' +
       (Y !== thisYear ? '<button class="btn-text" data-act="yr-today">This year</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button></div>';
-    if (!ps.length) { view.innerHTML = html + '<div class="state"><h3>Nothing to show for ' + Y + '</h3><p class="muted">Create a goal with a start date and a deadline and it appears here as a bar across the year.</p><div class="btns" style="justify-content:center"><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div></div>'; return; }
+    if (!ps.length) { view.innerHTML = html + '<div class="card">' + lkEmpty('No goals in ' + Y + ' yet.', 'new-goal', 'New goal') + '</div>'; return; } // round 12 T5
 
     // 1. roadmap
     // the roadmap can fit the goals (from a little before the first start to a little after the last deadline, crossing into
@@ -5541,7 +5543,7 @@
   // ---------- c3: one bar per sub-goal ----------
   function pgSgCardHtml(pid, g) {
     const ms = sgSorted(g);
-    if (!ms.length) return chartCard('sgc-card pg-wide', 'Sub-goals', 'milestone', '', '', '<div class="small muted">No sub-goals yet. Split the goal into parts on its page to see them here.</div>', '');
+    if (!ms.length) return chartCard('sgc-card pg-wide', 'Sub-goals', 'milestone', '', '', '<div class="small muted">No sub-goals yet.</div>', '');
     const inf = ms.map(m => ({ m, i: sgInfo(pid, g, m) })), maxMs = Math.max.apply(null, inf.map(x => x.i.ms).concat([1]));
     const rows = inf.map(x => {
       const m = x.m, i = x.i, pct = Math.round(i.frac * 100), late = !m.done && m.date && m.date < S.today;
@@ -5604,7 +5606,7 @@
   }
   function weekPairCardHtml(wr) {
     const D = weekPairData(wr), title = D.cur ? 'This week next to last week' : 'This week next to the week before';
-    if (!D.rows.length) return chartCard('wp-card', title, 'repeat', '', '', '<div class="small muted">No time recorded in these two weeks yet.</div>', '');
+    if (!D.rows.length) return chartCard('wp-card', title, 'repeat', '', '', '<div class="small muted">No time recorded yet.</div>', '');
     const max = Math.max.apply(null, D.rows.map(x => Math.max(x.now, x.prev)).concat([0.01]));
     const dTxt = d => Math.abs(d) < 1 / 60 ? 'same' : (d > 0 ? '+' : '−') + fmtMin(Math.abs(d) * 60);
     const rows = D.rows.map(x => '<div class="wp-row" style="--gc:' + h(colorOf(x.p.id)) + '" title="' + h(x.p.title + ': ' + fmtMin(x.now * 60) + (D.cur ? ' so far' : '') + ', last week ' + fmtMin(x.prev * 60) + (D.cur ? ' (' + fmtMin(x.same * 60) + ' by this day)' : '')) + '">' +
@@ -5625,7 +5627,7 @@
     const cols = data.map((x, i) => { const t = x.segs.reduce((s, q) => s + q.v, 0);
       return { lab: wkLab(weeks, i), cur: i === data.length - 1, tip: 'Week of ' + fmtDay(x.a, { month: 'short', day: 'numeric' }) + ': ' + fmtMin(t * 60) + (t ? ' — ' + x.segs.filter(s => s.v > 0).map(s => s.p.title + ' ' + fmtMin(s.v * 60)).join(', ') : ''),
         bars: [{ segs: x.segs.map(s => ({ v: s.v, c: colorOf(s.p.id), pt: lkPat(used.indexOf(s.p)) })) }] }; }); // U12: a pattern per goal, not only a colour
-    const body = !all ? '<div class="small muted">No time recorded in these weeks yet.</div>' :
+    const body = !all ? '<div class="small muted">No time recorded yet.</div>' :
       cbChart({ cols, line: avg, lineLab: 'average ' + hTxt(avg), height: 170, aria: 'Hours per week split by goal, last ' + weeks.length + ' weeks: ' + used.map(p => p.title + ' ' + hTxt(totBy[p.id])).join(', '),
         table: srTable('Hours per week by goal', ['Week of'].concat(used.map(p => p.title)), data.map(x => [x.a].concat(used.map(p => fmtMin(x.segs.find(s => s.p.id === p.id).v * 60))))) }) +
       cbLegend(used.map((p, i) => [colorOf(p.id), p.title + ' · ' + hTxt(totBy[p.id]), lkPat(i)]));
@@ -5760,7 +5762,7 @@
   }
   view.addEventListener('change', async e => {
     const t = e.target;
-    if (t.dataset.done) { r6DoneToggle(t.dataset.done, t.checked); return; }
+    if (t.dataset.done) { r12Tick(t, () => r6DoneToggle(t.dataset.done, t.checked)); return; } // round 12 A2: a short tick first
     if (t.dataset.sched !== undefined) {
       if (t.value && !validDay(t.value)) return; // still typing the year
       const ok = await scheduleUnit(t.dataset.sched, t.value || null);
@@ -6456,7 +6458,7 @@
   function kbItems() {
     // round 9 T1: on Today the deadlines list takes the place of the goal cards
     const sel = S.tab === 'today' ? '.kf[data-kid], .r9-dr[data-id]' : S.tab === 'goals' && !S.openGoalId ? '.goal-card[data-id]' : S.tab === 'calendar' ? '.grid .chip[data-task]' : '';
-    return sel ? [...view.querySelectorAll(sel)].map(el => el.dataset.kid ? { el, type: 'task', id: el.dataset.kid } : el.dataset.task ? { el, type: 'task', id: el.dataset.task } : { el, type: 'goal', id: el.dataset.id }) : [];
+    return sel ? [...view.querySelectorAll(sel)].filter(el => !el.closest('[hidden]')).map(el => /* round 12: not the rows in a folded "Done" list */ el.dataset.kid ? { el, type: 'task', id: el.dataset.kid } : el.dataset.task ? { el, type: 'task', id: el.dataset.task } : { el, type: 'goal', id: el.dataset.id }) : [];
   }
   function kbApply(scroll) {
     if (!S.kb) return null;
@@ -6717,7 +6719,7 @@
     const show = S.histShow === 'all' ? 'all' : 'done', items = historyItems(show), done = items.filter(x => x.kind === 'done');
     let html = '<div class="pg-head"><h1 class="r9-t">History' + (items.length ? r9Help('Finished goals keep their numbers: the hours, tasks and sub-goals are saved with the goal when you mark it completed, so they stay here even after its tasks are archived.', 'About History') : '') + '</h1><span class="spacer"></span>' + segBtns('hist-show', 's', show, [['done', 'Finished'], ['all', 'Also parked and archived']], 'Which goals to show') + '</div>';
     if (!items.length) {
-      view.innerHTML = html + '<div class="state"><h3>No finished goals yet</h3><p class="muted">When you mark a goal as completed it is kept here, year by year, with its dates, hours, tasks and look back.</p><div class="btns" style="justify-content:center"><button class="btn-text" data-act="go-tab" data-t="goals">Open Goals</button></div></div>';
+      view.innerHTML = html + '<div class="card">' + lkEmpty('No finished goals yet.', 'go-tab', 'Open Goals', ' data-t="goals"') + '</div>'; // round 12 T5: one short line
       return;
     }
     const years = {}; items.forEach(x => { const y = x.fin ? x.fin.slice(0, 4) : 'No date'; (years[y] = years[y] || []).push(x); });
@@ -7641,10 +7643,10 @@
     const v = pgv(), pids = v.pid ? [v.pid] : goalProjects().map(p => p.id); if (!pids.length) return '';
     const weeks = pgWeeks(v.period, pids), d = fxKindData(pids, weeks[0][0], S.today), keys = Object.keys(FX_KINDS).concat('none');
     const all = keys.reduce((s, k) => s + d[k], 0), marked = all - d.none, lab = k => FX_KINDS[k] || 'Not marked', has = keys.filter(k => d[k] > 0);
-    const body = !marked ? '<div class="small muted">No task is marked yet.</div>'
+    const body = !marked ? '<div class="small muted">Mark a task as learn, practise, revise or write on its goal page.</div>' // round 12 T5: one line, no footnote
       : '<div class="fx-kbar" role="img" aria-label="' + h('Time by kind of work: ' + has.map(k => lab(k) + ' ' + fmtMin(d[k] / 60000)).join(', ')) + '">' + has.map(k => '<i style="flex:' + d[k] + ' 0 0;background:' + FX_KIND_COL[k] + '" title="' + h(lab(k) + ': ' + fmtMin(d[k] / 60000)) + '"></i>').join('') + '</div>' +
         '<div class="fx-klist">' + has.map(k => '<span><i style="background:' + FX_KIND_COL[k] + '"></i>' + h(lab(k)) + ' <b>' + fmtMin(d[k] / 60000) + '</b> <span class="muted">' + Math.round(d[k] / all * 100) + '%</span></span>').join('') + '</div>';
-    return '<div class="pg-grid fx-kgrid">' + chartCard('fx-kind-card', 'Time by kind of work', 'chart', '', marked ? fmtMin(marked / 60000) + ' marked, of ' + fmtMin(all / 60000) + ' in this period' : '', body, marked ? '' : 'On a goal page, pick learn, practise, revise or write next to a task, and its time is split here.') + '</div>';
+    return '<div class="pg-grid fx-kgrid">' + chartCard('fx-kind-card', 'Time by kind of work', 'chart', '', marked ? fmtMin(marked / 60000) + ' marked, of ' + fmtMin(all / 60000) + ' in this period' : '', body, '') + '</div>';
   }
   // ---------- F3 / F6: periods (busy weeks, exam session, holiday) ----------
   function fxPeriodOn(day) { const a = S.set.periods || []; for (let i = a.length - 1; i >= 0; i--) { if (day >= a[i].from && day <= a[i].to) return a[i]; } return null; }
@@ -10878,6 +10880,123 @@
     review: (pid, a, b) => r10Review(pid, a, b), reviewDialog: (pid, a, b) => r10ReviewDialog(pid, a, b), extend: (pid, rv, o) => r10Extend(pid, rv || r10Review(pid), o), nextTitle: t => r10NextTitle(t), stageNo: pid => r10StageNo(pid),
     makeStage: (pid, o) => r10MakeStage(pid, o), pick: () => r10PickDialog(), due: pid => r10Due(pid, status(pid)), at: (d, hm) => r10At(d, hm), norm: g => normGoal(g) };
   // ==================== end of round 10 ====================
+
+  // ==================== round 12 UI ====================
+  // V6 one button shape (the app's height, corners and padding, from the host's tokens), T3/D2 a bigger week strip with
+  // the "left · limit" line under it, D1/A2 finished tasks fold into "Done (n)" after a short tick, G6 goal cards open
+  // from the ring and the title, N4 no footer link row, T6 wider pages on large screens, A1 darker grey text.
+  const R12 = { key: 'gcR12Fold', last: '' };
+  function r12Folds() { try { return JSON.parse(localStorage.getItem(R12.key) || '{}') || {}; } catch (e) { return {}; } }
+  function r12FoldOpen(page) { return r12Folds()[page] === 'open'; } // folded by default
+  function r12FoldSet(page, open) { try { const o = r12Folds(); o[page] = open ? 'open' : 'closed'; localStorage.setItem(R12.key, JSON.stringify(o)); } catch (e) { /* storage blocked: the fold starts closed next time */ } }
+  // no animation when the browser cannot say, or the owner asked for less motion
+  function r12Calm() { try { return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } }
+  // A2: ticking a task: the circle fills, the check draws and the row fades (about 250 ms), then it moves to Done
+  function r12Tick(input, fn) {
+    const row = input && input.checked && !r12Calm() ? input.closest('.tl-row') || input.closest('.sg-row') || input.closest('.task') : null;
+    if (!row) return fn();
+    R12.last = input.dataset.done || '';
+    row.classList.add('r12-ticking'); input.classList.add('r12-tk');
+    setTimeout(fn, 260);
+  }
+  // D1: on Today the finished tasks go under the open ones, in a "Done (n)" row that remembers whether it is open
+  function r12TodayFold() {
+    const list = view.querySelector('.r7-tdl'); if (!list) return false;
+    const done = Array.prototype.filter.call(list.children, el => el.classList.contains('tl-row') && el.classList.contains('done'));
+    if (!done.length) return false;
+    const open = r12FoldOpen('today'), wrap = document.createElement('div');
+    wrap.className = 'r12-done';
+    wrap.innerHTML = '<button type="button" class="r12-dh" data-act="r12-fold" data-page="today" aria-expanded="' + open + '">' + ic('right') + '<span>Done (' + done.length + ')</span></button><div class="r12-dl"' + (open ? '' : ' hidden') + '></div>';
+    const box = wrap.querySelector('.r12-dl'); done.forEach(r => box.appendChild(r));
+    list.appendChild(wrap);
+    if (R12.last) { const r = done.find(x => x.dataset.kid === R12.last); if (r && open) r.classList.add('r12-in'); else if (r) wrap.querySelector('.r12-dh').classList.add('r12-in'); }
+    return true;
+  }
+  // D1 on a goal page: the plan's "Done (n)" list keeps its open or closed state
+  function r12GoalFold() {
+    view.querySelectorAll('details.grp').forEach(d => {
+      const s = d.querySelector('summary'); if (!s || !/^\s*Done \(\d+\)/.test(s.textContent)) return;
+      d.classList.add('r12-gdone'); d.open = r12FoldOpen('goal');
+      d.addEventListener('toggle', () => r12FoldSet('goal', d.open));
+    });
+  }
+  // G6: the ring and the title open the goal page (the whole card already does, with Enter too), so no separate Open button
+  function r12Cards() {
+    view.querySelectorAll('.goal-card[data-act=open-goal]').forEach(c => {
+      c.querySelectorAll('.gd-acts > [data-act=open-goal]').forEach(b => b.remove());
+      const r = c.querySelector('.gc-head .ring'), t = c.querySelector('.gc-t h3');
+      if (r) { r.classList.add('r12-open'); if (!r.querySelector('title')) r.insertAdjacentHTML('afterbegin', '<title>Open the goal page</title>'); }
+      if (t) t.classList.add('r12-open');
+    });
+  }
+  function r12After() {
+    try {
+      let folded = false;
+      if (S.tab === 'today') folded = r12TodayFold();
+      if (S.tab === 'goals' && S.openGoalId) r12GoalFold();
+      if (S.tab === 'goals' || S.tab === 'today') r12Cards();
+      // N4: with the footer row gone, the Guide is one click from Settings (and Settings from the limit line on Today)
+      if (S.tab === 'settings') { const pg = view.querySelector('.pg-h'); if (pg && !pg.querySelector('.r12-guide')) pg.insertAdjacentHTML('beforeend', '<button class="btn-text r12-guide" data-act="go-tab" data-t="guide">Guide</button>'); }
+      R12.last = '';
+      if (folded) kbApply(false);
+    } catch (e) { console.warn('goals-calendar: round 12 extras failed', e); }
+  }
+  Object.assign(acts, {
+    'r12-fold': el => {
+      const open = el.getAttribute('aria-expanded') !== 'true', box = el.nextElementSibling;
+      r12FoldSet(el.dataset.page || 'today', open); el.setAttribute('aria-expanded', String(open));
+      if (box) box.hidden = !open;
+      kbApply(false);
+    },
+  });
+  // A1: the grey text is a little darker. The host's muted colour is read on :root (--r12-mh) and mixed with the text
+  // colour on body, so every "var(--text-color-muted)" in this view gets it. Light: 75% grey + 25% ink, dark: 88% + 12%.
+  const R12_MIX = { light: 75, dark: 88 };
+  document.head.insertAdjacentHTML('beforeend', '<style id="r12-css">' +
+    ':root{--r12-mh:var(--text-color-muted,rgba(0,0,0,.6));--r12-br:calc(var(--radius-md,12px) - 2px);--r12-bh:40px;--r12-bhs:32px;--r12-px:var(--s2,16px);--r12-pxs:calc(var(--s,8px) + 4px)}' +
+    'body{--text-color-muted:color-mix(in srgb,var(--r12-mh) ' + R12_MIX.light + '%,var(--text-color,#222))}' +
+    ':root[data-dark="1"] body{--text-color-muted:color-mix(in srgb,var(--r12-mh) ' + R12_MIX.dark + '%,var(--text-color,#eee))}' +
+    // V6: one shape. Regular buttons are the app's 40 px with its corners and 16 px sides; buttons inside rows and card lines 32 px
+    '.btn-primary,.btn-text{min-height:var(--r12-bh);padding:0 var(--r12-px);border-radius:var(--r12-br)!important;font-size:.93rem;letter-spacing:0}' +
+    '.btn-text.ib,.ib{min-width:var(--r12-bh);padding:0 10px}' +
+    '.ach-i .btn-text,.cm-h .btn-text.ib,.dt-acts .btn-text.ib,.gc-slip .btn-text,.hint .btn-text,.sg-row .btn-text.ib,.r6-guess .btn-text,.r9-warn .btn-text,' +
+    '.gc-fit-b .btn-text,.gd-acts .btn-text,.gd-acts .btn-primary,.gd-next .btn-text,.lk-row .btn-text,.mt-hd .btn-text,.r4-ln .btn-text,.rv-line .btn-primary,.rv-line .btn-text,.wm-head .btn-text,' +
+    '.r8-hist .btn-text,.r8p-top .r8-h .btn-text,.r8p .r8-h .btn-text,.r9-line .btn-text,.gp-row .btn-text.ib,.mp-nav .btn-text,.task .btn-primary,.task .btn-text,.cal-head .btn-text.ib,.ms .btn-text,' +
+    '.tp-row .btn-primary,.tp-row .btn-text.ib,.r7-card .btns .btn-text,.r7-card .btns .btn-primary,.r6-acts .btn-text,.r6-acts .btn-primary,.r9-nav .btn-text.ib,.gp-top .btn-text,.seg .btn-text,.seg .btn-primary,.r9-mi.btn-text,.r9-pl .btn-text.ib' +
+    '{min-height:var(--r12-bhs);padding:0 var(--r12-pxs);font-size:.86rem}' +
+    '.cm-h .btn-text.ib,.dt-acts .btn-text.ib,.sg-row .btn-text.ib,.gp-row .btn-text.ib,.cal-head .btn-text.ib,.tp-row .btn-text.ib,.r9-nav .btn-text.ib{min-width:var(--r12-bhs);padding:0 6px}' +
+    '@media (max-width:800px){.ib,.task .btn-text,.task .btn-primary{min-width:44px;min-height:44px}}' +
+    // T3 + D2: a bigger week strip; the line under it lines up with the strip and never runs into it
+    '.wk-strip{gap:6px}.wk-d{padding:7px 7px 8px;gap:3px;border-radius:var(--r12-br)}' +
+    '.wk-d .wk-w{font-size:.78rem;letter-spacing:.03em}.wk-d .wk-h{font-size:1.12rem;line-height:1.2}.wk-d .wk-h small{font-size:.74rem}.wk-d .wk-b{height:5px}.wk-d.past{opacity:.8}' +
+    '.r12-lim{font:inherit;font-size:.86rem;color:var(--text-color-muted);background:none;border:0;padding:2px 4px;margin:0 -4px;min-height:0;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
+    '.r12-lim:hover{color:var(--text-color);background:var(--hover)}.hero-num+.r12-lim::before{content:"· "}' +
+    '@media (min-width:801px){#view.v-today .hero{grid-template-columns:minmax(200px,1fr) minmax(380px,640px) auto;row-gap:8px}' +
+    '#view.v-today .hero-load{display:flex;align-items:center;gap:6px 12px;padding:0 2px;flex-wrap:nowrap;min-width:0}#view.v-today .hero-load .hero-num{font-size:1rem;flex:none}' +
+    '#view.v-today .hero-load .bar{flex:1 1 60px;min-width:40px;margin:0}}' +
+    '@media (min-width:1000px){#view.v-today .hero{grid-template-columns:minmax(220px,1fr) minmax(460px,700px) auto}}' +
+    '@media (max-width:800px){.wk-strip{gap:4px}.wk-d{padding:5px 4px 6px}.wk-d .wk-w{font-size:.6rem;letter-spacing:0}.wk-d .wk-h{font-size:.92rem}#view.v-today .hero-load{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}#view.v-today .hero-load .bar{flex:1 1 80px;margin:0}}' +
+    // D1 + A2
+    '.r12-done{border-top:1px solid var(--line);margin-top:2px}.r12-dh{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-height:36px;padding:0 8px;font:inherit;font-size:.86rem;font-weight:600;color:var(--text-color-muted);background:none;border:0;border-radius:8px;cursor:pointer;text-align:left}' +
+    '.r12-dh:hover{background:var(--hover);color:var(--text-color)}.r12-dh .ic{width:16px;height:16px;transition:transform .15s}.r12-dh[aria-expanded=true] .ic{transform:rotate(90deg)}.r12-dl .tl-row:first-child{border-top:0}' +
+    '.r12-tk:checked{animation:r12-fill .18s ease-out}.r12-tk:checked::after{animation:r12-draw .2s ease-out .06s both}' +
+    '.r12-ticking{animation:r12-fade .26s ease-in forwards}.r12-in{animation:r12-show .32s ease-out}' +
+    '@keyframes r12-fill{from{background:transparent;box-shadow:inset 0 0 0 0 var(--ok)}to{box-shadow:inset 0 0 0 11px var(--ok)}}' +
+    '@keyframes r12-draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}' +
+    '@keyframes r12-fade{0%,45%{opacity:1}100%{opacity:.4}}@keyframes r12-show{from{opacity:.3}to{opacity:1}}' +
+    '@media (prefers-reduced-motion:reduce){.r12-tk:checked,.r12-tk:checked::after,.r12-ticking,.r12-in{animation:none}}' +
+    // G6: the ring and the title look clickable
+    '.goal-card .r12-open{cursor:pointer}.goal-card h3.r12-open:hover{text-decoration:underline;text-underline-offset:3px}.goal-card .ring.r12-open{transition:transform .12s}.goal-card:hover .ring.r12-open{transform:scale(1.05)}' +
+    // N4: no footer link row on any page (Guide and the limits stay one click away: Settings, the limit line on Today)
+    '.host-foot,html.r8p-on .host-foot{display:none!important}' +
+    // T6: large screens use more of the width; long text keeps a readable line length
+    '@media (min-width:1600px){.wrap,.wrap:has(#view.v-today){max-width:1760px}#view.v-today{max-width:1680px}' +
+    '#view.v-goals,#view.v-review,#view.v-year,#view.v-progress,#view.v-planner,#view.v-calendar{max-width:1600px}#view.v-history{max-width:1240px}' +
+    '#view .card > p,.guide > p{max-width:88ch}}' +
+    '.r12-guide{margin-left:auto}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r12 = { mix: R12_MIX, folds: () => r12Folds(), calm: () => r12Calm() };
+  // ==================== end of round 12 UI ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
