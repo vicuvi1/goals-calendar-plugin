@@ -153,9 +153,11 @@ async function boot(set, mut) {
   ok('G2 one Undo puts the task back', E.dayOf('ov2') === day(-2), E.dayOf('ov2'));
   ok('G2 the run shows "undone" in the log', E.R.log().slice(-1)[0].undone === true);
   // undo of several rows plus times in one step
+  const marks = []; E.w.__gcMotion = { mark: ids => marks.push(ids.slice()) };
   p = E.R.run('repair'); let res = await E.R.apply(p, p.rows);
   ok('G2 a run of ' + res.n + ' moves', res.n === 2 && E.dayOf('ov1') >= T0 && E.dayOf('ov2') >= T0);
   await E.R.undo(res.logId); await wait(100);
+  ok('motion: moved ids are marked on apply and on Undo (round 15 hook)', marks.length === 2 && marks[0].indexOf('ov1') >= 0 && marks[1].indexOf('ov2') >= 0, marks);
   ok('G2 one undo brings all of them back', E.dayOf('ov1') === day(-1) && E.dayOf('ov2') === day(-2), [E.dayOf('ov1'), E.dayOf('ov2')]);
   E.w.close();
 

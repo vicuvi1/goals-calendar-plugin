@@ -13433,12 +13433,15 @@
     await saveSettings();
     const logId = apLogAdd(prop, done);
     R14.snaps[logId] = snap;
+    apMotion(done.map(r => r.id));
     await hardReload();
     return { n: done.length, done, snap, logId, auto: !!prop.auto };
   }
+  // round 15 animations (merged later): a soft highlight on what moved; does nothing when absent
+  function apMotion(ids) { try { if (window.__gcMotion && typeof window.__gcMotion.mark === 'function' && ids.length) window.__gcMotion.mark(ids.filter(Boolean)); } catch (e) { /* motion is a nicety */ } }
   async function apUndo(logId) {
     const s = R14.snaps[logId]; if (!s) { toast('This run can no longer be undone here.'); return; }
-    delete R14.snaps[logId]; await snapRestore(s); apLogMark(logId); toast('Undone. Every task is back.');
+    delete R14.snaps[logId]; apMotion(s.tasks.map(x => x[0]).concat(s.created)); await snapRestore(s); apLogMark(logId); toast('Undone. Every task is back.');
   }
   function apToast(res, prop) {
     if (!res) return;
