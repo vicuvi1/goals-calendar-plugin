@@ -37,7 +37,7 @@ const store = {
   goal_gNew: hrs(10, { startDay: day(-3), deadline: day(40) }),
   goal_gPlan: hrs(10, { startDay: day(5), deadline: day(40) }),
   goal_gReach: JSON.stringify({ startDay: day(-10), deadline: day(10), milestones: [], measure: { type: 'count', total: 5, unit: 'calls' }, log: { [day(-1)]: 5 }, priority: 2 }),
-  goal_gOngo: JSON.stringify({ startDay: day(-10), ongoing: true, milestones: [], measure: { type: 'count', total: 0, unit: 'runs', weekly: 3 }, log: { [day(0)]: 1 }, priority: 3 }),
+  goal_gOngo: JSON.stringify({ startDay: day(-10), ongoing: true, milestones: [], measure: { type: 'count', total: 0, unit: 'runs', weekly: 3 }, log: { [day(0)]: 3 }, priority: 3 }), // r11 G4: the weekly target is met, so On track on any weekday
   goal_gDone: hrs(10, { startDay: day(-60), deadline: day(-5), completed: true, completedOn: day(-6) }),
   goal_gPause: hrs(10, { startDay: day(-60), deadline: day(20), paused: true }),
 };

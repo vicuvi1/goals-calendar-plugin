@@ -96,7 +96,7 @@ const api = {
 
   // ---------- o6: ongoing goals ----------
   const c3 = card('p3');
-  ok('o6 ongoing card: this week against the weekly target, no deadline talk', /2 \/ 5 h/.test(txt(c3)) && /this week/.test(txt(c3)) && /Ongoing/.test(txt(c3)) && !/No deadline yet|Behind|overdue|Forecast/i.test(txt(c3)) && !c3.querySelector('.fc, .reasons, .gc-fit, .gc-aim'), txt(c3));
+  ok('o6 ongoing card: this week against the weekly target, no deadline talk', /2 \/ 5 h/.test(txt(c3)) && /this week/.test(txt(c3)) && /Ongoing/.test(txt(c3)) && !/No deadline yet|overdue|Forecast/i.test(txt(c3)) /* r11 G4: On track / Behind now follow the weekly target (it depends on the weekday), see r11g-test */ && !c3.querySelector('.fc, .reasons, .gc-fit, .gc-aim'), txt(c3));
   ok('o6 status is never behind and has no forecast', (() => { const s = t.status('p3'); return s.state === 'ok' && s.fc === null && s.pct === 40; })(), JSON.stringify(t.status('p3')));
   q('#goal-sort').value = 'deadline'; ev(q('#goal-sort'), 'change'); await wait(60);
   ok('o6 sorting by deadline puts it last', qa('.goal-card').map(c => c.dataset.id).pop() === 'p3', qa('.goal-card').map(c => c.dataset.id).join(','));
