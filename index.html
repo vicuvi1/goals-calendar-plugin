@@ -13117,6 +13117,246 @@
     both: () => r13BothCount(), insights: wr => r13Insights(wr || weekRange(S.today)), facts: () => r8BaseFacts(), needAt: pid => needAt(pid), formParse: (t, d) => r13FormParse(t, d), set: (k, v) => { if (v === undefined) delete S.set[k]; else S.set[k] = v; } };
   // ==================== end of round 13 ====================
 
+  // ==================== round 15 motion ====================
+  // Calm motion around render(): one pre/post hook, no other function changes. Short (150–350 ms), ease-out, never
+  // bouncing or looping. Off when the owner asks for less motion, when the browser cannot say (jsdom), on the first
+  // paint of the app and on loading/error screens. It only animates what render() drew, so it works for any change
+  // (a move, a drag, Undo, an autopilot apply): rows with the same task id slide from where they were (FLIP),
+  // a bulk change (2+ rows changing place) tints them for a moment, progress rings, bars and percentages count from
+  // the value this page showed last time, new rows fade in, a page change fades in, a sub-goal diamond fills and
+  // draws its check once, the finish card rises after the ring closes, today's box glows once a day at the limit.
+  const R15 = {
+    force: typeof window.__gcR15Force === 'boolean' ? window.__gcR15Force : null, // tests: true = motion on, false = off
+    depth: 0, booted: false, lastKey: null, snap: null, pages: {}, marks: null, ringAt: 0, day: null, log: [],
+    rect: el => el.getBoundingClientRect(),
+    EASE: 'cubic-bezier(.2,.7,.3,1)', CAP: 200, SCAN: 1000,
+    ROWS: '[data-task], [data-kid], [data-r11sub], .task, .sg-row, .r13-sr[data-id]',
+    PROG: '.bar .fill, .wk-b i, .sgc-bar i'
+  };
+  function r15On() {
+    if (R15.force != null) return R15.force;
+    try {
+      if (!window.matchMedia || typeof Element.prototype.animate !== 'function' || document.hidden) return false;
+      return window.matchMedia('(prefers-reduced-motion: no-preference)').matches; // unknown preference: no motion
+    } catch (e) { return false; }
+  }
+  function r15PageKey() { return S.tab + (S.tab === 'goals' && S.openGoalId ? ':' + S.openGoalId : ''); }
+  function r15Vh() { return window.innerHeight || document.documentElement.clientHeight || 800; }
+  function r15Rec(o) { if (!R15.force) return; R15.log.push(o); if (R15.log.length > 400) R15.log.shift(); }
+  // one place that starts an animation; tests read R15.log (jsdom has no element.animate)
+  function r15Play(el, rec, frames, opt) {
+    r15Rec(rec);
+    if (typeof el.animate !== 'function') return null;
+    try { return el.animate(frames, Object.assign({ duration: 260, easing: R15.EASE, fill: 'none' }, opt || {})); } catch (e) { return null; }
+  }
+  function r15Class(el, cls, ms, delay, rec) {
+    r15Rec(rec);
+    el.classList.remove(cls); void el.offsetWidth; // restart
+    if (delay) el.style.animationDelay = (-delay) + 'ms'; // a mark that survives a re-render keeps fading where it was
+    el.classList.add(cls);
+    setTimeout(() => { el.classList.remove(cls); if (delay) el.style.animationDelay = ''; }, Math.max(50, ms - (delay || 0)) + 80);
+  }
+  function r15RowId(el) {
+    const d = el.dataset;
+    if (d.task) return d.task; if (d.kid) return d.kid; if (d.r11sub) return d.r11sub;
+    if (d.id && el.classList.contains('r13-sr')) return d.id;
+    const ck = el.querySelector('input[data-done]'); return ck ? ck.dataset.done || '' : '';
+  }
+  // rows with a task id, in page order; keys stay unique when one task shows twice ("id#2")
+  function r15Rows() {
+    const out = [], seen = {}, list = view.querySelectorAll(R15.ROWS), n = Math.min(list.length, R15.SCAN);
+    for (let i = 0; i < n; i++) {
+      const el = list[i], id = r15RowId(el); if (!id) continue;
+      const up = el.parentElement && el.parentElement.closest(R15.ROWS); if (up && view.contains(up) && r15RowId(up) === id) continue; // the same task's inner box
+      seen[id] = (seen[id] || 0) + 1;
+      const dc = el.closest('[data-day]');
+      out.push({ el, id, k: seen[id] > 1 ? id + '#' + seen[id] : id, c: dc ? dc.getAttribute('data-day') : '' });
+    }
+    return out;
+  }
+  function r15Seen(r, vh) { return r.width > 0 && r.height > 0 && r.bottom > -vh && r.top < vh * 2; } // a band of 3 screens around the view
+  function r15OnScreen(r, vh) { return r.bottom > 0 && r.top < vh; }
+  // longest increasing run: the rows outside it are the ones that really changed place (not those that only shifted)
+  function r15Lis(a) {
+    const tails = [], prev = new Array(a.length), idx = [];
+    for (let i = 0; i < a.length; i++) {
+      let lo = 0, hi = tails.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (a[tails[m]] < a[i]) lo = m + 1; else hi = m; }
+      prev[i] = lo ? tails[lo - 1] : -1; tails[lo] = i;
+    }
+    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) idx.push(i);
+    return new Set(idx);
+  }
+  function r15Pre() {
+    if (R15.depth++) return;
+    R15.snap = null;
+    try {
+      if (!R15.booted || !R15.lastKey || !r15On() || !view.firstElementChild || view.firstElementChild.classList.contains('state')) return;
+      const vh = r15Vh(), rows = r15Rows(), rects = {};
+      let kept = 0;
+      for (let i = 0; i < rows.length && kept < R15.CAP; i++) {
+        const r = R15.rect(rows[i].el); if (!r15Seen(r, vh)) continue;
+        rects[rows[i].k] = { x: r.left, y: r.top, w: r.width, h: r.height, o: kept, c: rows[i].c }; kept++;
+      }
+      R15.snap = { key: R15.lastKey, rects, vh };
+    } catch (e) { R15.snap = null; }
+  }
+  function r15Post() {
+    if (--R15.depth) return;
+    const snap = R15.snap; R15.snap = null;
+    if (S.loading || S.error) return; // keep what the page showed before the loading screen
+    try {
+      if (!r15On()) { R15.pages = {}; R15.lastKey = null; R15.booted = true; return; }
+      const key = r15PageKey(), first = !R15.booted || R15.lastKey == null, same = R15.lastKey === key, pm = R15.pages[key];
+      R15.booted = true; R15.lastKey = key;
+      const rows = r15Rows(), now = { ids: new Set(rows.map(r => r.k)), prog: {}, ms: {} };
+      const vh = r15Vh(), moved = [];
+      let newRows = [];
+      if (!first) {
+        if (same && snap && snap.key === key) r15Flip(rows, snap, vh, moved);
+        if (pm && same) newRows = rows.filter(r => !pm.ids.has(r.k));
+        // a calendar week turn or a page that is mostly new reads as a page change, not as many new rows
+        const pageLike = newRows.length > 12 && newRows.length > rows.length / 2;
+        if (!same || pageLike) { r15Play(view, { kind: 'page', key }, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 150 }); newRows = []; }
+        moved.forEach(r => r15Class(r.el, 'r15-hl', 1200, 0, { kind: 'hl', key: r.k }));
+        r15NewRows(newRows, vh);
+      }
+      r15Progress(pm, now, !first);
+      r15Diamonds(pm, now, !first);
+      r15Marks(rows);
+      r15DayGlow(first);
+      R15.pages[key] = now;
+    } catch (e) { console.warn('goals-calendar: motion skipped', errMsg(e)); }
+  }
+  // 1/5: FLIP. The old place comes from the snapshot taken right before render(); Undo is just another render.
+  function r15Flip(rows, snap, vh, moved) {
+    const common = [];
+    let n = 0;
+    for (let i = 0; i < rows.length && n < R15.CAP; i++) {
+      const r = rows[i], o = snap.rects[r.k]; if (!o) continue;
+      const b = R15.rect(r.el); if (!(b.width > 0 && b.height > 0)) continue;
+      common.push({ r, o, b }); n++;
+    }
+    // how many rows changed place (not just shifted): those outside the longest run kept in order, plus day changes.
+    // A single move or swap is 1; a bulk change is 2+. The tint then goes on the rows that slid and changed rank.
+    const olds = common.map(x => x.o.o), keep = r15Lis(olds), rank = olds.slice().sort((a, b) => a - b), changed = new Set();
+    common.forEach((x, i) => { if (!keep.has(i) || x.o.c !== x.r.c) changed.add(x.r.id); });
+    const bulk = changed.size >= 2;
+    common.forEach((x, i) => {
+      const { r, o, b } = x, dx = o.x - b.left, dy = o.y - b.top;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      if (bulk && (rank[i] !== o.o || o.c !== r.c)) moved.push(r);
+      const far = !r15OnScreen(b, vh) || !r15OnScreen({ top: o.y, bottom: o.y + o.h }, vh) || Math.abs(dy) > vh * 1.5;
+      if (far) r15Play(r.el, { kind: 'fade', key: r.k }, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      else r15Play(r.el, { kind: 'flip', key: r.k, dx: Math.round(dx), dy: Math.round(dy) }, [{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 280 });
+    });
+  }
+  // 9: rows that were not on this page last time grow in, at most 8, 30 ms apart
+  function r15NewRows(list, vh) {
+    let i = 0;
+    for (let j = 0; j < list.length && i < 8 && j < 40; j++) {
+      const r = list[j], b = R15.rect(r.el);
+      if (!(b.width > 0 && b.height > 0) || !r15OnScreen(b, vh)) continue;
+      r15Play(r.el, { kind: 'new', key: r.k, delay: i * 30 }, [{ opacity: 0, transform: 'scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: i * 30, fill: 'backwards' });
+      i++;
+    }
+  }
+  // 3/4/7: rings, bars and percentages move from the value this page showed last time (per goal id on the page)
+  function r15Owner(el) { const o = el.closest('[data-id],[data-pid],[data-kid],[data-task]'); return o && view.contains(o) ? o.getAttribute('data-id') || o.getAttribute('data-pid') || o.getAttribute('data-kid') || o.getAttribute('data-task') || '' : ''; }
+  function r15Progress(pm, now, animate) {
+    const cnt = {}, kOf = (el, kind) => { const b = r15Owner(el) + '|' + kind; cnt[b] = (cnt[b] || 0) + 1; return b + '|' + cnt[b]; };
+    const old = pm ? pm.prog : null;
+    view.querySelectorAll('svg.ring').forEach(svg => {
+      const t = svg.querySelector('.ring-t'), v = t ? parseInt(t.textContent, 10) : NaN; if (!isFinite(v)) return;
+      const k = kOf(svg, 'ring'); now.prog[k] = v;
+      const ov = old ? old[k] : undefined;
+      if (!animate || ov === undefined || ov === v) return;
+      const c = svg.querySelectorAll('circle')[1], parts = c ? String(c.getAttribute('stroke-dasharray') || '').split(/[ ,]+/).map(Number) : [];
+      if (c && parts.length === 2 && isFinite(parts[1])) {
+        const from = (parts[1] * clamp(ov, 0, 100) / 100).toFixed(1), to = parts[0].toFixed(1);
+        r15Play(c, { kind: 'ring', key: k, from: ov, to: v }, [{ strokeDasharray: from + ' ' + parts[1] }, { strokeDasharray: to + ' ' + parts[1] }], { duration: 340 });
+        R15.ringAt = Date.now();
+      }
+      r15Count(t, ov, v, k);
+    });
+    const list = view.querySelectorAll(R15.PROG);
+    for (let i = 0; i < list.length && i < 400; i++) {
+      const el = list[i], w = parseFloat(el.style.width); if (!isFinite(w)) continue;
+      const k = kOf(el, el.classList.contains('lk-left') ? 'left' : el.classList.contains('lk-done') ? 'done' : 'bar'); now.prog[k] = w;
+      const ov = old ? old[k] : undefined;
+      if (animate && ov !== undefined && Math.abs(ov - w) >= 0.5) r15Play(el, { kind: 'bar', key: k, from: ov, to: w }, [{ width: ov + '%' }, { width: w + '%' }], { duration: 320 });
+    }
+  }
+  function r15Count(el, a, b, k) {
+    r15Rec({ kind: 'num', key: k, from: a, to: b });
+    const raf = window.requestAnimationFrame; if (typeof raf !== 'function') return;
+    const t0 = Date.now(), dur = 320, step = () => {
+      if (!el.isConnected) return;
+      const p = Math.min(1, (Date.now() - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(a + (b - a) * e) + '%';
+      if (p < 1) raf(step);
+    };
+    el.textContent = a + '%'; raf(step);
+  }
+  // 6: on the goal timeline a sub-goal that just turned done fills its diamond and draws the check, once
+  function r15Diamonds(pm, now, animate) {
+    view.querySelectorAll('.mt-m[data-id]').forEach(el => {
+      const id = el.getAttribute('data-id'), done = el.classList.contains('done'); now.ms[id] = done;
+      if (!animate || !done || !pm || pm.ms[id] !== false) return;
+      let bg = ''; try { bg = getComputedStyle(el).backgroundColor; } catch (e) { /* ignore */ }
+      r15Play(el, { kind: 'ms', key: id }, [{ transform: 'rotate(45deg) scale(.7)', backgroundColor: 'rgba(0,0,0,0)' }, { transform: 'rotate(45deg) scale(1)', backgroundColor: bg || 'rgba(0,0,0,0)' }], { duration: 300 });
+      el.querySelectorAll('svg path, svg polyline').forEach(p => {
+        p.setAttribute('pathLength', '1');
+        r15Play(p, { kind: 'check', key: id }, [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: 260, delay: 140, fill: 'backwards' });
+      });
+    });
+  }
+  // 2: other features (the autopilot apply) ask for the soft tint on the rows they changed
+  function r15Marks(rows) {
+    const m = R15.marks; if (!m) return;
+    const age = Date.now() - m.at; if (age > 4000) { R15.marks = null; return; }
+    rows.forEach(r => { if (m.ids.has(r.id)) r15Class(r.el, 'r15-hl', 1200, Math.min(age, 1100), { kind: 'mark', key: r.k }); });
+  }
+  function r15Mark(ids) {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter(x => typeof x === 'string' && x).slice(0, 300);
+    if (!list.length || !r15On()) return 0;
+    R15.marks = { ids: new Set(list), at: Date.now() };
+    const rows = r15Rows().filter(r => R15.marks.ids.has(r.id));
+    rows.forEach(r => r15Class(r.el, 'r15-hl', 1200, 0, { kind: 'mark', key: r.k }));
+    return rows.length;
+  }
+  // 4: today's box in the week strip glows once, the moment done time reaches the daily limit (once a day)
+  function r15DayGlow(first) {
+    if (S.tab !== 'today') return;
+    const lim = limitFor(S.today), v = Math.round(dayTotalMs(S.today) / 60000), prev = R15.day && R15.day.d === S.today ? R15.day.v : null;
+    R15.day = { d: S.today, v };
+    if (first || prev == null || lim <= 0 || prev >= lim || v < lim) return;
+    let seen = ''; try { seen = localStorage.getItem('gcR15Glow') || ''; } catch (e) { /* blocked: glow anyway, once per session */ }
+    if (seen === S.today) return;
+    try { localStorage.setItem('gcR15Glow', S.today); } catch (e) { /* ignore */ }
+    const box = view.querySelector('.wk-d.today'); if (box) r15Class(box, 'r15-glow', 1200, 0, { kind: 'glow', key: S.today });
+  }
+  // 7: the finish card rises gently, after the ring has closed
+  try {
+    new MutationObserver(() => {
+      if (!R15.booted || !r15On()) return;
+      const m = modalRoot.querySelector('.modal'); if (!m || m._r15 || !m.querySelector('.r11g-fin')) return;
+      m._r15 = 1;
+      const delay = Date.now() - R15.ringAt < 700 ? 300 : 0;
+      r15Play(m, { kind: 'fin', delay }, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay, fill: 'backwards' });
+    }).observe(modalRoot, { childList: true });
+  } catch (e) { /* no observer: the card just appears */ }
+  render = (orig => function () { r15Pre(); try { return orig.apply(null, arguments); } finally { r15Post(); } })(render);
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.r15-hl{animation:r15hl 1.2s ease-out}@keyframes r15hl{from{background-color:color-mix(in srgb,var(--pri) 16%,transparent)}}' +
+    '.wk-d.today.r15-glow{animation:r15gl 1.2s ease-out}@keyframes r15gl{0%{box-shadow:inset 0 0 0 1px var(--pri),0 0 0 0 transparent}35%{box-shadow:inset 0 0 0 1px var(--pri),0 0 0 5px color-mix(in srgb,var(--ok) 32%,transparent)}100%{box-shadow:inset 0 0 0 1px var(--pri),0 0 0 9px transparent}}' +
+    '@media (prefers-reduced-motion:reduce){.r15-hl,.wk-d.today.r15-glow{animation:none}}' +
+    '</style>');
+  window.__gcMotion = { mark: r15Mark, on: () => r15On() };
+  if (window.__gcTest) window.__gcTest.r15 = { force: v => { R15.force = v == null ? null : !!v; }, log: () => R15.log.slice(), clear: () => { R15.log.length = 0; }, rect: fn => { R15.rect = fn || (el => el.getBoundingClientRect()); },
+    on: () => r15On(), lis: a => [...r15Lis(a)].sort((x, y) => x - y), pages: () => Object.keys(R15.pages), prog: k => (R15.pages[k || r15PageKey()] || { prog: {} }).prog, booted: () => R15.booted };
+  // ==================== end of round 15 motion ====================
+
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();
