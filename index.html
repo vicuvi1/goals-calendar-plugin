@@ -8853,6 +8853,8 @@
       } else if (tg.mid && t.pid === pid && plan.kind === 'subgoal-tasks') { const mm = sgFind(pid, tg.mid); t.subRef = 'm:' + tg.mid; t.subDate = mm ? mm.date || '' : ''; }
     });
     plan.changes.forEach(c => { if (c.type === 'sub') { const m = g ? r8Match(c.name, ms) : null; c.mid = m ? m.id : ''; } });
+    // a task of a sub-goal whose date the same plan changes is checked against the new date
+    plan.tasks.forEach(t => { if (t.subRef && t.subRef.slice(0, 2) === 'm:') { const c = plan.changes.find(x => x.on !== false && x.type === 'sub' && x.mid === t.subRef.slice(2) && x.date); if (c) t.subDate = c.date; } });
     return plan;
   }
   // everything checkPlan needs from the app, as plain data (so checkPlan and r8Fix stay pure and testable)
@@ -8967,7 +8969,10 @@
     const k = s => s.date || '9999', ord = plan.subs.map(s => s.id).join();
     plan.subs.sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0);
     if (plan.subs.map(s => s.id).join() !== ord) moves.push('Sorted the sub-goals by date.');
-    plan.tasks.forEach(t => { if (t.subRef && t.subRef.slice(0, 2) === 'p:') { const s = plan.subs.find(x => x.id === t.subRef.slice(2)); t.subDate = s ? s.date || '' : ''; } });
+    plan.tasks.forEach(t => {
+      if (t.subRef && t.subRef.slice(0, 2) === 'p:') { const s = plan.subs.find(x => x.id === t.subRef.slice(2)); t.subDate = s ? s.date || '' : ''; }
+      if (t.subRef && t.subRef.slice(0, 2) === 'm:') { const c = plan.changes.find(x => on(x) && x.type === 'sub' && x.mid === t.subRef.slice(2) && x.date); if (c) t.subDate = c.date; }
+    });
     const seen = {};
     plan.tasks = plan.tasks.filter(t => {
       if (!on(t)) return true; const kk = t.pid + '|' + r8Key(t.title), gi = ctx.goals[t.pid] || {};
@@ -9206,7 +9211,8 @@
           g.milestones.push(m); subId[s.id] = m.id; e.u.s.push(m.id); e.subs++;
         });
         chs.forEach(c => {
-          const rec = (m, f, from, to) => { e.u.c.push({ m, f, from, to }); e.changed++; };
+          let counted = false; // one accepted change line counts once, however many fields it changes
+          const rec = (m, f, from, to) => { e.u.c.push({ m, f, from, to }); if (!counted) { e.changed++; counted = true; } };
           if (c.type === 'sub') {
             const m = g.milestones.find(x => x.id === c.mid); if (!m) return;
             if (c.date && c.date !== m.date) { rec(m.id, 'date', m.date || '', c.date); m.date = c.date; }
@@ -9408,7 +9414,7 @@
   function r8AddLabel(D) {
     const n = r8Count(D), parts = [];
     if (n.c) parts.push(r8Pl(n.c, 'change')); if (n.s) parts.push(r8Pl(n.s, 'sub-goal')); if (n.t) parts.push(r8Pl(n.t, 'task')); if (n.r) parts.push(r8Pl(n.r, 'weekly session'));
-    return D.target.mode === 'new' ? 'Create the goal' + (parts.length ? ' with ' + parts.join(', ') : '') : parts.length ? (n.c ? 'Apply ' : 'Add ') + parts.join(', ') : 'Nothing ticked';
+    return D.target.mode === 'new' ? 'Create the goal' + (parts.length ? ' with ' + parts.join(', ') : '') : parts.length ? (n.c ? 'Apply ' : 'Add ') + parts.join(', ').replace(/(\d+ changes?), /, '$1, add ') : 'Nothing ticked';
   }
   function r8DrawOut(D) {
     const out = D.m.querySelector('#r8-out'); if (!out) return;
@@ -9444,7 +9450,7 @@
     r8Resolve(D.plan, D.target);
     D.probs = checkPlan(D.plan, D.ctx);
     const nf = D.probs.filter(x => x.fix).length;
-    el.innerHTML = !D.probs.length ? '<div class="r8-box r8-ok">' + ic('check') + ' Checked: no problems found (days off, dates, hours, your daily limits, doubles).</div>'
+    el.innerHTML = !D.probs.length ? '<div class="r8-box r8-ok"><p>' + ic('check') + ' Checked: no problems found (days off, dates, hours, your daily limits, doubles).</p></div>'
       : '<div class="r8-box r8-warn"><b>' + r8Pl(D.probs.length, 'thing') + ' to look at</b><ul class="r8-pl">' + D.probs.map(x => '<li>' + h(x.text) + '</li>').join('') + '</ul>' +
         '<div class="btns">' + (nf ? '<button class="btn-primary" type="button" data-r8="fix">Fix it for me</button>' : '') + '<button class="btn-text" type="button" data-r8="copy-fix">' + ic('copy') + ' Copy a fix message for the AI</button><span class="small muted" id="r8-fc" role="status"></span></div>' +
         '<textarea id="r8-fixmsg" rows="4" readonly hidden aria-label="Fix message for the AI"></textarea>' + (nf ? '<p class="small muted">The fix moves tasks to the nearest free day before their sub-goal date, moves past dates to today or later, sorts the sub-goals and removes doubles. You see what moved.</p>' : '') + '</div>';
@@ -9552,7 +9558,7 @@
       '<li>The app checks it: days off, past dates, hours that do not add up, your daily limits, your real pace, doubles. Press <b>Fix it for me</b>, or send the AI the fix message. Untick or edit anything, then add it. One Undo takes it all back.</li></ol>' +
       '<p><b>If the import fails:</b> the AI forgot the block → copy the message under "The AI did not give a PLAN v2 block?". The answer was cut off → copy the continue message, send it, paste the rest under the first part. Still failing → "Save this answer as a file" and send the file, so the reader can be fixed.</p>' +
       '<details><summary>Example of a final answer</summary><pre class="r8-ex">' + h(r8Example('new-goal')) + '</pre></details>' +
-      '<div class="g-where"><span class="small muted">"About me" in Settings → Adding tasks is added to every prompt.</span><button class="btn-primary" data-act="ai-goal">' + ic('sparkles') + ' Plan with an AI</button></div></div>';
+      '<div class="g-where"><span class="small muted">"About me" (Planner page, or Settings → Adding tasks) is added to every prompt.</span><button class="btn-primary" data-act="ai-goal">' + ic('sparkles') + ' Plan with an AI</button></div></div>';
   }
   function r8SettingsHtml() {
     return '<div class="card" id="r8-set"><h4>' + ic('sparkles') + ' Planning with an AI</h4><label class="f">About me (optional, one line added to every AI prompt)<textarea id="r8-set-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
@@ -9603,7 +9609,7 @@
     '.r8-steps{display:flex;gap:6px;list-style:none;margin:0 0 14px;padding:0}.r8-steps li{flex:1;min-width:0}' +
     '.r8-steps button{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:5px;background:none;border:0;padding:0;color:var(--text-color-muted);font:inherit;font-size:.74rem;font-weight:600;text-align:left;cursor:pointer;min-height:0}' +
     '.r8-steps button::before{content:"";display:block;height:4px;border-radius:2px;background:var(--track)}.r8-steps button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    '.r8-steps .on button,.r8-steps .done button{color:var(--text-color)}.r8-steps .on button::before,.r8-steps .done button::before{background:var(--pri)}.r8-steps button:disabled{cursor:default}.r8-steps .done button:hover span{text-decoration:underline}' +
+    '.r8-steps .on button,.r8-steps .done button{color:var(--text-color)}.r8-steps .on button::before,.r8-steps .done button::before{background:var(--pri)}.r8-steps button:disabled{cursor:default;opacity:1}.r8-steps .done button:hover span{text-decoration:underline}' +
     '.r8-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 12px}' +
     '.r8-kind{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;text-align:left;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-color);font:inherit;cursor:pointer;white-space:normal}' +
     '.r8-kind .ic{grid-row:span 2;margin-top:2px;color:var(--pri)}.r8-kind:hover:not(:disabled){background:var(--hover)}.r8-kind[aria-checked=true]{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}.r8-kind:disabled{opacity:.45;cursor:not-allowed}' +
@@ -9620,11 +9626,11 @@
     '.r8-it input[type=text]{flex:1 1 200px;min-width:0}.r8-it input[type=date]{flex:0 0 148px;min-width:0}.r8-it input[type=number]{flex:0 0 74px;width:74px}' +
     '.r8-it .r8-meta{flex:1 1 100%;font-size:.78rem;color:var(--text-color-muted);padding-left:29px;overflow-wrap:anywhere}.r8-it .r8-meta:empty{display:none}.r8-it .r8-meta select{min-height:30px;padding:2px 8px;font-size:.8rem;max-width:100%}' +
     '.r8-it>span:not(.r8-meta){flex:1 1 0;min-width:0;overflow-wrap:anywhere}.r8-it.off>:not(input[type=checkbox]){opacity:.45}.r8-it.r8-has{box-shadow:inset 3px 0 0 var(--amber);padding-left:6px}' +
-    '.r8-ba s{color:var(--text-color-muted)}label.r8-it{cursor:pointer}' +
+    '.r8-ba s{color:var(--text-color-muted)}label.r8-it{cursor:pointer;display:flex;width:100%}' +
     '.r8-file{position:relative;overflow:hidden;cursor:pointer}.r8-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.r8-file:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}' +
     '.r8-hist .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line);font-size:.88rem}.r8-hist .r8-h:first-of-type{border-top:0}.r8-hist .btn-text{min-height:30px;padding:0 10px}' +
     '.r8-note{margin-top:14px;border-left:4px solid var(--ok)}.r8-note .ic{color:var(--ok)}' +
-    '.r8-menu{display:grid;gap:2px;min-width:250px;max-width:320px}.r8-mi{display:grid;gap:1px;text-align:left;padding:8px 10px;border:0;border-radius:9px;background:none;color:var(--text-color);font:inherit;cursor:pointer;white-space:normal}.r8-mi:hover:not(:disabled),.r8-mi:focus-visible{background:var(--hover)}.r8-mi:disabled{opacity:.5;cursor:not-allowed}.r8-msep{padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px;font-weight:600}' +
+    '.r8-menu{display:grid;gap:2px;min-width:250px;max-width:320px}.r8-mi{display:grid;justify-items:start;width:100%;gap:1px;text-align:left;padding:8px 10px;border:0;border-radius:9px;background:none;color:var(--text-color);font:inherit;cursor:pointer;white-space:normal}.r8-mi:hover:not(:disabled),.r8-mi:focus-visible{background:var(--hover)}.r8-mi:disabled{opacity:.5;cursor:not-allowed}.r8-msep{padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px;font-weight:600}' +
     '.r8-gl{margin:0 0 10px;padding-left:20px}.r8-gl li{margin:4px 0}.r8-guide p{margin-bottom:8px}.r8-ex{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;background:var(--field);border-radius:8px;padding:8px 10px;margin:6px 0}.r8-gg{grid-template-columns:1fr}' +
     '@media (max-width:560px){.r8-steps button{font-size:0;gap:0}.r8-steps .on button{font-size:.74rem;gap:5px}.r8-it input[type=date]{flex:1 1 130px}.r8-it .r8-meta{padding-left:0}.modal.r8-m{padding:16px 14px}.r8-g2{grid-template-columns:1fr 1fr}}' +
     '</style>');
@@ -9680,7 +9686,7 @@
       '<button class="btn-text" data-act="r8-draft-go" data-id="' + h(d.id) + '">Continue</button><button class="btn-text ib" data-act="r8-draft-del" data-id="' + h(d.id) + '" aria-label="Delete this draft" title="Delete">' + ic('x') + '</button></div>'; }).join('');
     const histH = hist.length ? hist.map(x => r8HistRow(x.pid, x.e, true)).join('') : '<p class="muted small">No AI plans yet. What you add from an AI shows here, with an Undo while its items still exist.</p>';
     const setH = '<label class="f">About me (optional, one line added to every prompt)<textarea id="r8p-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
-      '<div class="r8p-row"><label class="f">Interview<select id="r8p-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick: all questions at once</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep: one question at a time</option></select></label>' +
+      '<div class="r8p-row"><label class="f">Interview<select id="r8p-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick (all at once)</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep (one by one)</option></select></label>' +
       '<label class="f">Favourite AI<select id="r8p-fav"><option value="">None</option>' + R8_SITES.map(s => '<option' + (S.set.aiFav === s[0] ? ' selected' : '') + '>' + h(s[0]) + '</option>').join('') + '</select></label>' +
       '<label class="f">Spare time kept free (%)<input type="number" id="r8p-buf" min="0" max="50" step="1" value="' + r8Buf() + '" /></label></div>' +
       '<div class="btns"><button class="btn-text" data-act="r8p-save">' + ic('check') + ' Save</button></div><p class="small muted set-note">The favourite AI\'s button comes first. The spare time is the buffer the AI keeps in its maths (20% is a good start). Stored with your settings; it only leaves the device in a prompt you paste yourself.</p>';

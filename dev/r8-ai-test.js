@@ -103,9 +103,9 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
   const mk = (txt0, tg) => { const r = R.read(txt0); const p = r.plan; R.resolve(p, tg); return { p, c: R.ctx(p, tg) }; };
   const bad = mk(['PLAN v2 next-2-weeks', 'TASK: ' + day(-2) + ' | 30 min | Past task | Unit 3 done', 'TASK: ' + day(3) + ' | 30 min | Wedding task | Unit 3 done', 'TASK: ' + day(15) + ' | 30 min | After the sub-goal | Unit 3 done',
     'TASK: ' + day(5) + ' | 30 min | Who knows | Unit 9', 'TASK: ' + day(6) + ' | 30 min | unit 3 VOCABULARY | Unit 3 done', 'TASK: ' + day(6) + ' | 30 min | Twice | Unit 3 done', 'TASK: ' + day(6) + ' | 30 min | twice! | Unit 3 done',
-    'TASK: ' + day(7) + ' | 200 min | Too long | Mock exam', 'TASK: ' + day(70) + ' | 30 min | After the deadline | Mock exam', 'CHANGE SUB: Unit 3 done | ' + day(-1) + ' | -', 'CHANGE SUB: No such thing | ' + day(9) + ' | 5 h', 'END PLAN'].join('\n'), { mode: 'goal', pid: 'p1' });
+    'TASK: ' + day(7) + ' | 200 min | Too long | Mock exam', 'TASK: ' + day(70) + ' | 30 min | After the deadline | Mock exam', 'CHANGE SUB: Mock exam | ' + day(-1) + ' | -', 'CHANGE SUB: No such thing | ' + day(9) + ' | 5 h', 'END PLAN'].join('\n'), { mode: 'goal', pid: 'p1' });
   const P = R.check(bad.p, bad.c), has = (code, re) => P.some(x => x.code === code && (!re || re.test(x.text)));
-  ok('c3 a past date', has('past', /"Past task" is on .*already passed/) && has('past', /new date for "Unit 3 done"/));
+  ok('c3 a past date', has('past', /"Past task" is on .*already passed/) && has('past', /new date for "Mock exam"/));
   ok('c2 a task on a day off (with its name)', has('off', /"Wedding task" is on .*a day off \(Wedding\)/));
   ok('c3 a task after its sub-goal date', has('after-sub', /"After the sub-goal"/));
   ok('c3 an unknown sub-goal name (task and change)', has('unknown-sub', /"Who knows" names the sub-goal "Unit 9"/) && has('unknown-sub', /"No such thing"/));
@@ -206,8 +206,8 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
   ok('r1 only ticked tasks, with the edits', added.tasks.length === 3 && added.tasks.some(t => t.title === 'Listening, part A' && t.timeEstimate === 35 * 60000) && added.tasks.some(t => t.title === 'Reading B' && t.dueDay === day(8)) && !added.tasks.some(t => t.title === 'Drop me'), JSON.stringify(added.tasks.map(t => [t.title, t.dueDay])));
   ok('r1 linked to their sub-goals', added.tasks.every(t => g1.taskMs[t.id]) && g1.taskMs[added.tasks.find(t => t.title === 'Reading B').id] === 'm2');
   ok('r3 the accepted change is applied', g1.milestones.find(m => m.id === 'm2').hours === 12 && g1.milestones.find(m => m.id === 'm2').date === day(45));
-  ok('r6 the goal keeps a small AI history entry', g1.aiHist && g1.aiHist.length === 1 && g1.aiHist[0].kind === 'next-2-weeks' && g1.aiHist[0].tasks === 3 && g1.aiHist[0].changed === 2 && g1.aiHist[0].u.t.length === 3);
-  ok('r7 the goal page opens with a short note and Undo', /Applied 2 changes, added 3 tasks/.test(txt(q('.r8-note'))) && !!q('.r8-note [data-act=r8-note-undo]'), txt(q('.r8-note')));
+  ok('r6 the goal keeps a small AI history entry', g1.aiHist && g1.aiHist.length === 1 && g1.aiHist[0].kind === 'next-2-weeks' && g1.aiHist[0].tasks === 3 && g1.aiHist[0].changed === 1 && g1.aiHist[0].u.t.length === 3);
+  ok('r7 the goal page opens with a short note and Undo', /Applied 1 change, added 3 tasks/.test(txt(q('.r8-note'))) && !!q('.r8-note [data-act=r8-note-undo]'), txt(q('.r8-note')));
   ok('r6 the goal page shows "Planned with an AI" with Undo', /Planned with an AI/.test(txt(q('.r8-hist'))) && /My next 2 weeks/.test(txt(q('.r8-hist'))) && !!q('.r8-hist [data-act=r8-undo]'));
   // R4: one Undo
   deleted.length = 0; q('.r8-hist [data-act=r8-undo]').click(); await wait(400);
