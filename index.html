@@ -10556,7 +10556,7 @@
   // ---------- Part 2: a period's numbers (stage review) ----------
   function r10DefFrom(pid) {
     const g = goal(pid), st = g.stages || [], last = st.length ? st[st.length - 1].to : '';
-    if (last && last < S.today) return addDays(last, 1);
+    if (last) return last < S.today ? addDays(last, 1) : S.today; // after the last closed stage
     if (g.startDay && g.startDay <= S.today) return g.startDay;
     return Object.keys(activeDays(pid)).sort()[0] || addDays(S.today, -27);
   }
@@ -10761,6 +10761,7 @@
   async function r10Link(pid, npid, keepMeasure) {
     const src = goal(pid), ng = goal(npid), np = projectById(npid), p = projectById(pid);
     ng.prevGoal = pid; src.nextGoal = npid;
+    await saveGoal(pid); // the new goal is saved by the caller
     if (!ng.category) ng.category = src.category || '';
     if (src.area && !ng.area) ng.area = src.area;
     if (!keepMeasure) { ng.measure.type = src.measure.type; ng.measure.unit = src.measure.unit || ''; if (!(+ng.measure.weekly > 0)) ng.measure.weekly = +src.measure.weekly || 0; }
@@ -10794,7 +10795,7 @@
 
   // ---------- Part 2: on the goal page ----------
   function r10LinksHtml(pid) {
-    const g = goal(pid), a = g.prevGoal && projectById(g.prevGoal), b = g.nextGoal && projectById(g.nextGoal) && !(S.goals[g.nextGoal] && S.goals[g.nextGoal].archived && S.goals[g.nextGoal].prevGoal !== pid) ? projectById(g.nextGoal) : null;
+    const g = goal(pid), a = g.prevGoal && projectById(g.prevGoal), b = g.nextGoal && projectById(g.nextGoal) && !(S.goals[g.nextGoal] && S.goals[g.nextGoal].archived) ? projectById(g.nextGoal) : null; // an archived next stage (an Undo) is not linked
     if (!a && !b) return '';
     return '<div class="r10-lks small">' + (a ? '<button type="button" class="r10-lk" data-act="open-goal" data-id="' + h(a.id) + '" title="' + h(a.title) + '">← stage ' + r10StageNo(a.id) + '</button>' : '') +
       (b ? '<button type="button" class="r10-lk" data-act="open-goal" data-id="' + h(b.id) + '" title="' + h(b.title) + '">stage ' + r10StageNo(b.id) + ' →</button>' : '') + '</div>';
@@ -10867,7 +10868,7 @@
     '</style>');
   if (window.__gcTest) window.__gcTest.r10 = { open: (id, x, y) => r10Open(id, x || 50, y || 50), rowOf: el => r10RowOf(el), edit: (id, f) => r10EditDialog(id, f), moveTo: (id, d) => r10MoveTo(id, d), dup: id => r10Duplicate(id), del: id => r10Delete(id),
     review: (pid, a, b) => r10Review(pid, a, b), reviewDialog: (pid, a, b) => r10ReviewDialog(pid, a, b), extend: (pid, rv, o) => r10Extend(pid, rv || r10Review(pid), o), nextTitle: t => r10NextTitle(t), stageNo: pid => r10StageNo(pid),
-    makeStage: (pid, o) => r10MakeStage(pid, o), pick: () => r10PickDialog(), due: pid => r10Due(pid, status(pid)), at: (d, hm) => r10At(d, hm) };
+    makeStage: (pid, o) => r10MakeStage(pid, o), pick: () => r10PickDialog(), due: pid => r10Due(pid, status(pid)), at: (d, hm) => r10At(d, hm), norm: g => normGoal(g) };
   // ==================== end of round 10 ====================
 
   let started = false;
