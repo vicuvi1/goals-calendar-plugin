@@ -9944,11 +9944,11 @@
     return ' tabindex="0" role="img" aria-label="' + h(p.title + ': ' + lines.join('; ')) + '" data-r9h="' + h(p.title) + '" data-r9tip="' + h(lines.join('\n')) + '"';
   }
 
-  // P2: the first day the time squares show: the first recorded day of year Y, or 6 months before today (the end of a
+  // P2: the first day the time squares show: the first recorded day of year Y, or the 1st of the month 5 months before this one (the end of a
   // past year) when that is earlier; never before 1 January. A year still to come shows whole.
   function r9HeatFrom(days, Y, y0, y1) {
     const thisY = +S.today.slice(0, 4); if (Y > thisY) return y0;
-    const base = parseDay(Y === thisY ? S.today : y1), six = localDay(new Date(base.getFullYear(), base.getMonth() - 6, base.getDate() + 1));
+    const base = parseDay(Y === thisY ? S.today : y1), six = localDay(new Date(base.getFullYear(), base.getMonth() - 5, 1)); // this month and the 5 before
     const firstRec = days.filter(d => validDay(d) && d >= y0 && d <= y1).sort()[0];
     const from = firstRec && firstRec < six ? firstRec : six;
     return from < y0 ? y0 : from;
@@ -9966,6 +9966,7 @@
     '#r9-tip{position:fixed;z-index:1000;top:0;left:0;max-width:min(300px,calc(100vw - 12px));box-sizing:border-box;padding:8px 11px;border-radius:9px;background:var(--surface);color:var(--text-color);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.16);font-size:.8rem;line-height:1.4;pointer-events:none;display:flex;flex-direction:column;gap:2px;text-align:left}#r9-tip[hidden]{display:none}#r9-tip b{font-weight:700}' +
     // F1: page titles like Goals and Settings (1.5rem), one row with the controls
     '.r9-t{font-size:1.5rem;font-weight:700;letter-spacing:-.01em;line-height:1.25;display:inline-flex;align-items:center;gap:6px;margin:0}' +
+    '#view.v-progress{max-width:1520px}' +
     '.r9-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:16px}.r9-nav{display:inline-flex;align-items:center;gap:2px}.r9-nav b{font-size:.95rem;min-width:0;white-space:nowrap;padding:0 4px}' +
     '.r9-nav .btn-text.ib{border-color:transparent;color:var(--text-color-muted);min-height:32px;padding:0 9px}' +
     '.tc-head h4 .r9-q,.yr-h h4 .r9-q,.wc-box h5 .r9-q{margin-left:4px}.wc-box h5{display:flex;align-items:center;gap:4px}.sec-h .r9-q{margin-left:2px}' +
@@ -9976,7 +9977,7 @@
     '@media (min-width:1500px){.hm-in.r9{--hm-r:18px}}@media (max-width:700px){.hm-in.r9{--hm-r:11px;min-width:0}}' +
     // P4/P5: the month plan button, focusable diamonds
     '.mp-open{min-height:32px;padding:0 12px}.r9-noplan .mp-row{grid-template-columns:auto minmax(0,1fr) minmax(120px,auto)}@media (max-width:640px){.r9-noplan .mp-row .mp-bar{grid-column:3;grid-row:1}}.rm-ms:focus-visible{outline:2px solid var(--pri);outline-offset:3px}.rm-bar[data-r9tip]{cursor:pointer}' +
-    '.r6-yf.r9{gap:8px;flex-wrap:wrap}' +
+    '.r6-yf.r9{gap:8px;flex-wrap:wrap}.r6-yf.r9 .r9-q{margin-left:6px}' +
     '</style>');
 
   // ==================== end of round 9 B ====================
