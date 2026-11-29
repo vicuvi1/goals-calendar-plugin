@@ -163,7 +163,7 @@ const api = {
   await openGoal('p2');
   q('[data-act=sg-done-open]').click(); await wait(60);
   ok('a4 sub-goals say how much they count (75% / 25%)', /Counts 75% of the goal/.test(txt(q('.sg-sec'))) && /Counts 25% of the goal/.test(txt(q('.sg-sec'))), txt(q('.sg-sec')).slice(0, 400));
-  ok('a3 goal page tiles show the second measure', /Second measure/.test(txt(q('#g-summary'))) && /10 \/ 20 pages/.test(txt(q('#g-summary'))));
+  ok('a3 goal page tiles show the second measure', /also 10 \/ 20 pages/.test(txt(q('.gh-tiles'))) /* r7: folded into Done so far */);
   sgCard('m4').querySelector('[data-act=sg-targets]').click(); await wait(60);
   ok('a4 the weight field is there for a sub-goal goal', !!q('#sgt-w') && q('#sgt-w').value === '1');
   q('#sgt-w').value = '1'; ev(q('#sgt'), 'submit'); await wait(80);

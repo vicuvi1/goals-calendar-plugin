@@ -6,7 +6,7 @@
 <title>Goals &amp; Calendar</title>
 <style>
   :root {
-    --pri: var(--c-primary, #5b8def); --pri-ink: var(--c-contrast, #fff); --pri-on: var(--c-contrast, #fff); /* text ON the primary colour (--pri-ink became a text colour in round 6) */
+    --pri: var(--c-primary, #5b8def); --pri-ink: var(--c-contrast, #fff); --pri-on: var(--c-contrast, #fff); /* r7: --pri-on = text ON the primary colour (--pri-ink became a text colour in round 6) */
     --surface: var(--card-bg, #fff); --line: var(--divider-color, rgba(128,128,128,.25));
     --track: color-mix(in srgb, var(--text-color, #222) 11%, transparent);
     --hover: color-mix(in srgb, var(--text-color, #222) 7%, transparent);
@@ -734,28 +734,7 @@
   .gq-pri option { color: var(--text-color); background: var(--surface); }
   .gq input[type=text] { width: 130px; }
   .gq input[type=date] { width: 150px; }
-  .mt-box { margin-top: 18px; overflow-x: auto; padding: 0 9px 4px; }
-  .mt { position: relative; min-width: 100%; }
-  .mt-track { position: absolute; left: 0; right: 0; top: 27px; height: 4px; border-radius: 99px; background: var(--track); }
-  .mt-done { position: absolute; left: 0; top: 27px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--gc, var(--pri)) 55%, transparent); }
-  .mt-end { position: absolute; top: 2px; font-size: .74rem; font-weight: 700; color: var(--text-color-muted); white-space: nowrap; }
-  .mt-end.r { right: 0; text-align: right; }
-  .mt-today { position: absolute; top: 14px; width: 2px; height: 30px; margin-left: -1px; background: var(--danger); border-radius: 2px; }
-  .mt-today-l { position: absolute; top: 0; transform: translateX(-50%); font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--danger); white-space: nowrap; }
-  .mt-m { position: absolute; top: 22px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border-radius: 3px; border: 2px solid var(--gc, var(--pri)); background: var(--surface); z-index: 1; }
-  .mt-m.next { background: var(--gc, var(--pri)); }
-  .mt-m.done { background: var(--ok); border-color: var(--ok); }
-  .mt-m.late { background: var(--danger); border-color: var(--danger); }
-  .mt-m.cap { border-radius: 50%; transform: none; border-color: var(--text-color-muted); }
-  .mt-stem { position: absolute; top: 36px; width: 1px; background: var(--line); }
-  .mt-l { position: absolute; width: 150px; display: flex; gap: 4px; align-items: flex-start; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: .76rem; line-height: 1.25; }
-  .mt-l > div { flex: 1; min-width: 0; }
-  .mt-l b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
-  .mt-l span { color: var(--text-color-muted); white-space: nowrap; }
-  .mt-l.done b { color: var(--ok); } .mt-l.late b { color: var(--danger); }
-  .mt-l.next { border-color: color-mix(in srgb, var(--gc, var(--pri)) 60%, var(--line)); }
-  .mt-l .dl-ok { position: static; width: 22px; height: 22px; flex: none; }
-  .mt-l.done .dl-ok { border-color: var(--ok); color: var(--ok); }
+  /* the goal page timeline (.mt-*) is styled in the round 7 block at the end of this style sheet */
   .nt textarea { min-height: 110px; }
   .lk-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
   .lk-row a { color: var(--pri); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -1297,6 +1276,97 @@
     .fx-brow [data-tt] { grid-column: 2 / 5; grid-row: 1; } .fx-brow [data-tp] { grid-column: 1 / 3; grid-row: 2; } .fx-brow [data-tm] { grid-column: 3; grid-row: 2; } .fx-brow [data-rm] { grid-column: 4; grid-row: 2; }
     .fx-lrow .fx-used { display: none; }
   }
+  /* ==================== round 7: the goal page timeline, header and More menu ==================== */
+  .mt-box { margin-top: 18px; padding: 10px 12px 4px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--gc, var(--pri)) 3%, var(--surface)); min-width: 0; overflow: hidden; }
+  .mt-hd { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .mt-cnt { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--text-color-muted); }
+  .mt-cnt b { color: var(--text-color); }
+  .mt-hd .btn-text { min-height: 30px; padding: 0 10px; font-size: .8rem; }
+  .mt { position: relative; min-width: 0; }
+  .mt-nt { position: relative; height: 0; }
+  .mt-nt.on { height: 20px; }
+  .mt-in { position: relative; height: 112px; }
+  .mt-end { position: absolute; top: 0; font-size: .72rem; font-weight: 700; color: var(--text-color-muted); white-space: nowrap; line-height: 16px; }
+  .mt-end.r { right: 0; text-align: right; }
+  .mt-end b { color: var(--text-color); font-weight: 700; }
+  .mt-mo { position: absolute; top: 0; transform: translateX(-50%); font-size: .7rem; line-height: 16px; color: var(--text-color-muted); white-space: nowrap; }
+  .mt-tk { position: absolute; top: 40px; width: 1px; height: 12px; margin-left: -.5px; background: color-mix(in srgb, var(--text-color) 30%, transparent); }
+  .mt-sg { position: absolute; top: 20px; height: 36px; background: color-mix(in srgb, var(--gc, var(--pri)) 6%, transparent); border-left: 1px solid var(--surface); }
+  .mt-sg.alt { background: color-mix(in srgb, var(--gc, var(--pri)) 11%, transparent); }
+  .mt-sg.first { border-radius: 9px 0 0 9px; border-left: 0; } .mt-sg.last { border-radius: 0 9px 9px 0; } .mt-sg.first.last { border-radius: 9px; }
+  .mt-sgn { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 6px); z-index: 3; min-height: 0; padding: 0 5px; font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 15px; color: var(--text-color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; }
+  .mt-sgn:hover { background: var(--hover); color: var(--text-color); }
+  .mt-track { position: absolute; left: 0; right: 0; top: 44px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--text-color) 16%, transparent); }
+  .mt-done { position: absolute; left: 0; top: 44px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--gc, var(--pri)) 60%, transparent); }
+  .mt-cap { position: absolute; top: 40px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 2px solid var(--text-color-muted); background: var(--surface); z-index: 2; }
+  .mt-cap.end { border-color: var(--text-color); background: var(--text-color); }
+  .mt-today { position: absolute; top: 18px; width: 2px; height: 40px; margin-left: -1px; background: var(--pri); border-radius: 2px; z-index: 2; pointer-events: none; }
+  .mt-today-l { position: absolute; top: 0; transform: translateX(-50%); padding: 0 7px; border-radius: 99px; font-size: .68rem; font-weight: 800; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--pri-ink); background: color-mix(in srgb, var(--pri) 16%, var(--surface)); z-index: 2; }
+  .mt-hit { position: absolute; left: 0; right: 0; top: 20px; height: 36px; z-index: 1; cursor: copy; touch-action: pan-y; }
+  .mt-plus { position: absolute; top: 35px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; display: grid; place-items: center; background: var(--pri); color: #fff; font-weight: 800; font-size: 15px; line-height: 1; z-index: 2; pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .mt-plus[hidden], .mt-tip[hidden] { display: none; }
+  .mt-tip { position: absolute; top: 0; transform: translateX(-50%); padding: 0 7px; border-radius: 6px; font-size: .7rem; font-weight: 700; line-height: 16px; white-space: nowrap; background: var(--text-color); color: var(--surface); z-index: 6; pointer-events: none; }
+  .mt-m { position: absolute; top: 37px; width: 18px; height: 18px; margin-left: -9px; padding: 0; min-height: 0; transform: rotate(45deg); border-radius: 4px; --mc: var(--gc, var(--pri)); border: 2px solid var(--mc);
+    background: linear-gradient(to top left, color-mix(in srgb, var(--mc) 75%, transparent) var(--f, 0%), var(--surface) var(--f, 0%)); z-index: 4; cursor: grab; touch-action: none; display: grid; place-items: center; }
+  .mt-m:active { cursor: grabbing; }
+  .mt-m .ic { width: 12px; height: 12px; transform: rotate(-45deg); stroke-width: 3; color: #fff; }
+  .mt-m.next { width: 22px; height: 22px; top: 35px; margin-left: -11px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--mc) 22%, transparent); }
+  .mt-m.done { --mc: var(--ok); background: var(--ok); }
+  .mt-m.late { --mc: var(--late); }
+  .mt-m.drag { box-shadow: 0 0 0 5px color-mix(in srgb, var(--mc) 30%, transparent); z-index: 7; }
+  .mt-nd { position: absolute; top: 41px; width: 10px; height: 10px; margin-left: -5px; padding: 0; min-height: 0; border-radius: 50%; background: var(--text-color-muted); border: 2px solid var(--surface); z-index: 3; }
+  .mt-ndl { position: absolute; top: 0; max-width: min(160px, 40%); padding: 0 4px; min-height: 0; font-size: .7rem; line-height: 18px; color: var(--text-color-muted); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; transform: translateX(-50%); }
+  .mt-ndl::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 4px; vertical-align: 1px; }
+  .mt-ndl:hover { background: var(--hover); color: var(--text-color); }
+  .mt-stem { position: absolute; top: 56px; height: 10px; width: 1px; background: var(--line); }
+  .mt-l { position: absolute; top: 66px; left: clamp(0px, calc(var(--p) - 84px), calc(100% - 168px)); width: max-content; max-width: min(168px, 48%); display: flex; gap: 4px; align-items: flex-start; padding: 5px 6px 5px 8px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); font-size: .76rem; line-height: 1.25; z-index: 3; }
+  .mt-lt { flex: 1; min-width: 0; min-height: 0; padding: 0; text-align: left; border-radius: 5px; }
+  .mt-lt b { display: block; font-size: .8rem; white-space: normal; overflow-wrap: anywhere; }
+  .mt-lt span { display: block; color: var(--text-color-muted); }
+  .mt-lt em { font-style: normal; }
+  .mt-l .dl-ok { position: static; width: 22px; height: 22px; flex: none; }
+  .mt-l.next { border-color: color-mix(in srgb, var(--gc, var(--pri)) 65%, var(--line)); box-shadow: 0 1px 4px color-mix(in srgb, var(--gc, var(--pri)) 18%, transparent); }
+  .mt-l.next em { font-weight: 800; color: var(--text-color); background: color-mix(in srgb, var(--gc, var(--pri)) 16%, transparent); padding: 0 5px; border-radius: 99px; }
+  .mt-l.done b { color: var(--ok-ink); }
+  .mt-l.done .dl-ok { border-color: var(--ok); background: var(--ok); color: #fff; }
+  .mt-l.late { border-color: color-mix(in srgb, var(--late) 55%, var(--line)); }
+  .mt-l.late b { color: var(--text-color); } .mt-l.late em { color: var(--late-ink); font-weight: 700; }
+  .mt-l.up b { font-weight: 600; }
+  .r7-card { width: min(300px, calc(100vw - 24px)); }
+  .r7-card .row { gap: 8px; flex-wrap: nowrap; } .r7-card .row .f { flex: 1; min-width: 0; } .r7-card input { min-width: 0; width: 100%; }
+  .r7-tasks { max-height: 170px; overflow-y: auto; margin: 6px 0 2px; }
+  .r7-tasks .sg-row { padding: 3px 0; }
+  .r7-card .btns { flex-wrap: wrap; gap: 6px; } .r7-card .btns .btn-text, .r7-card .btns .btn-primary { min-height: 32px; padding: 0 10px; font-size: .8rem; }
+  .gq-dt { min-height: 30px; padding: 0 10px; font-size: .86rem; font-weight: 600; border: 1px dashed var(--line); border-radius: 9px; font-variant-numeric: tabular-nums; }
+  .gq-dt:hover { background: var(--hover); border-style: solid; }
+  .gq:not(.r7-open) .r7-ded { display: none; }
+  .gq.r7-open .gq-dt { display: none; }
+  .r7-ded { display: contents; }
+  .gh-tiles.r7 { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .r7-more { position: relative; }
+  .r7-more > summary { list-style: none; cursor: pointer; }
+  .r7-more > summary::-webkit-details-marker { display: none; }
+  .r7-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.22); }
+  .r7-menu .btn-text { justify-content: flex-start; border-color: transparent; width: 100%; }
+  .badge[data-tip] { cursor: help; }
+  .r7-tdl .tl-row { position: relative; }
+  .r7-grip { position: absolute; left: -13px; top: 13px; width: 12px; cursor: grab; color: var(--text-color-muted); letter-spacing: -2px; font-size: .8rem; line-height: 1; user-select: none; opacity: 0; transition: opacity .12s; }
+  .r7-tdl .tl-row:hover .r7-grip, .r7-tdl .tl-row:focus-within .r7-grip { opacity: 1; }
+  .r7-tdl .tl-row[data-r7mv] { cursor: grab; } .r7-tdl .tl-row[data-r7mv] input, .r7-tdl .tl-row[data-r7mv] button { cursor: pointer; }
+  .r7-tdl .tl-row.r7-dragging { opacity: .45; }
+  .r7-tdl .tl-row.r7-ot { box-shadow: inset 0 2px 0 var(--pri); } .r7-tdl .tl-row.r7-ob { box-shadow: inset 0 -2px 0 var(--pri); }
+  @media (hover: none) { .r7-grip { opacity: .6; } }
+  .mt-m:not(.done) { background: linear-gradient(to top left, color-mix(in srgb, var(--mc) 75%, transparent) var(--f, 0%), var(--surface) var(--f, 0%)); }
+  .mt-lt { display: block; }
+  .mt-l.next, .mt-m.next { margin-top: 0; font-size: .76rem; } .mt-l.next { padding-top: 5px; } .mt-m.next { padding-top: 0; } /* the global .next (goal cards) must not move them */
+  .mt-sgn.nofit { color: transparent; padding: 0; width: 100%; }
+  .gp-b { min-width: 0; } #qa > * { max-width: 100%; min-width: 0; } #qa select { text-overflow: ellipsis; width: 100%; flex: 1 1 140px; } /* long sub-goal names made the add card wider than a phone */
+  @media (max-width: 560px) {
+    .g-hero { padding: 16px 14px; }
+    .mt-box { padding: 8px 8px 2px; }
+    .mt-l { max-width: min(150px, 48%); }
+    .gq input[type=date] { width: 140px; }
+  }
 </style>
 </head>
 <body>
@@ -1427,6 +1497,7 @@
     g.links = (Array.isArray(g.links) ? g.links : []).filter(l => l && typeof l.url === 'string' && safeUrl(l.url)).slice(0, 50)
       .map(l => ({ id: typeof l.id === 'string' && l.id ? l.id : uid(), title: typeof l.title === 'string' ? l.title.slice(0, 120) : '', url: safeUrl(l.url) }));
     fxNormGoal(g); // r6 flex: pause until, area, kind of work, repeating sub-goals (all optional)
+    r7NormGoal(g); // r7: notes and stage names on the timeline (both optional)
     return g;
   }
   function goal(pid) { return S.goals[pid] || (S.goals[pid] = defGoal()); }
@@ -1795,7 +1866,7 @@
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
-    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set);
+    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set);
     set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
     if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)
     S.goalSort = set.cards.sort;
@@ -1837,7 +1908,7 @@
   // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
   let refreshTimer = null, dataPending = false, dragId = null, dragGoal = null, popEl = null;
   function busy() {
-    if (modalRoot.innerHTML || dragId || dragGoal || popEl) return true;
+    if (modalRoot.innerHTML || dragId || dragGoal || popEl || r7Drag || r7Key || r7RowDrag) return true;
     const a = document.activeElement;
     // the empty one-line add box keeps focus after adding a task; it must not stop the view from refreshing
     if (a && a.id === 'ql-text' && !a.value) return false;
@@ -1855,6 +1926,7 @@
         let changed = false;
         if (dataPending) { dataPending = false; await loadData(); changed = true; }
         if (await fxSweep()) { buildIndex(); changed = true; } // r6 flex: periods start, paused goals come back, repeating sub-goals
+        if (await r7Sweep()) { buildIndex(); changed = true; } // r7: tasks finished while this view was closed count their planned time
         if (await loadFocusLog(true)) changed = true;
         const sg = signature();
         if (sg !== S.sig) { S.sig = sg; changed = true; }
@@ -1897,8 +1969,14 @@
   async function setDone(id, isDone) {
     const t = S.idx[id]; if (!t) return;
     if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return; }
-    try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); }
+    r7Own[id] = true; // r7: the app's taskComplete hook for this click is handled here, not twice
+    try {
+      await API.updateTask(id, { isDone: isDone }); t.isDone = isDone;
+      if (isDone) { t.doneOn = Date.now(); await r7Credit(t, null, true); } // r7: planned time counts when nothing was tracked
+      buildIndex(); S.sig = signature(); render();
+    }
     catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
+    finally { setTimeout(() => { delete r7Own[id]; }, 1500); }
   }
   async function logTime(id, minutes, day) {
     const t = S.idx[id]; if (!t) return;
@@ -2512,27 +2590,29 @@
     return o + '</div>';
   }
   function summaryHtml(pid) {
-    const p = projectById(pid), st = status(pid), g = st.g, ul = h(unitLabel(g)), dl = st.daysLeft, r1 = x => Math.round(x * 10) / 10;
-    const days = g.completed ? '<div class="gh-days ok"><b>' + ic('trophy') + '</b><span>Goal completed' + (g.completedOn ? '<br>' + h(fmtDay(g.completedOn)) : '') + '</span></div>'
-      : nearInfo(g) ? (ni => '<div class="gh-days' + (ni.late ? ' late' : ni.n <= 2 ? ' urgent' : ni.n <= 7 ? ' soon' : '') + '"><b>' + Math.abs(ni.n) + '</b><span>' + (ni.n === 0 ? 'due today' : 'day' + (Math.abs(ni.n) === 1 ? '' : 's') + (ni.late ? ' late' : ' left')) + '<br><span class="gh-near" title="' + h(ni.m.title) + '">' + h(ni.m.title) + ' · ' + h(fmtDay(ni.m.date, { month: 'short', day: 'numeric' })) + '</span>' + (ni.final ? '<small class="gh-final">' + h(ni.final) + '</small>' : '') + '</span></div>')(nearInfo(g))
-      : st.ongoing ? '<div class="gh-days"><b>' + ic('repeat') + '</b><span>Ongoing goal<br>no end date</span></div>'
-      : dl == null ? '<div class="gh-days"><b>?</b><span>no deadline yet<br>set one under the title</span></div>'
-        : '<div class="gh-days' + (dl < 0 ? ' late' : dl <= 2 ? ' urgent' : dl <= 7 ? ' soon' : '') + '"><b>' + Math.abs(dl) + '</b><span>day' + (Math.abs(dl) === 1 ? '' : 's') + (dl < 0 ? ' past the deadline' : ' left') + '<br>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>';
+    const p = projectById(pid), st = status(pid), g = st.g, ul = h(unitLabel(g)), r1 = x => Math.round(x * 10) / 10;
+    // r7: four numbers (Done so far, This week, Needed per week, Open tasks). The days left and the next sub-goal are on
+    // the timeline; "should be at" is in the On track badge's tooltip; the sub-goal count is over the timeline.
     const tile = (label, val, sub, cls) => '<div class="gh-tile' + (cls ? ' ' + cls : '') + '"><div class="small muted">' + label + '</div><div class="gh-v">' + val + '</div><div class="small muted">' + (sub || '&nbsp;') + '</div></div>';
     let tiles = st.ongoing ? tile('Done in total', fmtVal(g, st.value) + ' ' + ul, g.startDay ? 'since ' + h(fmtDay(g.startDay, { month: 'short', day: 'numeric', year: 'numeric' })) : '')
-      : tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.m2 ? st.pct1 + '% of this measure' : st.pct + '% of the goal');
-    if (st.m2) tiles += tile('Second measure', r4r(st.m2.value) + ' / ' + r4r(st.m2.total) + ' ' + h(st.m2.ul), st.m2.pct + '% · overall ' + st.pct + '%');
-    if (g.milestones.length) { const sd = g.milestones.filter(m => m.done).length; tiles += tile('Sub-goals', sd + ' of ' + g.milestones.length + ' done', sd === g.milestones.length ? 'all done' : (sgNext(g) ? 'next: ' + h(sgNext(g).title) : 'some are late'), sd === g.milestones.length ? 'good' : ''); }
+      : tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.m2 ? 'overall ' + st.pct + '% · also ' + r4r(st.m2.value) + ' / ' + r4r(st.m2.total) + ' ' + h(st.m2.ul) : st.pct + '% of the goal');
     if (!g.completed) {
-      if (st.expected != null) tiles += tile('Should be at', st.expected + '%', st.gap > 0 ? st.gap + '% behind the pace' : 'you are on pace', st.gap > behindPct() ? 'bad' : st.gap <= 0 ? 'good' : '');
-      if (st.weekTarget > 0) tiles += tile('This week', fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul, st.weekVal >= st.weekTarget ? 'weekly target reached' : r1(st.weekTarget - st.weekVal) + ' ' + ul + ' to go', st.weekVal >= st.weekTarget ? 'good' : '');
-      if (st.need != null) tiles += tile('Needed from now', r1(st.need) + ' ' + ul, 'per week to finish on time');
-      tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day', st.backlog.length ? '' : '');
+      const wt = st.weekTarget > 0, wOk = wt && st.weekVal >= st.weekTarget;
+      tiles += tile('This week', fmtVal(g, st.weekVal) + (wt ? ' / ' + fmtVal(g, st.weekTarget) : '') + ' ' + ul, wt ? (wOk ? 'weekly target reached' : r1(st.weekTarget - st.weekVal) + ' ' + ul + ' to go') : 'no weekly target', wOk ? 'good' : '');
+      if (!st.ongoing) tiles += tile('Needed per week', st.need != null ? r1(st.need) + ' ' + ul : st.reached ? '0 ' + ul : '–',
+        st.need != null ? 'to finish on time' : st.reached ? 'target reached' : !g.deadline ? 'set a deadline to see it' : st.daysLeft < 0 ? 'the deadline has passed' : !st.total ? (g.measure.type === 'tasks' ? 'add tasks to see it' : 'set a target total') : 'nothing left');
+      tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day');
     }
+    const more = (!g.completed && g.deadline ? '<button class="btn-text" data-act="what-if" data-id="' + h(pid) + '" title="See what another deadline would need, before you change it">' + ic('calendar') + ' Try another deadline</button>' : '') +
+      '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
+      (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
+      (!g.completed ? '<button class="btn-text" data-act="toggle-park" data-id="' + h(pid) + '">' + ic('flag') + ' ' + (g.paused ? 'Resume goal' : 'Park goal') + '</button>' : '') +
+      (!g.completed && !g.paused ? '<button class="btn-text" data-act="fx-pause" data-id="' + h(pid) + '" title="Pause it until a date; it comes back by itself">' + ic('clock') + ' Pause until…</button>' : '') +
+      '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button>';
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
       '<div class="gh-main"><h2>' + goalIconHtml(pid) + '<span>' + h(p.title) + '</span></h2>' + quickFieldsHtml(pid, st) + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') +
-        (latestComment(g) ? (c => '<p class="gh-cm small muted" title="Latest comment">' + ic('note') + ' <span>' + h(cmWhen(c.at)) + (c.sg ? ' · ' + h(c.sg) : '') + ': ' + h(c.text.split('\n')[0].slice(0, 140)) + '</span></p>')(latestComment(g)) : '') + '</div>' + days + '</div>' +
-      '<div class="gh-tiles">' + tiles + '</div>' + msTimelineHtml(pid, st) +
+        (latestComment(g) ? (c => '<p class="gh-cm small muted" title="Latest comment">' + ic('note') + ' <span>' + h(cmWhen(c.at)) + (c.sg ? ' · ' + h(c.sg) : '') + ': ' + h(c.text.split('\n')[0].slice(0, 140)) + '</span></p>')(latestComment(g)) : '') + '</div></div>' +
+      '<div class="gh-tiles r7">' + tiles + '</div>' + msTimelineHtml(pid, st) +
       nextLine(pid, st, 'none') + lkIssueLine(pid, st, lkIssue(pid, st)) + // U2: one warning line, the most important one
 
       '<div class="gh-acts">' +
@@ -2540,19 +2620,14 @@
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
         (!g.completed ? '<button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan it for me</button>' : '') +
         (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' : '') +
-        (!g.completed && g.deadline ? '<button class="btn-text" data-act="what-if" data-id="' + h(pid) + '" title="See what another deadline would need, before you change it">' + ic('calendar') + ' Try another deadline</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
-        '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
-        (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
-        (!g.completed ? '<button class="btn-text" data-act="toggle-park" data-id="' + h(pid) + '">' + (g.paused ? 'Resume goal' : 'Park goal') + '</button>' : '') +
-        (!g.completed && !g.paused ? '<button class="btn-text" data-act="fx-pause" data-id="' + h(pid) + '" title="Pause it until a date; it comes back by itself">' + ic('clock') + ' Pause until…</button>' : '') +
-        '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button></div>';
+        '<details class="r7-more"><summary class="btn-text" aria-label="More actions for this goal">More ' + ic('down') + '</summary><div class="r7-menu">' + more + '</div></details></div>';
   }
   function sideSummaryHtml(pid) {
     const st = status(pid);
     return '<h4>' + ic('chart') + ' Progress and forecast</h4>' + progressBlock(pid, st) + histHtml(pid, st) + factsHtml(pid, st);
   }
-  function refreshSummary() { const el = document.getElementById('g-summary'); if (el && S.openGoalId) setSummary(el); const e2 = document.getElementById('g-summary2'); if (e2 && S.openGoalId) e2.innerHTML = sideSummaryHtml(S.openGoalId); }
+  function refreshSummary() { const el = document.getElementById('g-summary'); if (el && S.openGoalId) { setSummary(el); r7Layout(); }const e2 = document.getElementById('g-summary2'); if (e2 && S.openGoalId) e2.innerHTML = sideSummaryHtml(S.openGoalId); }
 
   // ---------- sub-goals on the goal page, the cards and Today ----------
   Object.assign(ICONS, {
@@ -3442,7 +3517,8 @@
     if (doneU.length) html += '<details class="grp" style="margin-top:16px"><summary>' + ic('check') + ' Done (' + doneU.length + ')</summary>' + doneU.slice(0, 200).map(u => unitRow(u, g, { plain: u.arch })).join('') + (doneU.length > 200 ? '<div class="small muted">…and ' + (doneU.length - 200) + ' more</div>' : '') + '</details>';
     B.plan = html + '</div>';
     view.innerHTML = top + gpLayout(B);
-    markDraggable(); balanceDetail();
+    markDraggable(); balanceDetail(); r7Layout();
+    if (window.requestAnimationFrame) requestAnimationFrame(() => r7Layout());
   }
 
   // Exam countdown: big "days left" per Study goal (or, with no Study goal, any deadline in the next 60 days).
@@ -3565,14 +3641,19 @@
     if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : ' Add a task above, or add tasks to a goal.') + (!canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add a task</button></div>' : '') + (canPlan && !overdue.length ?'<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
-      const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || (fpT ? (b.pid === fpT) - (a.pid === fpT) : 0) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
+      // r7: the owner's own order (drag or Alt+↑/↓) wins; tasks with a fixed time keep their time order
+      const list = r7TodaySort(todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || (fpT ? (b.pid === fpT) - (a.pid === fpT) : 0) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b)), tm);
       const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
+      S.r7TodayIds = list.filter(u => u.open).map(u => u.id);
+      html += '<div class="r7-tdl">';
       list.forEach(u => {
-        const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
-        html += '<div class="tl-row kf' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + (w ? '' : ' nt') + '" data-kid="' + h(u.id) + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' + selCk(u) +
-          '<div class="tl-time">' + (w ? h(fmtTime(w)) : '') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
+        const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs, mv = u.open && !u.arch && !w && !selOn;
+        html += '<div class="tl-row kf' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + (w ? '' : ' nt') + '" data-kid="' + h(u.id) + '"' + (mv ? ' draggable="true" data-r7mv="1"' : '') + ' style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' + selCk(u) +
+          (mv ? '<span class="r7-grip" aria-hidden="true" title="Drag to change the order (or Alt+↑ / Alt+↓)">⋮⋮</span>' : '') +
+          '<div class="tl-time"' + (w && u.open ? ' title="A fixed time: this task stays in time order. Change its time in Super Productivity."' : '') + '>' + (w ? h(fmtTime(w)) : '') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
           '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + (fpT && u.pid === fpT ? ic('pin') + ' ' : '') + h(p ? p.title : 'No goal') + '</div></div></div>';
       });
+      html += '</div>';
     }
     html += '</div>';
     const weekly = rows.filter(x => x.st.g.measure.type === 'count'); side += TB('weekly');
@@ -4053,7 +4134,9 @@
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
       '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
       '<label class="f">Start buttons open the focus timer<select id="set-ft"><option value="1"' + (S.set.focusTimer !== false ? ' selected' : '') + '>On</option><option value="0"' + (S.set.focusTimer === false ? ' selected' : '') + '>Off</option></select></label></div>' +
-      '<p class="small muted set-note">On: a Start button starts the timer and opens the app\'s focus screen for that task. Off: it only starts the timer.</p></div>' + lkFmtCardHtml() + '</div>' +
+      '<p class="small muted set-note">On: a Start button starts the timer and opens the app\'s focus screen for that task. Off: it only starts the timer.</p>' +
+      '<label class="ck" style="margin-top:10px"><input type="checkbox" id="set-de"' + (S.set.doneEst !== false ? ' checked' : '') + ' /> When I finish a task with planned time and no timer, count the planned time</label>' +
+      '<p class="small muted set-note">The planned time goes to the task\'s goal, on the day you finish it. If you tracked any time on the task, that time counts instead.</p></div>' + lkFmtCardHtml() + '</div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>' +
       '<div class="rv-tools"><button class="btn-text" data-act="kb-help">Keyboard shortcuts</button></div>';
@@ -4209,7 +4292,7 @@
       };
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
       const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { const v = m.querySelector('#mv-date').value; if (!validDay(v)) { toast('Pick a valid date first.'); return; } closeModal(); scheduleUnit(id, v); };
-      const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
+      const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); r6DoneToggle(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
       m.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => { closeModal(); const sub = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; logTime(sub ? sub.id : id, +b.dataset.lg); }; });
       m.querySelector('[data-x]').onclick = closeModal;
@@ -4981,7 +5064,7 @@
     'goal-log': el => logGoalDialog(el.dataset.id),
     'mt-edit': el => logGoalDialog(S.openGoalId, el.dataset.id),
     'mt-del': async el => { if (await confirmBox('Remove this time?', 'It will be taken off the goal.')) deleteManual(el.dataset.id); },
-    'task-done': async el => { const id = el.dataset.id, t = S.idx[id]; if (!t) return; await setDone(id, true); toast('Done: "' + t.title + '".', { label: 'Undo', fn: () => setDone(id, false) }); },
+    'task-done': async el => { const id = el.dataset.id, t = S.idx[id]; if (!t) return; await r6DoneToggle(id, true); },
     'ms-done': el => sgMark(el.dataset.pid || S.openGoalId, el.dataset.id),
     'sg-rename': el => sgRenamePop(el),
     'sg-date': el => sgDatePop(el),
@@ -5054,6 +5137,7 @@
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
       const ft = document.getElementById('set-ft'); if (ft) S.set.focusTimer = ft.value !== '0';
+      const de = document.getElementById('set-de'); if (de) { if (de.checked) delete S.set.doneEst; else S.set.doneEst = false; } // r7: optional, default on
       lkFmtRead(); // round 6 U11: date style and clock
       if (await saveSettings()) { buildIndex(); render(); toast('Settings saved.'); }
     },
@@ -5091,11 +5175,12 @@
   // g1: priority, category and deadline right under the title
   function quickFieldsHtml(pid, st) {
     const g = st.g;
-    return '<div class="gq">' + badge(st) + fxBehindLink(st) + '<div id="g-quick" style="display:contents">' +
+    // r7: start and deadline show as "Nov 26 → Jan 24"; a click turns that into the two date fields (kept in #g-quick)
+    return '<div class="gq' + (S.r7DatesOpen && S.r7DatesOpen === pid ? ' r7-open' : '') + '">' + r7Badge(st) + fxBehindLink(st) + r7DatesBtn(g) + '<div id="g-quick" style="display:contents">' +
+      '<span class="r7-ded"><label class="gq-f">Start<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
+      '<label class="gq-f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label></span>' +
       '<label class="gq-f">Priority<select id="g-pri" class="gq-pri p' + g.priority + '">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
-      '<label class="gq-f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="none" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' + fxAreaFieldHtml(g) +
-      '<label class="gq-f">Start<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
-      '<label class="gq-f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label></div></div>';
+      '<label class="gq-f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="none" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' + fxAreaFieldHtml(g) + '</div></div>';
   }
   // Redraw the goal header but keep the three fields under the title as they are (the user may be typing in one;
   // they already show what was saved, and a full render() redraws them when a value changes elsewhere).
@@ -5118,43 +5203,8 @@
     })(el, tmp);
   }
 
-  // g3: milestones on a line from the start day to the deadline
-  function msTimelineHtml(pid, st) {
-    const g = st.g, ms = g.milestones.filter(m => m.date).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
-    if (!g.deadline && !ms.length) return '';
-    let a = g.startDay || S.today, b = g.deadline || S.today;
-    if (ms.length && ms[0].date < a) a = ms[0].date;
-    if (ms.length && ms[ms.length - 1].date > b) b = ms[ms.length - 1].date;
-    if (b <= a) b = addDays(a, 1);
-    const span = diffDays(a, b), pos = d => clamp(diffDays(a, d) / span, 0, 1) * 100;
-    const LW = 150, W0 = Math.max(340, ms.length * 84 + 170), lanes = [], LANES = 3;
-    const nextId = (ms.find(m => !m.done && m.date >= S.today) || {}).id;
-    const when = d => { const n = diffDays(S.today, d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? 'in ' + n + ' days' : (-n) + ' day' + (n === -1 ? '' : 's') + ' ago'; };
-    const md = { month: 'short', day: 'numeric' };
-    let marks = '', labels = '', used = 0;
-    ms.forEach(m => {
-      const p = pos(m.date), cls = m.done ? 'done' : m.date < S.today ? 'late' : m.id === nextId ? 'next' : '';
-      const tip = m.title + ' · ' + fmtDay(m.date, md) + ' · ' + (m.done ? 'done' : when(m.date));
-      marks += '<span class="mt-m ' + cls + '" style="left:' + p.toFixed(2) + '%" title="' + h(tip) + '"></span>';
-      const left = clamp(p / 100 * W0 - LW / 2, 0, W0 - LW);
-      let lane = -1; for (let l = 0; l < LANES; l++) { if (lanes[l] == null || left >= lanes[l] + 8) { lane = l; break; } }
-      if (lane < 0) return; // no room: the marker keeps its tooltip and the list below has the details
-      lanes[lane] = left + LW; used = Math.max(used, lane + 1);
-      const top = 46 + lane * 50;
-      marks += '<span class="mt-stem" style="left:' + p.toFixed(2) + '%;height:' + (top - 36) + 'px"></span>';
-      labels += '<div class="mt-l ' + cls + '" style="left:clamp(0px, calc(' + p.toFixed(2) + '% - ' + (LW / 2) + 'px), calc(100% - ' + LW + 'px));top:' + top + 'px">' +
-        '<div><b title="' + h(m.title) + '">' + h(m.title) + '</b><span>' + h(fmtDay(m.date, md)) + ' · ' + (m.done ? 'done' : cls === 'late' ? 'missed' : when(m.date)) + '</span></div>' +
-        '<button class="dl-ok" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button></div>';
-    });
-    const tp = S.today >= a && S.today <= b ? pos(S.today) : null;
-    const height = 40 + Math.max(used, ms.length ? 1 : 0) * 50 + 8;
-    return '<div class="mt-box" role="group" aria-label="Sub-goals from start to deadline"><div class="mt" style="min-width:' + W0 + 'px;height:' + height + 'px">' +
-      '<span class="mt-end">Start · ' + h(fmtDay(a, md)) + '</span><span class="mt-end r">' + (g.deadline ? 'Deadline · ' + h(fmtDay(g.deadline, md)) : 'No deadline yet') + '</span>' +
-      '<span class="mt-track"></span>' + (tp != null ? '<span class="mt-done" style="width:' + tp.toFixed(2) + '%"></span>' : '') +
-      '<span class="mt-m cap" style="left:0" title="Start"></span>' + (g.deadline ? '<span class="mt-m cap" style="left:100%" title="Deadline"></span>' : '') +
-      (tp != null ? '<span class="mt-today" style="left:' + tp.toFixed(2) + '%" title="Today"></span>' + (tp > 22 && tp < 78 ? '<span class="mt-today-l" style="left:' + tp.toFixed(2) + '%">Today</span>' : '') : '') +
-      marks + labels + '</div></div>';
-  }
+  // g3: milestones on a line from the start day to the deadline (round 7: drawn by r7TimelineHtml)
+  function msTimelineHtml(pid, st) { return r7TimelineHtml(pid, st); }
 
   // g4: notes and links
   function notesCardHtml(pid) {
@@ -6543,7 +6593,7 @@
     S.loading = true; S.error = null; render();
     try {
       await loadActive(); await loadArchive(); buildIndex();
-      await loadData(); await fxSweep(); await loadFocusLog(); buildIndex();
+      await loadData(); await fxSweep(); await loadFocusLog(); buildIndex(); await r7Sweep(); buildIndex();
       S.sig = signature();
     } catch (e) {
       S.error = 'Could not load your goals and tasks (' + errMsg(e) + '). Nothing has been changed.';
@@ -6553,6 +6603,7 @@
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
     reg('anyTaskUpdate', () => scheduleRefresh());
+    reg('taskComplete', p => r7OnComplete(p)); // r7: a task finished anywhere in the app (only on this device)
     reg('projectListUpdate', () => scheduleRefresh({ data: true }));
     reg('dayChange', () => scheduleRefresh({ full: true }));
     reg('finishDay', () => scheduleRefresh({ full: true }));
@@ -6881,7 +6932,11 @@
   async function r6DoneToggle(id, v) {
     const t = S.idx[id]; if (!t) return;
     await setDone(id, v);
-    if (S.idx[id] && !!S.idx[id].isDone === v) toast((v ? 'Done: "' : 'Not done: "') + t.title + '".', { label: 'Undo', fn: () => setDone(id, !v) });
+    const c = r7Quiet[id]; delete r7Quiet[id]; // r7: the planned time that was counted with this tick, undone with it
+    if (S.idx[id] && !!S.idx[id].isDone === v) {
+      const gp = c && projectById(c.pid);
+      toast((v ? 'Done: "' : 'Not done: "') + t.title + '".' + (c ? ' ' + r7Min(c.est) + ' added to "' + (gp ? gp.title : 'the goal') + '".' : ''), { label: 'Undo', fn: async () => { if (c) await r7Uncredit([c]); await setDone(id, !v); } });
+    }
   }
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.isComposing || String(e.key).toLowerCase() !== 'z') return;
@@ -7975,6 +8030,471 @@
   document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-dtpl]'); if (!b) return; e.preventDefault(); if (modalRoot.contains(b)) closeModal(); fxApplyTpl(b.dataset.dtpl, b.dataset.day || S.today); });
   Object.assign(window.__gcTest, { fx: { sweep: () => fxSweep(), words: t => fxWords(t), periodOn: d => fxPeriodOn(d), reviewDue: () => reviewDue(), behindPct: () => behindPct(), kindData: (pids, a, b) => fxKindData(pids, a, b), hostByDay: () => fxHostByDay(), hostOff: () => fxHostOff(), addMonths: (d, n) => fxAddMonths(d, n), applyTpl: (id, d) => fxApplyTpl(id, d), goal: pid => JSON.parse(JSON.stringify(goal(pid))), set: () => JSON.parse(JSON.stringify(S.set)) } });
   // ==================== end of round 6 "flex" ====================
+
+  // ==================== round 7: the goal page timeline; a finished task's planned time counts ====================
+  // Saved data (both optional, old goals have neither):
+  //   g.tlNotes  [{ id, date, text }]  light markers on the line ("exam booked"); no effect on progress
+  //   g.tlStages { <id of the sub-goal that ends the stage, or 'end'>: name }  names of the stretches between sub-goals
+  //   S.set.doneEst  false turns off "a finished task's planned time counts" (default on)
+  const R7MD = { month: 'short', day: 'numeric' };
+  function r7Fd(d) { return fmtDay(d, d.slice(0, 4) === S.today.slice(0, 4) ? R7MD : { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function r7NormGoal(g) {
+    if (g.tlNotes != null) {
+      g.tlNotes = (Array.isArray(g.tlNotes) ? g.tlNotes : []).filter(n => n && typeof n === 'object' && validDay(n.date) && typeof n.text === 'string' && n.text.trim()).slice(0, 60)
+        .map(n => ({ id: typeof n.id === 'string' && n.id ? n.id : uid(), date: n.date, text: n.text.trim().slice(0, 80) }));
+      if (!g.tlNotes.length) delete g.tlNotes;
+    }
+    if (g.tlStages != null) {
+      const o = {}, s = g.tlStages;
+      if (s && typeof s === 'object' && !Array.isArray(s)) Object.keys(s).forEach(k => { if (typeof s[k] === 'string' && s[k].trim()) o[k.slice(0, 60)] = s[k].trim().slice(0, 40); });
+      if (Object.keys(o).length) g.tlStages = o; else delete g.tlStages;
+    }
+  }
+  function r7Notes(g) { return Array.isArray(g.tlNotes) ? g.tlNotes : []; }
+  function r7StageName(g, key, i) { return (g.tlStages && g.tlStages[key]) || 'Stage ' + (i + 1); }
+  // the stretch the line shows: start (or today) to the deadline, widened to fit every sub-goal and note
+  function r7Range(g) {
+    const ds = g.milestones.filter(m => m.date).map(m => m.date).concat(r7Notes(g).map(n => n.date));
+    if (!g.deadline && !g.milestones.some(m => m.date)) return null;
+    let a = g.startDay || S.today, b = g.deadline || S.today;
+    ds.forEach(d => { if (d < a) a = d; if (d > b) b = d; });
+    if (!g.deadline) b = addDays(b, Math.max(3, Math.round(diffDays(a, b) * 0.06)));
+    if (b <= a) b = addDays(a, 1);
+    return { a, b, span: diffDays(a, b) };
+  }
+  function r7Pos(R, d) { return clamp(diffDays(R.a, d) / R.span, 0, 1) * 100; }
+  function r7When(n) { return n < 0 ? (-n) + ' day' + (n === -1 ? '' : 's') + ' late' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
+  function r7Min(ms) { const m = Math.round(ms / 60000), hh = Math.floor(m / 60), r = m % 60; return hh ? hh + ' h' + (r ? ' ' + r + ' min' : '') : m + ' min'; }
+  // what one sub-goal still needs per week if it were due on day (hours target, number, or the estimates of its open tasks)
+  function r7NeedPerWeek(pid, mid, day) {
+    const g = goal(pid), m = sgFind(pid, mid); if (!m || m.done || !validDay(day)) return null;
+    const inf = sgInfo(pid, g, m); let need, unit = 'h';
+    if (+m.hours > 0) need = Math.max(0, m.hours - inf.ms / 3600000);
+    else if (m.count && m.count.total > 0) { need = Math.max(0, m.count.total - sgCountVal(m)); unit = m.count.unit || 'done'; }
+    else { const est = inf.open.reduce((s, t) => s + remMin(t), 0); if (!(est > 0)) return null; need = est / 60; }
+    const n = diffDays(S.today, day); if (n < 0) return null;
+    const days = Math.max(1, n - offDays(S.today, addDays(day, -1)));
+    return { need, perWeek: need / days * 7, unit };
+  }
+  function r7NeedTxt(nd) { return nd ? (nd.need > 0 ? r4r(nd.perWeek) + ' ' + nd.unit + ' a week' : 'its target is reached') : ''; }
+
+  function r7TimelineHtml(pid, st) {
+    const g = st.g, R = r7Range(g); if (!R) return '';
+    const P = d => r7Pos(R, d).toFixed(2) + '%', pidH = h(pid);
+    const ms = sgSorted(g).filter(m => m.date), notes = r7Notes(g).slice().sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
+    const nx = g.completed ? null : ms.find(m => !m.done && m.date >= S.today), nDone = g.milestones.filter(m => m.done).length;
+    let o = '<div class="mt-box" role="group" aria-label="Timeline of the goal, from the start to the deadline" data-pid="' + pidH + '" data-a="' + R.a + '" data-b="' + R.b + '">' +
+      '<div class="mt-hd"><span class="mt-cnt">Sub-goals ' + (g.milestones.length ? '<b>' + nDone + ' of ' + g.milestones.length + ' done</b>' : '<b>none yet</b>') + '</span><span class="spacer"></span>' +
+      (g.completed ? '' : '<button type="button" class="btn-text" data-act="r7-add" title="Add a sub-goal or a note on a date. You can also click the line.">' + ic('plus') + ' Add to the line</button>') + '</div>';
+    o += '<div class="mt"><div class="mt-nt' + (notes.length ? ' on' : '') + '">' + notes.map(n => '<button type="button" class="mt-ndl" data-act="r7-note" data-id="' + h(n.id) + '" data-p="' + r7Pos(R, n.date).toFixed(2) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '">' + h(n.text) + '</button>').join('') + '</div><div class="mt-in">';
+    // stages: the stretch up to each sub-goal, then the last one up to the deadline
+    if (ms.length) {
+      const bounds = [R.a].concat(ms.map(m => m.date), [R.b]), keys = ms.map(m => m.id).concat(['end']);
+      keys.forEach((k, i) => {
+        const from = r7Pos(R, bounds[i]), to = r7Pos(R, bounds[i + 1]); if (to - from <= 0) return;
+        const name = r7StageName(g, k, i);
+        o += '<div class="mt-sg' + (i % 2 ? ' alt' : '') + (i === 0 ? ' first' : '') + (i === keys.length - 1 ? ' last' : '') + '" style="left:' + from.toFixed(2) + '%;width:' + (to - from).toFixed(2) + '%">' +
+          '<button type="button" class="mt-sgn" data-act="r7-stage" data-key="' + h(k) + '" data-i="' + i + '" title="' + h(name) + '. Click to rename" aria-label="' + h(name) + ', click to rename">' + h(name) + '</button></div>';
+      });
+    } else o += '<div class="mt-sg first last" style="left:0;width:100%"></div>';
+    const dl = g.deadline ? diffDays(S.today, g.deadline) : null;
+    o += '<span class="mt-end">' + (g.startDay ? 'Start <b>' + h(r7Fd(g.startDay)) + '</b>' : '<b>' + h(r7Fd(R.a)) + '</b>') + '</span>' +
+      '<span class="mt-end r">' + (g.deadline ? 'Deadline <b>' + h(r7Fd(g.deadline)) + '</b>' + (g.completed ? '' : ' · ' + (dl < 0 ? (-dl) + ' day' + (dl === -1 ? '' : 's') + ' ago' : dl === 0 ? 'today' : dl + ' day' + (dl === 1 ? '' : 's'))) : 'No deadline yet') + '</span>';
+    // month ticks (Dec, Jan…): at most about 8 names, the ticks always
+    const mos = []; let y = +R.a.slice(0, 4), mo = +R.a.slice(5, 7);
+    for (let i = 0; i < 400; i++) { mo++; if (mo > 12) { mo = 1; y++; } const d = y + '-' + String(mo).padStart(2, '0') + '-01'; if (d > R.b) break; mos.push(d); }
+    const step = Math.max(1, Math.ceil(mos.length / 8)), tp = S.today >= R.a && S.today <= R.b ? r7Pos(R, S.today) : null;
+    mos.forEach((d, i) => {
+      const p = r7Pos(R, d);
+      o += '<span class="mt-tk" style="left:' + p.toFixed(2) + '%"></span>';
+      if (i % step === 0 && p > 9 && p < 88 && (tp == null || Math.abs(p - tp) > 6)) o += '<span class="mt-mo" style="left:' + p.toFixed(2) + '%">' + h(fmtDay(d, mo === 1 && mos.length > 12 ? { month: 'short', year: '2-digit' } : { month: 'short' })) + '</span>';
+    });
+    o += '<span class="mt-track"></span>' + (tp != null ? '<span class="mt-done" style="width:' + tp.toFixed(2) + '%"></span>' : '') +
+      '<span class="mt-cap" style="left:0" title="Start"></span>' + (g.deadline ? '<span class="mt-cap end" style="left:100%" title="Deadline"></span>' : '');
+    if (tp != null) o += '<span class="mt-today" style="left:' + tp.toFixed(2) + '%" title="Today"></span><span class="mt-today-l" style="left:clamp(26px, ' + tp.toFixed(2) + '%, calc(100% - 26px))">Today</span>';
+    if (!g.completed) o += '<div class="mt-hit" data-act="r7-hit" aria-hidden="true" title="Click to add a sub-goal or a note here"></div><span class="mt-plus" hidden>+</span>';
+    o += '<span class="mt-tip" hidden></span>';
+    notes.forEach(n => { o += '<button type="button" class="mt-nd" data-act="r7-note" data-id="' + h(n.id) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '" aria-label="' + h('Note: ' + n.text + ', ' + r7Fd(n.date)) + '"></button>'; });
+    ms.forEach(m => {
+      const inf = sgInfo(pid, g, m), f = m.done ? 100 : Math.round(inf.frac * 100), n = diffDays(S.today, m.date), id = h(m.id);
+      const cls = m.done ? 'done' : m.date < S.today ? 'late' : nx && m.id === nx.id ? 'next' : 'up';
+      const when = m.done ? 'done' : r7When(n);
+      const prog = +m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : m.count && m.count.total > 0 ? sgCountVal(m) + ' of ' + m.count.total + ' ' + (m.count.unit || 'done') : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : '';
+      const tip = m.title + ' · ' + r7Fd(m.date) + ' · ' + when + (prog ? ' · ' + prog : '') + (m.done ? '' : ' · ' + f + '% done');
+      o += '<button type="button" class="mt-m ' + cls + '" data-act="r7-ms" data-id="' + id + '" data-date="' + m.date + '" style="left:' + P(m.date) + ';--f:' + f + '%" title="' + h(tip + (g.completed ? '' : '. Drag it, or use the arrow keys, to change the date')) + '" aria-label="' + h(tip + '. Opens the sub-goal' + (g.completed ? '' : '; arrow keys change the date')) + '">' + (m.done ? ic('check') : '') + '</button>' +
+        '<span class="mt-stem" data-id="' + id + '" style="left:' + P(m.date) + '"></span>' +
+        '<div class="mt-l ' + cls + '" data-id="' + id + '" data-p="' + r7Pos(R, m.date).toFixed(2) + '" style="--p:' + P(m.date) + '"><button type="button" class="mt-lt" data-act="r7-ms" data-id="' + id + '" title="' + h(tip) + '"><b>' + h(m.title) + '</b><span>' + h(r7Fd(m.date)) + ' · <em>' + h(when) + '</em></span></button>' +
+        '<button class="dl-ok" data-act="ms-done" data-pid="' + pidH + '" data-id="' + id + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button></div>';
+    });
+    return o + '</div></div></div>';
+  }
+  // After drawing: labels go as close to their date as they can, a second row only where two would overlap;
+  // in the row above the line Today wins over the ends, and the ends over month names.
+  function r7Layout() {
+    view.querySelectorAll('.mt').forEach(mt => {
+      const inn = mt.querySelector('.mt-in'), W = inn ? inn.clientWidth : 0; if (!W) return;
+      const lanes = [], items = [];
+      inn.querySelectorAll('.mt-l').forEach(el => {
+        el.style.left = '0px'; el.style.top = '66px';
+        const w = el.offsetWidth, left = clamp(+el.dataset.p / 100 * W - w / 2, 0, Math.max(0, W - w));
+        let lane = lanes.findIndex(r => left >= r + 6); if (lane < 0) { lane = lanes.length; lanes.push(0); }
+        lanes[lane] = left + w; items.push({ el, left, lane, ht: el.offsetHeight });
+      });
+      items.forEach(it => { it.el.style.left = it.left + 'px'; it.ht = it.el.offsetHeight; }); // heights where they really sit
+      const tops = []; let y = 66;
+      lanes.forEach((_, i) => { tops[i] = y; y += items.filter(it => it.lane === i).reduce((a, it) => Math.max(a, it.ht), 0) + 8; });
+      const stems = Array.prototype.slice.call(inn.querySelectorAll('.mt-stem'));
+      items.forEach(it => {
+        it.el.style.top = tops[it.lane] + 'px';
+        const s = stems.find(x => x.dataset.id === it.el.dataset.id); if (s) s.style.height = (tops[it.lane] - 56) + 'px';
+      });
+      inn.style.height = (items.length ? y - 2 : 64) + 'px';
+      const taken = [];
+      [inn.querySelector('.mt-today-l'), inn.querySelector('.mt-end.r'), inn.querySelector('.mt-end:not(.r)')].concat(Array.prototype.slice.call(inn.querySelectorAll('.mt-mo'))).filter(Boolean).forEach(el => {
+        el.style.visibility = ''; const r = el.getBoundingClientRect();
+        if (taken.some(t => r.left < t.right + 8 && r.right > t.left - 8)) el.style.visibility = 'hidden'; else taken.push(r);
+      });
+      // a stage too short for its name keeps only the tooltip (the name is still a button to rename it)
+      inn.querySelectorAll('.mt-sgn').forEach(el => { el.classList.remove('nofit'); if (el.scrollWidth > el.clientWidth + 1 || el.parentNode.clientWidth < 34) el.classList.add('nofit'); });
+      const nt = mt.querySelector('.mt-nt'), nl = [];
+      Array.prototype.slice.call(nt.querySelectorAll('.mt-ndl')).forEach(el => {
+        el.style.display = ''; el.style.transform = 'none'; el.style.left = '0px'; el.style.top = '0px';
+        const w = el.offsetWidth, left = clamp(+el.dataset.p / 100 * W - w / 2, 0, Math.max(0, W - w));
+        let lane = nl.findIndex(r => left >= r + 6); if (lane < 0 && nl.length < 2) { lane = nl.length; nl.push(0); }
+        if (lane < 0) { el.style.display = 'none'; return; } // no room: the dot on the line keeps its tooltip
+        nl[lane] = left + w; el.style.left = left + 'px'; el.style.top = (lane * 20) + 'px';
+      });
+      if (nl.length) nt.style.height = (nl.length * 20) + 'px';
+    });
+  }
+  let r7ResizeT = null;
+  window.addEventListener('resize', () => { clearTimeout(r7ResizeT); r7ResizeT = setTimeout(r7Layout, 120); });
+
+  // ----- hover the line: a "+" with the date; click: add a sub-goal or a note there -----
+  function r7Box(el) { return el && el.closest ? el.closest('.mt-box') : null; }
+  function r7DayAt(box, clientX) {
+    const inn = box.querySelector('.mt-in'), r = inn.getBoundingClientRect(); if (!r.width) return null;
+    const a = box.dataset.a, span = diffDays(a, box.dataset.b);
+    return addDays(a, Math.round(clamp((clientX - r.left) / r.width, 0, 1) * span));
+  }
+  function r7Tip(box, day, text) {
+    const tip = box.querySelector('.mt-tip'); if (!tip) return;
+    if (!day) { tip.hidden = true; return; }
+    tip.hidden = false; tip.textContent = text;
+    tip.style.left = 'clamp(40px, ' + r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day).toFixed(2) + '%, calc(100% - 40px))';
+  }
+  function r7HidePlus(except) {
+    view.querySelectorAll('.mt-box').forEach(b => { if (b === except) return; const p = b.querySelector('.mt-plus'); if (p && !p.hidden) { p.hidden = true; r7Tip(b, null); } });
+  }
+  function r7AddPop(anchor, day, ev) {
+    const pid = S.openGoalId; if (!pid) return;
+    openPop(anchor, '<form class="pop-f r7-card"><div class="pop-h">Add on the line</div>' +
+      '<label class="f">Name<input type="text" data-k="t" maxlength="120" placeholder="For example: Atestare AM, or: exam booked" required autocomplete="off" /></label>' +
+      '<label class="f">Date<input type="date" data-k="d" value="' + h(day) + '" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">' + ic('milestone') + ' Add sub-goal</button><button class="btn-text" type="button" data-x="note">Add as a note</button></div>' +
+      '<div class="small muted" style="margin-top:6px">A note is only a marker on the line, for example "exam booked". It does not count for progress.</div></form>', p => {
+      const val = () => ({ t: p.querySelector('[data-k=t]').value.trim(), d: p.querySelector('[data-k=d]').value });
+      p.querySelector('form').onsubmit = e => { e.preventDefault(); const v = val(); if (!v.t) return; if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddSub(pid, v.t, v.d); };
+      p.querySelector('[data-x=note]').onclick = () => { const v = val(); if (!v.t) { p.querySelector('[data-k=t]').focus(); return; } if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddNote(pid, v.t, v.d); };
+    });
+    if (ev && popEl && typeof ev.pageX === 'number' && ev.pageX) { const w = popEl.offsetWidth || 280, vw = document.documentElement.clientWidth || window.innerWidth || 400; popEl.style.left = Math.round(clamp(ev.pageX - 40, 8, Math.max(8, vw - w - 8))) + 'px'; }
+  }
+  function r7AddSub(pid, title, date) {
+    const g = goal(pid);
+    return patchGoal(pid, gg => { gg.milestones.push({ id: uid(), title: title.slice(0, 120), date }); }, 'Sub-goal "' + title.slice(0, 120) + '" added on ' + r7Fd(date) + '.' + (g.deadline && date > g.deadline ? ' Heads up: it is after the goal deadline.' : ''));
+  }
+  function r7AddNote(pid, text, date) {
+    return patchGoal(pid, gg => { gg.tlNotes = r7Notes(gg).concat([{ id: uid(), date, text: text.slice(0, 80) }]); }, 'Note "' + text.slice(0, 80) + '" added on ' + r7Fd(date) + '.');
+  }
+  function r7NotePop(el) {
+    const pid = S.openGoalId, g = goal(pid), n = r7Notes(g).find(x => x.id === el.dataset.id); if (!n) return;
+    openPop(el, '<form class="pop-f r7-card"><label class="f">Note on the line<input type="text" data-k="t" maxlength="80" value="' + h(n.text) + '" required autocomplete="off" /></label>' +
+      '<label class="f">Date<input type="date" data-k="d" value="' + h(n.date) + '" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x="del">' + ic('x') + ' Remove</button></div></form>', p => {
+      p.querySelector('form').onsubmit = e => {
+        e.preventDefault(); const t = p.querySelector('[data-k=t]').value.trim().slice(0, 80), d = p.querySelector('[data-k=d]').value;
+        if (!t || !validDay(d)) return; closePop(); if (t === n.text && d === n.date) return;
+        patchGoal(pid, gg => { const x = r7Notes(gg).find(y => y.id === n.id); if (x) { x.text = t; x.date = d; } }, 'Note saved.');
+      };
+      p.querySelector('[data-x=del]').onclick = () => { closePop(); patchGoal(pid, gg => { gg.tlNotes = r7Notes(gg).filter(y => y.id !== n.id); if (!gg.tlNotes.length) delete gg.tlNotes; }, 'Note "' + n.text + '" removed.'); };
+    });
+  }
+  function r7StagePop(el) {
+    const pid = S.openGoalId, g = goal(pid), key = el.dataset.key, i = +el.dataset.i || 0, cur = (g.tlStages && g.tlStages[key]) || '';
+    openPop(el, '<form class="pop-f r7-card"><label class="f">Name of this stage<input type="text" data-k="t" maxlength="40" value="' + h(cur) + '" placeholder="Stage ' + (i + 1) + '" autocomplete="off" /></label>' +
+      '<div class="small muted">A short name, for example "Grammar" or "Practice tests". Leave it empty for "Stage ' + (i + 1) + '".</div>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button></div></form>', p => {
+      p.querySelector('form').onsubmit = e => {
+        e.preventDefault(); const v = p.querySelector('[data-k=t]').value.trim().slice(0, 40); closePop(); if (v === cur) return;
+        patchGoal(pid, gg => { const o = Object.assign({}, gg.tlStages || {}); if (v) o[key] = v; else delete o[key]; if (Object.keys(o).length) gg.tlStages = o; else delete gg.tlStages; }, v ? 'Stage renamed to "' + v + '".' : 'Stage name back to "Stage ' + (i + 1) + '".');
+      };
+    });
+  }
+
+  // ----- click a sub-goal (diamond or label): a small card to rename, re-date, set hours, see tasks, finish or delete it -----
+  function r7Card(el) {
+    const pid = S.openGoalId, g = goal(pid), m = sgFind(pid, el.dataset.id); if (!m) return;
+    const inf = sgInfo(pid, g, m), k = t => (t.isDone ? '1' : '0') + (ownDay(t) || '9999');
+    const ls = inf.ls.slice().sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : (a.created || 0) - (b.created || 0));
+    const nd = r7NeedPerWeek(pid, m.id, m.date), ro = g.completed;
+    const prog = (+m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : 'No tasks yet') + (inf.ms && !(+m.hours > 0) ? ' · ' + fmtMin(inf.ms / 60000) + ' tracked' : '') + (nd && !m.done && m.date >= S.today ? ' · needs ' + r7NeedTxt(nd) : '');
+    openPop(el, '<form class="pop-f r7-card" data-id="' + h(m.id) + '">' +
+      '<label class="f">Sub-goal<input type="text" data-k="t" maxlength="120" value="' + h(m.title) + '" required autocomplete="off" /></label>' +
+      '<div class="row"><label class="f">Date<input type="date" data-k="d" value="' + h(m.date || '') + '" /></label><label class="f">Hours target<input type="number" data-k="h" min="0" step="any" placeholder="none" value="' + (+m.hours > 0 ? h(m.hours) : '') + '" /></label></div>' +
+      '<div class="small muted">' + (m.done ? 'Done' + (validDay(m.done) ? ' on ' + h(r7Fd(m.done)) : '') + ' · ' : '') + h(prog) + '</div>' +
+      (ls.length ? '<div class="r7-tasks">' + ls.slice(0, 40).map(t => '<div class="sg-row' + (t.isDone ? ' done' : '') + '"><input type="checkbox" data-r7done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (t._arch || (t.subTaskIds || []).length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '" />' +
+        '<span class="sg-rt" title="' + h(t.title) + '">' + h(t.title) + '</span><span class="small muted">' + (ownDay(t) ? h(fmtDay(ownDay(t), R7MD)) : 'no day') + '</span></div>').join('') + (ls.length > 40 ? '<div class="small muted">…and ' + (ls.length - 40) + ' more</div>' : '') + '</div>' : '') +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button>' +
+        '<button class="btn-text" type="button" data-x="done">' + (m.done ? 'Reopen' : ic('check') + ' Mark done') + '</button>' +
+        '<button class="btn-text" type="button" data-x="del" title="Delete this sub-goal (its tasks stay)">' + ic('x') + ' Delete</button></div></form>', p => {
+      p.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        const t = p.querySelector('[data-k=t]').value.trim().slice(0, 120), d = p.querySelector('[data-k=d]').value, hr = r4Num(p.querySelector('[data-k=h]').value, 10000);
+        if (!t) return; if (d && !validDay(d)) { toast('That date does not look right.'); return; }
+        closePop();
+        if (t === m.title && d === (m.date || '') && hr === (+m.hours > 0 ? +m.hours : 0)) return;
+        patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === m.id); if (!x) return; x.title = t; x.date = d; if (hr) x.hours = hr; else delete x.hours; },
+          'Saved "' + t + '".' + (d && g.deadline && d > g.deadline ? ' Heads up: it is after the goal deadline.' : ''));
+      };
+      p.querySelector('[data-x=done]').onclick = () => { closePop(); sgMark(pid, m.id); };
+      p.querySelector('[data-x=del]').onclick = () => { closePop(); acts['ms-del']({ dataset: { id: m.id } }); };
+      p.querySelectorAll('[data-r7done]').forEach(c => { c.onchange = () => r6DoneToggle(c.dataset.r7done, c.checked); });
+      if (ro) p.querySelectorAll('[data-k]').forEach(x => { x.disabled = true; });
+    });
+  }
+  async function r7SetDate(pid, id, day, refocus) {
+    const m = sgFind(pid, id); if (!m || !validDay(day) || day === m.date) return false;
+    const g = goal(pid), nd = r7NeedPerWeek(pid, id, day);
+    const ok = await patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === id); if (x) x.date = day; },
+      '"' + m.title + '" moved to ' + r7Fd(day) + '.' + (g.deadline && day > g.deadline ? ' Heads up: it is after the goal deadline.' : '') + (nd && nd.need > 0 ? ' It now needs ' + r7NeedTxt(nd) + '.' : ''));
+    r7Layout();
+    if (ok && refocus) { const el = Array.prototype.slice.call(view.querySelectorAll('.mt-m[data-id]')).find(x => x.dataset.id === id); if (el) { try { el.focus(); } catch (e) { /* ignore */ } } }
+    return ok;
+  }
+  function r7Move(box, el, day) {
+    el.style.left = r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day).toFixed(2) + '%';
+    const nd = r7NeedPerWeek(box.dataset.pid, el.dataset.id, day);
+    r7Tip(box, day, r7Fd(day) + (nd && nd.need > 0 ? ' · ' + r7NeedTxt(nd) : ''));
+  }
+  // ----- drag a diamond to change the date (snaps to days); a click without moving opens the card -----
+  let r7Drag = null, r7Swallow = false, r7Key = null, r7KeyT = null;
+  view.addEventListener('pointerdown', e => {
+    const m = e.target.closest && e.target.closest('.mt-m[data-id]'); if (!m || (e.button != null && e.button > 0)) return;
+    const box = r7Box(m); if (!box || goal(box.dataset.pid).completed) return;
+    r7Drag = { el: m, box, pid: box.dataset.pid, id: m.dataset.id, from: m.dataset.date, day: m.dataset.date, x: e.clientX, moved: false };
+    try { m.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  });
+  view.addEventListener('pointermove', e => {
+    const D = r7Drag;
+    if (D) {
+      if (!D.moved && Math.abs(e.clientX - D.x) < 4) return;
+      D.moved = true; D.el.classList.add('drag'); r7HidePlus();
+      const d = r7DayAt(D.box, e.clientX); if (!d) return;
+      D.day = d; r7Move(D.box, D.el, d); return;
+    }
+    const hit = e.target.closest && e.target.closest('.mt-hit'), box = r7Box(hit);
+    r7HidePlus(box);
+    if (!hit || !box) return;
+    const d = r7DayAt(box, e.clientX); if (!d) return;
+    const plus = box.querySelector('.mt-plus'); if (!plus) return;
+    plus.hidden = false; plus.style.left = r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, d).toFixed(2) + '%';
+    r7Tip(box, d, '+ ' + r7Fd(d));
+  });
+  view.addEventListener('pointerout', e => { if (r7Drag) return; const hit = e.target.closest && e.target.closest('.mt-hit'); if (hit && !(e.relatedTarget && hit.contains(e.relatedTarget))) r7HidePlus(); });
+  const r7DragEnd = e => {
+    const D = r7Drag; if (!D) return; r7Drag = null;
+    D.el.classList.remove('drag'); r7Tip(D.box, null);
+    if (!D.moved) return; // a plain click: the click handler opens the card
+    r7Swallow = true; setTimeout(() => { r7Swallow = false; }, 400);
+    if (e.type === 'pointercancel' || D.day === D.from) { r7Move(D.box, D.el, D.from); r7Tip(D.box, null); return; }
+    r7SetDate(D.pid, D.id, D.day, false);
+  };
+  view.addEventListener('pointerup', r7DragEnd);
+  view.addEventListener('pointercancel', r7DragEnd);
+  view.addEventListener('keydown', e => {
+    const m = e.target.closest && e.target.closest('.mt-m[data-id]'); if (!m || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
+    const box = r7Box(m); if (!box || goal(box.dataset.pid).completed) return;
+    e.preventDefault();
+    if (!r7Key || r7Key.id !== m.dataset.id) r7Key = { pid: box.dataset.pid, id: m.dataset.id, from: m.dataset.date, day: m.dataset.date };
+    r7Key.day = addDays(r7Key.day, (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1));
+    r7Move(box, m, r7Key.day);
+    clearTimeout(r7KeyT);
+    r7KeyT = setTimeout(() => { const K = r7Key; r7Key = null; r7Tip(box, null); if (K && K.day !== K.from) r7SetDate(K.pid, K.id, K.day, true); }, 900);
+  });
+
+  // ----- header: start and deadline as text that turns into date fields; the On track badge explains the pace -----
+  function r7DatesBtn(g) {
+    const a = g.startDay ? r7Fd(g.startDay) : 'no start', b = g.deadline ? r7Fd(g.deadline) : g.ongoing ? 'ongoing' : 'no deadline';
+    return '<button type="button" class="gq-dt" data-act="r7-dates" aria-expanded="false" title="Change the start and the deadline">' + ic('calendar') + ' ' + h(a) + ' → ' + h(b) +
+      (g.completed && g.completedOn ? ' · completed ' + h(r7Fd(g.completedOn)) : '') + '</button>';
+  }
+  function r7Badge(st) {
+    const b = badge(st); if (st.expected == null || st.g.completed || st.ongoing) return b;
+    const tip = 'Should be at ' + st.expected + '% by today, you are at ' + st.pct + '%: ' + (st.gap > 0 ? st.gap + '% behind the pace.' : 'on pace.');
+    return b.replace('<span class="badge', '<span tabindex="0" data-tip="1" title="' + h(tip) + '" class="badge');
+  }
+  function r7CloseDates(gq, focusBtn) {
+    if (!gq || !gq.classList.contains('r7-open')) return;
+    S.r7DatesOpen = null; gq.classList.remove('r7-open');
+    const b = gq.querySelector('.gq-dt'); if (b) { b.setAttribute('aria-expanded', 'false'); if (focusBtn) { try { b.focus(); } catch (e) { /* ignore */ } } }
+  }
+  view.addEventListener('focusout', e => {
+    const ed = e.target.closest && e.target.closest('.r7-ded'); if (!ed) return;
+    setTimeout(() => { const a = document.activeElement; if (!(a && ed.contains(a))) r7CloseDates(ed.closest('.gq'), false); }, 0);
+  });
+  view.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const ed = e.target.closest && e.target.closest('.r7-ded');
+    if (ed && !popEl && !modalRoot.innerHTML) { e.preventDefault(); r7CloseDates(ed.closest('.gq'), true); return; }
+    const mo = view.querySelector('.r7-more[open]'); if (mo && !popEl && !modalRoot.innerHTML) { mo.open = false; const s = mo.querySelector('summary'); if (s) { try { s.focus(); } catch (err) { /* ignore */ } } }
+  });
+  // the More menu closes after a pick and on a click elsewhere
+  document.addEventListener('click', e => {
+    view.querySelectorAll('.r7-more[open]').forEach(d => { const inMenu = d.contains(e.target); if (!inMenu || (e.target.closest && e.target.closest('.r7-menu button'))) d.open = false; });
+  });
+  Object.assign(acts, {
+    'r7-ms': el => { if (r7Swallow) return; r7Card(el); },
+    'r7-hit': (el, e) => { const box = r7Box(el); if (!box) return; r7AddPop(el, (e && r7DayAt(box, e.clientX)) || S.today, e); },
+    'r7-add': el => { const box = r7Box(el); const a = box ? box.dataset.a : S.today, b = box ? box.dataset.b : S.today; r7AddPop(el, S.today >= a && S.today <= b ? S.today : a); },
+    'r7-note': el => r7NotePop(el),
+    'r7-stage': el => r7StagePop(el),
+    'r7-dates': el => {
+      const gq = el.closest('.gq'); if (!gq) return;
+      S.r7DatesOpen = S.openGoalId; gq.classList.add('r7-open'); el.setAttribute('aria-expanded', 'true');
+      const s = document.getElementById('g-start'); if (s) { try { s.focus(); } catch (e) { /* ignore */ } }
+    }
+  });
+
+  // ---------- part B: when a task of a goal is finished with planned time and no tracked time, the planned time counts ----------
+  // Paths that tell us a task was finished: our own checkboxes (setDone), the app's taskComplete hook (any place in the app,
+  // while this view is open), and a look at what was open last time (localStorage, per device) for tasks finished while
+  // the view was closed. Each writes timeSpentOnDay[day] = estimate (a set, not an add), only while the task has no time at all,
+  // so a hook that fires twice, a re-opened task or a second device can never count it twice. Tracked time always wins.
+  const r7Cred = {}, r7Own = {}, r7Quiet = {}, R7_SNAP = 'gc_r7_open';
+  let r7Q = [], r7QT = null;
+  function r7GoalOf(t) { const pid = projectOf(t); return pid && pid !== INBOX_ID && projectById(pid) && !(S.goals[pid] && S.goals[pid].archived) ? pid : ''; }
+  function r7Eligible(t) { return !!t && !!t.id && !t._arch && !((t.subTaskIds || []).length) && (+t.timeEstimate || 0) >= 60000 && !tSpent(t) && !!r7GoalOf(t); }
+  async function r7Credit(t, day, quiet) {
+    if (S.set.doneEst === false || !S.dataOk || !t || r7Cred[t.id] || !r7Eligible(t)) return null;
+    r7Cred[t.id] = true;
+    day = day && validDay(day) && day <= S.today ? day : S.today;
+    const est = +t.timeEstimate, prev = Object.assign({}, t.timeSpentOnDay || {}), next = Object.assign({}, prev); next[day] = est;
+    try { await API.updateTask(t.id, { timeSpentOnDay: next, timeSpent: est }); }
+    catch (e) { delete r7Cred[t.id]; console.warn('goals-calendar: planned time not added', errMsg(e)); return null; }
+    const loc = S.idx[t.id]; if (loc) { loc.timeSpentOnDay = next; loc.timeSpent = est; }
+    const rec = { id: t.id, pid: r7GoalOf(loc || t), est, prev };
+    if (quiet) r7Quiet[t.id] = rec; else { r7Q.push(rec); clearTimeout(r7QT); r7QT = setTimeout(r7Flush, 200); }
+    return rec;
+  }
+  async function r7Uncredit(recs) {
+    for (const r of recs) {
+      try { await API.updateTask(r.id, { timeSpentOnDay: r.prev, timeSpent: 0 }); const t = S.idx[r.id]; if (t) { t.timeSpentOnDay = r.prev; t.timeSpent = 0; } delete r7Cred[r.id]; }
+      catch (e) { toast('Could not undo: ' + errMsg(e)); }
+    }
+    buildIndex(); S.sig = signature(); render();
+  }
+  function r7Flush() {
+    const recs = r7Q; r7Q = []; if (!recs.length) return;
+    const sum = recs.reduce((a, r) => a + r.est, 0), pids = recs.map(r => r.pid).filter((p, i, l) => l.indexOf(p) === i), p = projectById(pids[0]);
+    buildIndex(); S.sig = signature(); if (!busy()) render();
+    toast(r7Min(sum) + ' added to ' + (pids.length === 1 ? '"' + (p ? p.title : 'the goal') + '"' : pids.length + ' goals') + (recs.length > 1 ? ' (planned time of ' + recs.length + ' finished tasks).' : ' (planned time of a finished task).'), { label: 'Undo', fn: () => r7Uncredit(recs) });
+  }
+  function r7OnComplete(p) {
+    const id = p && (p.taskId || (p.task && p.task.id)); if (!id || r7Own[id]) return; // our own checkbox handles its task itself
+    const t = Object.assign({}, S.idx[id] || {}, (p && p.task) || {}); if (!t.id) t.id = id;
+    r7Credit(t, null, false);
+  }
+  function r7SnapGet() { try { const o = JSON.parse(localStorage.getItem(R7_SNAP) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  function r7SnapPut(o) { try { localStorage.setItem(R7_SNAP, JSON.stringify(o)); } catch (e) { /* storage off: only the hook and the checkboxes count */ } }
+  async function r7Sweep() {
+    if (!S.dataOk) return false;
+    const old = r7SnapGet(), now = {}, list = [];
+    S.tasks.forEach(t => { if (!t || !t.id) return; if (t.isDone) { if (old[t.id] && r7Eligible(t)) list.push(t); } else if (r7Eligible(t)) now[t.id] = 1; });
+    r7SnapPut(now);
+    let any = false;
+    for (const t of list) { const d = t.doneOn ? logicalDay(t.doneOn) : S.today; if (await r7Credit(t, d, false)) any = true; }
+    return any;
+  }
+  // ---------- part C: change the order of Today's list (drag a row by its grip, or Alt+↑ / Alt+↓) ----------
+  // The times in the list are the tasks' own fixed times from the app (dueWithTime), not slots made from the order,
+  // so a timed task keeps its time and its place in time order; tasks without a time move freely, also between timed ones.
+  // The order is kept in the plugin settings as S.set.todayOrder = { day, ids } (optional; ignored once the day is over).
+  // Not the app's Today order: the plugin API's reorderTasks only knows projects and parent tasks, and writing the
+  // TODAY tag's whole taskIds list would overwrite the app's own order (and needs permissions the manifest does not ask for).
+  function r7NormSet(set) {
+    const o = set.todayOrder;
+    if (o == null) return;
+    if (!o || typeof o !== 'object' || !validDay(o.day) || !Array.isArray(o.ids)) { delete set.todayOrder; return; }
+    set.todayOrder = { day: o.day, ids: o.ids.filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i).slice(0, 300) };
+  }
+  function r7TodayOrder() { const o = S.set.todayOrder; return o && o.day === S.today && Array.isArray(o.ids) && o.ids.length ? o.ids : null; }
+  // list: the usual order (open first, focus goal, time, day). Tasks in the saved order take the places of the saved
+  // tasks in that order; new tasks keep their usual place; then the timed tasks are put back in time order in their places.
+  function r7TodaySort(list, tm) {
+    const ord = r7TodayOrder(), open = list.filter(u => u.open), done = list.filter(u => !u.open);
+    if (ord) {
+      const ix = {}; ord.forEach((id, i) => { ix[id] = i; });
+      const known = open.filter(u => ix[u.id] != null).sort((a, b) => ix[a.id] - ix[b.id]);
+      let k = 0; for (let i = 0; i < open.length; i++) if (ix[open[i].id] != null) open[i] = known[k++];
+    }
+    const slots = [], timed = [];
+    open.forEach((u, i) => { if (tm(u)) { slots.push(i); timed.push(u); } });
+    timed.sort((a, b) => tm(a) - tm(b)).forEach((u, j) => { open[slots[j]] = u; });
+    return open.concat(done);
+  }
+  let r7OrdSnap = null, r7OrdT = null, r7RowDrag = null;
+  function r7OrderSet(ids, focusId) {
+    if (r7OrdSnap === null) r7OrdSnap = JSON.stringify(S.set.todayOrder || null); // what Undo goes back to (once per burst)
+    S.set.todayOrder = { day: S.today, ids: ids.slice(0, 300) };
+    render();
+    if (focusId) { const r = Array.prototype.slice.call(view.querySelectorAll('.r7-tdl .tl-row')).find(x => x.dataset.kid === focusId), f = r && r.querySelector('input[data-done]'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } }
+    clearTimeout(r7OrdT);
+    r7OrdT = setTimeout(async () => { // one save for a burst of Alt+arrow presses
+      const before = r7OrdSnap; r7OrdSnap = null;
+      if (!(await saveSettings())) { const b = JSON.parse(before); if (b) S.set.todayOrder = b; else delete S.set.todayOrder; render(); return; }
+      toast('Order changed.', { label: 'Undo', fn: async () => { const b = JSON.parse(before); if (b) S.set.todayOrder = b; else delete S.set.todayOrder; if (await saveSettings()) render(); } });
+    }, focusId ? 700 : 0);
+  }
+  function r7Fixed(id) {
+    const t = S.idx[id]; if (!t || !t.dueWithTime) return false;
+    toast('"' + t.title + '" has a fixed time (' + fmtTime(new Date(t.dueWithTime)) + '), so it stays in time order. Change its time in Super Productivity, or move the tasks around it.');
+    return true;
+  }
+  view.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const row = e.target.closest && e.target.closest('.r7-tdl .tl-row'); if (!row || S.tab !== 'today') return;
+    e.preventDefault();
+    const ids = (S.r7TodayIds || []).slice(), id = row.dataset.kid, i = ids.indexOf(id); if (i < 0) return;
+    if (r7Fixed(id)) return;
+    const j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= ids.length) return;
+    ids.splice(i, 1); ids.splice(j, 0, id);
+    r7OrderSet(ids, id);
+  });
+  view.addEventListener('dragstart', e => {
+    const r = e.target.closest && e.target.closest('.r7-tdl .tl-row[data-r7mv]'); if (!r) return;
+    r7RowDrag = r.dataset.kid; r.classList.add('r7-dragging');
+    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r7RowDrag); } catch (err) { /* ignore */ }
+  });
+  function r7RowAt(e) { const r = e.target.closest && e.target.closest('.r7-tdl .tl-row'); return r && !r.classList.contains('done') && r.dataset.kid !== r7RowDrag ? r : null; }
+  view.addEventListener('dragover', e => {
+    if (!r7RowDrag) return; const r = r7RowAt(e);
+    view.querySelectorAll('.r7-ot, .r7-ob').forEach(x => { if (x !== r) x.classList.remove('r7-ot', 'r7-ob'); });
+    if (!r) return; e.preventDefault();
+    const b = r.getBoundingClientRect(), after = b.height ? e.clientY > b.top + b.height / 2 : false;
+    r.classList.toggle('r7-ob', after); r.classList.toggle('r7-ot', !after);
+  });
+  view.addEventListener('drop', e => {
+    if (!r7RowDrag) return; const r = r7RowAt(e), id = r7RowDrag; r7RowDrag = null;
+    if (!r) return; e.preventDefault();
+    const after = r.classList.contains('r7-ob'), ids = (S.r7TodayIds || []).filter(x => x !== id);
+    let k = ids.indexOf(r.dataset.kid); if (k < 0) return; if (after) k++;
+    ids.splice(k, 0, id);
+    if (ids.join() !== (S.r7TodayIds || []).join()) r7OrderSet(ids, null); else render();
+  });
+  view.addEventListener('dragend', () => { r7RowDrag = null; view.querySelectorAll('.r7-ot, .r7-ob, .r7-dragging').forEach(x => x.classList.remove('r7-ot', 'r7-ob', 'r7-dragging')); });
+
+  Object.assign(window.__gcTest, { r7: { range: pid => r7Range(goal(pid)), layout: () => r7Layout(), setDate: (pid, id, d) => r7SetDate(pid, id, d), needPerWeek: (pid, id, d) => r7NeedPerWeek(pid, id, d), sweep: () => r7Sweep(), onComplete: p => r7OnComplete(p), goal: pid => JSON.parse(JSON.stringify(goal(pid))), set: () => JSON.parse(JSON.stringify(S.set)) } });
+  // ==================== end of round 7 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };

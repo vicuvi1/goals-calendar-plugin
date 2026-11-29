@@ -67,8 +67,8 @@ const api = {
   ok('pills: Next, Not started, Not started, Not started', qa('.sg-grid .sg-pill').map(e => e.textContent).join('|') === 'Next|Not started|Not started|Not started', qa('.sg-pill').map(e => e.textContent).join('|'));
   ok('progress from linked tasks and hours', /1 of 3 tasks done · 3h tracked/.test(txt('.sg[data-sg=mA] .sg-num')) && card('mA').querySelector('.fill').style.width === '33%', txt('.sg[data-sg=mA] .sg-num'));
   ok('date line "in 3 days"', /in 3 days/.test(txt('.sg[data-sg=mA] .sg-date')));
-  ok('header box: nearest sub-goal first', /3\s*days left/.test(txt('.gh-days')) && /Atestare AM/.test(txt('.gh-days')) && /Final: .* · 45 days/.test(txt('.gh-days .gh-final')), txt('.gh-days'));
-  ok('header tile "0 of 4 done"', /Sub-goals\s*0 of 4 done/.test(txt('.gh-tiles')), txt('.gh-tiles'));
+  ok('timeline: nearest sub-goal highlighted (r7, replaces the header box)', /Atestare AM/.test(txt('.mt-l.next')) && /in 3 days/.test(txt('.mt-l.next em')) && /Deadline .* · 45 days/.test(txt('.mt-end.r')), txt('.mt-l.next') + ' | ' + txt('.mt-end.r'));
+  ok('sub-goal count over the timeline "0 of 4 done" (r7, was a tile)', /Sub-goals\s*0 of 4 done/.test(txt('.mt-cnt')), txt('.mt-cnt'));
   ok('old checkpoints card is gone', !/Checkpoints/.test(doc.body.textContent) && !/milestone/i.test(txt('#view')), (txt('#view').match(/.{30}milestone.{30}/i) || [''])[0]);
   ok('week plan select says "no sub-goal"', qa('select[data-ms] option[value=""]').every(o => o.textContent === 'no sub-goal') && qa('select[data-ms]').length > 0 && q('#qa-ms option').textContent === 'no sub-goal');
 
@@ -96,7 +96,7 @@ const api = {
   ok('"Just the sub-goal" leaves the tasks open', M('p1', 'mA').done === day(0) && !tasks.find(t => t.id === 'a1').isDone && !tasks.find(t => t.id === 'a2').isDone);
   ok('done one collapses into "Done (1)"', !card('mA') && /Done \(1\)/.test(txt('.sg-donerow')) && /Atestare AM/.test(txt('.sg-dchip')));
   ok('the next one becomes Next', q('.sg[data-sg=mL] .sg-pill').textContent === 'Next');
-  ok('header box moves on to the next sub-goal', /Atestare ALGA/.test(txt('.gh-days')) && /6\s*days left/.test(txt('.gh-days')), txt('.gh-days'));
+  ok('timeline highlight moves on to the next sub-goal (r7)', /Atestare ALGA/.test(txt('.mt-l.next')) && /in 6 days/.test(txt('.mt-l.next')), txt('.mt-l.next'));
   // reopen from the Done row
   q('[data-act=sg-done-open]').click(); await wait(40);
   ok('Done row expands', !!card('mA') && /Reopen/.test(txt('.sg[data-sg=mA] .sg-acts')));
@@ -159,7 +159,7 @@ const api = {
   s = w.__gcTest.status('p1');
   ok('a done sub-goal counts in full', Math.abs(s.value - 4 / 3) < 1e-9 && s.pct === 27 && s.expected != null, JSON.stringify(s));
   ok('progress text in sub-goals', /1\.3 \/ 5 sub-goals/.test(txt('#g-summary')), txt('.gh-tiles'));
-  ok('header tile "1 of 5 done"', /1 of 5 done/.test(txt('.gh-tiles')));
+  ok('timeline count "1 of 5 done" (r7)', /1 of 5 done/.test(txt('.mt-cnt')));
 
   // all done -> suggest completing the goal
   for (const id of ['mA', 'mL', 'mE', nm.id]) {

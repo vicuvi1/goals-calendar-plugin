@@ -105,7 +105,7 @@ const api = {
   q('.tab[data-tab=today]').click(); await wait(60);
   ok('o6 Today still renders with an ongoing goal', !errs.length && txt(q('#view')).length > 50, errs.join('|'));
   await openGoal('p3');
-  ok('o6 goal page: ongoing box ticked, no forecast box, no "days left"', q('#g-ongoing') && q('#g-ongoing').checked && !q('.fc') && /Ongoing goal/.test(txt(q('.gh-days'))) && /no forecast/.test(txt(q('#g-summary2'))), txt(q('#g-summary2')));
+  ok('o6 goal page: ongoing box ticked, no forecast box, no "days left"', q('#g-ongoing') && q('#g-ongoing').checked && !q('.fc') && !q('.gh-days') && /→ ongoing/.test(txt(q('.gq-dt'))) /* r7: the days box is gone; the dates text says ongoing */ && /no forecast/.test(txt(q('#g-summary2'))), txt(q('#g-summary2')));
   await openGoal('p5');
   q('#g-ongoing').checked = true; ev(q('#g-ongoing'), 'change'); await wait(100);
   ok('o6 ticking "Ongoing" removes the deadline and saves', G('p5').ongoing === true && G('p5').deadline === '' && q('#g-ongoing').checked, store.goal_p5);

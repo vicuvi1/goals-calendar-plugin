@@ -49,7 +49,7 @@ const api = {
   dl.value = day(70); ev(dl, 'change'); await wait(60);
   ok('g1 deadline saved', G('p1').deadline === day(70));
   // the box shows the nearest open sub-goal first; the final deadline is the smaller second line
-  ok('g1 header shows the new deadline', /Final: .* · 70 days/.test(txt('.gh-days')) && /20\s*days left/.test(txt('.gh-days')), txt('.gh-days'));
+  ok('g1 timeline shows the new deadline and the next sub-goal (r7)', /Deadline .* · 70 days/.test(txt('.mt-end.r')) && /in 20 days/.test(txt('.mt-l.next')) && /→/.test(txt('.gq-dt')), txt('.mt-end.r') + ' | ' + txt('.mt-l.next'));
   ok('g1 same field kept after the header redraw', q('#g-deadline') === dl);
 
   // k1: icon shown next to the title
