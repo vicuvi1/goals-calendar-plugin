@@ -2143,6 +2143,7 @@
     }
     try {
       const id = await API.addTask({ title: o.title, projectId: o.projectId || null, timeEstimate: Math.max(0, Math.round((o.minutes || 0) * 60000)), dueDay: o.dueDay || null, isIgnoreShortSyntax: true, ...(o.tagIds && o.tagIds.length ? { tagIds: o.tagIds } : {}) });
+      if (o.at && id && typeof id === 'string') await r13SetTime(id, o.dueDay || S.today, o.at); // round 13 F1: "la 18" gives the task its time
       if (o.milestoneId && id && o.projectId) { goal(o.projectId).taskMs[id] = o.milestoneId; S.idx[id] = S.idx[id] || { id }; await saveGoal(o.projectId); }
       if (!o.quiet) await hardReload();
       return id || true;
@@ -2210,12 +2211,13 @@
     const load = {}, L = d => (d in load) ? load[d] : (load[d] = dayLoad(d));
     const out = [];
     units.forEach(u => {
-      const m = Math.max(u.min || 30, 5);
+      const m = Math.max(r13PlanMin(u), 5); // round 13 K2: the real time when "Plan with my real times" is on
       let bound = boundOf(u), late = false;
       if (!bound || bound < from) { late = !!bound; bound = addDays(from, 13); }
       if (diffDays(from, bound) > 366) bound = addDays(from, 366);
       let chosen = null;
       for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; } }
+      if (chosen) chosen = r13PreferDay(u, chosen, bound, m, L); // round 13 K1: hard work goes to your best days (at most 3 days later)
       let over = false;
       if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (dayOff(d)) continue; if (dayOff(chosen) || L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
       for (let i = 0; i < 400 && dayOff(chosen); i++) chosen = addDays(chosen, 1); // every day in reach is a day off: first working day after
@@ -2308,6 +2310,7 @@
     r11aAfter(); // round 11 A: timer and deadline lines, Time records, weekly target, Check my data
     r11gAfter(); // round 11 G: the Notes button on the goal page, the monthly check switch in Settings
     r11tAfter(); // round 11 T: rename in place, note icons, Select on the goal page, search and trash links
+    r13After(); // round 13: Inbox goal suggestions, best hours, real times, the week's one insight
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -3004,7 +3007,7 @@
     const left = Math.max(0, st.total - st.value), weeks = Math.max(1, days + 1) / 7, per = left / weeks;
     let hours = null;
     if (type === 'hours') hours = per;
-    else if (type === 'tasks' || type === 'parts') { const min = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch).reduce((a, u) => a + (u.min || 0), 0); hours = min > 0 ? min / 60 / weeks : null; }
+    else if (type === 'tasks' || type === 'parts') { const min = r13RealSum(pid, (S.unitsBy[pid] || []).filter(u => u.open && !u.arch).reduce((a, u) => a + (u.min || 0), 0)); /* round 13 K2 */ hours = min > 0 ? min / 60 / weeks : null; }
     return { day, days, weeks, left, per, hours, unit: unitLabel(g) };
   }
   function fitInfo(pid, st) {
@@ -3749,10 +3752,12 @@
     const ps = goalProjects().filter(p => !goal(p.id).completed), norm = t => fold(t);
     return ps.find(p => norm(p.title).replace(/\s+/g, '').indexOf(w) === 0) || ps.find(p => norm(p.title).split(/\s+/).some(x => x.indexOf(w) === 0)) || ps.find(p => norm(p.title).replace(/\s+/g, '').indexOf(w) >= 0) || null;
   }
-  function parseQuick(text, defDay) {
+  function parseQuick(text, defDay, o13) {
+    o13 = o13 || {};
     const fx = fxWords(text); // r6 flex F10: the owner's own short words first
     let s = ' ' + fx.text.replace(/\s+/g, ' ').trim() + ' ', pid = null, day = defDay || null, min = 0, unknown = '';
-    s = s.replace(/ #([^\s#]+)/g, (m, w) => { const p = findGoalByWord(w); if (p) { pid = p.id; return ' '; } unknown = w; return m; });
+    const x13 = r13Pre(s); s = x13.s; min = x13.min; if (x13.day !== undefined) day = x13.day; // round 13 F1: Romanian and English times, durations, days
+    if (!o13.noGoal) s = s.replace(/ #([^\s#]+)/g, (m, w) => { const p = findGoalByWord(w); if (p) { pid = p.id; return ' '; } unknown = w; return m; });
     s = s.replace(/ (\d+(?:[.,]\d+)?) ?h(?:ours?|rs?)?(?: ?(\d+) ?m(?:in)?)?(?= )/i, (m, hh, mm) => { min = Math.round(parseFloat(hh.replace(',', '.')) * 60) + (+mm || 0); return ' '; });
     if (!min) s = s.replace(/ (\d+) ?m(?:in(?:utes?)?)?(?= )/i, (m, mm) => { min = +mm; return ' '; });
     const wd = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -3777,7 +3782,11 @@
     s = s.replace(/ (today|tomorrow|next week|someday|later|backlog|(?:sun|mon|tues|wednes|thurs|fri|satur)day|azi|astăzi|astazi|mâine|maine|poimâine|poimaine|marți|marţi|marti|miercuri|joi|vineri|sâmbătă|sâmbăta|sambata|duminică|duminica|\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2})(?= )/i, take);
     // ... short forms that are also everyday words ("Sun la bancă" = I call the bank, "luni" = months) only as the last word
     if (!found) s = s.replace(/ (sun|mon|tue|tues|wed|thu|thurs|fri|sat|luni)(?= $)/i, take);
-    return { title: s.trim(), pid: pid || fx.pid, day, min, unknown, tags: fx.tags };
+    // round 13 F1: a time without a day is for today; a goal can be found from a plain word ("spaniolă", "AM")
+    if (x13.at && !day) day = S.today;
+    let by = pid ? 'hash' : fx.pid ? 'own' : '';
+    if (!by && !o13.noGoal && !o13.noWord) { const gp = r13Pick(s.trim(), 2.5, 1.5); if (gp) { pid = gp; by = 'word'; } }
+    return { title: s.trim(), pid: pid || (o13.noGoal ? null : fx.pid), day, min, unknown, tags: fx.tags, at: x13.at, by };
   }
   async function planToday() {
     if (dayOff(S.today)) { toast('Today is a day off, so nothing was planned. You can remove the day off in the Calendar.'); return; }
@@ -4269,7 +4278,7 @@
       mm.map(x => '<div class="marker" style="color:' + h(x.color) + ';margin-bottom:4px">' + (x.k === 'd' ? '' + ic('flag') + ' Deadline: ' : '' + ic('milestone') + ' ') + h(x.title) + '</div>').join('') +
       (list.length ? '<div style="margin:8px 0 12px">' + list.map(u => chipHtml(u, day, true)).join('') + '</div>' : '') +
       fxTplRow(day) +
-      '<form id="ad-form"><label class="f">New task<input type="text" id="ad-title" required placeholder="What needs doing?" /></label>' +
+      '<form id="ad-form" data-day="' + h(day) + '"><label class="f">New task<input type="text" id="ad-title" required placeholder="What needs doing?" /></label>' +
       '<label class="f">Goal<select id="ad-goal">' + ps.map(p => '<option value="' + h(p.id) + '"' + (selGoal === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '<option value="">Inbox, no goal</option></select></label>' +
       hmField('Estimated time', 'id="ad-min"', 30) +
       '<div class="btns"><button class="btn-primary" type="submit">Add task</button><button class="btn-text" type="button" data-x>Close</button><span class="spacer"></span>' +
@@ -4285,10 +4294,10 @@
       m.querySelectorAll('.chip').forEach(c => { c.onclick = () => moveDialog(c.dataset.id); });
       m.querySelector('#ad-form').onsubmit = async e => {
         e.preventDefault();
-        const title = m.querySelector('#ad-title').value.trim(); if (!title) return;
-        const o = { title, projectId: m.querySelector('#ad-goal').value || null, minutes: +m.querySelector('#ad-min').value || 0, dueDay: day };
+        const q13 = r13FormParse(m.querySelector('#ad-title').value, day), title = q13.title; if (!title) return; // round 13 F1
+        const o = { title, projectId: m.querySelector('#ad-goal').value || null, minutes: q13.min || +m.querySelector('#ad-min').value || 0, dueDay: q13.day || day, at: q13.at };
         closeModal();
-        if (await createTask(o)) toast('Added to ' + fmtDay(day) + '.');
+        if (await createTask(o)) toast('Added to ' + fmtDay(o.dueDay) + (o.at ? ' at ' + r13AtText(o.at) : '') + '.');
       };
     });
   }
@@ -5805,21 +5814,22 @@
       g.milestones.push({ id: uid(), title: title.slice(0, 120), date });
       if (await saveGoal(pid)) { render(); toast(date && g.deadline && date > g.deadline ? 'Sub-goal added. Heads up: it is after the goal deadline.' : 'Sub-goal added.'); const i = document.getElementById('ms-new-title'); if (i) { try { i.focus(); } catch (e) { /* ignore */ } } }
     } else if (f.id === 'ql') {
-      const inp = document.getElementById('ql-text'), q = parseQuick(inp.value, S.today);
+      const inp = document.getElementById('ql-text'), q = parseQuick(inp.value, S.today, { noWord: R13.noWord === inp.value }); // round 13: ✕ on the goal chip keeps it in the Inbox
       if (!q.title) return;
       if (q.unknown && !q.pid) { toast('I found no goal that starts with "' + q.unknown + '". Check the name after #.'); return; }
-      inp.value = '';
-      if (await createTask({ title: q.title, projectId: q.pid, minutes: q.min, dueDay: q.day, tagIds: await fxTagIds(q.tags) })) {
+      inp.value = ''; r13PvClear(f);
+      if (await createTask({ title: q.title, projectId: q.pid, minutes: q.min, dueDay: q.day, at: q.at, tagIds: await fxTagIds(q.tags) })) {
         const p = q.pid && projectById(q.pid);
-        toast('Added' + (p ? ' to ' + p.title : ' to your Inbox') + (q.day ? ', ' + (q.day === S.today ? 'today' : fmtDay(q.day)) : ', no day yet') + (q.min ? ', ' + fmtMin(q.min) : '') + '.');
+        toast('Added' + (p ? ' to ' + p.title : ' to your Inbox') + (q.day ? ', ' + (q.day === S.today ? 'today' : fmtDay(q.day)) : ', no day yet') + (q.at ? ' at ' + r13AtText(q.at) : '') + (q.min ? ', ' + fmtMin(q.min) : '') + '.');
         const i = document.getElementById('ql-text'); if (i) i.focus();
       }
     } else if (f.id === 'qa') {
-      const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms');
+      const q13 = r13FormParse(document.getElementById('qa-title').value, null), title = q13.title; if (!title) return; // round 13 F1: "Seminar 3 mâine la 18 1h30" in the title
+      const day = document.getElementById('qa-day').value || q13.day || '', msEl = document.getElementById('qa-ms');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
       const rep = f.querySelector('[data-r11rep]'); if (r11tRepCheck(rep)) { toast(r11tRepCheck(rep)); return; } // round 11 T2
-      const nid = await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '' });
+      r13PvClear(f);
+      const nid = await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || q13.min || 0, dueDay: day || null, at: q13.at, milestoneId: msEl ? msEl.value : '' });
       if (nid) {
         const ru = typeof nid === 'string' && r11tRepChanged(rep) ? await r11tRepApply(nid, rep) : null;
         if (ru) await hardReload();
@@ -12661,6 +12671,451 @@
     searchDialog: q => r11tSearchDialog(q), go: it => r11tGo(it), notesHtml: s => r11tNotesHtml(s), trashGet: () => r11tTrashGet(), trashDialog: () => r11tTrashDialog(), trashNorm: r => r11tTrashNorm(r), wait: () => R11T.trashQ,
     batchDelete: ids => r11tBatchDelete(ids), batchSg: (ids, pid, mid) => r11tBatchSg(ids, pid, mid), reorder: (pid, ids, f) => r11tReorder(pid, ids, f), fold: R11T.fold };
   // ==================== end of round 11 T ====================
+
+  // ==================== round 13 ====================
+  // F1 type tasks the way you talk: r13Pre reads Romanian and English durations, times and extra day words for parseQuick;
+  //    a live chip row under the add boxes (Today one line, the goal page add, the day dialog) shows goal · day · time · duration.
+  // F2 the Inbox sorts itself: a small local word score (goal titles, short names, own words, words of the goal's past tasks)
+  //    suggests a goal for open tasks without one; Move / ✕ (a dismissal is remembered). Nothing moves by itself.
+  // K1 your best hours: focus sessions (focusLog_YYYY-MM, last 8 weeks; finished tasks when there are few) → weekday × hour map.
+  //    Progress card; the planners put hard goals (high priority or Study, or the per-goal switch) on the best days; AI prompts get one line.
+  // K2 estimates that learn: "Plan with my real times" (default on once 5 finished tasks have both numbers) → planners and
+  //    "needed per week" use estimate × the goal's real/planned factor; "≈ 42m for you" in the add preview; the factor on the goal page.
+  // K3 one insight a week: the Week review opens with one plain sentence; "Show another" cycles; the pick is stored per week.
+  // New optional fields: S.set.realTimes (bool, unset = automatic), S.set.r13BestPlan (bool, default true),
+  //   S.set.r13Dis ({ taskId: goalId } dismissed suggestions), S.set.r13Ins ({ weekStart: insight key }); goal.hard (bool, unset = automatic).
+  const R13 = { ix: null, ixKey: '', fx: null, fxKey: '', best: null, bestKey: '', noWord: null, insCache: {} };
+  const R13_STOP = new Set(('si de la cu in pe pentru din al a ale un o una the and of to for with my me lui ei sau or on at by from fara ' +
+    'trec restul etapa doilea doua baza part partea nivel level task tasks sarcina new nou noua all toate').split(' '));
+  const R13_MON = { ian: 0, ianuarie: 0, jan: 0, january: 0, feb: 1, februarie: 1, february: 1, mar: 2, martie: 2, march: 2, apr: 3, aprilie: 3, april: 3, mai: 4, may: 4,
+    iun: 5, iunie: 5, jun: 5, june: 5, iul: 6, iulie: 6, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, septembrie: 8, september: 8, oct: 9, octombrie: 9, october: 9,
+    noi: 10, nov: 10, noiembrie: 10, november: 10, dec: 11, decembrie: 11, december: 11 };
+  const R13_WD = { duminica: 0, luni: 1, lunea: 1, marti: 2, martea: 2, miercuri: 3, miercurea: 3, joi: 4, joia: 4, vineri: 5, vinerea: 5, sambata: 6,
+    sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
+  function r13NextWd(t) { let d = addDays(S.today, 1); while (parseDay(d).getDay() !== t) d = addDays(d, 1); return d; }
+  function r13Hm(hh, mm, ap) {
+    hh = +hh; mm = +(mm || 0); ap = ap || '';
+    if (/^(pm|seara|dupa|in the evening|in the afternoon|noaptea)/.test(ap)) { if (hh < 12) hh += 12; } else if (/^(am|dimineata|in the morning)/.test(ap)) { if (hh === 12) hh = 0; }
+    else if (hh >= 1 && hh <= 6) hh += 12; // "la 6" is 18:00 for a student's day; "la 6 dimineața" stays 06:00
+    return hh <= 23 && mm <= 59 ? pad(hh) + ':' + pad(mm) : '';
+  }
+  function r13AtText(at) { const m = /^(\d{2}):(\d{2})$/.exec(at || ''); if (!m) return ''; const d = new Date(2026, 0, 1, +m[1], +m[2]); return fmtTime(d); }
+  // reads durations, times and the extra day words; what it reads is blanked out, the rest stays for parseQuick (the title)
+  function r13Pre(s0) {
+    let s = s0, f = s0.split('').map(c => { const x = fold(c); return x.length === 1 ? x : c; }).join('');
+    const out = { min: 0, at: '', day: undefined };
+    const cut = (src, fn) => {
+      const re = new RegExp('(?<=\\s)(?:' + src + ')(?=\\s)', 'g'); let m;
+      while ((m = re.exec(f))) { if (fn(m) !== false) { const i = m.index, n = m[0].length, sp = ' '.repeat(n); s = s.slice(0, i) + sp + s.slice(i + n); f = f.slice(0, i) + sp + f.slice(i + n); return true; } re.lastIndex = m.index + 1; }
+      return false;
+    };
+    const PART = 'seara|dimineata|dupa-amiaza|dupa amiaza|dupa-masa|dupa masa|noaptea|in the evening|in the morning|in the afternoon';
+    // 1. "la 18", "la ora 18:30", "pe la 6 seara", "at 6pm", "@ 9", "ora 18", "la 18h"
+    cut('(?:(?:pe )?la (?:ora )?|at |@ ?|ora )(\\d{1,2})(?:[:.h](\\d{2})|h)?(?: ?(am|pm))?(?: (' + PART + '))?', m => { const v = r13Hm(m[1], m[2], m[3] || m[4]); if (!v) return false; out.at = v; });
+    // 2. durations
+    const dur = (src, fn) => { if (!out.min) cut(src, m => { const v = fn(m); if (!(v > 0 && v <= 24 * 60)) return false; out.min = Math.round(v); }); };
+    dur('(\\d+) ?(?:ore|h|hours?) (?:si|and) (?:jumatate|a half)', m => +m[1] * 60 + 30);
+    dur('(?:o|one|an|a|1) (?:ora|hour) (?:si|and) (?:jumatate|a half)', () => 90);
+    dur('(?:o )?jumatate de ora|half an hour|half hour|1/2 ?h', () => 30);
+    dur('un sfert de ora|a quarter of an hour|quarter of an hour|quarter hour', () => 15);
+    dur('trei sferturi de ora|three quarters of an hour', () => 45);
+    dur('(\\d+) ?h ?(\\d{1,2}) ?(?:m|min|mins|minute|minutes)?', m => +m[2] < 60 ? +m[1] * 60 + +m[2] : 0);
+    dur('(\\d+(?:[.,]\\d+)?) ?(?:h|hr|hrs|hours?|ore|ora)', m => parseFloat(m[1].replace(',', '.')) * 60);
+    dur('(?:o|one|an|a) (?:ora|hour)', () => 60);
+    dur('(?:doua|two) (?:ore|hours)', () => 120);
+    dur('(?:trei|three) (?:ore|hours)', () => 180);
+    dur('(\\d+) ?(?:de )?(?:m|min|mins|minut|minute|minutes)', m => +m[1]);
+    // 3. "18:30", "6pm", "10am", day parts
+    if (!out.at) cut('(\\d{1,2}):(\\d{2})(?: ?(am|pm))?', m => { const v = r13Hm(m[1], m[2], m[3] || 'x'); if (!v) return false; out.at = v; });
+    if (!out.at) cut('(\\d{1,2})(?: ?pm|am)', m => { const v = r13Hm(m[1], 0, /am$/.test(m[0]) ? 'am' : 'pm'); if (!v) return false; out.at = v; });
+    if (!out.at) cut('diseara|tonight', () => { out.at = '19:00'; out.day = S.today; });
+    const parts = [['(?:de )?seara|in the evening|this evening', '19:00'], ['(?:de )?dimineata|in the morning|this morning', '09:00'], ['(?:la|de) pranz|at noon|noon', '13:00'],
+      ['dupa-amiaza|dupa amiaza|dupa-masa|dupa masa|dupamasa|in the afternoon|this afternoon', '15:00'],
+      ['(?<=(?:today|tomorrow|azi|maine|monday|tuesday|wednesday|thursday|friday|saturday|sunday) )(?:morning)', '09:00'], ['(?<=(?:today|tomorrow|azi|maine|monday|tuesday|wednesday|thursday|friday|saturday|sunday) )(?:evening)', '19:00'],
+      ['(?<=(?:today|tomorrow|azi|maine|monday|tuesday|wednesday|thursday|friday|saturday|sunday) )(?:afternoon)', '15:00']];
+    for (const [src, v] of parts) { if (out.at) break; cut(src, () => { out.at = v; }); }
+    // 4. days: "săptămâna viitoare", "peste 3 zile", "in 2 weeks", "26 dec", "dec 26", "next friday", "lunea", "pe luni"
+    const setDay = d => { if (out.day === undefined || out.day === S.today && d !== S.today) out.day = d; };
+    cut('(?:saptamana|sapt\\.?|saptamina) viitoare', () => setDay(addDays(S.today, 7)));
+    cut('(?:peste|in) (\\d{1,3}) (?:zile|zi|days?)', m => setDay(addDays(S.today, +m[1])));
+    cut('(?:peste|in) (?:o|a|one) (?:saptamana|week)', () => setDay(addDays(S.today, 7)));
+    cut('(?:peste|in) (\\d{1,2}) (?:saptamani|weeks)', m => setDay(addDays(S.today, 7 * +m[1])));
+    const mons = Object.keys(R13_MON).sort((a, b) => b.length - a.length).join('|');
+    const mkDate = (dd, mon) => { const now = parseDay(S.today); let d = new Date(now.getFullYear(), mon, +dd); if (d.getMonth() !== mon) return ''; if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, mon, +dd); return localDay(d); };
+    cut('(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
+    cut('(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
+    cut('(?:next|this|pe|in) (monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun|luni|marti|miercuri|joi|vineri|sambata|duminica)(?: viitoare| viitor)?', m => setDay(r13NextWd(R13_WD[m[1]])));
+    cut('(lunea|martea|miercurea|joia|vinerea|luni viitoare|marti viitoare)', m => setDay(r13NextWd(R13_WD[m[1].split(' ')[0]])));
+    if (out.at) cut('(?<!\\d )luni', () => setDay(r13NextWd(1))); // "luni la 18": the time says it is the day, not "months"
+    out.s = ' ' + s.replace(/\s+/g, ' ').trim() + ' ';
+    return out;
+  }
+  // the add boxes that are not one-liners (goal page, the day dialog): times, durations and days; the goal stays as chosen
+  function r13FormParse(text, defDay) { const q = parseQuick(String(text || ''), defDay, { noGoal: true }); return { title: q.title || String(text || '').trim(), min: q.min, day: q.day, at: q.at }; }
+  async function r13SetTime(id, day, at) {
+    const ts = r10At(day, at); if (!ts) return;
+    try { await API.updateTask(id, { dueWithTime: ts, dueDay: null }); } catch (e) { toast('The task is added, but its time could not be set: ' + errMsg(e)); }
+  }
+
+  // ---------- goal words: titles, short names, own words, words of the goal's tasks ----------
+  function r13Words(t) { return String(t || '').split(/[^0-9A-Za-zÀ-ɏ]+/).filter(Boolean); }
+  function r13Index() {
+    const gs = goalProjects().filter(p => !goal(p.id).completed && !goal(p.id).archived);
+    const key = (S.sig || '') + '|' + gs.map(p => p.id + ':' + p.title + ':' + r9Short(goal(p.id))).join(',') + '|' + JSON.stringify(S.set.words || []);
+    if (R13.ix && R13.ixKey === key) return R13.ix;
+    const strong = {}, acr = {}, tw = {}, tot = {}, add = (m, w, pid, v) => { const o = m[w] || (m[w] = {}); o[pid] = Math.max(o[pid] || 0, v); };
+    const ok = f => f.length >= 3 && !R13_STOP.has(f) && !/^\d+$/.test(f);
+    gs.forEach(p => {
+      r13Words(p.title).forEach(w => { const f = fold(w); if (/^[A-Z]{2,5}$/.test(w)) add(acr, f, p.id, 4); if (ok(f)) add(strong, f, p.id, 3); });
+      const sh = r9Short(goal(p.id)); if (sh) { add(acr, fold(sh), p.id, 4); if (sh.length >= 3) add(strong, fold(sh), p.id, 4); }
+      (S.set.words || []).forEach(x => { if (x && x.kind === 'goal' && x.v === p.id) add(strong, fold(x.w), p.id, 4); });
+      (S.leaves[p.id] || []).slice(-300).forEach(t => { new Set(r13Words(t.title).map(fold).filter(f => f.length >= 4 && ok(f))).forEach(f => { const o = tw[f] || (tw[f] = {}); o[p.id] = (o[p.id] || 0) + 1; tot[f] = (tot[f] || 0) + 1; }); });
+    });
+    Object.keys(strong).forEach(w => { if (Object.keys(strong[w]).length > 1) delete strong[w]; }); // a word in two goal names says nothing
+    R13.ix = { strong, acr, tw, tot }; R13.ixKey = key; return R13.ix;
+  }
+  // [{ pid, s }] best first. 4 = short name / own word / acronym, 3 = a word of the goal name, 2.5 = its start ("mate", "spaniol"),
+  // up to 3 = a word that only that goal's tasks use (3 times or more)
+  function r13Score(title) {
+    const ix = r13Index(), best = {}, sc = {};
+    new Set(r13Words(title)).forEach(w => {
+      const f = fold(w), put = (pid, v) => { const k = pid + '|' + f, was = best[k] || 0; if (v > was) { sc[pid] = (sc[pid] || 0) + v - was; best[k] = v; } };
+      if (/^[A-Z]{2,5}$/.test(w) && ix.acr[f]) Object.keys(ix.acr[f]).forEach(pid => put(pid, ix.acr[f][pid]));
+      if (f.length < 3 || R13_STOP.has(f) || /^\d+$/.test(f)) return;
+      if (ix.strong[f]) Object.keys(ix.strong[f]).forEach(pid => put(pid, ix.strong[f][pid]));
+      else if (f.length >= 4) Object.keys(ix.strong).forEach(k => { if (k.length >= 4 && (k.indexOf(f) === 0 || (k.length >= 5 && f.indexOf(k) === 0))) Object.keys(ix.strong[k]).forEach(pid => put(pid, 2.5)); });
+      const o = ix.tw[f]; if (o) Object.keys(o).forEach(pid => put(pid, Math.min(3, o[pid] / ix.tot[f] * Math.min(3, o[pid]))));
+    });
+    return Object.keys(sc).map(pid => ({ pid, s: Math.round(sc[pid] * 100) / 100 })).filter(x => projectById(x.pid)).sort((a, b) => b.s - a.s);
+  }
+  function r13Pick(title, min, margin) { const a = r13Score(title); if (!a.length || a[0].s < min || (a[1] && a[1].s * margin > a[0].s)) return null; return a[0].pid; }
+
+  // ---------- F1: the live preview under the add boxes ----------
+  function r13PvClear(form) { const b = form && form.parentNode && form.parentNode.querySelector('.r13-pv[data-for="' + form.id + '"]'); if (b) b.remove(); R13.noWord = null; }
+  function r13PvHtml(form, text) {
+    const kind = form.id, defDay = kind === 'ql' ? S.today : kind === 'ad-form' ? (form.dataset.day || null) : null;
+    const q = kind === 'ql' ? parseQuick(text, S.today, { noWord: R13.noWord === text }) : parseQuick(text, defDay, { noGoal: true });
+    const pid = kind === 'ql' ? q.pid : kind === 'qa' ? S.openGoalId : (form.querySelector('#ad-goal') || {}).value;
+    const c = (cls, inner, lab) => '<span class="r13-c ' + cls + '" title="' + h(lab) + '">' + inner + '</span>', chips = [];
+    const seen = !!(q.min || q.at || (q.day || null) !== (defDay || null) || (kind === 'ql' && (q.pid || q.unknown)));
+    if (!seen || !q.title) return '';
+    if (kind === 'ql') {
+      const p = q.pid && projectById(q.pid);
+      chips.push(p ? c('r13-g', '<span class="dot" style="background:' + h(colorOf(q.pid)) + '"></span>' + h(p.title.length > 30 ? p.title.slice(0, 29) + '…' : p.title) +
+        (q.by === 'word' ? '<button type="button" class="r13-x" data-r13nw aria-label="Not this goal: keep it in the Inbox" title="Not this goal">' + ic('x') + '</button>' : ''), 'Goal' + (q.by === 'word' ? ' (found from a word)' : ''))
+        : c('r13-g', ic('inbox') + (q.unknown ? 'No goal "' + h(q.unknown) + '"' : 'Inbox'), 'Goal'));
+    }
+    if (kind === 'ql' || (q.day || null) !== (defDay || null)) chips.push(c('', ic('calendar') + (q.day ? h(q.day === S.today ? 'Today' : q.day === addDays(S.today, 1) ? 'Tomorrow' : fmtDay(q.day, { weekday: 'short', month: 'short', day: 'numeric' })) : 'No day'), 'Day'));
+    if (q.at) chips.push(c('', ic('clock') + h(r13AtText(q.at)), 'Time'));
+    if (q.min) {
+      const f = pid && S.set.estFactor !== false ? r6Factor(pid) : null, adj = f ? Math.max(5, Math.round(q.min * r13Clamp(f.ratio) / 5) * 5) : q.min;
+      chips.push(c('', fmtMin(q.min) + (f && Math.abs(adj - q.min) >= Math.max(5, q.min * 0.1) ? ' <span class="r13-for">≈ ' + fmtMin(adj) + ' for you</span>' : ''), f ? 'Planned time. Tasks of this goal usually take ' + r6r(f.ratio) + '× your estimate' : 'Planned time'));
+    }
+    return '<span class="r13-t">' + h(q.title.length > 40 ? q.title.slice(0, 39) + '…' : q.title) + '</span>' + chips.join('');
+  }
+  function r13PvUpdate(form) {
+    const inp = form.querySelector(form.id === 'ql' ? '#ql-text' : form.id === 'qa' ? '#qa-title' : '#ad-title'); if (!inp) return;
+    if (R13.noWord !== null && R13.noWord !== inp.value) R13.noWord = null;
+    const html = inp.value.trim() ? r13PvHtml(form, inp.value) : '';
+    let box = form.parentNode.querySelector('.r13-pv[data-for="' + form.id + '"]');
+    if (!html) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'r13-pv small'; box.dataset.for = form.id; box.setAttribute('aria-live', 'polite'); }
+    if (form.nextElementSibling !== box) form.insertAdjacentElement('afterend', box); // right under the box, above other hints
+    box.innerHTML = html;
+  }
+  document.addEventListener('input', e => {
+    const f = e.target && e.target.closest && e.target.closest('form#ql, form#qa, form#ad-form'); if (!f || e.target.type === 'hidden' || e.target.closest('[data-hm]')) return;
+    try { r13PvUpdate(f); } catch (err) { console.warn('goals-calendar: add preview failed', errMsg(err)); }
+    clearTimeout(R13.pvT); R13.pvT = setTimeout(() => { const bx = f.parentNode && f.parentNode.querySelector('.r13-pv[data-for="' + f.id + '"]'); if (bx && f.nextElementSibling !== bx) f.insertAdjacentElement('afterend', bx); }, 320); // above the "similar tasks" hint
+  });
+  document.addEventListener('change', e => { const f = e.target && e.target.id === 'ad-goal' && e.target.closest('form#ad-form'); if (f) { try { r13PvUpdate(f); } catch (err) { /* ignore */ } } });
+
+  // ---------- F2: a suggested goal for Inbox tasks ----------
+  function r13Dis() { const d = S.set.r13Dis; return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; }
+  function r13Suggest(t) { if (!t || t._arch || t.isDone || r13Dis()[t.id]) return null; const p = projectOf(t); if (p && p !== INBOX_ID) return null; return r13Pick(t.title, 1.5, 1.3); }
+  function r13InboxList() {
+    return Object.keys(S.idx).map(k => S.idx[k]).filter(t => t && !t._arch && !t.isDone && !t.parentId && r11aLeaf(t) && (!projectOf(t) || projectOf(t) === INBOX_ID))
+      .sort((a, b) => (b.created || 0) - (a.created || 0)).map(t => ({ t, pid: r13Suggest(t) })).filter(x => x.pid);
+  }
+  function r13SugRow(t, pid) {
+    const p = projectById(pid);
+    return '<div class="r13-sr" data-id="' + h(t.id) + '"><span class="r13-st">' + h(t.title) + '</span><span class="r13-sg">→ <span class="dot" style="background:' + h(colorOf(pid)) + '"></span>' + h(p.title) + '?</span>' +
+      '<span class="r13-sb"><button type="button" class="r11a-chip" data-r13mv data-id="' + h(t.id) + '" data-pid="' + h(pid) + '">Move</button><button type="button" class="r11a-chip r13-dx" data-r13dis data-id="' + h(t.id) + '" data-pid="' + h(pid) + '" aria-label="Not this goal" title="Not this goal">' + ic('x') + '</button></span></div>';
+  }
+  function r13InboxCard() {
+    const list = r13InboxList(); if (!list.length) return '';
+    return '<div class="card r13-ib"><div class="r13-ib-h small muted">' + ic('inbox') + ' A goal for ' + (list.length === 1 ? 'this Inbox task' : 'these Inbox tasks') + '?' + r9Help('Suggested from the words of your goals and of their past tasks. Nothing moves until you click Move. ✕ hides a suggestion for good.') + '</div>' +
+      list.slice(0, 5).map(x => r13SugRow(x.t, x.pid)).join('') + (list.length > 5 ? '<div class="small muted">…and ' + (list.length - 5) + ' more after these.</div>' : '') + '</div>';
+  }
+  async function r13Move(id, pid) {
+    const t = S.idx[id], p = projectById(pid); if (!t || !p) return false;
+    const was = t.projectId || INBOX_ID;
+    try { await API.updateTask(id, { projectId: pid }); t.projectId = pid; } catch (e) { toast('Could not move the task: ' + errMsg(e)); return false; }
+    await hardReload();
+    toast('"' + t.title + '" moved to "' + p.title + '".', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { projectId: was }); t.projectId = was; await hardReload(); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
+    return true;
+  }
+  async function r13Dismiss(id, pid) {
+    const d = Object.assign({}, r13Dis()); d[id] = pid || '1';
+    const keys = Object.keys(d).filter(k => S.idx[k] && !S.idx[k].isDone); const out = {}; keys.slice(-300).forEach(k => { out[k] = d[k]; });
+    S.set.r13Dis = out; return saveSettings();
+  }
+  // Check my data: the suggested goal is picked in its list, with ✕ to say no
+  const r13Cb0 = r11aCheckBody;
+  r11aCheckBody = function () {
+    const html = r13Cb0();
+    try {
+      const box = document.createElement('div'); box.innerHTML = html;
+      box.querySelectorAll('[data-r11fix=goal]').forEach(b => {
+        const t = S.idx[b.dataset.id], pid = t && r13Suggest(t), row = b.closest('.r11a-row'), sel = row && row.querySelector('select[data-r11goal]'); if (!pid || !sel) return;
+        [...sel.options].forEach(o => { if (o.value === pid) o.setAttribute('selected', ''); });
+        sel.insertAdjacentHTML('beforebegin', '<span class="r13-sg small" data-r13sg title="' + h('Suggested from its words: ' + projectById(pid).title) + '">Suggested →</span>');
+        b.insertAdjacentHTML('afterend', '<button type="button" class="r11a-chip r13-dx" data-r13dis data-id="' + h(t.id) + '" data-pid="' + h(pid) + '" aria-label="Not this goal" title="Not this goal">' + ic('x') + '</button>');
+      });
+      return box.innerHTML;
+    } catch (e) { return html; }
+  };
+  document.addEventListener('click', async e => {
+    const el = e.target && e.target.closest && e.target.closest('[data-r13mv],[data-r13dis],[data-r13nw],[data-r13ins]'); if (!el) return;
+    e.preventDefault(); e.stopPropagation();
+    if (el.hasAttribute('data-r13nw')) { // ✕ on the goal chip of the one-line add: this text stays in the Inbox
+      const f = el.closest('.r13-pv'), form = f && f.previousElementSibling, inp = form && form.querySelector('#ql-text');
+      if (inp) { R13.noWord = inp.value; r13PvUpdate(form); try { inp.focus(); } catch (err) { /* ignore */ } }
+      return;
+    }
+    if (el.hasAttribute('data-r13ins')) { r13InsNext(); return; }
+    const id = el.dataset.id, pid = el.dataset.pid; el.disabled = true;
+    if (el.hasAttribute('data-r13mv')) { if (!(await r13Move(id, pid))) el.disabled = false; return; }
+    if (await r13Dismiss(id, pid)) {
+      const row = el.closest('.r13-sr'); if (row) { const card = row.closest('.r13-ib'); row.remove(); if (card && !card.querySelector('.r13-sr')) card.remove(); return; }
+      const rr = el.closest('.r11a-row'); if (rr) { const sg = rr.querySelector('[data-r13sg]'), sel = rr.querySelector('select[data-r11goal]'); if (sg) sg.remove(); if (sel) sel.value = ''; el.remove(); }
+    } else el.disabled = false;
+  }, true);
+
+  // ---------- K1: your best hours ----------
+  function r13Sessions() {
+    const raw = S.focusRaw || {}, key = Object.keys(raw).sort().map(k => k + ':' + (raw[k] ? raw[k].length : 0)).join(',') + '|' + S.today + '|' + (S.sig || '');
+    if (R13.fx && R13.fxKey === key) return R13.fx;
+    const from = addDays(S.today, -55), list = [];
+    Object.keys(raw).forEach(k => {
+      let arr = []; try { arr = JSON.parse(raw[k] || '[]'); } catch (e) { arr = []; }
+      (Array.isArray(arr) ? arr : []).forEach(r => {
+        if (!r || typeof r.start !== 'number' || r.mode === 'manual') return; const ms = Math.max(0, +r.durationMs || 0); if (ms < 5 * 60000) return;
+        const d = localDay(new Date(r.start)); if (d < from || d > S.today) return;
+        list.push({ start: r.start, ms: Math.min(ms, 4 * 3600000), pid: r.projectId || '', src: 'f', day: d });
+      });
+    });
+    let src = 'focus';
+    if (list.length < 8) { // few focus sessions: finished tasks tell when the work ended
+      Object.keys(S.idx).forEach(id => {
+        const t = S.idx[id]; if (!t || !t.isDone || !t.doneOn || !r11aLeaf(t)) return; const d = logicalDay(t.doneOn); if (d < from || d > S.today) return;
+        const ms = Math.min(+(t.timeSpentOnDay || {})[d] || 0, 3 * 3600000); if (ms < 10 * 60000) return;
+        list.push({ start: t.doneOn - ms, ms, pid: projectOf(t) || '', src: 't', day: d });
+      });
+      src = list.some(x => x.src === 'f') ? 'mixed' : 'tasks';
+    }
+    R13.fx = { list, src }; R13.fxKey = key; R13.best = null; return R13.fx;
+  }
+  function r13Grid(list) {
+    const g = [0, 1, 2, 3, 4, 5, 6].map(() => new Array(24).fill(0)); let tot = 0;
+    list.forEach(x => { let t = x.start, left = x.ms; for (let i = 0; i < 30 && left > 0; i++) { const d = new Date(t), nx = new Date(d); nx.setMinutes(60, 0, 0); const part = Math.min(left, nx - d); g[d.getDay()][d.getHours()] += part / 60000; tot += part / 60000; left -= part; t += part; } });
+    return { g, tot };
+  }
+  function r13Window(hr) { let bh = -1, bv = 0; for (let i = 5; i < 23; i++) { const v = hr[i] + hr[i + 1]; if (v > bv) { bv = v; bh = i; } } return { from: bh, to: bh + 2, v: bv }; }
+  function r13Best() {
+    const ss = r13Sessions(); if (R13.best && R13.bestKey === R13.fxKey) return R13.best.v;
+    const m = r13Grid(ss.list); let v = null;
+    if (ss.list.length >= 8 && m.tot >= 300) {
+      const hr = new Array(24).fill(0); m.g.forEach(r => r.forEach((x, i) => { hr[i] += x; }));
+      const w = r13Window(hr), wd = m.g.map(r => r.reduce((a, b) => a + b, 0)), mx = Math.max.apply(null, wd);
+      const days = [0, 1, 2, 3, 4, 5, 6].filter(i => wd[i] > 0 && wd[i] >= mx * 0.7);
+      v = { from: w.from, to: w.to, days, wd, hr, share: w.v / m.tot, g: m.g, tot: m.tot, n: ss.list.length, src: ss.src };
+    }
+    R13.best = { v }; R13.bestKey = R13.fxKey; return v;
+  }
+  function r13DaysText(days) {
+    if (!days.length) return ''; if (days.length >= 6) return 'most days';
+    const ord = wdOrder(), pos = days.map(d => ord.indexOf(d)).sort((a, b) => a - b), nm = i => r8Cap(WD[ord[i]]).slice(0, 3);
+    const runs = []; pos.forEach(p => { const r = runs[runs.length - 1]; if (r && p === r[1] + 1) r[1] = p; else runs.push([p, p]); });
+    return runs.map(r => r[0] === r[1] ? nm(r[0]) : r[1] === r[0] + 1 ? nm(r[0]) + ', ' + nm(r[1]) : nm(r[0]) + '–' + nm(r[1])).join(', ');
+  }
+  function r13HoursText(a, b) { if (lkClock() !== 12) return a + '–' + b; const t = x => ((x % 12) || 12) + (x < 12 || x === 24 ? 'am' : 'pm'); return t(a) + '–' + t(b); }
+  function r13BestText(b) { b = b || r13Best(); return b ? (b.days.length >= 6 ? '' : r13DaysText(b.days) + ' ') + r13HoursText(b.from, b.to) : ''; }
+  // goals that need your best hours: the per-goal switch, else high priority or a study category
+  function r13Hard(pid) { const g = S.goals[pid]; if (!g) return false; if (g.hard === true || g.hard === false) return g.hard; return g.priority === 1 || /^(study|studiu|studii|scoala|facultate|examen|exam|exams|invatat)/.test(fold(g.category || '')); }
+  function r13PreferDay(u, chosen, bound, m, L) {
+    try {
+      if (S.set.r13BestPlan === false || !u || !u.pid || !r13Hard(u.pid)) return chosen;
+      const b = r13Best(); if (!b || !b.days.length || b.days.length >= 6 || b.days.indexOf(parseDay(chosen).getDay()) >= 0) return chosen;
+      let d = addDays(chosen, 1);
+      for (let i = 1; i <= 3 && d <= bound; i++, d = addDays(d, 1)) if (b.days.indexOf(parseDay(d).getDay()) >= 0 && limitFor(d) > 0 && L(d) + m <= limitFor(d)) return d;
+    } catch (e) { /* keep the earliest day */ }
+    return chosen;
+  }
+  function r13BestCard() {
+    const b = r13Best(), ord = wdOrder();
+    let body;
+    if (!b) body = '<div class="small muted">Not enough focus sessions yet. After about 8 sessions in the last 8 weeks you see your best hours here.</div>';
+    else {
+      let lo = 23, hi = 0; for (let i = 0; i < 24; i++) if (b.hr[i] > 0) { lo = Math.min(lo, i); hi = Math.max(hi, i); }
+      lo = Math.max(0, Math.min(lo, b.from) - 1); hi = Math.min(23, Math.max(hi, b.to - 1) + 1);
+      const mx = Math.max.apply(null, b.g.map(r => Math.max.apply(null, r.slice(lo, hi + 1)))) || 1, cols = hi - lo + 1;
+      const hd = '<span></span>' + Array.from({ length: cols }, (x, i) => '<span class="r13-hh">' + ((lo + i) % 3 === 0 ? (lkClock() === 12 ? (((lo + i) % 12) || 12) : lo + i) : '') + '</span>').join('');
+      const rows = ord.map(d => '<span class="r13-hd">' + r8Cap(WD[d]).slice(0, 3) + '</span>' + Array.from({ length: cols }, (x, i) => {
+        const v = b.g[d][lo + i], k = v / mx; return '<span class="r13-cell" style="--v:' + (Math.round(k * 100) / 100) + '" title="' + h(r8Cap(WD[d]) + ' ' + r13HoursText(lo + i, lo + i + 1) + ': ' + fmtMin(v)) + '"></span>'; }).join('')).join('');
+      body = '<div class="r13-best">Your best hours: <b>' + h(r13BestText(b)) + '</b></div>' +
+        '<div class="r13-map" style="grid-template-columns:2.4em repeat(' + cols + ',minmax(0,1fr))" role="img" aria-label="' + h('When you focus, by weekday and hour. Best: ' + r13BestText(b)) + '">' + hd + rows + '</div>' +
+        '<div class="small muted">From ' + b.n + ' ' + (b.src === 'focus' ? 'focus sessions' : 'sessions and finished tasks') + ' in the last 8 weeks.</div>' +
+        '<label class="ck" style="margin-top:8px"><input type="checkbox" id="r13-best-on"' + (S.set.r13BestPlan !== false ? ' checked' : '') + ' /> When the app plans for me, put hard work on these days (goals with high priority or a study category, or marked as hard work)</label>';
+    }
+    return '<div class="card section r13-bc"><h4>' + ic('clock') + ' When you focus' + r9Help('Your focus sessions of the last 8 weeks, by weekday and hour. Darker means more focus time. Nothing leaves your device.') + '</h4>' + body + '</div>';
+  }
+  const r13Base0 = r8BaseFacts;
+  r8BaseFacts = function () {
+    const L = r13Base0();
+    try {
+      const b = r13Best();
+      if (b) { const hard = goalProjects().filter(p => !goal(p.id).completed && !goal(p.id).paused && r13Hard(p.id)).map(p => p.title).slice(0, 4); L.push('- My best focus hours: ' + r13BestText(b) + (hard.length ? '. Put the hardest work there (' + hard.join(', ') + ').' : '.')); }
+      if (r13RealOn()) { const fs = goalProjects().map(p => ({ p, f: r6Factor(p.id) })).filter(x => x.f && Math.abs(x.f.ratio - 1) >= 0.15).slice(0, 4); if (fs.length) L.push('- My tasks really take: ' + fs.map(x => x.p.title + ' ' + r6r(x.f.ratio) + '× my estimate').join(', ') + '. Plan with these real times.'); }
+    } catch (e) { /* the prompt works without these lines */ }
+    return L;
+  };
+
+  // ---------- K2: plan with my real times ----------
+  function r13Clamp(x) { return Math.max(0.5, Math.min(2.5, +x || 1)); }
+  function r13BothCount() { if (R13.bothKey === S.sig && R13.both != null) return R13.both; let n = 0; Object.keys(S.leaves || {}).forEach(pid => { (S.leaves[pid] || []).forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) n++; }); }); R13.both = n; R13.bothKey = S.sig; return n; }
+  function r13RealOn() { if (S.set.realTimes === true || S.set.realTimes === false) return S.set.realTimes; return r13BothCount() >= 5; }
+  function r13Real(pid, min) { if (!min || !pid || !r13RealOn()) return min; const f = r6Factor(pid); return f && Math.abs(f.ratio - 1) >= 0.1 ? Math.max(5, Math.round(min * r13Clamp(f.ratio) / 5) * 5) : min; }
+  function r13RealSum(pid, min) { if (!min || !pid || !r13RealOn()) return min; const f = r6Factor(pid); return f && Math.abs(f.ratio - 1) >= 0.1 ? min * r13Clamp(f.ratio) : min; }
+  function r13PlanMin(u) { const base = (u && u.min) || 30; return u && u.pid ? r13Real(u.pid, base) : base; }
+  const r13Pp0 = planPreview;
+  planPreview = function (title, plan, intro) {
+    const adj = (plan || []).filter(p => p.u && p.m !== Math.max((p.u.min || 30), 5)).length;
+    const hard = (plan || []).some(p => p.u && p.u.pid && r13Hard(p.u.pid)) && S.set.r13BestPlan !== false && r13Best();
+    r13Pp0(title, plan, intro + (adj ? ' ' + adj + ' time' + (adj === 1 ? ' uses' : 's use') + ' your real pace (Plan with my real times).' : '') + (hard ? ' Hard work goes to your best days (' + r13DaysText(r13Best().days) + ') when there is room.' : ''));
+  };
+  function r13GoalLine(pid) {
+    const f = r6Factor(pid), b = r13Best(), g = goal(pid), parts = [];
+    // the factor itself is in the facts line just above; this says what the plans do with it
+    if (f && Math.abs(f.ratio - 1) >= 0.1) parts.push('<span>' + ic('clock') + ' ' + (r13RealOn() ? 'Plans and "needed per week" count this real time' + (f.ratio > 2.5 ? ' (at most 2.5× an estimate)' : '') + '.' : 'Turn on "Plan with my real times" on Progress to plan with this real time.') + '</span>');
+    if (b) parts.push('<label class="ck"><input type="checkbox" data-r13hard="' + h(pid) + '"' + (r13Hard(pid) ? ' checked' : '') + ' /> <span>Hard work: plan it on my best days (' + h(r13DaysText(b.days)) + ')' + (g.hard == null ? '<span class="muted"> · automatic</span>' : '') + '</span></label>');
+    return parts.length ? '<div class="r13-gl small">' + parts.join('') + '</div>' : '';
+  }
+  document.addEventListener('change', async e => {
+    const t = e.target; if (!t || !t.matches) return;
+    if (t.id === 'r13-real-on') { S.set.realTimes = !!t.checked; if (await saveSettings()) { toast(t.checked ? 'Plans now use your real times.' : 'Plans use your estimates as typed.'); render(); } }
+    else if (t.id === 'r13-best-on') { S.set.r13BestPlan = !!t.checked; if (await saveSettings()) toast(t.checked ? 'Hard work goes to your best days when the app plans.' : 'Plans use the earliest free day again.'); }
+    else if (t.dataset && t.dataset.r13hard) { const pid = t.dataset.r13hard; goal(pid).hard = !!t.checked; if (await saveGoal(pid)) toast(t.checked ? 'Marked as hard work.' : 'Not marked as hard work.'); }
+  });
+
+  // ---------- K3: one insight a week ----------
+  function r13Insights(wr) {
+    const a = wr[0], b = wr[1], isCur = S.today >= a && S.today <= b, end = isCur ? S.today : b, len = diffDays(a, end), out = [];
+    if (end < a) return out;
+    const add = (k, s, text) => { if (s > 0) out.push({ k, s: Math.round(s * 1000) / 1000, text }); };
+    const days = []; for (let d = a; d <= end; d = addDays(d, 1)) days.push(d);
+    const tot = r11aWorkMs(a, end) / 60000, prev = [1, 2, 3, 4].map(k => r11aWorkMs(addDays(a, -7 * k), addDays(a, -7 * k + len)) / 60000).filter(x => x > 0);
+    if (tot > 0 && prev.length >= 2) {
+      const usual = prev.reduce((x, y) => x + y, 0) / prev.length, diff = tot - usual, so = isCur ? ' so far' : '';
+      if (Math.abs(diff) >= 60 && Math.abs(diff) / usual >= 0.2) add('total', Math.min(1, Math.abs(diff) / usual) * (diff > 0 ? 0.9 : 0.5),
+        diff > 0 ? 'You worked ' + fmtMin(tot) + ' this week' + so + ', ' + fmtMin(diff) + ' more than in a usual week.' : 'A lighter week' + so + ': ' + fmtMin(tot) + ' (usually about ' + fmtMin(usual) + '). Rest counts too.');
+    }
+    const per = days.map(d => ({ d, m: r11aWorkMs(d, d) / 60000 })).filter(x => x.m > 0);
+    if (per.length >= 3) {
+      const top = per.slice().sort((x, y) => y.m - x.m)[0], avg = per.reduce((s, x) => s + x.m, 0) / per.length, r = top.m / avg;
+      if (r >= 1.3) add('day', Math.min(1, (r - 1) * 0.6), r8Cap(WD[parseDay(top.d).getDay()]) + ' was your strongest day: ' + fmtMin(top.m) + '.');
+    }
+    const ss = r13Sessions().list.filter(x => x.src === 'f'), inW = ss.filter(x => x.day >= a && x.day <= end), before = ss.filter(x => x.day < a);
+    if (inW.length >= 4) {
+      const gr = r13Grid(inW), hr = new Array(24).fill(0); gr.g.forEach(r => r.forEach((x, i) => { hr[i] += x; })); const w = r13Window(hr), sh = gr.tot ? w.v / gr.tot : 0;
+      if (w.from >= 0 && sh >= 0.4) add('hours', sh * 0.8 - 0.15, 'Most of your focus this week was between ' + r13HoursText(w.from, w.to) + '.');
+    }
+    if (inW.length >= 3 && before.length >= 5) {
+      const av = l => l.reduce((s, x) => s + x.ms, 0) / l.length / 60000, c = av(inW), p = av(before), r = c / p;
+      if (r >= 1.25) add('len', Math.min(1, (r - 1) * 0.8), 'Your focus sessions were longer than usual: ' + fmtMin(c) + ' on average (usually ' + fmtMin(p) + ').');
+      else if (r <= 0.8) add('len', Math.min(1, (1 - r) * 0.6), 'Your focus sessions were shorter this week: ' + fmtMin(c) + ' on average (usually ' + fmtMin(p) + '). Short sessions count too.');
+    }
+    goalProjects().filter(p => !goal(p.id).completed && !goal(p.id).paused && +goal(p.id).measure.weekly > 0).forEach(p => {
+      const g = goal(p.id), wt = +g.measure.weekly, v = valueIn(p.id, a, b), r = v / wt, ul = unitLabel(g);
+      if (r >= 1.2 && v > 0) add('hi:' + p.id, Math.min(1, r - 1) * 0.9, p.title + ' got ' + fmtVal(g, v) + ' ' + ul + ' this week, more than its weekly target of ' + fmtVal(g, wt) + '.');
+      else if (r < 0.5 && (!isCur || len >= 4)) add('lo:' + p.id, (1 - r) * 0.55, p.title + ' got ' + fmtVal(g, v) + ' of its ' + fmtVal(g, wt) + ' ' + ul + ' this week. A fixed time for it next week could help.');
+    });
+    const acc = (x, y) => { let e = 0, r = 0, n = 0; Object.keys(S.idx).forEach(k => { const t = S.idx[k]; if (!t || !t.isDone || !t.doneOn || !(t.timeEstimate > 0) || !(t.timeSpent > 0) || !r11aLeaf(t)) return; const d = logicalDay(t.doneOn); if (d < x || d > y) return; e += t.timeEstimate; r += t.timeSpent; n++; }); return n ? { q: r / e, n } : null; };
+    const ca = acc(a, b), pa = acc(addDays(a, -56), addDays(a, -1));
+    if (ca && pa && ca.n >= 3 && pa.n >= 5) {
+      const dc = Math.abs(ca.q - 1), dp = Math.abs(pa.q - 1);
+      if (dc <= dp - 0.15) add('acc', Math.min(1, dp - dc), 'Your estimates were closer this week: tasks took ' + r6r(ca.q) + '× what you planned (before: ' + r6r(pa.q) + '×).');
+      else if (dc >= dp + 0.25 && ca.q > 1) add('acc', Math.min(1, dc - dp) * 0.5, 'Tasks took longer than planned this week: ' + r6r(ca.q) + '× (usually ' + r6r(pa.q) + '×). A bit more time per task next week may fit better.');
+    }
+    const doneN = Object.keys(S.idx).filter(k => { const t = S.idx[k]; return t && t.isDone && t.doneOn && r11aLeaf(t) && logicalDay(t.doneOn) >= a && logicalDay(t.doneOn) <= b; }).length;
+    if (doneN) add('done', 0.05, 'You finished ' + doneN + ' task' + (doneN === 1 ? '' : 's') + ' this week' + (isCur ? ' so far' : '') + (tot > 0 ? ', with ' + fmtMin(tot) + ' of work' : '') + '.');
+    return out.sort((x, y) => y.s - x.s || (x.k < y.k ? -1 : 1));
+  }
+  function r13InsStore() { const o = S.set.r13Ins; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  function r13InsPick(wr) {
+    const list = r13Insights(wr); if (!list.length) return null;
+    const st = r13InsStore()[wr[0]], i = list.findIndex(x => x.k === st);
+    return { list, i: i >= 0 ? i : 0, stored: i >= 0 };
+  }
+  async function r13InsSave(wk, k) {
+    const o = Object.assign({}, r13InsStore()); o[wk] = k;
+    const ks = Object.keys(o).sort(); ks.slice(0, Math.max(0, ks.length - 26)).forEach(x => { delete o[x]; });
+    S.set.r13Ins = o; return saveSettings();
+  }
+  function r13InsHtml(p) {
+    const it = p.list[p.i];
+    return '<div class="card r13-ins" role="note">' + ic('sparkles') + '<span class="spacer r13-it">' + h(it.text) + '</span>' + (p.list.length > 1 ? '<button type="button" class="btn-text" data-r13ins>Show another</button>' : '') + '</div>';
+  }
+  function r13InsNext() {
+    const wr = weekRange(S.reviewAnchor || S.today), p = r13InsPick(wr); if (!p) return;
+    const ni = (p.i + 1) % p.list.length; r13InsSave(wr[0], p.list[ni].k);
+    const box = view.querySelector('.r13-ins'); if (box) box.outerHTML = r13InsHtml({ list: p.list, i: ni });
+  }
+
+  // ---------- after render ----------
+  function r13After() {
+    try {
+      if (S.loading || S.error) return;
+      if (S.tab === 'today') {
+        const line = view.querySelector('[data-act=inbox-today]'), card = line && line.closest('.card'), html = r13InboxCard();
+        if (html) { if (card) card.insertAdjacentHTML('afterend', html); else if (!tview().hide.inbox) { const ql = view.querySelector('#ql'), pc = ql && ql.closest('.card'); if (pc) pc.insertAdjacentHTML('beforebegin', html); } }
+      } else if (S.tab === 'progress') {
+        const fac = view.querySelector('.r6-fac');
+        if (fac && !fac.querySelector('#r13-real-on')) fac.insertAdjacentHTML('beforeend', '<label class="ck"><input type="checkbox" id="r13-real-on"' + (r13RealOn() ? ' checked' : '') + ' /> <span>Plan with my real times: "Plan it for me" and "needed per week" use them' + (S.set.realTimes == null ? '<span class="muted"> (on by itself once 5 finished tasks have an estimate and tracked time)</span>' : '') + '</span></label>');
+        if (!view.querySelector('.r13-bc')) { if (fac) fac.insertAdjacentHTML('afterend', r13BestCard()); else { const ft = view.querySelector('.pg-foot'); if (ft) ft.insertAdjacentHTML('beforebegin', r13BestCard()); else view.insertAdjacentHTML('beforeend', r13BestCard()); } }
+      } else if (S.tab === 'review') {
+        const hd = view.querySelector('.r9-head'), wr = weekRange(S.reviewAnchor || S.today), p = hd && r13InsPick(wr);
+        if (p && !view.querySelector('.r13-ins')) {
+          hd.insertAdjacentHTML('afterend', r13InsHtml(p));
+          if (!p.stored && S.dataOk) { const k = p.list[p.i].k; setTimeout(() => { if (!r13InsStore()[wr[0]]) r13InsSave(wr[0], k); }, 0); }
+        }
+      } else if (S.tab === 'goals' && S.openGoalId) {
+        const fc = view.querySelector('.facts'); if (fc && !view.querySelector('.r13-gl')) fc.insertAdjacentHTML('afterend', r13GoalLine(S.openGoalId));
+      }
+    } catch (e) { console.warn('goals-calendar: round 13 extras failed', errMsg(e)); }
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.r13-pv{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 2px;color:var(--text-color-muted)}' +
+    '.r13-t{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:2px}' +
+    '.r13-c{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text-color);line-height:1.6;max-width:100%}' +
+    '.r13-c .ic{width:14px;height:14px;color:var(--text-color-muted)}.r13-c .dot{width:8px;height:8px}.r13-for{color:var(--text-color-muted)}' +
+    '.r13-x{background:none;border:0;padding:0;margin:0 -3px 0 1px;min-height:0;width:18px;height:18px;display:inline-grid;place-items:center;cursor:pointer;color:var(--text-color-muted);border-radius:50%}.r13-x:hover{background:var(--hover)}.r13-x .ic{width:12px;height:12px}' +
+    '.r13-ib{margin-bottom:12px;padding-top:10px;padding-bottom:6px}.r13-ib-h{display:flex;align-items:center;gap:6px;margin-bottom:4px}.r13-ib-h .ic{width:16px;height:16px}' +
+    '.r13-sr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 0;border-top:1px solid var(--line)}.r13-sr:first-of-type{border-top:0}' +
+    '.r13-st{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}.r13-sg{display:inline-flex;align-items:center;gap:5px;color:var(--text-color-muted);font-size:.86rem}.r13-sg .dot{width:8px;height:8px}' +
+    '.r13-sb{display:inline-flex;align-items:center;gap:6px;margin-left:auto}.r13-dx{padding:2px 7px;display:inline-grid;place-items:center}.r13-dx .ic{width:13px;height:13px}' +
+    '.r11a-row .r13-sg{margin-right:4px}' +
+    '.r13-best{font-size:1rem;margin:2px 0 10px}' +
+    '.r13-map{display:grid;gap:3px;align-items:center;margin-bottom:8px}.r13-hd,.r13-hh{font-size:.7rem;color:var(--text-color-muted)}.r13-hh{text-align:left;white-space:nowrap}' +
+    '.r13-cell{height:14px;border-radius:3px;background:color-mix(in srgb,var(--pri) calc(var(--v) * 85%),var(--track))}' +
+    '.r13-gl{display:grid;gap:4px;margin-top:8px}.r13-gl .ic{width:15px;height:15px;vertical-align:-3px}' +
+    '.r13-ins{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px}.r13-ins > .ic{color:var(--pri);flex:none}.r13-it{font-size:.98rem}' +
+    '@media (max-width:600px){.r13-ins{flex-wrap:wrap;row-gap:4px}.r13-ins .r13-it{flex:1 1 calc(100% - 40px)}.r13-ins .btn-text{margin-left:auto}.r13-sb{margin-left:0}.r13-cell{height:12px}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r13 = { pre: s => r13Pre(' ' + s + ' '), score: t => r13Score(t), pick: (t, a, b) => r13Pick(t, a || 2.5, b || 1.5), suggest: id => r13Suggest(S.idx[id]),
+    inbox: () => r13InboxList().map(x => ({ id: x.t.id, pid: x.pid })), best: () => r13Best(), bestText: () => r13BestText(), hard: pid => r13Hard(pid), realOn: () => r13RealOn(), real: (pid, m) => r13Real(pid, m),
+    both: () => r13BothCount(), insights: wr => r13Insights(wr || weekRange(S.today)), facts: () => r8BaseFacts(), needAt: pid => needAt(pid), formParse: (t, d) => r13FormParse(t, d), set: (k, v) => { if (v === undefined) delete S.set[k]; else S.set[k] = v; } };
+  // ==================== end of round 13 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
