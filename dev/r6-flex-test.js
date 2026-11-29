@@ -17,7 +17,7 @@ const reset = () => {
     T('e', 'Run', { projectId: 'p3', timeEstimate: H }),
   ];
   store = {
-    settings: JSON.stringify({ dailyLimitMin: 120, weekendLimitMin: 120, weekStart: 1, futureKey: { keep: 1 } }),
+    settings: JSON.stringify({ dailyLimitMin: 120, weekendLimitMin: 120, weekStart: 1, futureKey: { keep: 1 }, cards: { size: 'detailed' } /* round 9 G2: the full card has the category pill */ }),
     goal_p1: JSON.stringify({ deadline: day(30), startDay: day(-30), milestones: [{ id: 'm1', title: 'Monthly mock test', date: day(-3), repeat: { unit: 'm', n: 1 } }, { id: 'm2', title: 'Weekly quiz', date: day(4), repeat: { unit: 'w', n: 1 } }], measure: { type: 'hours', total: 40, weekly: 6 }, priority: 1, category: 'Study' }),
     goal_p2: JSON.stringify({ deadline: day(60), startDay: day(-10), milestones: [], measure: { type: 'tasks', total: 0, weekly: 0 }, priority: 2, category: 'Study' }),
     goal_p3: JSON.stringify({ deadline: day(90), startDay: day(-5), milestones: [], measure: { type: 'tasks', total: 0, weekly: 0 }, priority: 3, paused: true, pausedUntil: day(0) }),
@@ -112,7 +112,7 @@ const boot = async () => {
   ok('F2 the week starts on Sunday in the app data', JSON.parse(w.localStorage.getItem('gcHostData')).weekStart === 0 && JSON.parse(w.localStorage.getItem('gcHostData')).summary.weekStart === 0);
   ok('F2 review is due today (its weekday, never done)', fx.reviewDue() === true);
   await tab('goals');
-  ok('F8 the warning uses the number (3 goals > 2) and links to the setting', /more than two/.test(txt(q('.qf'))) && !!q('.qf [data-act=fx-goto]'));
+  ok('F8 the note uses the number (3 goals > 2) and can be dismissed (round 9 G1)', /more than two/.test(txt(q('.r9-many'))) && !!q('.r9-many [data-act=r9-q-ok]'));
   await tab('year');
   ok('F8 the Year page uses the same number', /more than two/.test(txt(q('.yr-note'))));
   q('.yr-note [data-act=fx-goto]').click(); await wait(80);
@@ -147,7 +147,9 @@ const boot = async () => {
   q('[data-act=fx-pause]').click(); await wait(60);
   q('.modal [data-d="' + day(7) + '"]').click(); ev(q('#fx-pause'), 'submit'); await wait(120);
   ok('F5 pause until a date saved', G('p2').paused === true && G('p2').pausedUntil === day(7));
-  ok('F5 badge says until when', /Paused until/.test(txt(q('.gq'))));
+  q('.gq .r9-st').click(); await wait(30);
+  ok('F5 badge says Paused; its popover says until when (round 9 A3)', /Paused/.test(txt(q('.gq .r9-st'))) && /Paused until/.test(txt(q('.pop'))));
+  q('.gq .r9-st').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(20);
   q('[data-act=toggle-park]').click(); await wait(100);
   ok('F5 Resume clears the date', G('p2').paused === false && !G('p2').pausedUntil);
 
@@ -177,7 +179,7 @@ const boot = async () => {
   ok('F10 a #goal typed by hand wins', t.parseQuick('Read #spanish am').pid === 'p2');
   ok('F10 "am" inside a word is left alone', t.parseQuick('Camera fix').title === 'Camera fix' && !t.parseQuick('Camera fix').pid);
   await tab('today');
-  ok('F10 hints under the add box', /Your words: am Analiza matematica/.test(txt(q('.quick-hint'))) && !!q('.quick-hint [data-act=fx-goto]'));
+  ok('F10 hints for the add box (round 9 N1: in the "?" next to the title)', /Your words: am Analiza matematica/.test(q('#ql').closest('.card').querySelector('h4 .r9-q').getAttribute('data-tip')));
   q('#ql-text').value = 'Mock exam !exam !new am'; ev(q('#ql'), 'submit'); await wait(200);
   const last = added[added.length - 1];
   ok('F10 add box creates the task in the goal with the tags (existing one reused, new one made)', last && last.title === 'Mock exam' && last.projectId === 'p1' && last.tagIds && last.tagIds[0] === 'tg1' && last.tagIds.length === 2 && tags.some(x => x.title === 'Brand new'), JSON.stringify(last));

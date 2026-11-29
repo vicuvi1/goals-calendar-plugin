@@ -36,7 +36,7 @@ const api = {
   // polish: each row = colour dot, goal name, short reason, one button with the action
   const row = re => qa('.r8p-need .r8-need').find(r => re.test(txt(r))), rowOk = (r, name, btn) => !!r && txt(r.querySelector('.r8-nt b')) === name && r.querySelectorAll('button').length === 1 && new RegExp(btn).test(txt(r.querySelector('button')));
   ok('n0 "What needs planning" is first on the page and full width (above the columns)', q('.r8p-top') && q('.r8p-top').nextElementSibling === q('.r8p') && !!q('.r8p-top .r8p-need') && !!q('.r8p-need .r8-need .dot[style*=background]'));
-  ok('n1 a goal behind → Re-plan', rowOk(row(/Behind: 1 overdue task/), 'Spanish B2', 'Re-plan'), need);
+  ok('n1 a goal off course → Re-plan, with the same status word as everywhere (round 9 A1)', rowOk(row(/Off course: nothing recorded lately/), 'Spanish B2', 'Re-plan'), need);
   ok('n2 a sub-goal with a date and no tasks → Break into tasks', rowOk(row(/Sub-goal "Atestare AM" \(.+\) has no tasks/), 'Maths AM', 'Break into tasks'), need);
   ok('n3 an exam soon without revision tasks → Exam prep', rowOk(row(/"Atestare AM" in 10 days, no revision tasks yet/), 'Maths AM', 'Exam prep'), need);
   ok('n4 a goal with nothing in the next 7 days → Plan next 2 weeks', rowOk(row(/Nothing planned in the next 7 days/), 'Maths AM', 'Plan next 2 weeks'), need);

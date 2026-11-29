@@ -1660,7 +1660,7 @@
   function weekdayLimit(i) { const v = (S.set.dayLimits || [])[i]; return typeof v === 'number' ? v : 180; }
   function durText(min) { min = Math.max(0, Math.round(+min || 0)); return Math.floor(min / 60) + ':' + pad(min % 60); }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
-  function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
+  function dayLoad(day) { return plannedMinOn(day); } // round 9 A4: one rule for planned time (see plannedMinOn)
 
   // M/log: another measure of the goal (round 4, the second measure); by default the goal's own
   function valueIn(pid, a, b, M, log) {
@@ -1764,7 +1764,8 @@
     for (let i = 7; i >= 0; i--) { const a = addDays(ws, -7 * i); vals.push(valueIn(pid, a, addDays(a, 6))); }
     const tgt = st.weekTarget || (st.need != null ? st.need : 0), max = Math.max(tgt, Math.max.apply(null, vals), 0.0001);
     // nothing to draw while the goal has no history at all (an empty chart only adds noise)
-    if (!vals.some(v => v > 0) && (!tgt || !Object.keys(activeDays(pid)).length)) return '';
+    // round 9 G3: and not before 2 weeks have data (one bar alone says nothing)
+    if (vals.filter(v => v > 0).length < 2) return '';
     const r = x => Math.round(x * 10) / 10;
     return '<div class="hist" style="--gc:' + h(colorOf(pid)) + '" role="img" aria-label="Work done in each of the last 8 weeks"><div class="hist-bars">' + vals.map((v, i) =>
       '<div class="hb' + (i === 7 ? ' cur' : '') + (tgt && v >= tgt ? ' hit' : '') + '" title="' + (i === 7 ? 'This week' : (7 - i) + ' week' + (i === 6 ? '' : 's') + ' ago') + ': ' + r(v) + ' ' + h(unitLabel(g)) + '"><i style="height:' + Math.max(v > 0 ? 8 : 3, Math.round(v / max * 100)) + '%"></i></div>').join('') +
@@ -1812,7 +1813,7 @@
     // o6: a goal with no end date. Only the weekly target counts: no "behind", no forecast, no deadline warnings.
     if (g.ongoing && !g.deadline) {
       const wv = valueIn(pid, wr[0], wr[1]), wt = type === 'parts' ? 0 : +g.measure.weekly || 0;
-      return { g, value, total, pct: wt > 0 ? clamp(Math.round(wv / wt * 100), 0, 100) : 0, reasons: [], expected: null, gap: 0, need: null, daysLeft: null,
+      return { pid, g, value, total, pct: wt > 0 ? clamp(Math.round(wv / wt * 100), 0, 100) : 0, reasons: [], expected: null, gap: 0, need: null, daysLeft: null,
         state: g.completed ? 'done' : g.paused ? 'paused' : wt > 0 ? 'ok' : 'none', stalled: false, fc: null, next: upcoming[0] || null,
         weekVal: wv, weekTarget: wt, openCount: openU.length, backlog: openU.filter(u => !u.day), reached: false, planned: false, notStarted: false, ongoing: true, pct1, m2: null };
     }
@@ -1822,7 +1823,7 @@
     else if (reasons.length || (fc && fc.v === 'no')) state = 'behind';
     else if (!g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total)) state = 'none';
     else state = 'ok';
-    return { g, value, total, pct, reasons, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
+    return { pid, g, value, total, pct, reasons, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: type === 'parts' ? 0 : +g.measure.weekly || 0, openCount: openU.length,
       backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total && (!m2 || m2.value >= m2.total), pct1, m2,
       // no progress and no work recorded at all yet: shown as "Not started" instead of "On track"
@@ -2299,19 +2300,12 @@
     else if (S.tab === 'planner') renderPlanner(); // r8 Part P
     else renderSettings();
     selApply(); r6After(); r8After(); kbApply(false);
+    r9aAfter(); // round 9 A: Today Day menu, "I have time…", "?" tips
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
-  function badge(st) {
-    if (st.state === 'done') return '<span class="badge done">✓ Achieved</span>';
-    if (st.state === 'paused') return '<span class="badge none">' + (st.g.pausedUntil ? 'Paused until ' + h(fmtDay(st.g.pausedUntil, { month: 'short', day: 'numeric' })) : 'Parked') + '</span>';
-    if (st.ongoing) return st.weekTarget > 0 ? '<span class="badge ' + (st.weekVal >= st.weekTarget ? 'ok' : 'none') + '">' + (st.weekVal >= st.weekTarget ? 'Week done' : 'Ongoing') + '</span>' : '<span class="badge none">Set a weekly target</span>';
-    if (st.planned) { const k = diffDays(S.today, st.g.startDay); return '<span class="badge none">Starts in ' + k + ' day' + (k === 1 ? '' : 's') + '</span>'; }
-    if (st.state === 'behind') return '<span class="badge behind">Behind</span>';
-    if (st.state === 'none') return '<span class="badge none">Needs a plan</span>';
-    if (st.notStarted) return '<span class="badge none">Not started</span>';
-    return '<span class="badge ok">On track</span>';
-  }
+  // round 9 A1: the one status badge of a goal (r9Status decides it); a click shows the number behind it
+  function badge(st) { return r9BadgeHtml(st); }
   function daysLeftText(g) {
     if (!g.deadline) return '<span class="muted">' + (g.ongoing ? 'Ongoing, no end date' : 'No deadline yet') + '</span>';
     const n = diffDays(S.today, g.deadline), f = fmtDay(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -2350,7 +2344,7 @@
   function fcBox(st, pid) {
     if (!st.fc) return '';
     const fix = pid && (st.fc.v === 'no' || st.fc.v === 'risk') ? '<div class="btns" style="margin-top:8px"><button class="btn-primary" data-act="recover" data-id="' + h(pid) + '">' + ic('sparkles') + ' Get back on course</button></div>' : '';
-    return '<div class="fc ' + st.fc.v + '"><div class="fc-h">' + ic(st.fc.v === 'yes' ? 'check' : st.fc.v === 'early' ? 'clock' : 'alert') + ' Forecast (estimate): ' + FC_LABEL[st.fc.v] + '</div><div>' + fcText(st) + '</div>' + fix + '</div>';
+    return '<div class="fc ' + st.fc.v + '"><div class="fc-h">' + ic(st.fc.v === 'yes' ? 'check' : st.fc.v === 'early' ? 'clock' : 'alert') + ' Forecast (estimate)</div><div>' + fcText(st) + '</div>' + fix + '</div>';
   }
   function nextLine(pid, st, iss) { // iss (U2): when given, the "nothing planned" hint shows only if it is the top problem
     if (st.g.completed) return '';
@@ -2380,7 +2374,7 @@
   function fcMini(st, pid) {
     if (!st.fc) return '';
     const fix = pid && (st.fc.v === 'no' || st.fc.v === 'risk') ? '<button class="btn-text fc-fix" data-act="recover" data-id="' + h(pid) + '">' + ic('sparkles') + ' Get back on course</button>' : '';
-    return '<div class="fc fc-s ' + st.fc.v + '"><div class="fc-m"><div class="fc-h">' + ic(st.fc.v === 'yes' ? 'check' : st.fc.v === 'early' ? 'clock' : 'alert') + ' Forecast: ' + FC_LABEL[st.fc.v] + '</div><div>' + fcShort(st) + '</div></div>' + fix + '</div>';
+    return '<div class="fc fc-s ' + st.fc.v + '"><div class="fc-m"><div class="fc-h">' + ic(st.fc.v === 'yes' ? 'check' : st.fc.v === 'early' ? 'clock' : 'alert') + ' Forecast</div><div>' + fcShort(st) + '</div></div>' + fix + '</div>';
   }
 
   // ---------- goal cards (Goals page) ----------
@@ -2442,7 +2436,7 @@
     const type = g.measure.type, wEnd = weekRange(S.today)[1], us = S.unitsBy[pid] || [];
     let left = st.total * st.expected / 100 - st.value;
     const planned = us.filter(u => u.open && !u.arch && u.day && u.day >= S.today && u.day <= wEnd);
-    if (type === 'hours') left -= planned.reduce((a, u) => a + Math.max(u.min || 30, 5), 0) / 60;
+    if (type === 'hours') left -= plannedMinIn(S.today, wEnd, pid) / 60; // round 9 A4: the same planned minutes as the week strip
     else if (type === 'tasks') left -= planned.length;
     if (type === 'hours') { left = Math.ceil(left * 2) / 2; if (left < 0.5) return null; } else { left = Math.ceil(left - 0.01); if (left < 1) return null; }
     const text = type === 'hours' ? 'Add ' + left + ' h this week to stay on course' : type === 'tasks' ? 'Finish ' + left + ' more task' + (left === 1 ? '' : 's') + ' this week to stay on course' : 'Log ' + left + ' more ' + unitLabel(g) + ' this week to stay on course';
@@ -2479,7 +2473,9 @@
       '<div class="sl-m"><b class="sl-t" title="' + h(u.t.title) + '">' + h(u.t.title) + '</b><span class="small muted sl-g">' + (b.focus ? ic('pin') + ' ' : '') + h(b.p.title) + ' · ' + h(when) + (u.min ? ' · ' + fmtMin(u.min) : '') + '</span></div>' +
       (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(trackIdOf(u)) + '">' + ic('play') + ' Start</button>' : '<button class="btn-text" data-act="open-goal" data-id="' + h(b.p.id) + '">Open</button>') + '</div>';
   }
-  function goalCardHtml(x, sh, size, fp) {
+  // round 9 G2: the calm card (r9CardHtml) is used for Compact and Normal; Detailed keeps this full card
+  function goalCardHtml(x, sh, size, fp) { return size === 'detailed' ? goalCardFullHtml(x, sh, size, fp) : r9CardHtml(x, sh, size, fp); }
+  function goalCardFullHtml(x, sh, size, fp) {
     const p = x.p, st = x.st, g = st.g, pid = h(p.id), ul = h(unitLabel(g)), live = !g.completed, isF = live && fp === p.id;
     const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
     // one clear line about the pace: "does not fit" first, else the early warning, else the weekly aim
@@ -2525,12 +2521,11 @@
     const act = all.filter(x => !x.st.g.completed && !x.st.g.paused), cnt = v => act.filter(x => x.st.fc && x.st.fc.v === v).length;
     const tile = (num, label, cls) => '<div class="tile ' + cls + (num ? '' : ' zero') + '"><div class="tile-n">' + num + '</div><div class="small muted">' + label + '</div></div>';
     const q = activeThisQuarter(), qr = quarterRange(S.today);
-    view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2><div class="small muted">Quarter ' + qr[2] + ': ' + q.length + ' active goal' + (q.length === 1 ? '' : 's') + '</div></div>' +
-        '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
-        tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
+    // round 9 A2: no counter chips; one short line only when a goal needs attention ("1 behind · 1 off course")
+    view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2>' + r9AttnLine(act) + '</div>' +
         '<span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan with an AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       startHereHtml(fp) +
-      (fxTooMany(q.length) ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than ' + fxNumWord(maxGoals()) + '. Park the ones that can wait, so the others really get done.</span> ' + fxChange('goals', 'Change this number') + '</div>' : '') +
+      r9TooManyHtml(q.length) + // round 9 G1: shown once, here only, until "Got it" for this quarter
       fxAreasHtml(all) +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + (catColor(c) ? '<i class="fx-cdot" style="background:' + catColor(c) + '"></i>' : '') + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
         '<span class="spacer"></span><div class="seg sz-seg" role="group" aria-label="Card size">' + [['compact', 'Compact'], ['normal', 'Normal'], ['detailed', 'Detailed']].map(z => '<button type="button" class="' + (cv.size === z[0] ? 'btn-primary' : 'btn-text') + '" data-act="card-size" data-k="' + z[0] + '" aria-pressed="' + (cv.size === z[0]) + '">' + z[1] + '</button>').join('') + '</div>' +
@@ -3390,7 +3385,7 @@
     const open = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch).sort(byDayThenCreated), rs = resSorted(g), lb = g.completed ? g.lookBack : null;
     const row = (k, v) => '<tr><th>' + k + '</th><td>' + v + '</td></tr>';
     let s = '<div class="pr"><h1>' + h(p.title) + '</h1>' + (g.why ? '<p class="pr-m">' + h(g.why) + '</p>' : '') + '<table class="pr-facts">' +
-      row('Status', g.completed ? 'Completed' + (g.completedOn ? ' on ' + h(fdLong(g.completedOn)) : '') : g.paused ? 'Parked' : st.ongoing ? 'Ongoing' : st.state === 'behind' ? 'Behind' : st.state === 'none' ? 'Needs a plan' : 'On track') +
+      row('Status', g.completed ? 'Done' + (g.completedOn ? ' on ' + h(fdLong(g.completedOn)) : '') : r9Status(st).label) +
       (g.startDay ? row('Start', h(fdLong(g.startDay))) : '') +
       row('Deadline', st.ongoing ? 'Ongoing, no end date' : g.deadline ? h(fdLong(g.deadline)) + (g.completed || st.daysLeft == null ? '' : st.daysLeft < 0 ? ' (' + (-st.daysLeft) + ' days ago)' : ' (' + st.daysLeft + ' days left)') : 'None yet') +
       row('Progress', st.ongoing ? fmtVal(g, st.value) + ' ' + ul + ' in total' : fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + ' · ' + st.pct + '%') +
@@ -3475,7 +3470,7 @@
         (mt !== 'tasks' && mt !== 'parts' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         (mt !== 'parts' ? '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' : '') +
-        r4SettingsHtml(pid, g) +
+        r4SettingsHtml(pid, g) + r9ShortField(g) +
       '</div>' + r4SettingsNote(pid, g) + '<label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Deadline, priority and category are under the title. Rename the goal in the project settings of the app.</div></details></div>';
 
@@ -3551,7 +3546,7 @@
       '<div class="hero-load"><div class="small muted">Still to do today</div><div class="hero-num' + (mins > lim && !offT ? ' lt' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">' + (offT ? 'today is a day off' + fxLimitNote(S.today) : 'of ' + fmtMin(lim) + ' limit' + fxLimitNote(S.today)) + '</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + (offT ? 0 : clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100)) + '%' + (mins > lim && !offT ? ';background:var(--late)' : '') + '"></div></div></div></div>';
     const lr = S.set.lastReviewDay;
-    if (goalProjects().length && !tview().hide.review && reviewDue()) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
+    if (goalProjects().length && !tview().hide.review) html += r9WeekLine(lr); // round 9 T4: one quiet line, on the review day only
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
     if (ft && ft.open && !ft.arch && !tview().hide.start) { const fp =ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
     const top = html; html = ''; let side = '';
@@ -3561,73 +3556,11 @@
       tv.sort === 'deadline' ? (a, b) => (dlKey(a) < dlKey(b) ? -1 : dlKey(a) > dlKey(b) ? 1 : a.st.g.priority - b.st.g.priority)
         : tv.sort === 'progress' ? (a, b) => (a.st.pct - b.st.pct) || (a.st.g.priority - b.st.g.priority)
           : (a, b) => (a.st.g.priority - b.st.g.priority) || (dlKey(a) < dlKey(b) ? -1 : dlKey(a) > dlKey(b) ? 1 : 0));
-    const doneRows = allRows.filter(x => x.st.g.completed), parkedRows = allRows.filter(x => x.st.g.paused && !x.st.g.completed);
     const fpT = focusPid(); if (fpT) rows.sort((a, b) => (b.p.id === fpT) - (a.p.id === fpT)); // today's focus goal first (stable sort)
     const TB = n => '<!--tb:' + n + '-->', selOn = !!(S.sel && S.sel.on), selCk = u => selOn ? '<label class="sel-ck" title="Select"><input type="checkbox" data-sel="' + h(u.id) + '"' + (S.sel.ids[u.id] ? ' checked' : '') + ' aria-label="Select: ' + h(u.t.title) + '" /></label>' : '';
-    let dash = TB('exam') + (!tv.hide.exam ? examHtml(rows) : '');
-    const dl = [];
-    rows.forEach(x => {
-      const g = x.st.g;
-      g.milestones.forEach(m => { if (m.date && m.date >= S.today && !m.done) dl.push({ day: m.date, title: m.title, pid: x.p.id, goal: x.p.title, mid: m.id }); });
-      if (g.deadline && g.deadline >= S.today && !g.milestones.some(m => m.date === g.deadline)) dl.push({ day: g.deadline, title: 'Final deadline', pid: x.p.id, goal: x.p.title });
-    });
-    dl.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-    const dlShown = S.dlAll ? dl : dl.slice(0, 5); dash += TB('dl');
-    if (dl.length && !tv.hide.dl) dash += '<div class="sec-h">' + ic('clock') + ' Next deadlines</div><div class="dl-strip">' + dlShown.map(d => {
-      const n = diffDays(S.today, d.day);
-      return '<div class="dl' + (n <= 2 ? ' soon' : n <= 7 ? ' week' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + h(d.pid) + '" style="--gc:' + h(colorOf(d.pid)) + '">' +
-        '<div class="dl-n">' + (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'in ' + n + ' days') + '</div>' +
-        '<div class="dl-m"><b class="dl-t" title="' + h(d.title) + '">' + h(d.title) + '</b><div class="dl-g small muted">' + h(fmtDay(d.day)) + ' · ' + h(d.goal) + '</div></div>' +
-        (d.mid ? '<button class="dl-ok" data-act="ms-done" data-pid="' + h(d.pid) + '" data-id="' + h(d.mid) + '" title="Mark this sub-goal done" aria-label="Mark sub-goal done: ' + h(d.title) + '">' + ic('check') + '</button>' : '') + '</div>';
-    }).join('') + (dl.length > 5 ? '<button class="btn-text dl-more" data-act="dl-all">' + (S.dlAll ? 'Show fewer' : 'Show all ' + dl.length + ' deadlines') + '</button>' : '') + '</div>';
-    const sortBtn = (k, label) => '<button class="chipf' + (tv.sort === k ? ' on' : '') + '" data-act="tv-sort" data-k="' + k + '">' + label + '</button>';
-    dash += TB('goals') + '<div class="sec-h">' + ic('chart') + ' My goals: progress and deadlines<span class="spacer"></span>' +
-      (rows.length > 1 && !tv.hide.goals ? '<span class="sec-l">Sort by</span>' + sortBtn('priority', 'Priority') + sortBtn('deadline', 'Deadline') + sortBtn('progress', 'Least done') : '') +
-      (!tv.hide.goals && rows.length ? '<button class="chipf' + (tv.compact ? ' on' : '') + '" data-act="tv-compact" title="Smaller cards with less detail">Compact</button>' : '') +
-      '<button class="chipf" data-act="tv-custom">' + ic('sliders') + ' Customize</button>' +
-      '<button class="chipf" data-act="new-goal">' + ic('plus') + ' New goal</button></div>';
-    if (rows.length && !tv.hide.goals) dash += '<div class="gd-grid' + (tv.compact ? ' compact' : '') + '">' + rows.map(x => {
-      const st = x.st, g = st.g, ul = unitLabel(g), pid = h(x.p.id);
-      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.planned ? '<span class="badge none">Starts in ' + diffDays(S.today, st.g.startDay) + ' d</span>' : st.notStarted && st.state !== 'behind' ? '<span class="badge none">Not started</span>' : st.fc && !(st.fc.v === 'early' && st.state === 'behind') ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
-      const iss = lkIssue(x.p.id, st); // U2: only the top problem gets colour and a line
-      const days = st.daysLeft == null ? 'No deadline' : st.daysLeft < 0 ? '<span class="lt">Deadline passed</span>' : st.daysLeft === 0 ? 'Due today' : st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + ' left';
-      const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
-      const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
-      const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
-      return '<div class="card gd' + (x.p.id === fpT ? ' is-focus' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
-        (x.p.id === fpT ? '<div class="gc-focus">' + ic('pin') + ' Today\'s focus</div>' : '') +
-        '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
-        '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + (nearInfo(g) ? (ni => '<span class="gd-near' + (ni.late && iss === 'sglate' ? ' lt' : '') + '">' + h(ni.late ? ni.m.title + ' · ' + sgDays(ni.n) : sgDays(ni.n) + ' · ' + ni.m.title) + '</span><small>' + (ni.late ? '' : h(fmtDay(ni.m.date, { weekday: 'short', month: 'short', day: 'numeric' })) + (ni.final ? ' · ' : '')) + h(ni.final) + '</small>')(nearInfo(g))
-          : days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '')) + '</span></div>' +
-        '<div class="bar"><div class="fill" style="width:' + st.pct + '%"></div>' + (st.expected != null ? '<div class="exp" style="left:' + st.expected + '%" title="Where you should be today"></div>' : '') + '</div>' +
-        '<div class="gd-line"><b>' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(ul) + '</b><span class="muted gd-x">' + (st.expected != null ? 'should be at ' + st.expected + '% today' : '') + '</span></div>' +
-        (st.weekTarget ? '<div class="gd-x"><div class="gd-line" style="margin-top:6px"><span class="muted">This week</span><b>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + h(ul) + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b></div><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') +
-        (!tv.hide.sg ? sgBarHtml(x.p.id, g, true) : '') +
-        (st.fc && st.fc.v !== 'early' && (!iss || iss === 'over' || iss === 'fcno' || iss === 'fcrisk') ? '<div class="small muted gd-x gd-fc">' + fcShort(st) + '</div>' : lkIssueShort(x.p.id, st, iss)) +
-        (st.reached ? '<div class="gd-reached">' + ic('trophy') + ' You hit the target. Mark the goal as completed?</div>' : '') +
-        '<div class="gd-next">' + (nx ? '<span class="gd-next-t" title="' + h(nx.t.title) + '"><span class="muted">Next:</span> ' + h(nx.t.title) + ' <span class="muted">· ' + h(nx.day === S.today ? 'today' : fmtDay(nx.day)) + '</span></span>' +
-          (nxDone ? '<button class="btn-text" data-act="task-done" data-id="' + h(nx.id) + '" title="Mark this task as done" aria-label="Mark done: ' + h(nx.t.title) + '">' + ic('check') + '</button>' : '') +
-          (API.startTracking ? '<button class="btn-text" data-act="track" data-id="' + h(nxId) + '" title="Start the timer on this task" aria-label="Start timer: ' + h(nx.t.title) + '">' + ic('play') + '</button>' : '')
-          : '<span class="gd-next-t warn">Nothing scheduled</span><button class="btn-text" data-act="next-step" data-id="' + pid + '">Schedule</button>') + '</div>' +
-        '<div class="gd-acts">' +
-          '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' +
-          '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
-          '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' +
-          (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
-          '<button class="btn-text gc-fbtn' + (x.p.id === fpT ? ' on' : '') + '" data-act="focus" data-id="' + pid + '" aria-pressed="' + (x.p.id === fpT) + '" title="' + (x.p.id === fpT ? 'Stop focusing on this goal today' : 'Make this today\'s focus goal: its tasks come first') + '" aria-label="Today\'s focus">' + ic('pin') + '</button>' +
-          '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
-    }).join('') + '</div>';
-    dash += TB('done');
-    if (!tv.hide.done && (doneRows.length || parkedRows.length)) dash += '<div class="sec-h">' + ic('trophy') + ' Completed and parked goals</div><div class="ach">' +
-      doneRows.map(x => '<span class="ach-i">' + ic('trophy') + '<b>' + h(x.p.title) + '</b>' + (x.st.g.completedOn ? '<span class="muted small">' + h(fmtDay(x.st.g.completedOn, { month: 'short', day: 'numeric' })) + '</span>' : '') + '<button class="btn-text" data-act="toggle-complete" data-id="' + h(x.p.id) + '">Reopen</button></span>').join('') +
-      parkedRows.map(x => '<span class="ach-i"><span class="muted small">Parked</span><b>' + h(x.p.title) + '</b><button class="btn-text" data-act="toggle-park" data-id="' + h(x.p.id) + '">Resume</button></span>').join('') + '</div>';
-    const fcs = [];
-    if (fcs.length) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><h4>' + ic('chart') + ' Will I reach my goals?</h4>' + fcs.map(x =>
-      '<div class="fc-row" role="button" tabindex="0" data-act="open-goal" data-id="' + h(x.p.id) + '"><span class="dot" style="background:' + h(colorOf(x.p.id)) + ';margin-top:6px"></span>' +
-      '<div class="spacer"><b>' + h(x.p.title) + '</b>' + (x.st.g.priority === 1 ? ' <span class="pri p1">High priority</span>' : '') + '<div class="small muted">' + fcText(x.st) + '</div></div><span class="badge fc-' + x.st.fc.v + '">' + FC_LABEL[x.st.fc.v] + '</span></div>').join('') +
-      '<div class="small muted" style="margin-top:8px">Based only on work you really recorded: timer hours, finished tasks and counts.</div></div>';
-    const noFc = rows.filter(x => !x.st.fc && !x.st.reached); side += TB('fcnote'); html += TB('overdue');
-    if (noFc.length && !tv.hide.fcnote) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="small">' + ic('alert') + ' No forecast yet for: <b>' + noFc.map(x => h(x.p.title)).join(', ') + '</b>. Open the goal and set a deadline and a target so I can tell you if you will make it.</div></div>';
+    // round 9 T1/T2: the right side holds deadlines only (exams, sub-goals and final deadlines in one list); goal cards live on Goals
+    let dash = TB('dl') + (!tv.hide.dl ? r9DeadlinesHtml(rows) : '');
+    html += TB('overdue'); // round 9 T1: no forecast talk on Today (the status lives on Goals)
     if (overdue.length && !tv.hide.overdue) {
       html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row ov-head"><h4 class="spacer">' + ic('clock') + ' Overdue (' + overdue.length + ')</h4>' +
         '<button class="btn-text" data-act="all-today">Move all to today</button><button class="btn-text" data-act="plan-overdue">Spread over this week</button></div>' +
@@ -3667,8 +3600,7 @@
         (x.st.weekTarget ? '<div class="bar thin" style="--gc:' + h(colorOf(x.p.id)) + '"><div class="fill" style="width:' + wp + '%"></div></div>' : '') + '</div>';
     }).join('') + '</div>';
     const stalled = rows.filter(x => x.st.stalled && !x.st.reached); side += TB('stalled');
-    if (stalled.length && !tv.hide.stalled) side += '<div class="card section"><h4>Goals with nothing planned this week</h4>' + stalled.map(x =>
-      '<div class="row" style="padding:4px 0"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><span class="spacer">' + h(x.p.title) + '</span><button class="btn-text" data-act="next-step" data-id="' + h(x.p.id) + '">Schedule next step</button></div>').join('') + '</div>';
+    if (stalled.length && !tv.hide.stalled) side += r9StalledLine(stalled); // round 9 T1: one compact line
     if (!goalProjects().length) side = TB('welcome') + '<div class="card welcome-side"><div class="eyebrow">Start here</div><h3 style="margin:2px 0 6px">Add your first goal</h3><p class="small muted" style="margin:0 0 12px">Then this side shows, with real numbers, whether you will reach it.</p>' + templatesHtml() + '</div>';
     view.innerHTML = top + '<div class="td-grid"><div class="td-left"><div class="sec-h">' + ic('check') + ' Today\'s plan</div>' + tbOrder(html + side, (tv.order || {}).left, TB_LEFT) + '</div><div class="td-right">' + tbOrder(dash, (tv.order || {}).right, TB_RIGHT) + '</div></div>';
   }
@@ -3720,7 +3652,7 @@
       if (g.measure && g.measure.type === 'hours') targetWeekH += +g.measure.weekly || 0;
       if (g.deadline && g.deadline >= day) { const n = diffDays(day, g.deadline); if (dl === null || n < dl) dl = n; }
       (g.milestones || []).forEach(m => { if (m.date && !m.done && m.date >= day) { const n = diffDays(day, m.date); if (sub === null || n < sub) sub = n; } });
-      if (status(p.id).state === 'behind') behind++;
+      if (/^(behind|off)$/.test(r9Status(status(p.id)).k)) behind++; // round 9 A1: Behind or Off course
     });
     return {
       hoursWeek: Math.round(weekMs / 360000) / 10, targetWeekH: Math.round(targetWeekH * 10) / 10,
@@ -3768,7 +3700,7 @@
     if (!S.dataOk) return;
     try {
       const prog = {};
-      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; }); // round 6 U6: goal colour for the app (timer ring)
+      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; r9HostProg(prog[p.id], st); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
       const r = S.set.reminders || {};
       const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
         reminders: { on: r.on !== false, morning: r.morning || '09:00', evening: r.evening || '20:00' }, summary: hostSummary(),
@@ -4998,14 +4930,14 @@
   }
   function todayCustomDialog() {
     const tv = tview(), ck = (k, label) => '<label class="ck"><input type="checkbox" data-h="' + k + '"' + (tv.hide[k] ? '' : ' checked') + ' /> ' + label + '</label>';
-    const names = { overdue: 'Overdue tasks', inbox: 'Inbox line', plan: 'Today\'s tasks', fcnote: 'Goals without a forecast', weekly: 'Count this week', stalled: 'Goals with nothing planned', exam: 'Exam countdown', dl: 'Next deadlines', goals: 'Goal cards with progress', done: 'Completed and parked goals' };
+    const names = { overdue: 'Overdue tasks', inbox: 'Inbox line', plan: 'Today\'s tasks', fcnote: 'Goals without a forecast', weekly: 'Count this week', stalled: 'Goals with nothing planned', exam: 'Exam countdown', dl: 'Deadlines', goals: 'Goal cards with progress', done: 'Completed and parked goals' };
     const ob = k => '<div class="ob-row" data-ob="' + k + '">' + (k === 'plan' ? '<label class="ck"><input type="checkbox" checked disabled /> ' + names[k] + '</label>' : ck(k, names[k])) +
       '<button type="button" class="btn-text ib ob-b" data-up aria-label="Move up: ' + names[k] + '" title="Move up">' + ic('left') + '</button><button type="button" class="btn-text ib ob-b" data-down aria-label="Move down: ' + names[k] + '" title="Move down">' + ic('right') + '</button></div>';
     openModal('<h3>What the Today page shows</h3><p class="small muted" style="margin-top:0">Tick what you want to see. Use the arrows to put the blocks in your own order.</p><div class="ck-grid"><div><div class="ck-h">Today\'s plan</div><div class="ob-list" data-col="left">' +
       tbSeq((tv.order || {}).left, TB_LEFT).map(ob).join('') + '</div><div class="ck-h">Always at the top</div>' + ck('start', '"Start here" task') + ck('review', 'Weekly review reminder') + '</div>' +
-      '<div><div class="ck-h">Goals side</div><div class="ob-list" data-col="right">' + tbSeq((tv.order || {}).right, TB_RIGHT).map(ob).join('') + '</div><div class="ck-h">On the goal cards</div>' + ck('sg', 'Sub-goals on goal cards') + '</div></div>' +
-      '<label class="ck"><input type="checkbox" id="tv-c"' + (tv.compact ? ' checked' : '') + ' /> Compact goal cards (less detail)</label>' +
-      '<label class="f" style="margin-top:8px">Sort goals by<select id="tv-s"><option value="priority">Priority</option><option value="deadline">Nearest deadline</option><option value="progress">Least done first</option></select></label>' +
+      // round 9 T1: the right side is the deadlines list only; the old goal-card options stay saved but are not offered
+      '<div><div class="ck-h">Right side</div><div class="ob-list" data-col="right">' + tbSeq((tv.order || {}).right, TB_RIGHT).map(ob).join('') + '</div></div></div>' +
+      '<input type="checkbox" id="tv-c" hidden' + (tv.compact ? ' checked' : '') + ' /><select id="tv-s" hidden><option value="priority">Priority</option><option value="deadline">Nearest deadline</option><option value="progress">Least done first</option></select>' +
       '<div class="btns"><button class="btn-primary" data-s>Save</button><button class="btn-text" data-x>Cancel</button><span class="spacer"></span><button class="btn-text" data-reset title="Show everything, in the normal order">Reset</button></div>', m => {
       m.querySelector('#tv-s').value = tv.sort;
       m.querySelector('[data-x]').onclick = closeModal;
@@ -5414,7 +5346,7 @@
       return { p, g, st, wv, wt, ms, done };
     });
     const ul = g => unitLabel(g), amt = (g, v) => Math.round(v * 10) / 10 + ' ' + (g.measure.type === 'hours' ? 'h' : ul(g));
-    const pill = st => st.fc && st.fc.v !== 'early' ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : badge(st);
+    const pill = st => badge(st); // round 9 A1: the one status everywhere
     // one suggestion: the goal furthest behind its weekly target, or its pace if it has no target
     let sug;
     const behind = rows.filter(x => x.wt && x.wv < x.wt).sort((x, y) => (y.wt - y.wv) / y.wt - (x.wt - x.wv) / x.wt)[0];
@@ -5907,7 +5839,7 @@
 
   // ---------- round 3 pages: Today order, review questions, roadmap zoom, select several, keyboard, time table ----------
   // x5: the blocks of the Today page, in the order they are drawn when the owner has not chosen one
-  const TB_LEFT = ['overdue', 'inbox', 'plan', 'fcnote', 'weekly', 'stalled'], TB_RIGHT = ['exam', 'dl', 'goals', 'done'];
+  const TB_LEFT = ['overdue', 'inbox', 'plan', 'weekly', 'stalled'], TB_RIGHT = ['dl']; // round 9 T1: no goal cards, forecast note or done list on Today
   function tbSeq(order, def) { const o = (Array.isArray(order) ? order : []).filter((n, i, a) => def.indexOf(n) >= 0 && a.indexOf(n) === i); return o.concat(def.filter(n => o.indexOf(n) < 0)); }
   // str holds the blocks, each one after a "<!--tb:name-->" mark; returns them in the wanted order
   function tbOrder(str, order, def) {
@@ -6112,9 +6044,9 @@
     const u = c.unit === 'h' ? ' h' : ' ' + h(c.unit), when = c.n === 0 ? 'today' : c.n === 1 ? 'tomorrow' : 'in ' + c.n + ' days';
     if (c.need <= 0) return '<div class="r4-ln small">' + ic('milestone') + '<span><b>' + h(c.m.title) + '</b> ' + when + ': <span class="ok-t">its target is reached</span>.</span></div>';
     const head = '<b>' + h(c.m.title) + '</b> ' + when + ': needs ' + r4r(c.need) + u + ' more' + (c.n > 0 ? ', ' + r4r(c.perDay) + u + ' a day' : '') + '.';
-    const verdict = c.ok ? '<span class="ok-t">On course</span>' : '<span class="warn">Behind</span>';
+    const verdict = c.ok ? '<span class="ok-t">on pace</span>' : '<span class="warn">sub-goal late</span>'; // round 9 A1: never the goal status words
     if (short) return '<div class="r4-ln small">' + ic('milestone') + '<span>' + head + ' ' + verdict + '</span></div>';
-    return '<div class="r4-ln small">' + ic('milestone') + '<span>Next checkpoint: ' + head + ' ' + verdict + ' for it: your last 2 weeks were ' + r4r(c.rate) + u + ' a day' + (c.kind === 'hours' || c.kind === 'est' ? ' on this goal' : '') + '.</span></div>';
+    return '<div class="r4-ln small">' + ic('milestone') + '<span>Next checkpoint: ' + head + ' ' + (c.ok ? '<span class="ok-t">On pace for it</span>' : '<span class="warn">Sub-goal late at this pace</span>') + ': your last 2 weeks were ' + r4r(c.rate) + u + ' a day' + (c.kind === 'hours' || c.kind === 'est' ? ' on this goal' : '') + '.</span></div>';
   }
   // ----- a7: do the tasks add up to the hours you want? -----
   function taskSum(pid, g, M, log) {
@@ -6502,7 +6434,8 @@
   // e4: keyboard on Today, the goals list and the calendar
   S.kb = { key: '', i: 0, tab: '' };
   function kbItems() {
-    const sel = S.tab === 'today' ? '.kf[data-kid], .gd[data-id]' : S.tab === 'goals' && !S.openGoalId ? '.goal-card[data-id]' : S.tab === 'calendar' ? '.grid .chip[data-task]' : '';
+    // round 9 T1: on Today the deadlines list takes the place of the goal cards
+    const sel = S.tab === 'today' ? '.kf[data-kid], .r9-dr[data-id]' : S.tab === 'goals' && !S.openGoalId ? '.goal-card[data-id]' : S.tab === 'calendar' ? '.grid .chip[data-task]' : '';
     return sel ? [...view.querySelectorAll(sel)].map(el => el.dataset.kid ? { el, type: 'task', id: el.dataset.kid } : el.dataset.task ? { el, type: 'task', id: el.dataset.task } : { el, type: 'goal', id: el.dataset.id }) : [];
   }
   function kbApply(scroll) {
@@ -7364,12 +7297,12 @@
     toast(o.k === 'deadline' ? 'Deadline moved.' : o.k === 'target' ? 'Target lowered.' : o.k === 'weekly' ? 'Weekly target set.' : 'Sub-goal dropped.', snapUndo(s));
   }
   function r6BehindCard(pid) {
-    const st = status(pid); if (st.state !== 'behind' || !st.g.deadline || st.daysLeft < 0 || !(st.total > st.value) || (st.fc && st.fc.v !== 'no' && !(st.gap > 10))) return '';
+    const st = status(pid), r9s = r9Status(st); if (!(r9s.k === 'behind' || r9s.k === 'off') || !st.g.deadline || st.daysLeft < 0 || !(st.total > st.value) || (st.fc && st.fc.v !== 'no' && !(st.gap > 10))) return '';
     const pref = { weekly: 0, deadline: 1, sgdrop: 2, target: 3 }, opts = recoverOptions(pid).options.filter(o => o.btn).sort((a, b) => pref[a.k] - pref[b.k]).slice(0, 3);
     if (!opts.length) return '';
     R6.rc = { pid, opts };
-    return '<div class="card section r6-behind"><h4>' + ic('alert') + ' Behind: pick one way back</h4>' + opts.map((o, i) => '<div class="r6-rc"><div class="spacer"><b>' + h(o.title) + '</b><div class="small">' + o.text + '</div></div><button class="btn-text" data-act="r6-rc" data-i="' + i + '">' + h(o.btn) + '</button></div>').join('') +
-      '<div class="small muted">Worked out on this device from what you really did in the last 4 weeks. You can undo it.</div></div>';
+    return '<div class="card section r6-behind"><h4>' + ic('alert') + ' ' + r9s.label + ': pick one way back' + r9Tip('Worked out on this device from what you really did in the last 4 weeks. You can undo it.') + '</h4>' + opts.map((o, i) => '<div class="r6-rc"><div class="spacer"><b>' + h(o.title) + '</b><div class="small">' + o.text + '</div></div><button class="btn-text" data-act="r6-rc" data-i="' + i + '">' + h(o.btn) + '</button></div>').join('') +
+      '</div>';
   }
 
   // ---------- L4 + L5: readable files (made here, saved by you, never sent anywhere) ----------
@@ -7473,7 +7406,7 @@
       : (S.units.some(u => u.day === S.today && u.open && !u.arch) ? '<button class="btn-text" data-act="r6-bad" title="Keep only the smallest task of each top goal today; the rest moves to tomorrow. Today will not count against your pace.">Bad day</button>' : ''));
     const st = r6StartHtml(); if (st) { const old = view.querySelector('.start-card:not(.r6-start)'); if (old) old.outerHTML = st; else { const hero = view.querySelector('.hero'); if (hero) hero.insertAdjacentHTML('afterend', st); } }
     let top = '';
-    if (r6ResetDue()) top += '<div class="card rv-line r6-reset">' + ic('repeat') + '<span class="spacer">Weekly reset, about 15 minutes: Inbox, deadlines, three results, does the plan fit.</span><button class="btn-primary" data-act="r6-reset">Start</button><button class="btn-text" data-act="r6-reset-skip">Not this week</button></div>';
+    // round 9 T4: the weekly reset is part of the one quiet weekly line (r9WeekLine), not a banner of its own
     const y = +S.today.slice(0, 4) - 1;
     if (S.today.slice(5, 7) === '01' && +S.today.slice(8) <= 21 && !(S.set.yearFile || {})[y] && r6YearHas(y)) top += '<div class="card rv-line r6-yf">' + ic('list') + '<span class="spacer">Save ' + y + ' as a file? A readable page with that year\'s goals, results, hours and tasks.</span><button class="btn-text" data-act="r6-year" data-y="' + y + '">Save ' + y + '</button><button class="btn-text" data-act="r6-year-no" data-y="' + y + '">No thanks</button></div>';
     const left = view.querySelector('.td-left'), sh = left && left.querySelector('.sec-h');
@@ -7620,7 +7553,7 @@
   function fxTooMany(n) { const m = maxGoals(); return m > 0 && n > m; }
   function fxNumWord(n) { return ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n); }
   function fxChange(sec, label) { return '<button type="button" class="pill-link fx-chg" data-act="fx-goto" data-sec="' + sec + '">' + h(label || 'Change') + '</button>'; }
-  function fxBehindLink(st) { return st && st.state === 'behind' ? fxChange('goals', 'Change when this counts') : ''; }
+  function fxBehindLink(st) { return st && r9Status(st).k === 'behind' ?fxChange('goals', 'Change when this counts') : ''; }
   // ---------- F2: week start and the Week review day ----------
   function wdOrder() { return S.set.weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]; }
   function wdName(d, long) { return fmtDay(addDays('2024-01-07', d), { weekday: long ? 'long' : 'short' }); }
@@ -9650,7 +9583,8 @@
     r8ActiveGoals().filter(p => { const g = goal(p.id); return !g.paused && !g.archived; }).forEach(p => {
       const pid = p.id, g = goal(pid), st = status(pid);
       // polish: each row is the goal name + a short reason + one button (name / why); the reason never repeats the name
-      if (st.state === 'behind' && !st.ongoing) add({ k: 'replan', pid, name: p.title, why: 'Behind' + (st.reasons[0] ? ': ' + st.reasons[0] : ''), btn: 'Re-plan' }, 'g' + pid);
+      const r9s = r9Status(st); // round 9 A1: the same status word as everywhere else
+      if ((r9s.k === 'behind' || r9s.k === 'off') && !st.ongoing) add({ k: 'replan', pid, name: p.title, why: r9s.label + (r9s.k === 'off' && st.fc && !st.fc.over ? ': ' + r9FcWords(st).replace(/\.$/, '').replace(/^F/, 'f').replace(/^N/, 'n') : st.reasons[0] ? ': ' + st.reasons[0] : ''), btn: 'Re-plan' }, 'g' + pid);
       else if (st.stalled && !st.planned) add({ k: 'next-2-weeks', pid, name: p.title, why: 'Nothing planned in the next 7 days', btn: 'Plan next 2 weeks' }, 'g' + pid);
       const open = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch);
       const ex = sgSorted(g).find(m => !m.done && m.date && m.date >= T && m.date <= addDays(T, 21) && R8_EXAM.test(m.title)) || (g.deadline && g.deadline >= T && g.deadline <= addDays(T, 21) && (R8_EXAM.test(p.title) || /study|studiu/i.test(g.category || '')) ? { title: p.title, date: g.deadline } : null);
@@ -9794,6 +9728,313 @@
     '@media (max-width:560px){.r8p-kinds{grid-template-columns:minmax(0,1fr)}.r8p-kinds .r8-kind span{white-space:normal}}' +
     '</style>');
   // ==================== end of round 8 ====================
+
+  // ==================== round 9 A: one status everywhere, calm Today and Goals ====================
+  // A1 THE rule for a goal's status. Every page asks r9Status(status(pid)): badge() (Goals cards, goal page, Year quarter
+  // list, Week review, Progress), Planner needs, publishToHost, the coach numbers. First match wins:
+  //   Done         the goal is marked completed
+  //   Paused       the goal is parked (paused), with or without an end date
+  //   Not started  the start day is still ahead
+  //   Off course   the deadline has passed and the target is not reached
+  //   Off course   forecast() says 'no': at the real pace of the last (up to) 4 weeks the goal finishes after the deadline
+  //                and that pace is under 75% of the pace needed, or nothing was recorded in that time
+  //   Not started  nothing recorded yet: no progress, no time tracked, no finished task
+  //   On track     the target is reached (waiting for "Goal completed"), or an ongoing goal (no deadline, no pace)
+  //   Behind       forecast() says 'risk' (late, but the pace is at least 75% of the need), or status().reasons is not
+  //                empty: more than the "Behind" % (Settings, default 10) under the straight-line pace, a task overdue,
+  //                or a passed sub-goal with open tasks
+  //   On track     everything else (also a goal with no deadline or no target: there is no pace to miss)
+  // "Too early to tell" is not a status any more: a young goal is Not started, On track or Behind by the rules above.
+  // Sub-goal lines may still say a sub-goal is late ("sub-goal late"); they never use the goal status words.
+  const R9_ST = { done: ['Done', 'done'], paused: ['Paused', 'none'], notstarted: ['Not started', 'none'], off: ['Off course', 'fc-no'], behind: ['Behind', 'fc-risk'], ok: ['On track', 'ok'] };
+  function r9Status(st) {
+    const g = st.g, f = st.fc, mk = k => ({ k, label: R9_ST[k][0], cls: R9_ST[k][1] });
+    if (g.completed) return mk('done');
+    if (g.paused) return mk('paused');
+    if (st.planned) return mk('notstarted');
+    if (!st.ongoing && st.daysLeft != null && st.daysLeft < 0 && !st.reached) return mk('off');
+    if (f && f.v === 'no') return mk('off');
+    if (st.notStarted) return mk('notstarted');
+    if (st.reached || st.ongoing) return mk('ok');
+    if ((f && f.v === 'risk') || (st.reasons && st.reasons.length)) return mk('behind');
+    return mk('ok');
+  }
+  // what you really do per week: the forecast's pace, else the last 4 weeks (or since the start when that is later)
+  function r9Rate(st) {
+    if (st.fc && st.fc.win) return st.fc.perWeek;
+    const a = addDays(S.today, -27), from = st.g.startDay && st.g.startDay > a ? st.g.startDay : a;
+    if (from > S.today) return 0;
+    return valueIn(st.pid, from, S.today) / (diffDays(from, S.today) + 1) * 7;
+  }
+  // A3 the one number behind the status, in a sentence ("Needs 4.6 h more by Dec 6; you do about 2.4 h a week.")
+  function r9Num(st) {
+    const g = st.g, s = r9Status(st), ul = unitLabel(g), r = x => Math.round(x * 10) / 10, sd = d => fmtDay(d, { month: 'short', day: 'numeric' });
+    const amt = v => r(v) + (ul === 'h' ? ' h' : ' ' + ul);
+    if (s.k === 'done') return 'Completed' + (g.completedOn ? ' on ' + sd(g.completedOn) : '') + '.';
+    if (s.k === 'paused') return g.pausedUntil ? 'Paused until ' + sd(g.pausedUntil) + '.' : 'Paused for now.';
+    if (st.planned) return 'Starts ' + sd(g.startDay) + '.';
+    if (st.ongoing) return st.weekTarget > 0 ? 'This week: ' + amt(st.weekVal) + ' of ' + amt(st.weekTarget) + '.' : 'No end date, so there is no pace to keep.';
+    if (st.reached) return 'Target reached: ' + amt(st.value) + ' of ' + amt(st.total) + '.';
+    if (!g.deadline || !(st.total > 0)) return s.k === 'notstarted' ? 'Nothing recorded yet.' : 'No deadline or no target, so there is no pace to keep.';
+    if (st.daysLeft < 0) return 'The deadline (' + sd(g.deadline) + ') has passed at ' + st.pct + '%.';
+    let t = 'Needs ' + amt(st.total - st.value) + ' more by ' + sd(g.deadline) + '; ' + (s.k === 'notstarted' ? 'nothing recorded yet' : 'you do about ' + amt(r9Rate(st)) + ' a week') + '.';
+    if (st.need != null && s.k !== 'ok') t += ' That is ' + amt(st.need) + ' a week from now on.';
+    return t;
+  }
+  function r9BadgeHtml(st) {
+    const s = r9Status(st);
+    if (!st.pid) return '<span class="badge ' + s.cls + '">' + s.label + '</span>';
+    return '<button type="button" class="badge r9-st ' + s.cls + '" data-act="r9-st" data-id="' + h(st.pid) + '" aria-haspopup="dialog" title="' + h(st.expected != null && !st.g.completed && !st.ongoing ? 'Should be at ' + st.expected + '% by today, you are at ' + st.pct + '%.' : 'Why ' + s.label.toLowerCase() + '?') + '">' + s.label + '</button>';
+  }
+  function r9StPop(el) {
+    const pid = el.dataset.id; if (!projectById(pid)) return;
+    const st = status(pid), s = r9Status(st), fix = s.k === 'behind' || s.k === 'off', rec = fix && recoverOptions(pid).options.length > 0;
+    openPop(el, '<div class="pop-h">' + h(s.label) + '</div><div class="r9-pn">' + h(r9Num(st)) + '</div>' +
+      (fix && st.reasons.length ? '<div class="r9-pn small muted">' + h(st.reasons.slice(0, 2).join(' · ')) + '</div>' : '') +
+      (fix ? '<div class="btns r9-pb"><button type="button" class="btn-primary" data-r9="fix">' + ic('sparkles') + (rec ? ' Get back on course' : ' Re-plan') + '</button></div>' : ''), m => {
+      const b = m.querySelector('[data-r9=fix]'); if (b) b.onclick = () => { closePop(); if (rec) recoverDialog(pid); else planGoal(pid); };
+    });
+  }
+  // publishToHost: progress[pid].status ('ok' | 'behind' | 'off' | 'notstarted' | 'done' | 'paused'), .label and (G4) .short
+  function r9HostProg(o, st) { const s = r9Status(st); o.status = s.k; o.label = s.label; const sh = r9Short(st.g); if (sh) o.short = sh; }
+
+  // A2 Goals page: one short line, only when something needs attention ("1 behind · 1 off course")
+  function r9AttnLine(rows) {
+    const n = { behind: 0, off: 0 }; rows.forEach(x => { const k = r9Status(x.st).k; if (k in n) n[k]++; });
+    const parts = []; if (n.behind) parts.push(n.behind + ' behind'); if (n.off) parts.push(n.off + ' off course');
+    return parts.length ? '<div class="small r9-attn">' + parts.join(' · ') + '</div>' : '';
+  }
+
+  // A4 Planned time, one rule for the whole plugin: the minutes still planned on a day = the estimate left (estimate minus
+  // time spent) of the open tasks that have that day (a parent counts its open subtasks); a task with no estimate counts 0.
+  // The week strip, Today's "Still to do … of … limit", the calendar and a goal's "this week" all use it.
+  // opt.all: also count the estimates of the tasks already done that day (what was planned for a past day, for charts).
+  function plannedMinOn(day, pid, opt) {
+    const all = !!(opt && opt.all);
+    return S.units.reduce((a, u) => {
+      if (u.day !== day || (pid && u.pid !== pid)) return a;
+      if (u.open) return a + (u.min || 0);
+      if (!all) return a;
+      const est = t => (t.timeEstimate || 0) / 60000;
+      return a + (u.kind === 'parent' && u.subs.length ? u.subs.reduce((s, x) => s + est(x), 0) : est(u.t));
+    }, 0);
+  }
+  function plannedMinIn(a, b, pid, opt) { let m = 0; for (let d = a; d <= b; d = addDays(d, 1)) m += plannedMinOn(d, pid, opt); return m; }
+
+  // T2 Today: one deadlines list (exams, sub-goals, final deadlines), nearest first; late sub-goals (last 30 days) on top
+  function r9DlItems(rows) {
+    const out = [], from = addDays(S.today, -30);
+    rows.forEach(x => {
+      const g = x.st.g, pid = x.p.id;
+      g.milestones.forEach(m => { if (m.date && !m.done && m.date >= from) out.push({ day: m.date, title: m.title, pid, mid: m.id, exam: R8_EXAM.test(m.title) }); });
+      if (g.deadline && g.deadline >= S.today && !g.milestones.some(m => m.date === g.deadline)) out.push({ day: g.deadline, title: 'Final deadline', pid, fin: true });
+    });
+    return out.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+  }
+  function r9DeadlinesHtml(rows) {
+    const all = r9DlItems(rows); if (!all.length) return '';
+    const shown = S.dlAll ? all : all.slice(0, 5);
+    return '<div class="sec-h">' + ic('flag') + ' Deadlines</div><div class="card r9-dl">' + shown.map(d => {
+      const n = diffDays(S.today, d.day), late = n < 0, full = (projectById(d.pid) || {}).title || '';
+      return '<div class="r9-dr' + (late ? ' late' : n <= 2 ? ' soon' : '') + '" role="button" tabindex="0" data-act="open-goal" data-id="' + h(d.pid) + '" style="--gc:' + h(colorOf(d.pid)) + '">' +
+        '<div class="r9-dn"><b>' + (n === 0 ? 'Today' : Math.abs(n)) + '</b><span>' + (n === 0 ? '' : late ? (n === -1 ? 'day late' : 'days late') : (n === 1 ? 'day left' : 'days left')) + '</span></div>' +
+        '<div class="r9-dm"><b title="' + h(d.title) + '">' + h(d.title) + (d.exam ? ' <span class="r9-ex">exam</span>' : '') + '</b><span class="small muted" title="' + h(full) + '">' + h(fmtDay(d.day, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · ' + h(r9Name(d.pid, true)) + '</span></div>' +
+        (d.mid ? '<button class="dl-ok" data-act="ms-done" data-pid="' + h(d.pid) + '" data-id="' + h(d.mid) + '" title="Mark this sub-goal done" aria-label="Mark sub-goal done: ' + h(d.title) + '">' + ic('check') + '</button>'
+          : '<button class="dl-ok" data-act="goal-done" data-id="' + h(d.pid) + '" title="Mark the goal completed" aria-label="Goal completed: ' + h(full) + '">' + ic('check') + '</button>') + '</div>';
+    }).join('') + (all.length > 5 ? '<button class="btn-text dl-more" data-act="dl-all">' + (S.dlAll ? 'Show fewer' : 'Show all ' + all.length) + '</button>' : '') + '</div>';
+  }
+  // T1 goals with nothing planned this week: one compact line
+  function r9StalledLine(list) {
+    return '<div class="r9-line small">' + ic('calendar') + '<span class="spacer">Nothing planned this week: ' + list.map(x => '<button type="button" class="pill-link" data-act="next-step" data-id="' + h(x.p.id) + '" title="Schedule the next step of ' + h(x.p.title) + '">' + h(r9Name(x.p.id, true)) + '</button>').join(', ') + '</span></div>';
+  }
+  // T4 the weekly review and reset: one quiet line, only on the review day (Settings, else Sunday), until done or dismissed
+  function r9WeekLineDue() {
+    if (parseDay(S.today).getDay() !== (typeof S.set.reviewWd === 'number' ? S.set.reviewWd : 0)) return false;
+    const wr = S.set.weekReset || {}, tgt = r6ResetWeek();
+    return wr.skip !== tgt && (reviewDue() || wr.done !== tgt);
+  }
+  function r9WeekLine() {
+    if (!r9WeekLineDue()) return '';
+    return '<div class="r9-line r9-week">' + ic('repeat') + '<span>Weekly review</span><button class="btn-text" data-act="go-review">Start</button>' +
+      '<button class="btn-text ib" data-act="r6-reset-skip" title="Not this week" aria-label="Not this week">' + ic('x') + '</button></div>';
+  }
+
+  // G1 The "N goals active this quarter" advice. Rule (shared, also for other pages): it shows in ONE place, the Goals
+  // page, while fxTooMany(n) is true and the owner has not pressed "Got it" in this quarter. "Got it" saves
+  // S.set.r9QuarterOk = 'YYYY-Qn' (optional field; missing = not dismissed). Other pages call r9TooManyDue(n) if they
+  // ever need the rule; the Year quarter card does not repeat the advice.
+  function r9QKey() { return S.today.slice(0, 4) + '-Q' + quarterRange(S.today)[2]; }
+  function r9TooManyDue(n) { return fxTooMany(n) && S.set.r9QuarterOk !== r9QKey(); }
+  function r9TooManyHtml(n) {
+    if (!r9TooManyDue(n)) return '';
+    return '<div class="r9-line r9-many">' + ic('target') + '<span>' + n + ' goals active this quarter, more than ' + fxNumWord(maxGoals()) + '. Park what can wait?' +
+      r9Tip('With more than ' + fxNumWord(maxGoals()) + ' goals at once, usually none gets finished. You can change this number in Settings.') + '</span>' +
+      '<button class="btn-text" data-act="r9-q-ok">Got it</button></div>';
+  }
+
+  // G4 short names: optional goal field `short` (up to 6 characters), for tight places
+  function r9Short(g) { return g && typeof g.short === 'string' ? g.short.trim().slice(0, 6) : ''; }
+  function r9Name(pid, tight) { const p = projectById(pid), sh = tight ? r9Short(goal(pid)) : ''; return sh || (p ? p.title : ''); }
+  function r9ShortField(g) {
+    return '<label class="f">Short name' + r9Tip('Up to 6 letters, for example AM. Shown where the full name does not fit.') + '<input type="text" id="r9-short" maxlength="6" placeholder="AM" value="' + h(r9Short(g)) + '" /></label>';
+  }
+  view.addEventListener('change', async e => {
+    const t = e.target; if (!t || t.id !== 'r9-short' || !S.openGoalId) return;
+    const pid = S.openGoalId, g = goal(pid), old = g.short, v = t.value.trim().slice(0, 6);
+    if (v) g.short = v; else delete g.short;
+    if (await saveGoal(pid)) { publishToHost(); toast(v ? 'Short name saved.' : 'Short name removed.'); }
+    else { if (old === undefined) delete g.short; else g.short = old; }
+  });
+
+  // G2 the calm goal card: title + status, one progress line, the next deadline, at most one warning, one row of buttons
+  function r9CardWarn(pid, st, iss) {
+    const w = (text, btn) => '<div class="r9-warn small">' + ic('alert') + '<span class="spacer">' + text + '</span>' + (btn || '') + '</div>';
+    const b = (act, label, extra) => '<button type="button" class="btn-text" data-act="' + act + '" data-id="' + h(pid) + '"' + (extra || '') + '>' + label + '</button>';
+    if (iss === 'over') return w('Deadline passed.', b('recover', 'Options'));
+    if (iss === 'fit') { const f = fitInfo(pid, st); return w('Does not fit: needs ' + f.need + ' h, you have ' + f.have + ' h.', b('recover', 'Options')); }
+    if (iss === 'fcno' || iss === 'fcrisk') return w(r9FcWords(st), b('recover', 'Get back on course'));
+    if (iss === 'sglate') { const ni = nearInfo(st.g); return ni ? w('"' + h(ni.m.title) + '": sub-goal late.', '<button type="button" class="btn-text" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(ni.m.id) + '">Mark done</button>') : ''; }
+    if (iss === 'slip') { const s = slipInfo(pid, st); return s ? w(h(s.text) + '.', b('slip-plan', s.pick.length ? 'Plan it' : s.type === 'count' ? 'Options' : 'Add a task')) : ''; }
+    if (iss === 'overdue') { const n = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch && u.day && u.day < S.today).length; return w(n + ' overdue task' + (n === 1 ? '' : 's') + '.'); }
+    if (iss === 'stalled') return w('Nothing planned in the next 7 days.', b('next-step', 'Schedule'));
+    return '';
+  }
+  // the card's one date line: the next sub-goal when it comes first, else the deadline (a late sub-goal is the warning line)
+  function r9CardWhen(g, st, iss) {
+    const sd = d => h(fmtDay(d, d.slice(0, 4) === S.today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }));
+    const inN = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days';
+    if (g.completed) return g.completedOn ? 'Completed ' + sd(g.completedOn) : 'Completed';
+    if (st.planned) return 'Starts ' + sd(g.startDay) + ' · ' + inN(diffDays(S.today, g.startDay));
+    const ni = nearInfo(g);
+    if (ni && !ni.late && (!g.deadline || ni.m.date < g.deadline)) return '<b>' + h(ni.m.title) + '</b> ' + inN(ni.n) + ' · ' + sd(ni.m.date);
+    if (!g.deadline) return g.ongoing ? 'Ongoing, no end date' : 'No deadline yet';
+    const n = diffDays(S.today, g.deadline);
+    return n < 0 ? 'Deadline passed · ' + sd(g.deadline) : 'Deadline ' + inN(n) + ' · ' + sd(g.deadline);
+  }
+  // the forecast in a few words for the card's warning line
+  function r9FcWords(st) {
+    const f = st.fc; if (!f || f.over) return 'Deadline passed.';
+    if (!f.projDay) return f.far ? 'Far too slow at this pace.' : 'Nothing recorded lately.';
+    return 'Finishes about ' + h(fmtDay(f.projDay, { month: 'short', day: 'numeric' })) + ', ' + f.late + ' day' + (f.late === 1 ? '' : 's') + ' late.';
+  }
+  function r9CardHtml(x, sh, size, fp) {
+    const p = x.p, st = x.st, g = st.g, pid = h(p.id), live = !g.completed, isF = live && fp === p.id, ul = h(unitLabel(g)), cmp = size === 'compact';
+    const iss = live ? lkIssue(p.id, st) : '';
+    const prog = st.ongoing ? 'This week <b>' + fmtVal(g, st.weekVal) + (st.weekTarget ? ' / ' + fmtVal(g, st.weekTarget) : '') + ' ' + ul + '</b>'
+      : '<b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="muted"> · ' + st.pct + '%</span>';
+    return '<div class="card goal-card r9-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
+      '<div class="gc-head">' + ring(st.pct, colorOf(p.id), cmp ? 36 : 44) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + (isF ? '<span class="r9-pin" title="Today\'s focus">' + ic('pin') + '</span>' : '') + h(p.title) + '</h3></div>' + badge(st) + '</div>' +
+      '<div class="r9-prog"><div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null && live ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
+        (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today: ' + st.expected + '%"></div>' : '') + '</div>' +
+        '<div class="small r9-pl"><span class="spacer">' + prog + '</span>' + (g.measure.type === 'count' && live ? '<button type="button" class="btn-text ib r9-plus" data-act="log" data-id="' + pid + '" data-n="1" aria-label="Add one ' + ul + '">+1</button>' : '') + '</div></div>' +
+      (sh.dl !== false ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the start date or the deadline">' + r9CardWhen(g, st, iss) + '</button>' : '') +
+      (iss ? r9CardWarn(p.id, st, iss) : '') + (!live ? lookBackLine(g) : '') +
+      (sh.hist && !cmp ? histHtml(p.id, st) : '') +
+      '<div class="gd-acts r9-acts">' + (!live ? '<button class="btn-text" data-act="toggle-complete" data-id="' + pid + '">Reopen</button>'
+        : '<button class="' + (st.reached ? 'btn-primary' : 'btn-text') + '" data-act="goal-done" data-id="' + pid + '"' + (cmp ? ' aria-label="Goal completed" title="Goal completed"' : '') + '>' + ic('trophy') + (cmp ? '' : ' Goal completed') + '</button>') +
+      '<button class="btn-text" data-act="open-goal" data-id="' + pid + '">Open</button><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="goal-menu" data-id="' + pid + '">More…</button></div></div>';
+  }
+
+  // N1 a small "?" next to a title instead of a grey sentence under it (click, Enter or hover shows the text)
+  function r9Tip(text) { return '<button type="button" class="r9-q" data-act="r9-tip" data-tip="' + h(text) + '" title="' + h(text) + '" aria-label="About this: ' + h(text) + '">?</button>'; }
+  function r9Tips() {
+    view.querySelectorAll('.card p.small.muted, .card div.small.muted, .card p.muted').forEach(el => {
+      if (el.closest('.r9-keep, form, .r9-dl, .goal-card, .r8-need, .r8p-need, .task, .tl-row')) return;
+      if (el.querySelector('button,input,select,textarea,a,b,strong,svg')) return;
+      const t = el.textContent.replace(/\s+/g, ' ').trim(); if (t.length < 60) return;
+      const card = el.closest('.card'), head = card && card.querySelector('h4, h3');
+      if (!head || head.contains(el) || !card.contains(head)) return;
+      const q = head.querySelector('.r9-q');
+      if (q) { const all = q.getAttribute('data-tip') + ' ' + t; q.setAttribute('data-tip', all); q.title = all; q.setAttribute('aria-label', 'About this: ' + all); }
+      else head.insertAdjacentHTML('beforeend', r9Tip(t));
+      el.remove();
+    });
+  }
+  // T3 one "Day" menu holding Bad day / Normal day, Close the day, Plan my week with AI (and Customize Today)
+  function r9DayMenu() {
+    const c = view.querySelector('.hero-close'); if (!c) return;
+    const btns = Array.prototype.slice.call(c.querySelectorAll(':scope > button')); if (!btns.length) return;
+    const d = document.createElement('details'); d.className = 'r9-day';
+    d.innerHTML = '<summary class="btn-text" aria-haspopup="menu">' + ic('sun') + ' Day</summary><div class="r9-menu"></div>';
+    const m = d.querySelector('.r9-menu');
+    btns.forEach(b => { b.classList.add('r9-mi'); b.removeAttribute('title'); m.appendChild(b); });
+    m.insertAdjacentHTML('beforeend', '<button class="btn-text r9-mi" data-act="tv-custom">' + ic('sliders') + ' Customize Today</button>');
+    c.appendChild(d);
+  }
+  document.addEventListener('mousedown', e => { view.querySelectorAll('.r9-day[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); }, true);
+  view.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const d = view.querySelector('.r9-day[open]'); if (!d || popEl || modalRoot.innerHTML) return;
+    e.preventDefault(); d.open = false; const s = d.querySelector('summary'); try { s.focus(); } catch (err) { /* ignore */ }
+  });
+  // T5 "I have N min" folds away behind a small "I have time…" button in the Today card's header
+  function r9WhatFold() {
+    const c = view.querySelector('.r6-wn'); if (!c) return;
+    if (!R6.whatT && !S.r9Wn) {
+      const ql = view.querySelector('#ql'), row = ql && ql.parentNode.querySelector(':scope > .row'), add = row && row.querySelector('[data-act=add-day]');
+      c.remove();
+      if (add) add.insertAdjacentHTML('beforebegin', '<button class="btn-text" data-act="r9-wn" aria-expanded="false">' + ic('clock') + ' I have time…</button>');
+      return;
+    }
+    const hint = c.querySelector(':scope > .small.muted'); if (hint && !R6.whatT) hint.remove();
+    const hd = c.querySelector('.r6-wn-h'); if (hd) hd.insertAdjacentHTML('beforeend', '<button class="btn-text ib r9-wn-x" data-act="r9-wn-x" aria-label="Close" title="Close">' + ic('x') + '</button>');
+  }
+  // Today: the one-line add explains itself in the box; the example sentence goes into a "?"
+  function r9TodayHint() {
+    const qh = view.querySelector('.quick-hint'), inp = view.querySelector('#ql-text'); if (!qh || !inp) return;
+    inp.placeholder = 'Add a task: Grammar unit 4 #spanish tomorrow 45m';
+    const hd = inp.closest('.card') && inp.closest('.card').querySelector('h4');
+    const qw = qh.querySelector('.fx-qw'), words = qw ? ' ' + qw.textContent.replace(/^\s*·\s*/, '').trim() + '.' : ' Your own words can be taught in Settings.';
+    if (hd) hd.insertAdjacentHTML('beforeend', r9Tip('One line: the title, #goal, a day (today, tomorrow, Friday, a date) and a time like 45m or 1h 30m.' + words));
+    qh.remove();
+  }
+  function r9aAfter() {
+    try {
+      if (S.loading || S.error) return;
+      if (S.tab === 'today') { r9DayMenu(); r9WhatFold(); r9TodayHint(); }
+      if (S.tab === 'today' || S.tab === 'goals' || S.tab === 'planner') r9Tips();
+    } catch (e) { console.warn('goals-calendar: round 9 A extras failed', e); }
+  }
+  Object.assign(acts, {
+    'r9-st': el => r9StPop(el),
+    'r9-tip': el => openPop(el, '<div class="r9-pn">' + h(el.getAttribute('data-tip') || '') + '</div>'),
+    'r9-wn': () => { S.r9Wn = true; render(); const f = view.querySelector('.r6-wn button'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } },
+    'r9-wn-x': () => { S.r9Wn = false; R6.whatT = 0; R6.whatK = 0; render(); },
+    'r9-q-ok': async () => { const old = S.set.r9QuarterOk; S.set.r9QuarterOk = r9QKey(); if (await saveSettings()) render(); else { if (old === undefined) delete S.set.r9QuarterOk; else S.set.r9QuarterOk = old; } },
+  });
+  Object.assign(window.__gcTest, { r9: { status: pid => r9Status(status(pid)), num: pid => r9Num(status(pid)), plannedMinOn: (d, pid, o) => plannedMinOn(d, pid, o), dl: () => r9DlItems(goalProjects().map(p => ({ p, st: status(p.id) })).filter(x => !x.st.g.completed && !x.st.g.paused)), tooMany: n => r9TooManyDue(n), weekLine: () => r9WeekLineDue() } });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    // round 9 A: status badge as a button, its popover, "?" tips
+    'button.badge.r9-st{border:0;font:inherit;font-size:.74rem;font-weight:700;cursor:pointer;min-height:0;line-height:1.4}button.badge.r9-st:focus-visible{outline:2px solid var(--pri);outline-offset:2px}' +
+    '.r9-pn{padding:0 6px 6px;max-width:280px;line-height:1.45}.r9-pb{margin:4px 6px 4px}' +
+    '.r9-q{display:inline-grid;place-items:center;width:18px;height:18px;min-height:0;padding:0;margin-left:6px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--text-color-muted);font:600 .7rem/1 inherit;cursor:help;vertical-align:middle;text-transform:none;letter-spacing:0}' +
+    '.r9-q:hover,.r9-q:focus-visible{color:var(--text-color);border-color:var(--text-color-muted)}' +
+    // A2 attention line, G1 quiet note, T1/T4 one-line rows
+    '.r9-attn{color:var(--late-ink,var(--text-color-muted));margin-top:2px}' +
+    '.r9-line{display:flex;align-items:center;gap:8px;padding:6px 4px;margin:0 0 12px;color:var(--text-color-muted);flex-wrap:wrap}.r9-line .ic{flex:none}.r9-line .pill-link{color:var(--text-color)}.r9-line .btn-text{min-height:30px}' +
+    '.r9-many{margin:0 0 14px}' +
+    // T2 deadlines list
+    '.r9-dl{padding:4px 0}.r9-dr{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px 8px 10px;border-left:4px solid var(--gc);cursor:pointer}' +
+    '.r9-dr+.r9-dr{border-top:1px solid var(--line)}.r9-dr:hover{background:var(--hover)}.r9-dn{display:flex;flex-direction:column;line-height:1.1}.r9-dn b{font-size:1.25rem}.r9-dn span{font-size:.7rem;color:var(--text-color-muted)}' +
+    '.r9-dr.soon .r9-dn b{color:var(--danger)}.r9-dr.late .r9-dn b,.r9-dr.late .r9-dn span{color:var(--late-ink,var(--danger))}' +
+    '.r9-dm{display:flex;flex-direction:column;min-width:0}.r9-dm b,.r9-dm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r9-dm b{font-weight:600}' +
+    '.r9-ex{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-color-muted);margin-left:4px}.r9-dl .dl-more{margin:6px 10px}' +
+    // T3 Day menu
+    '.r9-day{position:relative}.r9-day>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer}.r9-day>summary::-webkit-details-marker{display:none}' +
+    '.r9-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;display:grid;gap:2px;min-width:220px;padding:6px;background:var(--surface,var(--card-bg));border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18)}' +
+    '.r9-menu .r9-mi{justify-content:flex-start;width:100%;border:0;box-shadow:none}' +
+    // G2 calm, equal goal cards
+    '.goals-grid{align-items:stretch}.r9-card{display:flex;flex-direction:column;gap:10px}.r9-card .gc-head{align-items:flex-start;gap:12px;margin:0}.r9-card .gc-t{flex:1;min-width:0}' +
+    '.r9-card h3{margin:0;font-size:1rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.r9-pin .ic{width:14px;height:14px;margin-right:4px;vertical-align:-2px;color:var(--gc)}' +
+    '.r9-prog .bar{margin:0 0 6px}.r9-pl{display:flex;align-items:center;gap:8px}.r9-plus{min-height:26px;padding:0 10px}' +
+    '.r9-card .gc-days{align-self:flex-start;text-align:left}.r9-warn{display:flex;align-items:center;gap:8px;color:var(--late-ink,var(--text-color));line-height:1.35}.r9-warn .ic{flex:none}.r9-warn .btn-text{flex:none;min-height:28px}' +
+    '.goal-card.r9-card .r9-acts{margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;align-items:center;gap:6px;flex-wrap:nowrap}' +
+    // F1 the same title size on Today, Goals, the goal page and the Planner
+    '.hero h1,.pg-h h2,.pg-t h2{font-size:1.45rem;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:0}' +
+    '@media (max-width:560px){.r9-dr{grid-template-columns:52px minmax(0,1fr) auto;padding:8px 8px 8px 8px}.r9-menu{right:auto;left:0}}' +
+    '</style>');
+  // ==================== end of round 9 A ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };

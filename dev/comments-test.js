@@ -6,7 +6,7 @@ const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 60 * 6
 const tasks = [T('a', 'Seminar 3', { dueDay: day(0) })];
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Matematica: trec AM și ALGA', theme: { primary: '#3f51b5' } }];
 const store = {
-  settings: JSON.stringify({ dailyLimitMin: 240, weekendLimitMin: 240, weekStart: 1 }),
+  settings: JSON.stringify({ dailyLimitMin: 240, weekendLimitMin: 240, weekStart: 1, cards: { size: 'detailed' } /* round 9 G2: full card */ }),
   goal_p1: JSON.stringify({ deadline: day(45), startDay: day(-20), milestones: [{ id: 'mA', title: 'Atestare AM', date: day(3) }], taskMs: { a: 'mA' }, measure: { type: 'tasks', total: 0, weekly: 0 },
     comments: [{ id: 'c0', at: Date.now() - 86400000, text: 'Old note' }, { text: '' }, 'junk'], details: [{ id: 'd0', label: 'Evil', type: 'link', value: 'javascript:alert(1)' }, { label: 'Bad type', type: 'weird', value: 'x' }] }),
 };

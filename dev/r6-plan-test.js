@@ -73,6 +73,9 @@ const boot = async () => {
   ok('E1 the toast keeps Undo for 10 seconds', /action \? 10000 : 4500/.test(html));
 
   // ---------- H14: I have 40 minutes ----------
+  // round 9 T5: folded behind "I have time…" until opened
+  ok('H14 Today shows a small "I have time…" button, the chips folded away', !q('.r6-wn') && !!q('[data-act=r9-wn]'));
+  q('[data-act=r9-wn]').click(); await wait(40);
   ok('H14 the box is on Today', !!q('.r6-wn') && qa('.r6-wn [data-act=r6-what]').length === 5);
   q('.r6-wn [data-act=r6-what][data-n="40"]').click(); await wait(60);
   const wl = r6.whatList(40);

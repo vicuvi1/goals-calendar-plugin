@@ -15,7 +15,7 @@ const tasks = [
 ];
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Matematica: trec AM și ALGA', theme: { primary: '#3f51b5' } }, { id: 'p2', title: 'Spaniolă B2', theme: { primary: '#e91e63' } }];
 const store = {
-  settings: JSON.stringify({ dailyLimitMin: 240, weekendLimitMin: 240, weekStart: 1 }),
+  settings: JSON.stringify({ dailyLimitMin: 240, weekendLimitMin: 240, weekStart: 1, cards: { size: 'detailed' } /* round 9 G2: full card */ }),
   // saved out of date order on purpose
   goal_p1: JSON.stringify({ deadline: day(45), startDay: day(-20), category: 'Study', priority: 1,
     milestones: [{ id: 'mE', title: 'Examen AM', date: day(45) }, { id: 'mA', title: 'Atestare AM', date: day(3) }, { id: 'mX', title: 'Examen ALGA', date: day(25) }, { id: 'mL', title: 'Atestare ALGA', date: day(6) }],
@@ -172,24 +172,17 @@ const api = {
   for (const id of ['mE', 'mL']) { if (!card(id)) { q('[data-act=sg-done-open]').click(); await wait(40); } card(id).querySelector('[data-act=ms-done]').click(); await wait(80); }
   ok('reopened two from the Done list', !M('p1', 'mE').done && !M('p1', 'mL').done);
 
-  // Today: card bar, nearest deadline, Next deadlines tick
+  // Today (round 9 T1/T2: no goal cards; one deadlines list with ticks, late sub-goals on top, never red)
   q('[data-tab=today]').click(); await wait(80);
-  ok('Today card shows the sub-goal bar', qa('.gd[data-id=p1] .sgb-s').length === 5 && qa('.gd[data-id=p1] .sgb-s.on').length === 3, txt('.gd[data-id=p1] .sgb'));
-  ok('Today card: nearest sub-goal first, final second', /6 days left · Atestare ALGA/.test(txt('.gd[data-id=p1] .gd-days')) && /Final: .* · 45 days/.test(txt('.gd[data-id=p1] .gd-days small')), txt('.gd[data-id=p1] .gd-days'));
-  ok('Today late sub-goal shown (round 6: never red)', /Test oral · 2 days late/.test(txt('.gd[data-id=p2] .gd-near')) && !q('.gd[data-id=p2] .gd-near.danger'), txt('.gd[data-id=p2] .gd-days'));
-  ok('exam countdown counts to the next sub-goal', /Atestare ALGA/.test(txt('.ex-strip')) && /Final:/.test(txt('.ex-strip')), txt('.ex-strip'));
-  const dlTick = q('.dl-strip [data-act=ms-done][data-id=mL]');
-  ok('Next deadlines lists the sub-goal with a tick', !!dlTick);
+  ok('Today has no goal cards', !q('.gd'));
+  ok('deadlines list: the late sub-goal first, amber not red', /Test oral/.test(txt('.r9-dl .r9-dr.late')) && /2\s*days late/.test(txt('.r9-dl .r9-dr.late')), txt('.r9-dl'));
+  ok('deadlines list counts to the next sub-goal', /Atestare ALGA/.test(txt('.r9-dl')), txt('.r9-dl'));
+  const dlTick = q('.r9-dl [data-act=ms-done][data-id=mL]');
+  ok('deadlines list shows the sub-goal with a tick', !!dlTick);
   dlTick.click(); await wait(60);
-  ok('Next deadlines tick asks about open tasks (same logic)', /Mark its 1 open task done too/.test(txt('.modal')));
+  ok('deadlines tick asks about open tasks (same logic)', /Mark its 1 open task done too/.test(txt('.modal')));
   q('.modal [data-one]').click(); await wait(100);
-  ok('…and marks it done', M('p1', 'mL').done === day(0) && !q('.dl-strip [data-id=mL]'));
-  q('.gd[data-id=p1] .sgb-ok').click(); await wait(60);
-  ok('Today card tick uses the same logic', /Examen AM/.test(txt('.modal')) && /open task/.test(txt('.modal')));
-  q('.modal [data-x]').click(); await wait(40);
-  q('[data-act=tv-custom]').click(); await wait(40);
-  q('[data-h=sg]').checked = false; q('[data-s]').click(); await wait(80);
-  ok('Today "Sub-goals on goal cards" can be hidden', !q('.gd .sgb'));
+  ok('…and marks it done', M('p1', 'mL').done === day(0) && !q('.r9-dl [data-id=mL]'));
 
   // planner markers still published
   const hd = JSON.parse(w.localStorage.getItem('gcHostData') || '{}');

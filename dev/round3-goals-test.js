@@ -19,7 +19,7 @@ const tasks = [
 ];
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Spanish B2', theme: { primary: '#e91e63' } }, { id: 'p2', title: 'Pass the exam', theme: {} }, { id: 'p3', title: 'Stay fit', theme: {} }, { id: 'p5', title: 'Short course', theme: {} }];
 const store = {
-  settings: JSON.stringify({ dailyLimitMin: 60, weekendLimitMin: 60, weekStart: 1 }),
+  settings: JSON.stringify({ dailyLimitMin: 60, weekendLimitMin: 60, weekStart: 1, cards: { size: 'detailed' } /* round 9 G2: full card */ }),
   // old data: none of the new fields
   goal_p1: JSON.stringify({ deadline: day(14), startDay: day(-20), milestones: [], measure: { type: 'hours', total: 100, weekly: 6 }, priority: 2 }),
   goal_p2: JSON.stringify({ deadline: day(30), startDay: day(-10), notes: 'Room 12, bring the ID card', category: 'Study', priority: 1,

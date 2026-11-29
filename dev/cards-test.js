@@ -14,6 +14,8 @@ const tasks = [
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Matematica: trec AM și ALGA', theme: { primary: '#009688' } },
   { id: 'p2', title: 'Spaniolă B1, etapa 1: baza', theme: { primary: '#9c27b0' } }, { id: 'p3', title: 'Învăț să gătesc', theme: { primary: '#2196f3' } }];
 const store = {
+  // round 9 G2: Compact and Normal are the calm card now; this test checks the full card, so it starts in Detailed
+  settings: JSON.stringify({ cards: { size: 'detailed' } }),
   goal_p1: JSON.stringify({ deadline: day(30), startDay: day(-2), category: 'Study', priority: 1, milestones: [], measure: { type: 'tasks', total: 0, weekly: 0 } }),
   // hours goal, 3 days in, 1 h of 30 done, expected 10%: slipping, no forecast yet
   goal_p2: JSON.stringify({ deadline: day(27), startDay: day(-3), category: 'Study', priority: 2, milestones: [], measure: { type: 'hours', total: 30, weekly: 0 } }),
@@ -36,9 +38,9 @@ const api = {
   const G = k => JSON.parse(store[k]), SET = () => JSON.parse(store.settings || '{}');
   const card = pid => q('.goal-card[data-id=' + pid + ']');
   await wait(300);
-  // i3 exam countdown on Today (two Study goals, sorted by date)
-  ok('i3 exam countdown shows the Study goals, nearest first', qa('.ex-strip .ex').map(x => x.dataset.id).join(',') === 'p2,p1', qa('.ex-strip .ex').map(x => x.dataset.id).join(','));
-  ok('i3 big number is the days left', q('.ex-strip .ex .ex-n').textContent === '27');
+  // i3 (round 9 T2: exam countdown and next deadlines are one list) deadlines on Today, nearest first
+  ok('i3 the deadlines list shows the final deadlines, nearest first', qa('.r9-dl .r9-dr').map(x => x.dataset.id).join(',') === 'p2,p1,p3', qa('.r9-dl .r9-dr').map(x => x.dataset.id).join(','));
+  ok('i3 big number is the days left', q('.r9-dl .r9-dr .r9-dn b').textContent === '27');
   q('[data-tab=goals]').click(); await wait(50);
   // c11
   ok('c11 goal without any work shows Not started', /Not started/.test(card('p3').querySelector('.badge').textContent));
@@ -101,7 +103,7 @@ const api = {
   // c8 / c9
   q('[data-act=card-size][data-k=detailed]').click(); await wait(80);
   ok('c8 card size saved', SET().cards.size === 'detailed' && q('.goals-grid').classList.contains('sz-detailed'));
-  ok('c6 no 8-week chart while a goal has no history (detailed shows charts)', !card('p3').querySelector('.hist') && !!card('p2').querySelector('.hist'));
+  ok('c6 (round 9 G3) no 8-week chart before 2 weeks have data', !card('p3').querySelector('.hist') && !card('p2').querySelector('.hist'));
   ok('c9 detailed shows the why text', /mănânc/.test(card('p3').textContent));
   q('[data-act=card-custom]').click(); await wait(30);
   q('#modal-root [data-k=why]').checked = false; q('#modal-root [data-s]').click(); await wait(100);
@@ -110,16 +112,16 @@ const api = {
   ok('c8 compact cards: no forecast, no week target', SET().cards.size === 'compact' && !q('.goal-card .fc') && JSON.stringify(SET().cards.show) === '{}');
   // f4 on Today
   q('[data-tab=today]').click(); await wait(50);
-  ok('f4 Today: focus goal card first and highlighted', q('.gd').dataset.id === 'p3' && q('.gd').classList.contains('is-focus'));
+  ok('f4 (round 9 T1) Today has no goal cards', !q('.gd'));
   ok('f4 Today: the focus goal\'s task is listed first', /Supă de legume/.test(q('.tl-row').textContent), q('.tl-row').textContent);
   // k7
   q('[data-act=tv-custom]').click(); await wait(30);
-  ['exam', 'stalled', 'dl'].forEach(k => { q('#modal-root [data-h=' + k + ']').checked = false; });
+  ['stalled', 'dl'].forEach(k => { q('#modal-root [data-h=' + k + ']').checked = false; });
   q('#modal-root [data-s]').click(); await wait(100);
   const hide = SET().todayView.hide;
-  ok('k7 choices saved', hide.exam === true && hide.stalled === true && hide.dl === true && hide.inbox === false, JSON.stringify(hide));
-  ok('k7 hidden blocks are gone from Today', !q('.ex-strip') && !q('.dl-strip') && !/Goals with nothing planned/.test(q('#view').textContent));
-  ok('k7 dialog lists every Today block', ['start', 'review', 'overdue', 'inbox', 'fcnote', 'weekly', 'stalled', 'exam', 'dl', 'goals', 'done'].every(k => { q('[data-act=tv-custom]').click(); const r = !!q('#modal-root [data-h=' + k + ']'); return r; }));
+  ok('k7 choices saved', hide.stalled === true && hide.dl === true && hide.inbox === false, JSON.stringify(hide));
+  ok('k7 hidden blocks are gone from Today', !q('.r9-dl') && !/Nothing planned this week/.test(q('#view').textContent));
+  ok('k7 dialog lists every Today block', ['start', 'review', 'overdue', 'inbox', 'weekly', 'stalled', 'dl'].every(k => { q('[data-act=tv-custom]').click(); const r = !!q('#modal-root [data-h=' + k + ']'); return r; }));
   ok('no script errors', errs.length === 0, errs.join(' | '));
   console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
 })();

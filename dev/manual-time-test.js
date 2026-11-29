@@ -8,7 +8,7 @@ const tasks = [T('a', 'Unit 1', { dueDay: day(0) }), T('b', 'Old unit', { isDone
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Spanish B2', theme: { primary: '#e91e63' } }, { id: 'p2', title: 'Second job', theme: {} }];
 const mk = dd => 'focusLog_' + dd.slice(0, 7);
 const store = {
-  settings: JSON.stringify({ dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1 }),
+  settings: JSON.stringify({ dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, cards: { size: 'detailed' } }),
   goal_p1: JSON.stringify({ deadline: day(60), startDay: day(-10), milestones: [{ id: 'm1', title: 'Grammar' }], measure: { type: 'hours', total: 100, weekly: 6 }, priority: 2 }),
   goal_p2: JSON.stringify({ deadline: day(30), startDay: day(-2), milestones: [], measure: { type: 'tasks', total: 0, weekly: 0 }, priority: 1 }),
 };
@@ -33,9 +33,11 @@ const api = {
   const task = id => tasks.find(t => t.id === id);
   const toastTxt = () => qa('.toast').map(x => x.textContent).join(' | ');
   await wait(300);
+  // round 9 T1: goal cards left Today; the Goals page (Detailed cards) has the Add time button
+  q('[data-tab=goals]').click(); await wait(80);
 
-  ok('both goals offer Add time (also the tasks goal)', qa('.gd [data-act=goal-log]').length === 2);
-  const open = async pid => { q('.gd[data-id=' + pid + '] [data-act=goal-log]').click(); await wait(60); };
+  ok('both goals offer Add time (also the tasks goal)', qa('.goal-card [data-act=goal-log]').length === 2);
+  const open = async pid => { q('.goal-card[data-id=' + pid + '] [data-act=goal-log]').click(); await wait(60); };
 
   // (a) typed entry for yesterday, 1h 30m, with sub-goal, note and start time
   await open('p1');
@@ -56,7 +58,7 @@ const api = {
   ok('a manual record is saved in that month', !!m1 && m1.durationMs === 90 * 60000 && m1.projectId === 'p1' && m1.taskId === n1.id && m1.note === 'on the bus' && m1.completed === true, JSON.stringify(m1));
   ok('record starts at the typed time', !!m1 && new Date(m1.start).getHours() === 18 && new Date(m1.start).getMinutes() === 15 && m1.end - m1.start === 90 * 60000);
   ok('the real focus session is untouched', recs(day(0)).some(r => r.id === 'r1' && r.mode === 'Countdown'));
-  ok('goal hours moved', /1\.5 \/ 100 h/.test(q('.gd[data-id=p1]').textContent), q('.gd[data-id=p1]').textContent.replace(/\s+/g, ' ').slice(0, 160));
+  ok('goal hours moved', /1\.5 \/ 100 h/.test(q('.goal-card[data-id=p1]').textContent), q('.goal-card[data-id=p1]').textContent.replace(/\s+/g, ' ').slice(0, 160));
   ok('toast offers Undo', /added to "Spanish B2"/.test(toastTxt()), toastTxt());
 
   // (b) existing task, today, typed 0h 20m
@@ -87,7 +89,7 @@ const api = {
   q('[data-x]').click(); await wait(40);
 
   // (e) goal page list: edit and delete
-  q('.gd[data-id=p1] .gd-title').click(); await wait(150);
+  q('.goal-card[data-id=p1] h3').click(); await wait(150);
   if (!q('.mt-card')) { const b = q('[data-act=open-goal][data-id=p1]'); if (b) { b.click(); await wait(150); } }
   ok('goal page shows "Time added by hand" with the entry', !!q('.mt-card') && qa('.mt-row').length === 1 && /1h 30m/.test(q('.mt-row').textContent) && /on the bus/.test(q('.mt-row').textContent), q('.mt-card') ? q('.mt-card').textContent : 'no card');
   q('[data-act=mt-edit]').click(); await wait(60);

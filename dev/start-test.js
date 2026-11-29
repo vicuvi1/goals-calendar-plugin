@@ -18,9 +18,9 @@ const api = { getTasks: async () => tasks.map(t => ({ ...t })), getArchivedTasks
   await wait(300);
   doc.querySelector('[data-tab=goals]').click(); await wait(80);
   const txt = doc.querySelector('#view').textContent;
-  ok('running goal card shows its start date', /→/.test(txt), '');
+  ok('running goal card shows its deadline line (round 9 G2: one date line)', /Deadline in \d+ days/.test(txt), '');
   ok('future goal card says when it starts', /Starts .* in 14 days/.test(txt));
-  ok('future goal badge says Starts in', /Starts in 14 days/.test(txt));
+  ok('future goal badge says Not started (round 9 A1: one status)', /Not started/.test(txt));
   ok('future goal is not Behind', ![...doc.querySelectorAll('.badge')].some(b => /Behind/.test(b.textContent) && b.closest('[data-id=p2], .goal-card') && b.closest('.goal-card') && b.closest('.goal-card').textContent.includes('Job')));
   // change start date from the card popover
   doc.querySelector('[data-act=card-dl][data-id=p1]').click(); await wait(50);

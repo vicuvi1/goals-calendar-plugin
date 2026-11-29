@@ -27,7 +27,7 @@ const tasks = [
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Spanish B2', theme: { primary: '#e91e63' } }, { id: 'p2', title: 'Pass the exam', theme: {} }, { id: 'p3', title: 'Old goal', theme: {} }, { id: 'p4', title: 'Admitere', theme: {} }];
 const oldP3 = { deadline: day(20), startDay: day(-5), milestones: [{ id: 'mo', title: 'Part one', date: day(4) }], measure: { type: 'hours', total: 10, weekly: 2 }, priority: 2 };
 const store = {
-  settings: JSON.stringify({ dailyLimitMin: 60, weekendLimitMin: 60, weekStart: 1, daysOff: [{ from: day(1), to: day(1), label: 'Trip' }] }),
+  settings: JSON.stringify({ dailyLimitMin: 60, weekendLimitMin: 60, weekStart: 1, cards: { size: 'detailed' } /* round 9 G2: full card */, daysOff: [{ from: day(1), to: day(1), label: 'Trip' }] }),
   goal_p1: JSON.stringify({ deadline: day(30), startDay: day(-10), measure: { type: 'hours', total: 50, weekly: 6, start: 10 }, priority: 1,
     milestones: [{ id: 'm1', title: 'Mock exam', date: day(5), hours: 10 }, { id: 'm2', title: 'Final', date: day(20), count: { total: 50, unit: 'exercises', log: { [day(-1)]: 30 } } }],
     taskMs: { c: 'm1', man: 'm1' }, weekTimes: { n: 3, title: 'Speaking practice', minutes: 30 } }),
@@ -114,7 +114,7 @@ const api = {
   // ---------- goal page p1 ----------
   await openGoal('p1');
   const prog = txt(q('#g-summary2'));
-  ok('a2 page: "Next checkpoint: Mock exam in 5 days: needs 6 h more, 1.5 h a day. Behind"', /Next checkpoint: Mock exam in 5 days: needs 6 h more, 1\.5 h a day\. Behind/.test(prog), prog.slice(0, 600));
+  ok('a2 page: "Next checkpoint: Mock exam in 5 days: needs 6 h more, 1.5 h a day. Sub-goal late at this pace" (round 9 A1: not the goal status word)', /Next checkpoint: Mock exam in 5 days: needs 6 h more, 1\.5 h a day\. Sub-goal late at this pace/.test(prog), prog.slice(0, 600));
   ok('a2 page: the final-deadline pace and forecast are still there', /Forecast/.test(prog) || /per week/.test(prog));
   ok('a7 page: "Your tasks add up to 22 of the 50 h you want" and a hint', /Your tasks add up to 22 of the 50 h you want/.test(prog) && /Add tasks for about 28 h more/.test(prog), prog.slice(0, 900));
   ok('b4 page: "Speaking practice: 2 of 3 this week" with a button', /Speaking practice: 2 of 3 this week/.test(prog) && !!q('#g-summary2 [data-act=wt-add]'));
@@ -170,7 +170,7 @@ const api = {
   ok('a4 weight 1 is not stored (default)', !('weight' in G('p2').milestones.find(m => m.id === 'm4')));
   await goList();
   ok('a3 card shows both numbers', /1\.5 \/ 2 sub-goals/.test(txt(card('p2'))) && /10 \/ 20 pages/.test(txt(card('p2'))) && /second measure/.test(txt(card('p2'))), txt(card('p2')).slice(0, 400));
-  ok('a2 card: short checkpoint line for p1', /Mock exam in 5 days: needs 8 h more, 2 h a day\. Behind/.test(txt(card('p1'))), txt(card('p1')).slice(0, 600));
+  ok('a2 card: short checkpoint line for p1', /Mock exam in 5 days: needs 8 h more, 2 h a day\. sub-goal late/.test(txt(card('p1'))), txt(card('p1')).slice(0, 600));
   ok('old goal card has no new lines', !/second measure|checkpoint|needs .* more/i.test(txt(card('p3'))));
 
   // ---------- b1 numbered tasks ----------

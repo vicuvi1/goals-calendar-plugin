@@ -178,23 +178,23 @@ function world(tasks, projects, store) {
 
   // ---------- x5: Today in your own order ----------
   const before = (a, b) => !!(q(a).compareDocumentPosition(q(b)) & 4); // a comes before b
-  ok('x5 normal order: overdue above the task list, deadlines above goal cards', before('.td-left .alert-card', '#ql') && before('.dl-strip', '.gd-grid'));
+  // round 9 T1: the left side has 5 blocks, the right side only the deadlines list
+  ok('x5 normal order: overdue above the task list, deadlines on the right', before('.td-left .alert-card', '#ql') && !!q('.td-right .r9-dl') && !q('.gd-grid'));
   q('[data-act=tv-custom]').click(); await wait(60);
-  ok('x5 the dialog lists the 10 blocks with up/down buttons', qa('#modal-root .ob-row').length === 10 && qa('#modal-root .ob-row [data-up]').length === 10 && qa('#modal-root .ob-list[data-col=left] .ob-row').length === 6);
-  ok('x5 first block cannot go up, last cannot go down', q('#modal-root .ob-list[data-col=left] .ob-row [data-up]').disabled && qa('#modal-root .ob-list[data-col=left] .ob-row [data-down]')[5].disabled);
+  ok('x5 the dialog lists the 6 blocks with up/down buttons', qa('#modal-root .ob-row').length === 6 && qa('#modal-root .ob-row [data-up]').length === 6 && qa('#modal-root .ob-list[data-col=left] .ob-row').length === 5);
+  ok('x5 first block cannot go up, last cannot go down', q('#modal-root .ob-list[data-col=left] .ob-row [data-up]').disabled && qa('#modal-root .ob-list[data-col=left] .ob-row [data-down]')[4].disabled);
   q('#modal-root .ob-row[data-ob=plan] [data-up]').click(); q('#modal-root .ob-row[data-ob=plan] [data-up]').click();
-  q('#modal-root .ob-row[data-ob=goals] [data-up]').click(); q('#modal-root .ob-row[data-ob=goals] [data-up]').click();
   q('#modal-root [data-s]').click(); await wait(120);
-  ok('x5 the order is saved', JSON.stringify(SET().todayView.order) === JSON.stringify({ left: ['plan', 'overdue', 'inbox', 'fcnote', 'weekly', 'stalled'], right: ['goals', 'exam', 'dl', 'done'] }), SET().todayView.order);
-  ok('x5 the page follows it', before('#ql', '.td-left .alert-card') && before('.gd-grid', '.dl-strip'));
+  ok('x5 the order is saved', JSON.stringify(SET().todayView.order) === JSON.stringify({ left: ['plan', 'overdue', 'inbox', 'weekly', 'stalled'], right: ['dl'] }), SET().todayView.order);
+  ok('x5 the page follows it', before('#ql', '.td-left .alert-card'));
   w.__gcTest.reload(); await wait(200);
-  ok('x5 the order survives a reload', before('#ql', '.td-left .alert-card') && before('.gd-grid', '.dl-strip'));
+  ok('x5 the order survives a reload', before('#ql', '.td-left .alert-card'));
   q('[data-act=tv-custom]').click(); await wait(60);
   ok('x5 the dialog opens in the saved order', q('#modal-root .ob-list[data-col=left] .ob-row').dataset.ob === 'plan');
   q('#modal-root [data-h=dl]').checked = false; q('#modal-root [data-s]').click(); await wait(100);
-  ok('x5 hiding still works with an own order', !q('.dl-strip') && SET().todayView.hide.dl === true);
+  ok('x5 hiding still works with an own order', !q('.r9-dl') && SET().todayView.hide.dl === true);
   q('[data-act=tv-custom]').click(); await wait(60); q('#modal-root [data-reset]').click(); await wait(120);
-  ok('x5 Reset: everything shown, normal order', !SET().todayView.order && !SET().todayView.hide.dl && before('.td-left .alert-card', '#ql') && before('.dl-strip', '.gd-grid'), SET().todayView);
+  ok('x5 Reset: everything shown, normal order', !SET().todayView.order && !SET().todayView.hide.dl && before('.td-left .alert-card', '#ql') && !!q('.r9-dl'), SET().todayView);
 
   // ---------- e4: keyboard ----------
   ok('e4 no marker before a key is pressed', !q('.kb-on'));
@@ -229,9 +229,9 @@ function world(tasks, projects, store) {
   ok('e4 after x the marker is on another task', !!q('.kb-on') && q('.kb-on').dataset.kid !== xid);
   await undo();
   ok('e4 undo reopens it', task(xid).isDone === false);
-  for (let i = 0; i < 12 && !(q('.kb-on') && q('.kb-on').classList.contains('gd')); i++) key('ArrowDown');
-  ok('e4 the marker reaches the goal cards', !!q('.gd.kb-on'));
-  const gpid = q('.gd.kb-on').dataset.id;
+  for (let i = 0; i < 12 && !(q('.kb-on') && q('.kb-on').classList.contains('r9-dr')); i++) key('ArrowDown');
+  ok('e4 the marker reaches the deadlines (round 9 T1: they replace the goal cards)', !!q('.r9-dr.kb-on'));
+  const gpid = q('.r9-dr.kb-on').dataset.id;
   key('l'); await wait(80);
   ok('e4 l opens "Add time" for the marked goal', !!q('#modal-root #mt-title') || !!q('#modal-root #mt-form'), q('#modal-root').textContent.slice(0, 80));
   key('Escape'); await wait(40);
@@ -242,7 +242,7 @@ function world(tasks, projects, store) {
   ok('e4 ? shows the list of keys', /Keyboard/.test((q('#modal-root h3') || {}).textContent || '') && qa('#modal-root .kb-row').length >= 7 && !/Space/.test(q('#modal-root').textContent));
   key('Escape'); await wait(40);
   key('Enter'); await wait(80);
-  ok('e4 Enter opens the marked goal', !q('.gd-grid') && !q('#ql') && !!q('[data-act=back]'), gpid);
+  ok('e4 Enter opens the marked goal', !q('.r9-dl') && !q('#ql') && !!q('[data-act=back]'), gpid);
   await tab('goals');
   key('ArrowDown');
   ok('e4 goals list: Arrow Down marks a goal card', !!q('.goal-card.kb-on'));

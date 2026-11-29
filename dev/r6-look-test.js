@@ -84,9 +84,9 @@ const boot = async api => {
   if (q('.modal [data-x]')) q('.modal [data-x]').click();
 
   // ---------- U1: red only within 2 days ----------
-  const dlN = qa('.dl-strip .dl');
-  ok('U1 a deadline in 2 days is red (soon)', dlN.some(x => x.classList.contains('soon') && /in 2 days/.test(txt(x))));
-  ok('U1 a deadline in 6 days is amber (week), not red', dlN.some(x => x.classList.contains('week') && /in 6 days/.test(txt(x))) && !dlN.some(x => x.classList.contains('soon') && /in 6 days/.test(txt(x))));
+  const dlN = qa('.r9-dl .r9-dr'); // round 9 T2: one deadlines list
+  ok('U1 a deadline in 2 days is red (soon)', dlN.some(x => x.classList.contains('soon') && /^2\s*days left/.test(txt(x.querySelector('.r9-dn')).trim())));
+  ok('U1 a deadline in 6 days is not red', dlN.some(x => /^6\s*days left/.test(txt(x.querySelector('.r9-dn')).trim())) && !dlN.some(x => x.classList.contains('soon') && /^6\s*days/.test(txt(x.querySelector('.r9-dn')).trim())));
   ok('U1 overdue is amber in the hero and on the task', !!q('.hero .lt') && !q('.hero .danger') && !!q('.task .lt'));
   ok('U1 the CSS maps behind / late to the calm amber', /\.badge\.behind, \.badge\.fc-no, \.badge\.fc-risk \{[^}]*var\(--late/.test(html) && /\.alert-card \{ border-color: color-mix\(in srgb, var\(--late\)/.test(html));
   ok('U1 no red text on Today goal cards', !qa('.gd .danger').length);

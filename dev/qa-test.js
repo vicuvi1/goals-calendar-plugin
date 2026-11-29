@@ -69,7 +69,8 @@ const api = {
   ok('h1 footer links hidden when not hosted', q('#host-foot').hidden && w.getComputedStyle(q('#host-foot')).display === 'none', w.getComputedStyle(q('#host-foot')).display);
 
   // 4. Today card of a goal due today and behind says "Behind", not "Too early to tell"
-  ok('b1 deadline-today goal shows Behind on Today', /Behind/.test(txt('.gd[data-id=pT] .gd-top')) && !/Too early/.test(txt('.gd[data-id=pT] .gd-top')), txt('.gd[data-id=pT] .gd-top'));
+  // round 9 A1: one status everywhere (goal cards moved from Today to Goals)
+  ok('b1 deadline-today goal is Behind (one status, never "Too early to tell")', w.__gcTest.r9.status('pT').label === 'Behind', JSON.stringify(w.__gcTest.r9.status('pT')));
 
   // 5. refresh still happens while the empty one-line box has focus, and the focus stays there
   q('#ql-text').focus();

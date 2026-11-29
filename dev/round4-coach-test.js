@@ -39,7 +39,7 @@ const api = {
   ok('nearestDeadlineDays = 5 (parked goal\'s deadline left out)', s.nearestDeadlineDays === 5, s.nearestDeadlineDays);
   ok('nearestSubDays = 2 (done and parked sub-goals left out)', s.nearestSubDays === 2, s.nearestSubDays);
   ok('idleDays = 0 (worked today)', s.idleDays === 0, s.idleDays);
-  const behind = ['p1', 'p2', 'p3'].filter(p => w.__gcTest.status(p).state === 'behind').length;
+  const behind = ['p1', 'p2', 'p3'].filter(p => /^(behind|off)$/.test(w.__gcTest.r9.status(p).k)).length; // round 9 A1: Behind or Off course
   ok('behindCount matches the goals marked behind', s.behindCount === behind && behind >= 1, s.behindCount + ' vs ' + behind);
   ok('openToday = open tasks planned for today', typeof s.openToday === 'number' && s.openToday >= 2, s.openToday);
   ok('todayLeftMin = limit 180 - 60 recorded = 120', s.todayLeftMin === 120, s.todayLeftMin);
