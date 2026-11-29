@@ -6,7 +6,7 @@
 <title>Goals &amp; Calendar</title>
 <style>
   :root {
-    --pri: var(--c-primary, #5b8def); --pri-ink: var(--c-contrast, #fff);
+    --pri: var(--c-primary, #5b8def); --pri-ink: var(--c-contrast, #fff); --pri-on: var(--c-contrast, #fff); /* text ON the primary colour (--pri-ink became a text colour in round 6) */
     --surface: var(--card-bg, #fff); --line: var(--divider-color, rgba(128,128,128,.25));
     --track: color-mix(in srgb, var(--text-color, #222) 11%, transparent);
     --hover: color-mix(in srgb, var(--text-color, #222) 7%, transparent);
@@ -251,7 +251,7 @@
   button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; border-radius: 9px; margin: 0; }
   button:disabled { opacity: .45; cursor: not-allowed; }
   .btn-primary, .btn-text { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; font-weight: 600; font-size: .86rem; white-space: nowrap; transition: background .12s, filter .12s, border-color .12s; }
-  .btn-primary { background: var(--pri); color: var(--pri-ink); }
+  .btn-primary { background: var(--pri); color: var(--pri-on); }
   .btn-primary:hover:not(:disabled) { filter: brightness(1.1); }
   .btn-text { border: 1px solid var(--line); }
   .btn-text:hover:not(:disabled) { background: var(--hover); }
@@ -434,7 +434,7 @@
   .day.dragover { outline: 2px dashed var(--pri); outline-offset: -2px; background: color-mix(in srgb, var(--pri) 10%, var(--surface)); }
   .dh { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 24px; }
   .dn { font-weight: 700; font-size: .84rem; padding: 0 4px; }
-  .day.today .dn { background: var(--pri); color: var(--pri-ink); border-radius: 99px; min-width: 24px; height: 24px; display: inline-grid; place-content: center; padding: 0 8px; }
+  .day.today .dn { background: var(--pri); color: var(--pri-on); border-radius: 99px; min-width: 24px; height: 24px; display: inline-grid; place-content: center; padding: 0 8px; }
   .marker { font-size: .72rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; background: color-mix(in srgb, currentColor 14%, transparent); display: block; }
   .chip { font-size: .78rem; font-weight: 500; padding: 4px 7px; border-radius: 6px; color: var(--text-color); background: color-mix(in srgb, var(--gc, #888) 20%, var(--surface)); border-left: 3px solid var(--gc, #888); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; user-select: none; flex: none; transition: background .1s; }
   .chip:hover { background: color-mix(in srgb, var(--gc, #888) 32%, var(--surface)); }
