@@ -49,7 +49,7 @@ const api = {
   ok('the separate "days left" box is gone', !q('.gh-days'));
   ok('4 numbers: Done so far, This week, Needed per week, Open tasks', qa('.gh-tiles .gh-tile > .small:first-child').map(e => e.textContent).join('|') === 'Done so far|This week|Needed per week|Open tasks', qa('.gh-tile').map(e => txt(e)).join(' / '));
   ok('"Should be at" lives in the badge tooltip', /Should be at \d+% by today, you are at \d+%/.test((q('.gq .badge') || {}).title || ''), (q('.gq .badge') || {}).title);
-  ok('3 main buttons, the rest under More', qa('.gh-acts > button').map(b => b.dataset.act).join(',') === 'goal-done,plan-goal,goal-log' && !!q('.gh-acts details.r7-more summary'), qa('.gh-acts > button').map(b => b.dataset.act).join(','));
+  ok('3 main buttons, the rest under More', qa('.gh-acts > button').map(b => b.dataset.act).join(',') === 'goal-done,r8-plan-menu,goal-log' && !!q('.gh-acts details.r7-more summary'), qa('.gh-acts > button').map(b => b.dataset.act).join(','));
   ok('More holds another deadline, colour, copy, park, pause, archive', ['what-if', 'goal-look', 'goal-copy', 'toggle-park', 'fx-pause', 'archive-goal'].every(a => !!q('.r7-menu [data-act=' + a + ']')));
   const dt = q('.gq-dt');
   ok('start and deadline shown as text "… → …"', dt && /→/.test(dt.textContent) && !q('.gq').classList.contains('r7-open'));

@@ -1498,6 +1498,7 @@
       .map(l => ({ id: typeof l.id === 'string' && l.id ? l.id : uid(), title: typeof l.title === 'string' ? l.title.slice(0, 120) : '', url: safeUrl(l.url) }));
     fxNormGoal(g); // r6 flex: pause until, area, kind of work, repeating sub-goals (all optional)
     r7NormGoal(g); // r7: notes and stage names on the timeline (both optional)
+    r8NormGoal(g); // r8: what each AI plan added, for its Undo (optional)
     return g;
   }
   function goal(pid) { return S.goals[pid] || (S.goals[pid] = defGoal()); }
@@ -1866,7 +1867,7 @@
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
-    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set);
+    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set); r8NormSet(set);
     set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
     if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)
     S.goalSort = set.cards.sort;
@@ -2295,7 +2296,7 @@
     else if (S.tab === 'progress') renderProgress();
     else if (S.tab === 'history') renderHistory();
     else renderSettings();
-    selApply(); r6After(); kbApply(false);
+    selApply(); r6After(); r8After(); kbApply(false);
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -2525,7 +2526,7 @@
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2><div class="small muted">Quarter ' + qr[2] + ': ' + q.length + ' active goal' + (q.length === 1 ? '' : 's') + '</div></div>' +
         '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
         tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
-        '<span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
+        '<span class="spacer"></span><button class="btn-text" data-act="go-tab" data-t="history" title="Finished goals, year by year">' + ic('trophy') + ' History</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan with an AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       startHereHtml(fp) +
       (fxTooMany(q.length) ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than ' + fxNumWord(maxGoals()) + '. Park the ones that can wait, so the others really get done.</span> ' + fxChange('goals', 'Change this number') + '</div>' : '') +
       fxAreasHtml(all) +
@@ -2618,7 +2619,7 @@
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
-        (!g.completed ? '<button class="btn-text" data-act="plan-goal" data-id="' + h(pid) + '">' + ic('sparkles') + ' Plan it for me</button>' : '') +
+        (!g.completed ? '<button class="btn-text" data-act="r8-plan-menu" data-id="' + h(pid) + '" aria-haspopup="dialog" title="Fill free days, or plan with a free AI: next 2 weeks, re-plan, break a sub-goal">' + ic('sparkles') + ' Plan it for me ' + ic('down') + '</button>' : '') + // r8: a small menu
         (!g.completed ? '<button class="btn-text" data-act="goal-log" data-id="' + h(pid) + '" title="Add time you worked without the timer">' + ic('clock') + ' Add time</button>' : '') +
         countBtns(pid, g) + '<span class="spacer"></span>' +
         '<details class="r7-more"><summary class="btn-text" aria-label="More actions for this goal">More ' + ic('down') + '</summary><div class="r7-menu">' + more + '</div></details></div>';
@@ -4387,8 +4388,10 @@
   // The fixed line the AI writes right before the final code block (the importer looks for it too), and the
   // message to send when an AI ended with a plan in words only.
   const AI_MARK = 'COPY THIS INTO THE APP:';
-  const AI_FOLLOW = 'Now give me the final plan: write the line "' + AI_MARK + '" and under it ONE ```json code block, exactly in the format from my first message. Write nothing after the code block.';
-  function aiPrompt() {
+  // r8: the follow-up asks for PLAN v2; the old JSON answer still imports (aiFindJson / aiPlanFrom below)
+  const AI_FOLLOW = 'Now give me the final plan in the format from my first message: ONE code block that starts with the line PLAN v2 and ends with the line END PLAN. One item per line (GOAL, SUB, TASK…), fields separated by |, dates as YYYY-MM-DD. Write nothing after it.';
+  function aiPrompt() { return r8Prompt('new-goal', { mode: S.set.aiMode }); } // r8: the PLAN v2 prompt (P1)
+  function aiPromptJson() { // round 5 prompt (JSON answer), kept for reference; no longer offered
     const t = S.today, D = n => addDays(t, n), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
     const lims = [1, 2, 3, 4, 5, 6, 0].map(i => cap(WD[i]).slice(0, 3) + ' ' + (weekdayLimit(i) ? fmtMin(weekdayLimit(i)) : 'no time')).join(', ');
     const offs = (S.set.daysOff || []).filter(x => x.to >= t).slice(0, 12).map(x => (x.from === x.to ? x.from : x.from + ' to ' + x.to) + (x.label ? ' (' + x.label + ')' : ''));
@@ -6225,7 +6228,8 @@
   function sgR4Btns(pid, g, m) {
     if (g.completed) return '';
     return '<button class="btn-text" data-act="sg-targets" data-id="' + h(m.id) + '">' + ic('target') + ' Targets</button>' +
-      (+m.hours > 0 && m.date && m.date >= S.today && !m.done ? '<button class="btn-text" data-act="sg-sessions" data-id="' + h(m.id) + '">' + ic('calendar') + ' Plan sessions</button>' : '');
+      (+m.hours > 0 && m.date && m.date >= S.today && !m.done ? '<button class="btn-text" data-act="sg-sessions" data-id="' + h(m.id) + '">' + ic('calendar') + ' Plan sessions</button>' : '') +
+      (!m.done ? '<button class="btn-text" data-act="r8-sg" data-id="' + h(m.id) + '" data-pid="' + h(pid) + '" title="Break this sub-goal into tasks with a free AI">' + ic('sparkles') + ' Tasks with AI</button>' : ''); // r8
   }
   async function sgCount(pid, mid, n) {
     const m = sgFind(pid, mid); if (!m || !m.count) return;
@@ -8246,7 +8250,9 @@
         '<span class="sg-rt" title="' + h(t.title) + '">' + h(t.title) + '</span><span class="small muted">' + (ownDay(t) ? h(fmtDay(ownDay(t), R7MD)) : 'no day') + '</span></div>').join('') + (ls.length > 40 ? '<div class="small muted">…and ' + (ls.length - 40) + ' more</div>' : '') + '</div>' : '') +
       '<div class="btns"><button class="btn-primary" type="submit">Save</button>' +
         '<button class="btn-text" type="button" data-x="done">' + (m.done ? 'Reopen' : ic('check') + ' Mark done') + '</button>' +
+        (!ro && !m.done ? '<button class="btn-text" type="button" data-x="ai" title="Break this sub-goal into tasks with a free AI">' + ic('sparkles') + ' Tasks with AI</button>' : '') + // r8
         '<button class="btn-text" type="button" data-x="del" title="Delete this sub-goal (its tasks stay)">' + ic('x') + ' Delete</button></div></form>', p => {
+      const ai = p.querySelector('[data-x=ai]'); if (ai) ai.onclick = () => { closePop(); r8Dialog({ pid, mid: m.id, kind: 'subgoal-tasks', from: 'goal' }); }; // r8
       p.querySelector('form').onsubmit = e => {
         e.preventDefault();
         const t = p.querySelector('[data-k=t]').value.trim().slice(0, 120), d = p.querySelector('[data-k=d]').value, hr = r4Num(p.querySelector('[data-k=h]').value, 10000);
@@ -8495,6 +8501,1103 @@
 
   Object.assign(window.__gcTest, { r7: { range: pid => r7Range(goal(pid)), layout: () => r7Layout(), setDate: (pid, id, d) => r7SetDate(pid, id, d), needPerWeek: (pid, id, d) => r7NeedPerWeek(pid, id, d), sweep: () => r7Sweep(), onComplete: p => r7OnComplete(p), goal: pid => JSON.parse(JSON.stringify(goal(pid))), set: () => JSON.parse(JSON.stringify(S.set)) } });
   // ==================== end of round 7 ====================
+
+  // ==================== round 8: plan with any free AI (PLAN v2) ====================
+  // The app writes a prompt, the owner pastes it into any free AI chat (ChatGPT, Gemini, Copilot, DeepSeek, Le Chat,
+  // Claude), talks to it, and pastes the final answer back. Nothing is sent by the app.
+  //
+  // PLAN v2, the exact format every prompt asks for (one item per line, fields split by "|"):
+  //   PLAN v2 <kind>        kind: new-goal | next-2-weeks | replan | week | subgoal-tasks | exam
+  //   GOAL: <name> | deadline <date> | <N> h a week | priority high|medium|low | category <word>
+  //   WHY: <one sentence>
+  //   MEASURE: hours <N>  |  count <N> <what>  |  tasks  |  parts
+  //   SUB: <date> | <N> h | <name> | done means <text>
+  //   TASK: <date or -> | <N> min | <title> | <sub-goal name>            "-" = no day (backlog)
+  //   TASK: <date or -> | <N> min | <title> | <goal name> | <sub-goal name>     (week plans)
+  //   REPEAT: <N>x week | <N> min | <title>
+  //   CHANGE SUB: <name> | <new date or -> | <new hours or ->         (more fields: "new name <name>")
+  //   CHANGE WEEKLY: <N>          (in the goal's unit)
+  //   CHANGE DEADLINE: <date>
+  //   CHANGE TOTAL: <N>
+  //   END PLAN
+  // The reader (r8Read) forgives what chat windows and small AIs do: code fences lost, bullets / numbers / bold / quote
+  // marks / table pipes before the keyword, talk before and after, lower case, ":" "-" or nothing after the keyword,
+  // Romanian keywords (OBIECTIV, DE CE, MASURA, SUBOBIECTIV, ETAPA, SARCINA, REPETA, SFARSIT PLAN), fields in another
+  // order (a date, a duration and texts are told apart), ";" instead of "|", lines wrapped by the chat (joined back),
+  // a cut-off answer (complete lines kept; a "continue" message offered; the rest pasted under it is merged).
+  // Dates: 2026-11-30, 30.11.2026, 30.11, 30/11, 30 Nov, Nov 30, 30 noiembrie, Monday / luni (the next one from today),
+  // today / tomorrow / azi / maine; a date without a year is the next one (up to 2 weeks back counts as this year).
+  // Durations: 30 min, 1h30, 1:30, 1,5 ore, 90 (minutes for a task, hours for a sub-goal).
+  // The old JSON answer (round 5) and a plan written only in words still import through parseAiPlan().
+  //
+  // Data (all optional): settings.aiAbout (one line about me, added to every prompt), settings.aiMode ('quick'|'deep');
+  // goal.aiHist [{id, at, kind, subs, tasks, changed, newGoal?, undone?, u: {t: [task ids], s: [sub-goal ids],
+  // c: [{m: sub-goal id or '', f: 'date'|'hours'|'title'|'weekly'|'deadline'|'total', from, to}]}}] (last 8).
+  const R8 = { note: null };
+  const R8_SITES = [['ChatGPT', 'https://chatgpt.com/'], ['Gemini', 'https://gemini.google.com/app'], ['Copilot', 'https://copilot.microsoft.com/'], ['DeepSeek', 'https://chat.deepseek.com/'], ['Le Chat', 'https://chat.mistral.ai/chat'], ['Claude', 'https://claude.ai/new']];
+  const R8_KINDS = [
+    ['new-goal', 'A new goal', 'From an idea to sub-goals and the first tasks', 'plus'],
+    ['week', 'My week', 'Tasks for all active goals in the next 7 days', 'sun'],
+    ['next-2-weeks', 'My next 2 weeks', 'New tasks for one goal, fitted to your free time', 'calendar'],
+    ['replan', 'I am behind: re-plan', 'New dates, hours or target, shown before and after', 'repeat'],
+    ['subgoal-tasks', 'Break a sub-goal into tasks', 'Small tasks with minutes for one sub-goal', 'milestone'],
+    ['exam', 'Exam prep', 'Learn, revise and mock exams before the exam date', 'target'],
+  ];
+  const R8_NEEDS_GOAL = { 'next-2-weeks': 1, replan: 1, 'subgoal-tasks': 1 };
+  const r8KindName = k => (R8_KINDS.find(x => x[0] === k) || [k, k])[1];
+  const r8Pl = (n, w, pl) => n + ' ' + (n === 1 ? w : (pl || w + 's'));
+  const r8Cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const r8Wdn = d => r8Cap(WD[parseDay(d).getDay()]).slice(0, 3);
+  function r8NormSet(set) {
+    if (typeof set.aiAbout === 'string' && set.aiAbout.trim()) set.aiAbout = set.aiAbout.replace(/\s+/g, ' ').trim().slice(0, 400); else delete set.aiAbout;
+    if (set.aiMode !== 'quick' && set.aiMode !== 'deep') delete set.aiMode;
+    return set;
+  }
+  function r8NormGoal(g) {
+    if (!Array.isArray(g.aiHist)) { delete g.aiHist; return g; }
+    const ids = a => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x).slice(0, 300);
+    g.aiHist = g.aiHist.filter(e => e && typeof e === 'object' && validDay(e.at)).slice(-8).map(e => {
+      const o = { id: typeof e.id === 'string' && e.id ? e.id : uid(), at: e.at, kind: typeof e.kind === 'string' ? e.kind.slice(0, 20) : 'new-goal', subs: Math.max(0, Math.round(+e.subs || 0)), tasks: Math.max(0, Math.round(+e.tasks || 0)), changed: Math.max(0, Math.round(+e.changed || 0)) };
+      if (e.newGoal) o.newGoal = true;
+      if (e.undone) o.undone = true;
+      const u = e.u && typeof e.u === 'object' ? e.u : {};
+      o.u = { t: ids(u.t), s: ids(u.s), c: (Array.isArray(u.c) ? u.c : []).filter(c => c && typeof c.f === 'string').slice(0, 80).map(c => ({ m: typeof c.m === 'string' ? c.m : '', f: c.f, from: c.from === undefined ? null : c.from, to: c.to === undefined ? null : c.to })) };
+      return o;
+    });
+    if (!g.aiHist.length) delete g.aiHist;
+    return g;
+  }
+
+  // ---------- reading: names, dates, durations ----------
+  const r8Key = s => fold(String(s == null ? '' : s)).replace(/[^a-z0-9]+/g, ' ').trim();
+  function r8Match(name, list, key) {
+    const k = r8Key(name); if (!k || !list || !list.length) return null;
+    const K = x => r8Key(key ? key(x) : x.title);
+    return list.find(x => K(x) === k) ||
+      (k.length >= 4 ? list.find(x => { const y = K(x); return y.length >= 4 && (y.indexOf(k) === 0 || k.indexOf(y) === 0); }) : null) ||
+      (k.length >= 6 ? list.find(x => { const y = K(x); return y.length >= 6 && (y.indexOf(k) >= 0 || k.indexOf(y) >= 0); }) : null) || null;
+  }
+  const R8_WD = { sunday: 0, sun: 0, duminica: 0, monday: 1, mon: 1, luni: 1, tuesday: 2, tue: 2, tues: 2, marti: 2, wednesday: 3, wed: 3, miercuri: 3, thursday: 4, thu: 4, thur: 4, thurs: 4, joi: 4, friday: 5, fri: 5, vineri: 5, saturday: 6, sat: 6, sambata: 6 };
+  const r8WdNum = w => Object.prototype.hasOwnProperty.call(R8_WD, w) ? R8_WD[w] : null;
+  const R8_MON = { jan: 1, ian: 1, feb: 2, mar: 3, apr: 4, may: 5, mai: 5, jun: 6, iun: 6, jul: 7, iul: 7, aug: 8, sep: 9, oct: 10, nov: 11, noi: 11, dec: 12 };
+  // a day as YYYY-MM-DD, '' for "no day" ("-", backlog…), null when the text is not a date
+  function r8Day(v, ref) {
+    ref = ref || S.today;
+    let s = fold(String(v == null ? '' : v)).replace(/\s+/g, ' ').trim().replace(/^[(\[]+|[)\].,;:!]+$/g, '').trim();
+    if (!s || /^(?:-+|–|—|none|no day|no date|backlog|later|any day|anytime|n\/a|tbd|fara zi|fara data|oricand|mai tarziu)$/.test(s)) return '';
+    s = s.replace(/^(?:on|pe|la|by|until|due|from|new date|date|data|day|ziua|pana (?:pe|la|in))\s*:?\s+/, '');
+    const mk = (y, mo, d) => { if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null; const x = y + '-' + pad(mo) + '-' + pad(d); return validDay(x) && localDay(parseDay(x)) === x ? x : null; };
+    const fut = (mo, d) => { const y = +ref.slice(0, 4), x = mk(y, mo, d); return x && x < addDays(ref, -14) ? mk(y + 1, mo, d) : x; };
+    let m = /^([a-z]+)\.?,?\s+(?=\d)/.exec(s); if (m && r8WdNum(m[1]) != null) s = s.slice(m[0].length);
+    if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) return mk(+m[1], +m[2], +m[3]);
+    if ((m = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$/.exec(s))) return mk(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+    if ((m = /^(\d{1,2})[./](\d{1,2})$/.exec(s))) return fut(+m[2], +m[1]);
+    const mon = w => R8_MON[String(w).slice(0, 3)] || 0;
+    if ((m = /^(\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]{3,})\.?,?(?: (\d{4}))?$/.exec(s)) && mon(m[2])) return m[3] ? mk(+m[3], mon(m[2]), +m[1]) : fut(mon(m[2]), +m[1]);
+    if ((m = /^([a-z]{3,})\.? (\d{1,2})(?:st|nd|rd|th)?,?(?: (\d{4}))?$/.exec(s)) && mon(m[1])) return m[3] ? mk(+m[3], mon(m[1]), +m[2]) : fut(mon(m[1]), +m[2]);
+    if (/^(?:today|azi|astazi)$/.test(s)) return ref;
+    if (/^(?:tomorrow|maine)$/.test(s)) return addDays(ref, 1);
+    if (/^(?:the day after tomorrow|day after tomorrow|poimaine)$/.test(s)) return addDays(ref, 2);
+    const w = r8WdNum(s.replace(/^(?:next|this|coming|in) /, '').replace(/ (?:viitoare|viitor|urmatoare|asta|next)$/, ''));
+    if (w != null) { let d = ref; for (let i = 0; i < 7; i++) { if (parseDay(d).getDay() === w) return d; d = addDays(d, 1); } }
+    return null;
+  }
+  const R8_ABOUT = /^(?:~|≈|about |approx\.? |circa |cca\.? |aprox\.? |around |ca\. )/;
+  function r8IsDur(f) {
+    const s = fold(f).trim().replace(R8_ABOUT, '');
+    return /^\d+(?:[.,]\d+)?\s*(?:h|hr|hrs|hour|hours|ore|ora|min|mins|minute|minutes|m)(?![a-z])/.test(s) || /^\d{1,2}:\d{2}$/.test(s) || /^\d+\s*'$/.test(s);
+  }
+  function r8Min(f) { const s = fold(f).trim().replace(R8_ABOUT, '').replace(/\s*'$/, ' min'); return clamp(aiDurMin(s), 0, 600); }
+  function r8Hrs(f) {
+    const s = fold(f).trim().replace(R8_ABOUT, '');
+    if (/\d\s*(?:min|mins|minute|minutes|m)(?![a-z])/.test(s) && !/\d\s*(?:h|hr|hrs|hours?|ore|ora)(?![a-z])/.test(s)) return Math.round(r8Min(s)) / 60;
+    if (/^\d+\s*h\s*\d+|^\d{1,2}:\d{2}$/.test(s)) return aiDurMin(s) / 60;
+    const m = /(\d+(?:[.,]\d+)?)/.exec(s); return m ? Math.min(10000, parseFloat(m[1].replace(',', '.'))) : 0;
+  }
+  const r8Num = s => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(s || '')); return m ? parseFloat(m[1].replace(',', '.')) : 0; };
+
+  // ---------- reading: lines ----------
+  const R8_KW = [
+    ['plan', /^plan\s*-?\s*v\s*\.?\s*2(?:\.0)?(?![0-9])/],
+    ['end', /^(?:end\s*(?:of\s*(?:the\s*)?)?plan|sfarsit(?:ul)?\s*(?:de\s*)?plan(?:ului)?|final\s*plan)(?![a-z])/],
+    ['chsub', /^(?:change|schimba|modifica)\s*-?\s*(?:sub\s*-?\s*goal|sub|milestone|subobiectiv|etapa)(?![a-z])/],
+    ['chweekly', /^(?:change|schimba|modifica)\s*-?\s*(?:weekly(?:\s*target)?|week|saptamanal)(?![a-z])/],
+    ['chdeadline', /^(?:change|schimba|modifica)\s*-?\s*(?:deadline|termen(?:ul)?)(?![a-z])/],
+    ['chtotal', /^(?:change|schimba|modifica)\s*-?\s*(?:total|target)(?![a-z])/],
+    ['goal', /^(?:goal|obiectiv)(?![a-z])/],
+    ['why', /^(?:why|de ce|motiv)(?![a-z])/],
+    ['measure', /^(?:measure|masura|masurare)(?![a-z])/],
+    ['sub', /^(?:sub\s*-?\s*goal|sub|milestone|subobiectiv|sub-obiectiv|etapa)(?![a-z])/],
+    ['task', /^(?:task|sarcina|activitate)(?![a-z])/],
+    ['repeat', /^(?:repeat|repeta|recurent)(?![a-z])/],
+  ];
+  // markdown and list marks before the keyword, as chat windows render or copy them
+  function r8Clean(l) {
+    return String(l).replace(/\*\*|__|`+/g, '').replace(/^\s*(?:>\s*)+/, '').replace(/^\s*#{1,6}\s+/, '').replace(/^\s*\|\s*/, '').replace(/\s*\|\s*$/, '')
+      .replace(/^\s*(?:[-*•+–—·▪◦►✓✔]\s*|\d{1,3}[.)]\s+|\(\d{1,3}\)\s+|[a-z][.)]\s+)/i, '').replace(/^\s*[*_]+(?=[A-Za-zĂÂÎȘȚăâîșț])/, '').trim();
+  }
+  // where n folded characters end in the original text (fold keeps one character per character after NFC)
+  function r8Cut(s, n) { if (fold(s.slice(0, n)).length === n) return n; for (let i = 1; i <= s.length; i++) if (fold(s.slice(0, i)).length >= n) return i; return s.length; }
+  function r8Split(rest) {
+    let a = rest.split(/\s*[|¦]\s*/);
+    if (a.length < 2) { if (/;/.test(rest)) a = rest.split(';'); else if (/\s[–—]\s/.test(rest)) a = rest.split(/\s[–—]\s/); else if ((rest.match(/\s-\s/g) || []).length >= 2) a = rest.split(/\s-\s/); }
+    return a.map(x => x.trim().replace(/^"(.*)"$/, '$1').trim()).filter(x => x !== '');
+  }
+  const r8IsDash = x => /^(?:-+|–|—)$/.test(String(x).trim());
+  function r8TaskOf(f, week) {
+    let day = null, min = null, goalN = '', sub = '';
+    const txt = [];
+    f.forEach((x, i) => {
+      let m;
+      if ((m = /^(?:goal|obiectiv)\s*[:=]\s*(.+)$/i.exec(x))) { goalN = m[1].trim(); return; }
+      if ((m = /^(?:sub\s*-?\s*goal|sub|milestone|subobiectiv|etapa)\s*[:=]\s*(.+)$/i.exec(x))) { sub = m[1].trim(); return; }
+      if (day === null) { const d = r8Day(x); if (d !== null && (d !== '' || i === 0 || r8IsDash(x))) { day = d; return; } }
+      if (min === null && (r8IsDur(x) || /^\d{1,3}$/.test(x.trim()))) { min = r8Min(x); return; }
+      if (r8IsDash(x)) return;
+      txt.push(x);
+    });
+    const title = (txt[0] || '').replace(/[.;]$/, '').slice(0, 300);
+    if (week) { if (!goalN) goalN = txt[1] || ''; if (!sub) sub = txt[2] || ''; } else if (!sub) sub = txt[1] || '';
+    return { title, day: day || '', minutes: min || 0, sub: sub.slice(0, 120), goalName: goalN.slice(0, 120), ok: !!title };
+  }
+  function r8SubOf(f) {
+    let day = null, hrs = null; const txt = [];
+    f.forEach(x => {
+      if (day === null) { const d = r8Day(x); if (d) { day = d; return; } if (d === '' && r8IsDash(x)) { day = ''; return; } }
+      if (hrs === null && (r8IsDur(x) || /^\d+(?:[.,]\d+)?$/.test(x.trim()))) { hrs = r8Hrs(x); return; }
+      txt.push(x);
+    });
+    const note = txt.slice(1).join(' | ').replace(/^(?:done means|done when|done =|it is done when|gata cand|gata când|inseamna|înseamnă|criteriu)\s*:?\s*/i, '');
+    return { title: (txt[0] || '').slice(0, 120), date: day || '', hours: hrs || 0, note: note.slice(0, 2000), ok: !!txt[0] };
+  }
+  function r8Pri(s) { const v = fold(s); return /^(?:high|mare|ridicat|inalt|maxim|top|1)/.test(v) ? 1 : /^(?:low|mic|scazut|redus|3)/.test(v) ? 3 : /^(?:medium|medi|normal|2)/.test(v) ? 2 : 0; }
+  function r8GoalOf(f) {
+    const o = { title: '', deadline: '', weekly: 0, priority: 0, category: '', ongoing: false };
+    f.forEach(x => {
+      const lx = fold(x).trim(); let m;
+      if ((m = /^(?:deadline|termen(?:ul)?(?: limita)?|until|by|due|pana (?:pe|la))\s*[:=]?\s*(.+)$/.exec(lx))) { const d = r8Day(m[1]); if (d) o.deadline = d; return; }
+      if ((m = /^(?:priority|prioritate(?:a)?)\s*[:=]?\s*(.+)$/.exec(lx))) { o.priority = r8Pri(m[1]); return; }
+      if ((m = /^(?:category|categorie|categoria)\s*[:=]?\s*(.+)$/.exec(lx))) { o.category = x.slice(r8Cut(x, lx.length - m[1].length)).trim().split(/[\s,(]/)[0].slice(0, 30); return; }
+      if ((m = /(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?|ore|ora)?\s*(?:a|per|\/|pe|each|every|in a|on)\s*(?:week|wk|saptamana|sapt)/.exec(lx)) || (m = /^(?:weekly|saptamanal)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/.exec(lx))) { o.weekly = parseFloat(m[1].replace(',', '.')); return; }
+      if (/^(?:ongoing|no deadline|fara termen|permanent)$/.test(lx)) { o.ongoing = true; return; }
+      const d = r8Day(x); if (d && !o.deadline) { o.deadline = d; return; }
+      if (!o.title) o.title = x.replace(/^(?:name|title|nume|titlu)\s*[:=]\s*/i, '').slice(0, 120);
+    });
+    return o;
+  }
+  function r8MeasOf(s) {
+    const lx = fold(s).trim(); let m;
+    if (/^(?:tasks?|sarcini|finished tasks)(?![a-z])/.test(lx)) return { type: 'tasks', total: 0, unit: '' };
+    if (/^(?:parts?|sub\s*-?\s*goals?|subobiective|etape)(?![a-z])/.test(lx)) return { type: 'parts', total: 0, unit: '' };
+    if ((m = /^(?:hours?|ore|time|timp)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/.exec(lx)) || (m = /^(\d+(?:[.,]\d+)?)\s*(?:h|hours?|ore|ora)(?![a-z])/.exec(lx))) return { type: 'hours', total: r8Num(m[1]), unit: '' };
+    if ((m = /^(?:count|numar|number)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(.*)$/.exec(lx)) || (m = /^(\d+(?:[.,]\d+)?)\s+([^\d].*)$/.exec(lx))) return { type: 'count', total: r8Num(m[1]), unit: s.slice(r8Cut(s, lx.length - m[2].length)).trim().replace(/[.;]$/, '').slice(0, 40) };
+    return null;
+  }
+  function r8ChSubOf(f) {
+    const o = { name: f[0] || '', date: '', hours: 0, rename: '' };
+    f.slice(1).forEach(x => {
+      const lx = fold(x).trim(); let m;
+      if (r8IsDash(x) || /^(?:same|unchanged|la fel|neschimbat)$/.test(lx)) return;
+      if ((m = /^(?:new name|rename|name|nume nou|redenumeste)\s*[:=]?\s*(.+)$/.exec(lx))) { o.rename = x.slice(r8Cut(x, lx.length - m[1].length)).trim().slice(0, 120); return; }
+      if ((m = /^(?:new )?(?:hours?|ore)\s*[:=]?\s*(.+)$/.exec(lx))) { o.hours = r8Hrs(m[1]); return; }
+      const d = r8Day(x); if (d) { o.date = d; return; }
+      if (r8IsDur(x) || /^\d+(?:[.,]\d+)?$/.test(lx)) o.hours = r8Hrs(x);
+    });
+    return o;
+  }
+  function r8KindOf(rest, hint) {
+    const s = fold(rest || '');
+    return /new\s*-?\s*goal|obiectiv nou|^goal/.test(s) ? 'new-goal' : /2\s*weeks?|two weeks?|2\s*saptamani|next-2/.test(s) ? 'next-2-weeks' : /re\s*-?\s*plan|replanific/.test(s) ? 'replan'
+      : /sub\s*-?\s*goal|subobiectiv|break/.test(s) ? 'subgoal-tasks' : /exam|examen/.test(s) ? 'exam' : /week|saptaman/.test(s) ? 'week' : hint || '';
+  }
+  // PLAN v2 → {plan, format, msgs, cut, skipped}; null when the text has no PLAN v2 lines at all
+  function r8ReadV2(text, hint) {
+    const lines = text.split('\n'), info = [];
+    lines.forEach(l => {
+      const c = r8Clean(l), lc = fold(c);
+      let kw = null;
+      for (const [k, re] of R8_KW) { const m = re.exec(lc); if (m) { kw = { k, rest: c.slice(r8Cut(c, m[0].length)).replace(/^[*_]*\s*[:：=\-–—.)]*\s*[*_]*\s*/, '').replace(/\s*[*_]+$/, '').trim() }; break; } }
+      if (kw && kw.k === 'end' && kw.rest.length > 12) kw = null; // a sentence that starts with "End of the plan…"
+      info.push({ l, c, kw, fence: /^\s*(?:```|~~~)/.test(l) });
+    });
+    const heads = [], ends = [];
+    info.forEach((x, i) => { if (x.kw && x.kw.k === 'plan') heads.push(i); if (x.kw && x.kw.k === 'end') ends.push(i); });
+    let start = -1, merged = false;
+    if (heads.length) {
+      let k = heads.length - 1;
+      // a later header after a cut-off block (no END PLAN in between) is the rest of the same plan, pasted under it
+      while (k > 0 && !ends.some(e => e > heads[k - 1] && e < heads[k])) { k--; merged = true; }
+      start = heads[k];
+    }
+    const pipe = info.some(x => x.kw && (x.kw.k === 'task' || x.kw.k === 'sub' || x.kw.k === 'chsub') && x.kw.rest.indexOf('|') >= 0);
+    if (start < 0 && !pipe) return null;
+    const inBlock = start >= 0, kind = r8KindOf(inBlock ? info[start].kw.rest : '', hint);
+    let inFence = inBlock && info.slice(0, start).filter(x => x.fence).length % 2 === 1, last = null, ended = false;
+    const recs = [], seen = {};
+    for (let i = Math.max(0, start); i < info.length; i++) {
+      const x = info[i], t = x.l.trim();
+      if (x.fence) { inFence = !inFence; last = null; continue; }
+      if ((x.kw && x.kw.k === 'end') || (inBlock && /^end\.?$/.test(fold(x.c)))) { ended = true; break; }
+      if (x.kw && x.kw.k === 'plan') { last = null; continue; }
+      if (!t) { last = null; continue; }
+      if (x.kw && !(!inBlock && x.kw.rest.indexOf('|') < 0 && /^(?:goal|sub|task|repeat)$/.test(x.kw.k))) {
+        const key = x.kw.k + '|' + r8Key(x.kw.rest);
+        if (merged && seen[key]) { last = null; continue; }
+        seen[key] = 1; last = { k: x.kw.k, rest: x.kw.rest, raw: t }; recs.push(last); continue;
+      }
+      // a line without a keyword: the end of a line the chat wrapped, or talk around the plan
+      if (last && (inFence || t.indexOf('|') >= 0 || !r8RecOk(last, kind) || (/^[a-z0-9ăâîșț(]/.test(x.c) && !/[.!?:]$/.test(last.rest)))) { last.rest = (last.rest + ' ' + x.c).trim(); last.raw += ' ' + t; continue; }
+      last = null;
+    }
+    const plan = { v: 2, kind, goal: null, why: '', measure: null, subs: [], tasks: [], repeats: [], changes: [] }, skipped = [];
+    const cut = { end: inBlock && !ended, half: '', lastGood: '' };
+    if (cut.end && recs.length && !r8RecOk(recs[recs.length - 1], kind)) cut.half = recs.pop().raw;
+    recs.forEach(r => {
+      const f = r8Split(r.rest);
+      if (!r8RecOk(r, kind)) { if (r.rest) skipped.push(r.raw); return; }
+      cut.lastGood = r.raw;
+      if (r.k === 'goal') { const o = r8GoalOf(f); if (!plan.goal || !plan.goal.title) plan.goal = o; }
+      else if (r.k === 'why') plan.why = r.rest.slice(0, 2000);
+      else if (r.k === 'measure') plan.measure = r8MeasOf(f.join(' ')) || plan.measure;
+      else if (r.k === 'sub') { const o = r8SubOf(f); plan.subs.push({ id: uid(), title: o.title, date: o.date, hours: o.hours, note: o.note, on: true }); }
+      else if (r.k === 'task') { const o = r8TaskOf(f, kind === 'week'); plan.tasks.push({ id: uid(), title: o.title, day: o.day, minutes: o.minutes, sub: o.sub, goalName: o.goalName, on: true }); }
+      else if (r.k === 'repeat') {
+        const s = fold(r.rest), m = /(\d+)\s*(?:x|×|times|ori|time)/.exec(s), n = m ? +m[1] : /daily|every day|zilnic/.test(s) ? 7 : /weekly|once/.test(s) ? 1 : 0;
+        let min = 0; const txt = [];
+        f.forEach(x => { if (/(\d+)\s*(?:x|×|times|ori)|daily|zilnic|a week|per week|pe saptamana/.test(fold(x)) && !txt.length && !r8IsDur(x)) return; if (!min && r8IsDur(x)) { min = r8Min(x); return; } txt.push(x); });
+        plan.repeats.push({ id: uid(), n: clamp(n || 1, 1, 7), minutes: min, title: (txt[0] || '').slice(0, 300), on: true });
+      }
+      else if (r.k === 'chsub') { const o = r8ChSubOf(f); plan.changes.push({ id: uid(), type: 'sub', name: o.name, date: o.date, hours: o.hours, rename: o.rename, on: true }); }
+      else if (r.k === 'chweekly') plan.changes.push({ id: uid(), type: 'weekly', value: r8Num(r.rest), on: true });
+      else if (r.k === 'chdeadline') plan.changes.push({ id: uid(), type: 'deadline', value: r8Day(f[0] || r.rest) || '', on: true });
+      else if (r.k === 'chtotal') plan.changes.push({ id: uid(), type: 'total', value: r8Num(r.rest), on: true });
+    });
+    if (!plan.kind) plan.kind = plan.changes.length ? 'replan' : plan.goal ? 'new-goal' : plan.tasks.some(t => t.goalName) ? 'week' : 'next-2-weeks';
+    if (plan.goal && !plan.goal.priority) plan.goal.priority = 2;
+    const msgs = [];
+    if (cut.end) msgs.push('The answer stops before END PLAN, so the AI was probably cut off. The complete lines are below' + (cut.half ? '; the last, half line was left out: "' + cut.half.slice(0, 120) + '"' : '') + '.');
+    if (!inBlock) msgs.push('There was no PLAN v2 line, but the TASK and SUB lines could be read.');
+    if (skipped.length) msgs.push(r8Pl(skipped.length, 'line') + ' could not be read and ' + (skipped.length === 1 ? 'was' : 'were') + ' left out: ' + skipped.slice(0, 3).map(x => '"' + x.slice(0, 80) + '"').join(', ') + '.');
+    return { plan, format: 'v2', msgs, cut: cut.end ? cut : null, skipped };
+  }
+  function r8RecOk(r, kind) {
+    const f = r8Split(r.rest);
+    if (r.k === 'task') return r8TaskOf(f, kind === 'week').ok;
+    if (r.k === 'sub') return r8SubOf(f).ok;
+    if (r.k === 'goal') return !!r8GoalOf(f).title;
+    if (r.k === 'chsub') { const o = r8ChSubOf(f); return !!o.name && !!(o.date || o.hours || o.rename); }
+    if (r.k === 'chdeadline') return !!r8Day(f[0] || r.rest);
+    if (r.k === 'chweekly' || r.k === 'chtotal') return r8Num(r.rest) > 0;
+    if (r.k === 'repeat') return f.length >= 2;
+    if (r.k === 'measure') return !!r8MeasOf(f.join(' '));
+    return !!r.rest;
+  }
+  // the old JSON answer and a plan in words (round 5) in the same shape
+  function r8FromOld(a, format) {
+    const name = id => { const m = a.milestones.find(x => x.id === id); return m ? m.title : ''; };
+    const M = { type: a.measure.type, total: a.measure.total || 0, unit: a.measure.unit || '' }; if (a.measure.start) M.start = a.measure.start;
+    return { v: 2, kind: 'new-goal', format, goal: { title: a.title, deadline: a.deadline, weekly: a.measure.weekly || 0, priority: a.priority || 2, category: a.category, ongoing: !!a.ongoing }, why: a.why || '', measure: M,
+      measure2: a.measure2 || null, weekTimes: a.weekTimes || null, startDay: a.startDay || '',
+      subs: a.milestones.map(m => Object.assign({ id: m.id, title: m.title, date: m.date || '', hours: m.hours || 0, note: m.note || '', on: true }, m.weight ? { weight: m.weight } : {}, m.count ? { count: m.count } : {}, m.weekTimes ? { weekTimes: m.weekTimes } : {})),
+      tasks: a.tasks.map(t => ({ id: uid(), title: t.title, day: t.day || '', minutes: t.minutes || 0, sub: name(t.ms), goalName: '', on: true })), repeats: [], changes: [] };
+  }
+  // the one entry point: never throws; {plan, format, msgs, cut} or {error}
+  function r8Read(text, hint) {
+    try {
+      const s = String(text == null ? '' : text).normalize('NFC').replace(/\r\n?/g, '\n').replace(/[“”„‟″«»]/g, '"').replace(/[‘’‚′]/g, "'").replace(/[​-‏﻿⁠]/g, '').replace(/[   ]/g, ' ').replace(/\t/g, ' | ');
+      if (!s.trim()) return { error: 'Paste the AI\'s answer first.' };
+      const v2 = r8ReadV2(s, hint), p2 = v2 && v2.plan;
+      if (p2 && (p2.goal || p2.subs.length || p2.tasks.length || p2.changes.length || p2.repeats.length)) return v2;
+      let old = null, err = '';
+      try { old = parseAiPlan(String(text)); } catch (e) { err = errMsg(e); }
+      if (old) return { plan: r8FromOld(old, old.prose ? 'prose' : 'json'), format: old.prose ? 'prose' : 'json', msgs: old.prose ? ['This was read from the AI\'s text, because there was no PLAN v2 block. Check it below; for the full plan, send the AI the message under "The AI did not give a PLAN v2 block?".'] : [], cut: null, skipped: [] };
+      if (v2) return { error: v2.cut ? 'The answer was cut off before any complete line. Ask the AI: "Write the whole plan again, from PLAN v2 to END PLAN."' : 'There is a PLAN v2 line, but no line under it could be read. Use "Copy a fix message" or ask the AI to write the plan again in the format from the first message.' };
+      return { error: /damaged/.test(err) ? err.replace('"Write the final JSON again, complete, in one code block."', '"Write the whole plan again, from PLAN v2 to END PLAN."') : 'I could not find a plan in this text. Copy the whole last answer of the AI. If it has no block that starts with PLAN v2, use "The AI did not give a PLAN v2 block?" below.' };
+    } catch (e) { return { error: 'This text confused the reader. Save it with "Save this answer as a file" and send the file, so the reader can be fixed.' }; }
+  }
+
+  // ---------- what the plan points at: goals and sub-goals ----------
+  function r8ActiveGoals() { return goalProjects().filter(p => { const g = goal(p.id); return !g.completed; }); }
+  function r8Resolve(plan, tg) {
+    const pid = tg.mode === 'new' ? '' : tg.pid || '', g = pid ? goal(pid) : null, ms = g ? g.milestones : [];
+    const psubs = plan.subs.filter(s => s.on !== false), week = plan.kind === 'week' && tg.mode !== 'new';
+    plan.subs.forEach(s => { const m = g ? r8Match(s.title, ms) : null; s.match = m ? m.id : ''; });
+    plan.tasks.forEach(t => {
+      if (week) { if (t.pickPid) t.pid = t.pickPid; else { const p = r8Match(t.goalName, r8ActiveGoals()); t.pid = p ? p.id : (pid && !t.goalName ? pid : ''); } }
+      else t.pid = pid || 'new';
+      t.subRef = ''; t.subDate = ''; t.subUnknown = false;
+      const tg2 = t.pid && t.pid !== 'new' ? goal(t.pid) : null;
+      if (t.sub) {
+        const ps = !week || t.pid === pid ? r8Match(t.sub, psubs) : null;
+        if (ps) { t.subRef = 'p:' + ps.id; t.subDate = ps.date || ''; }
+        else { const m = tg2 ? r8Match(t.sub, tg2.milestones) : null; if (m) { t.subRef = 'm:' + m.id; t.subDate = m.done ? '' : m.date || ''; } else if (tg.mid && t.pid === pid) { const mm = sgFind(pid, tg.mid); t.subRef = 'm:' + tg.mid; t.subDate = mm ? mm.date || '' : ''; } else t.subUnknown = !!t.pid; }
+      } else if (tg.mid && t.pid === pid && plan.kind === 'subgoal-tasks') { const mm = sgFind(pid, tg.mid); t.subRef = 'm:' + tg.mid; t.subDate = mm ? mm.date || '' : ''; }
+    });
+    plan.changes.forEach(c => { if (c.type === 'sub') { const m = g ? r8Match(c.name, ms) : null; c.mid = m ? m.id : ''; } });
+    return plan;
+  }
+  // everything checkPlan needs from the app, as plain data (so checkPlan and r8Fix stay pure and testable)
+  function r8Ctx(plan, tg) {
+    const T = S.today, days = {}, goals = {};
+    let last = addDays(T, 62);
+    const see = d => { if (d && validDay(d) && d > last && d <= addDays(T, 400)) last = d; };
+    plan.tasks.forEach(t => see(t.day)); plan.subs.forEach(s => see(s.date)); see(plan.goal && plan.goal.deadline);
+    plan.changes.forEach(c => see(c.type === 'sub' ? c.date : c.type === 'deadline' ? c.value : ''));
+    for (let d = T; d <= last; d = addDays(d, 1)) { const o = dayOff(d); days[d] = { limit: limitFor(d), load: Math.round(dayLoad(d)), off: o ? (o.label || 'day off') : '' }; }
+    const info = pid => {
+      const g = goal(pid), st = status(pid), p = projectById(pid);
+      return { title: p ? p.title : '', deadline: g.deadline || '', type: g.measure.type, total: st.total || 0, done: st.value || 0, weekly: +g.measure.weekly || 0,
+        pace: r4r(valueIn(pid, addDays(T, -27), T) / 4), started: !!g.startDay && diffDays(g.startDay, T) >= 28, paused: !!g.paused, until: g.pausedUntil || '',
+        titles: (S.unitsBy[pid] || []).filter(u => u.open && !u.arch).map(u => r8Key(u.t.title)), subs: g.milestones.map(m => ({ id: m.id, title: m.title, date: m.date || '', hours: +m.hours || 0, done: !!m.done })) };
+    };
+    const main = tg.mode === 'new' ? 'new' : tg.pid || '';
+    if (main && main !== 'new') goals[main] = info(main);
+    plan.tasks.forEach(t => { if (t.pid && t.pid !== 'new' && !goals[t.pid] && projectById(t.pid)) goals[t.pid] = info(t.pid); });
+    goals.new = { title: '', deadline: '', type: 'tasks', total: 0, done: 0, weekly: 0, pace: null, titles: [], subs: [] };
+    return { today: T, days, wl: [0, 1, 2, 3, 4, 5, 6].map(i => weekdayLimit(i)), kind: plan.kind, pid: main, goals };
+  }
+  function r8Deadline(plan, ctx) {
+    const c = plan.changes.find(x => x.on !== false && x.type === 'deadline' && x.value), G = ctx.goals[ctx.pid] || {};
+    return c ? c.value : ctx.pid === 'new' ? (plan.goal && plan.goal.deadline) || '' : G.deadline || (plan.goal && plan.goal.deadline) || '';
+  }
+
+  // ---------- checks: a list of problems in plain sentences (pure) ----------
+  function checkPlan(plan, ctx) {
+    const P = [], add = (code, text, fix, ref) => P.push({ code, text, fix: !!fix, ref: ref || '' });
+    const T = ctx.today, fd = d => fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }), q = s => '"' + String(s || '').slice(0, 60) + '"';
+    const dI = d => ctx.days[d] || { limit: ctx.wl[parseDay(d).getDay()], load: 0, off: '' };
+    const on = x => x.on !== false, subs = plan.subs.filter(on), tasks = plan.tasks.filter(on), chs = plan.changes.filter(on);
+    const G = ctx.goals[ctx.pid] || {}, isNew = ctx.pid === 'new', bl = !!plan.backlog;
+    if (isNew) { G.deadline = (plan.goal && plan.goal.deadline) || ''; }
+    const deadline = r8Deadline(plan, ctx);
+    if (isNew && !(plan.goal && String(plan.goal.title || '').trim())) add('name', 'The plan has no goal name. Type one in the preview.', false);
+    // C3: dates that make no sense
+    if (!bl) tasks.forEach(t => { if (t.day && t.day < T) add('past', q(t.title) + ' is on ' + fd(t.day) + ', which has already passed.', true, t.id); });
+    subs.forEach(s => { const done = s.match && (G.subs || []).some(m => m.id === s.match && m.done); if (s.date && s.date < T && !done) add('past', 'The sub-goal ' + q(s.title) + ' is on ' + fd(s.date) + ', which has already passed.', true, s.id); });
+    chs.forEach(c => { const d = c.type === 'sub' ? c.date : c.type === 'deadline' ? c.value : ''; if (d && d < T) add('past', 'The new date for ' + (c.type === 'sub' ? q(c.name) : 'the deadline') + ' (' + fd(d) + ') has already passed.', true, c.id); });
+    if (deadline) {
+      subs.forEach(s => { if (s.date && s.date > deadline) add('late', 'The sub-goal ' + q(s.title) + ' (' + fd(s.date) + ') is after the deadline (' + fd(deadline) + ').', true, s.id); });
+      chs.forEach(c => { if (c.type === 'sub' && c.date && c.date > deadline) add('late', 'The new date of ' + q(c.name) + ' (' + fd(c.date) + ') is after the deadline (' + fd(deadline) + ').', true, c.id); });
+      if (!bl) tasks.forEach(t => { if (t.day && t.day > deadline && t.pid === ctx.pid) add('late', q(t.title) + ' (' + fd(t.day) + ') is after the deadline (' + fd(deadline) + ').', true, t.id); });
+    }
+    const ds = subs.map(s => s.date).filter(Boolean); if (ds.some((d, i) => i && d < ds[i - 1])) add('order', 'The sub-goals are not in date order.', true);
+    if (!bl) tasks.forEach(t => { if (t.day && t.subDate && t.day > t.subDate && t.subDate >= T) add('after-sub', q(t.title) + ' (' + fd(t.day) + ') comes after the date of its sub-goal (' + fd(t.subDate) + ').', true, t.id); });
+    tasks.forEach(t => { if (t.subUnknown) add('unknown-sub', q(t.title) + ' names the sub-goal ' + q(t.sub) + ', which is not in the plan or the goal.', true, t.id); });
+    tasks.forEach(t => { if (!t.pid) add('unknown-goal', q(t.title) + ': there is no goal called ' + q(t.goalName || '?') + '. Pick its goal below, or untick it.', false, t.id); });
+    chs.forEach(c => { if (c.type === 'sub' && !c.mid) add('unknown-sub', 'The change for ' + q(c.name) + ' names a sub-goal this goal does not have. Untick it, or rename it in the goal first.', false, c.id); });
+    // C2: days off, and days the goal is paused
+    if (!bl) tasks.forEach(t => {
+      if (!t.day || t.day < T) return; const o = dI(t.day).off, gi = ctx.goals[t.pid] || {};
+      if (o) add('off', q(t.title) + ' is on ' + fd(t.day) + ', a day off' + (o !== 'day off' ? ' (' + o + ')' : '') + '.', true, t.id);
+      else if (gi.paused && gi.until && t.day < gi.until) add('off', q(t.title) + ' is on ' + fd(t.day) + ', while the goal is paused (until ' + fd(gi.until) + ').', true, t.id);
+    });
+    // daily limits, with what is already planned on that day (other goals too)
+    if (!bl) {
+      const per = {}; tasks.forEach(t => { if (t.day && t.day >= T && !dI(t.day).off) per[t.day] = (per[t.day] || 0) + (+t.minutes || 0); });
+      Object.keys(per).sort().forEach(d => { const x = dI(d); if (per[d] > 0 && per[d] + x.load > x.limit) add('limit', fd(d) + ': ' + fmtMin(per[d] + x.load) + ' planned' + (x.load ? ' (' + fmtMin(x.load) + ' was already there)' : '') + ', but your limit is ' + fmtMin(x.limit) + '.', true, d); });
+    }
+    // C4: hours that do not add up
+    const type = plan.measure ? plan.measure.type : G.type, total = plan.measure && plan.measure.total ? plan.measure.total : isNew ? 0 : G.total || 0;
+    const chT = chs.find(c => c.type === 'total' && c.value), TOT = chT ? chT.value : total;
+    const chW = chs.find(c => c.type === 'weekly' && c.value), W = chW ? chW.value : (plan.goal && +plan.goal.weekly) || (isNew ? 0 : G.weekly || 0);
+    if (type === 'hours' && TOT) {
+      const subH = (isNew ? [] : (G.subs || []).map(m => { const c = chs.find(x => x.type === 'sub' && x.mid === m.id && x.hours); return c ? c.hours : m.hours; }))
+        .concat(subs.filter(s => !s.match).map(s => +s.hours || 0)).reduce((a, b) => a + b, 0);
+      const base = isNew ? TOT - ((plan.measure && plan.measure.start) || 0) : TOT;
+      if (subH > 0 && (isNew || subs.length || chs.some(c => c.type === 'sub' && c.hours) || chT) && Math.abs(subH - base) > Math.max(2, base * 0.1)) add('hours', 'The sub-goals add up to ' + r4r(subH) + ' h, but the goal is ' + r4r(base) + ' h.', false);
+      const left = Math.max(0, TOT - (isNew ? (plan.measure && plan.measure.start) || 0 : G.done || 0));
+      if (W && deadline && deadline > T && left > 0) {
+        const weeks = diffDays(T, deadline) / 7, cap = ctx.wl.reduce((a, b) => a + b, 0) / 60;
+        if (W * weeks < left * 0.9) add('hours', r4r(W) + ' h a week until ' + fd(deadline) + ' gives about ' + r4r(W * weeks) + ' h, but ' + r4r(left) + ' h are left.', false);
+        if (W > cap * 0.8) add('hours', r4r(W) + ' h a week is more than 80% of the time your daily limits give (' + r4r(cap) + ' h a week). Other goals would get nothing.', false);
+      }
+    }
+    const sMin = {}; tasks.forEach(t => { if (t.subRef) sMin[t.subRef] = (sMin[t.subRef] || 0) + (+t.minutes || 0); });
+    Object.keys(sMin).forEach(k => {
+      const s = k.slice(0, 2) === 'p:' ? subs.find(x => x.id === k.slice(2)) : (G.subs || []).find(x => x.id === k.slice(2)), hrs = s ? +s.hours || 0 : 0;
+      if (hrs && sMin[k] > hrs * 66 + 30) add('hours', 'The tasks for ' + q(s.title) + ' add up to ' + fmtMin(sMin[k]) + ', more than its ' + r4r(hrs) + ' h.', false);
+    });
+    // C6: the real pace of the last 4 weeks
+    if (!isNew && G.pace != null && type === 'hours' && /^(?:next-2-weeks|replan|subgoal-tasks)$/.test(plan.kind || '')) {
+      const nm = tasks.filter(t => t.day && t.day >= T && t.day <= addDays(T, 13)).reduce((a, t) => a + (+t.minutes || 0), 0) / 60 / 2;
+      const need = Math.max(chW ? W : 0, plan.kind === 'replan' && !chW ? 0 : nm);
+      if (G.pace > 0 && need > G.pace * 1.5 + 0.5) add('pace', 'In the last 4 weeks you did about ' + r4r(G.pace) + ' h a week. This plan needs about ' + r4r(need) + ' h a week. Is that realistic?', false);
+      else if (G.pace === 0 && G.started && plan.kind === 'replan') add('pace', 'Nothing was recorded for this goal in the last 4 weeks, so any new plan is a guess. Start with small tasks.', false);
+    }
+    // C7: no double tasks
+    const seen = {};
+    tasks.forEach(t => { const k = r8Key(t.title), gi = ctx.goals[t.pid] || {}, kk = t.pid + '|' + k; if (!k) return; if ((gi.titles || []).indexOf(k) >= 0) add('dup', q(t.title) + ' is already an open task of ' + (gi.title ? q(gi.title) : 'this goal') + '.', true, t.id); else if (seen[kk]) add('dup', q(t.title) + ' is in the plan twice.', true, t.id); seen[kk] = 1; });
+    return P;
+  }
+  // "Fix it for me": the same checks, fixed without guessing (pure). Returns the fixed copy and what moved.
+  function r8Fix(plan0, ctx) {
+    const plan = JSON.parse(JSON.stringify(plan0)), moves = [], T = ctx.today;
+    const fd = d => fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }), q = s => '"' + String(s || '').slice(0, 60) + '"';
+    const dI = d => ctx.days[d] || { limit: ctx.wl[parseDay(d).getDay()], load: 0, off: '' }, on = x => x.on !== false;
+    const G = ctx.goals[ctx.pid] || {}, deadline = r8Deadline(plan, ctx);
+    plan.subs.filter(on).forEach(s => {
+      const done = s.match && (G.subs || []).some(m => m.id === s.match && m.done);
+      if (s.date && s.date < T && !done) { moves.push('Sub-goal ' + q(s.title) + ': ' + fd(s.date) + ' → ' + fd(T) + ' (the date had passed).'); s.date = T; }
+      if (deadline && s.date > deadline && deadline >= T) { moves.push('Sub-goal ' + q(s.title) + ': ' + fd(s.date) + ' → ' + fd(deadline) + ' (it was after the deadline).'); s.date = deadline; }
+    });
+    plan.changes.filter(on).forEach(c => {
+      if (c.type === 'sub' && c.date && c.date < T) { moves.push(q(c.name) + ': the new date ' + fd(c.date) + ' → ' + fd(T) + ' (it had passed).'); c.date = T; }
+      if (c.type === 'sub' && c.date && deadline && c.date > deadline && deadline >= T) { moves.push(q(c.name) + ': the new date ' + fd(c.date) + ' → ' + fd(deadline) + ' (it was after the deadline).'); c.date = deadline; }
+    });
+    const k = s => s.date || '9999', ord = plan.subs.map(s => s.id).join();
+    plan.subs.sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0);
+    if (plan.subs.map(s => s.id).join() !== ord) moves.push('Sorted the sub-goals by date.');
+    plan.tasks.forEach(t => { if (t.subRef && t.subRef.slice(0, 2) === 'p:') { const s = plan.subs.find(x => x.id === t.subRef.slice(2)); t.subDate = s ? s.date || '' : ''; } });
+    const seen = {};
+    plan.tasks = plan.tasks.filter(t => {
+      if (!on(t)) return true; const kk = t.pid + '|' + r8Key(t.title), gi = ctx.goals[t.pid] || {};
+      if (r8Key(t.title) && ((gi.titles || []).indexOf(r8Key(t.title)) >= 0 || seen[kk])) { moves.push('Removed ' + q(t.title) + ': ' + (seen[kk] ? 'it was in the plan twice.' : 'it is already an open task.')); return false; }
+      seen[kk] = 1; return true;
+    });
+    plan.tasks.forEach(t => { if (on(t) && t.subUnknown) { moves.push(q(t.title) + ' now has no sub-goal (' + q(t.sub) + ' does not exist).'); t.sub = ''; t.subUnknown = false; t.subRef = ''; t.subDate = ''; } });
+    if (plan.backlog) return { plan, moves };
+    // keep what fits; move the rest to the nearest free day before its sub-goal date (or the deadline)
+    const L = {}, ld = d => (d in L) ? L[d] : (L[d] = dI(d).load), lim = d => dI(d).limit;
+    const paused = (t, d) => { const gi = ctx.goals[t.pid] || {}; return !!(gi.paused && gi.until && d < gi.until); };
+    const bound = t => { const gi = ctx.goals[t.pid] || {}, b = [t.subDate, t.pid === ctx.pid ? deadline : gi.deadline].filter(d => d && d >= T).sort()[0]; return b || addDays(T, 60); };
+    const fits = (t, d) => d >= T && !dI(d).off && !paused(t, d) && d <= bound(t) && (!(+t.minutes) || ld(d) + (+t.minutes) <= lim(d));
+    const mv = [];
+    plan.tasks.map((t, i) => ({ t, i })).filter(x => on(x.t) && x.t.day).sort((a, b) => a.t.day < b.t.day ? -1 : a.t.day > b.t.day ? 1 : a.i - b.i)
+      .forEach(({ t }) => { if (fits(t, t.day)) L[t.day] = ld(t.day) + (+t.minutes || 0); else mv.push(t); });
+    mv.forEach(t => {
+      const from = t.day, b = bound(t), st = from < T ? T : from > b ? b : from;
+      let to = '';
+      for (let i = 0; i <= 400 && !to; i++) {
+        const a = addDays(st, i), c = addDays(st, -i);
+        if (a > b && c < T) break;
+        if (a <= b && fits(t, a)) to = a; else if (i && c >= T && fits(t, c)) to = c;
+      }
+      const why = from < T ? 'the day had passed' : dI(from).off ? 'a day off' : paused(t, from) ? 'the goal is paused then' : from > b ? (t.subDate && from > t.subDate ? 'after its sub-goal date' : 'after the deadline') : 'over your limit';
+      if (to) { L[to] = ld(to) + (+t.minutes || 0); t.day = to; moves.push('Moved ' + q(t.title) + ' from ' + fd(from) + ' to ' + fd(to) + ' (' + why + ').'); }
+      else { t.day = ''; moves.push(q(t.title) + ' found no free day before ' + fd(b) + ', so it goes to the backlog (' + why + ').'); }
+    });
+    return { plan, moves };
+  }
+  function r8FixMsg(problems) {
+    return 'My planning app checked your plan and found these problems:\n' + problems.map((p, i) => (i + 1) + '. ' + p.text).join('\n') +
+      '\nPlease fix them and send the whole plan again in the same format: one code block, the line PLAN v2 first, END PLAN last, nothing after it.';
+  }
+  function r8ContMsg(cut) {
+    return 'Your answer was cut off.' + (cut && cut.lastGood ? ' The last complete line I got is:\n' + cut.lastGood + '\n' : ' ') + 'Please continue right after it: write only the missing lines in the same format and finish with END PLAN. Do not repeat the lines before.';
+  }
+
+  // ---------- the prompts ----------
+  function r8Unit(g) { const M = g.measure; return M.type === 'hours' ? 'h' : M.type === 'count' ? (M.unit || 'done') : M.type === 'tasks' ? 'tasks' : 'sub-goals'; }
+  function r8BaseFacts() {
+    const t = S.today, lims = [1, 2, 3, 4, 5, 6, 0].map(i => r8Cap(WD[i]).slice(0, 3) + ' ' + (weekdayLimit(i) ? weekdayLimit(i) + ' min' : 'no time')).join(', ');
+    const offs = (S.set.daysOff || []).filter(x => x.to >= t && x.from <= addDays(t, 150)).slice(0, 12).map(x => (x.from === x.to ? x.from : x.from + ' to ' + x.to) + (x.label ? ' (' + x.label + ')' : ''));
+    const L = ['- Today is ' + r8Cap(WD[parseDay(t).getDay()]) + ', ' + t + '.', '- The most time I can give per day: ' + lims + '.', offs.length ? '- My days off (nothing on these days): ' + offs.join(', ') + '.' : '- I have no days off planned.'];
+    const ab = String(S.set.aiAbout || '').trim(); if (ab) L.push('- About me: ' + ab);
+    return L;
+  }
+  function r8FreeLines(n, from) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const d = addDays(from || S.today, i), o = dayOff(d), lim = limitFor(d), ld = Math.round(dayLoad(d));
+      out.push('  ' + d + ' ' + r8Wdn(d) + ': ' + (o ? 'day off' + (o.label ? ' (' + o.label + ')' : '') : lim <= 0 ? 'no time' : Math.max(0, lim - ld) + ' min free' + (ld ? ' (' + ld + ' min already planned)' : '')));
+    }
+    return out;
+  }
+  function r8OtherGoals(skip) {
+    const o = goalProjects().filter(p => p.id !== skip && !goal(p.id).completed && !goal(p.id).paused).slice(0, 8).map(p => { const g = goal(p.id), w = +g.measure.weekly || 0; return '"' + p.title + '"' + (w ? ' (about ' + r4r(w) + ' ' + r8Unit(g) + ' a week)' : ''); });
+    return o.length ? '- Goals I am already working on (they need time every week too): ' + o.join(', ') + '.' : '- I have no other active goals.';
+  }
+  function r8GoalFacts(pid, short) {
+    const p = projectById(pid), g = goal(pid), st = status(pid), T = S.today, M = g.measure, u = r8Unit(g);
+    const L = ['- The goal: "' + (p ? p.title : 'Goal') + '"' + (g.category ? ', category ' + g.category : '') + ', priority ' + ({ 1: 'high', 2: 'medium', 3: 'low' })[g.priority] + '.'];
+    if (g.why) L.push('- Why it matters to me: ' + g.why.split('\n')[0].slice(0, 200));
+    L.push(g.deadline ? '- Deadline: ' + g.deadline + ' (' + diffDays(T, g.deadline) + ' days from today).' : g.ongoing ? '- It is an ongoing goal, with no deadline.' : '- No deadline yet.');
+    if (M.type === 'tasks') L.push('- Progress is counted in finished tasks: ' + Math.round(st.value) + ' of ' + st.total + ' done.');
+    else if (M.type === 'parts') L.push('- Progress is counted in finished sub-goals: ' + st.pct + '% done.');
+    else L.push('- Progress: ' + r4r(st.value) + ' of ' + (st.total ? r4r(st.total) : '?') + ' ' + u + ' done' + (st.total ? ' (' + st.pct + '%), ' + r4r(Math.max(0, st.total - st.value)) + ' ' + u + ' left' : '') + '.');
+    const pace = valueIn(pid, addDays(T, -27), T) / 4;
+    L.push('- Weekly target: ' + (+M.weekly ? r4r(+M.weekly) + ' ' + u : 'none') + '. My real pace in the last 4 weeks: ' + r4r(pace) + ' ' + u + ' a week.' + (st.need != null ? ' Needed from now on to finish on time: ' + r4r(st.need) + ' ' + u + ' a week.' : ''));
+    const ms = sgSorted(g), nx = sgNext(g);
+    if (ms.length) { L.push('- Sub-goals, in order (use these exact names):'); ms.slice(0, 20).forEach(m => { const inf = sgInfo(pid, g, m); L.push('  ' + (m.done ? '[done] ' : nx && m.id === nx.id ? '[next] ' : m.date && m.date < T ? '[late] ' : '') + m.title + ' | ' + (m.date || 'no date') + (+m.hours ? ' | ' + r4r(m.hours) + ' h planned, ' + r4r(inf.ms / 3600000) + ' h done' : '') + ' | ' + inf.done + ' of ' + inf.total + ' tasks done'); }); }
+    else L.push('- No sub-goals yet.');
+    if (!short) {
+      const op = (S.unitsBy[pid] || []).filter(x => x.open && !x.arch).sort(byDayThenCreated);
+      L.push(op.length ? '- My open tasks for this goal (do not repeat them):' : '- No open tasks.');
+      op.slice(0, 40).forEach(x => L.push('  ' + x.t.title + ' | ' + (x.day || 'no day') + (x.min ? ' | ' + Math.round(x.min) + ' min' : '')));
+      if (op.length > 40) L.push('  …and ' + (op.length - 40) + ' more');
+    }
+    if (g.paused) L.push('- The goal is paused' + (g.pausedUntil ? ' until ' + g.pausedUntil + ': nothing before that day' : '') + '.');
+    return L;
+  }
+  function r8WeekFacts() {
+    const gs = goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused; }).sort((a, b) => goal(a.id).priority - goal(b.id).priority).slice(0, 10);
+    if (!gs.length) return ['- I have no active goals yet.'];
+    const L = ['- My active goals (plan only these; use these exact names):'];
+    gs.forEach(p => {
+      const g = goal(p.id), st = status(p.id), u = r8Unit(g), nx = sgNext(g), need = st.need != null ? st.need : +g.measure.weekly || 0;
+      const open = (S.unitsBy[p.id] || []).filter(x => x.open && !x.arch && !x.day).slice(0, 6).map(x => x.t.title);
+      L.push('  "' + p.title + '" | priority ' + ({ 1: 'high', 2: 'medium', 3: 'low' })[g.priority] + (need ? ' | needs about ' + r4r(need) + ' ' + u + ' a week' : '') + (nx ? ' | next sub-goal "' + nx.title + '"' + (nx.date ? ' on ' + nx.date : '') : '') + (g.deadline ? ' | deadline ' + g.deadline : '') + (open.length ? ' | tasks without a day: ' + open.join('; ') : ''));
+    });
+    return L;
+  }
+  function r8Example(kind, o) {
+    const T = S.today, D = n => addDays(T, n);
+    if (kind === 'next-2-weeks') return ['PLAN v2 next-2-weeks', 'TASK: ' + T + ' | 30 min | Read chapter 4 and write 5 questions | Chapters 1-5 read', 'TASK: ' + D(2) + ' | 45 min | Exercises 4.1 to 4.6 | Chapters 1-5 read', 'TASK: ' + D(5) + ' | 60 min | Summary of chapters 1 to 5 on one page | Chapters 1-5 read', 'CHANGE SUB: Chapters 1-5 read | ' + D(9) + ' | 12 h', 'END PLAN'].join('\n');
+    if (kind === 'replan') return ['PLAN v2 replan', 'CHANGE SUB: Chapters 1-5 read | ' + D(20) + ' | 14 h', 'CHANGE SUB: Mock exam | ' + D(50) + ' | -', 'CHANGE WEEKLY: 5', 'CHANGE DEADLINE: ' + D(70), 'TASK: ' + D(1) + ' | 30 min | Restart with one short exercise set | Chapters 1-5 read', 'END PLAN'].join('\n');
+    if (kind === 'week') return ['PLAN v2 week', 'TASK: ' + T + ' | 45 min | Unit 3 vocabulary, 30 words | Spanish B1 | Unit 3 done', 'TASK: ' + D(1) + ' | 60 min | Past paper 2023, part 1 | Maths exam', 'TASK: ' + D(2) + ' | 30 min | Easy run, 4 km | Running', 'END PLAN'].join('\n');
+    if (kind === 'subgoal-tasks') return ['PLAN v2 subgoal-tasks', 'TASK: ' + T + ' | 25 min | List the 6 lessons and what each one needs | Chapters 1-5 read', 'TASK: ' + D(1) + ' | 50 min | Lesson 1: read it and solve 3 examples | Chapters 1-5 read', 'TASK: - | 40 min | Lesson 6: one-page summary | Chapters 1-5 read', 'END PLAN'].join('\n');
+    if (kind === 'exam') return ['PLAN v2 exam', 'GOAL: Linear algebra exam | deadline ' + D(40) + ' | 8 h a week | priority high | category Study', 'MEASURE: hours 40',
+      'SUB: ' + D(18) + ' | 20 h | Learn: matrices, determinants, vector spaces | done means every exercise type solved once', 'SUB: ' + D(30) + ' | 10 h | Revision round 1 | done means all formulas on one page, weak exercises redone', 'SUB: ' + D(37) + ' | 8 h | Mock exams | done means 2 past papers in exam time',
+      'TASK: ' + T + ' | 30 min | Sort the course notes by topic | Learn: matrices, determinants, vector spaces', 'TASK: ' + D(1) + ' | 60 min | Matrices: exercises 1 to 10 | Learn: matrices, determinants, vector spaces', 'TASK: ' + D(35) + ' | 120 min | Mock exam 1: a past paper, timed | Mock exams', 'END PLAN'].join('\n');
+    return ['PLAN v2 new-goal', 'GOAL: Pass the B2 English exam | deadline ' + D(120) + ' | 6 h a week | priority high | category Study', 'WHY: I want to apply for jobs abroad next year.', 'MEASURE: hours 90',
+      'SUB: ' + D(35) + ' | 25 h | Grammar basics done | done means units 1 to 6 of the course book', 'SUB: ' + D(75) + ' | 35 h | First mock exam | done means a full mock exam with 60% or more', 'SUB: ' + D(115) + ' | 30 h | Ready for the exam | done means two mock exams with 75% or more',
+      'TASK: ' + T + ' | 20 min | Free online placement test | Grammar basics done', 'TASK: ' + D(1) + ' | 45 min | Unit 1 grammar exercises | Grammar basics done', 'TASK: - | 30 min | Listening practice, part 1 | First mock exam', 'REPEAT: 3x week | 45 min | English study session', 'END PLAN'].join('\n');
+  }
+  // one prompt per kind: short numbered steps (interview → honest maths with a 20% buffer → the plan in words → the
+  // final answer in PLAN v2). o: {mode: 'quick'|'deep', pid, mid, exName, exDate, topics, exPid}
+  function r8Prompt(kind, o) {
+    o = o || {}; const T = S.today, deep = o.mode === 'deep', pid = o.pid || '', p = pid ? projectById(pid) : null, g = pid ? goal(pid) : null;
+    const ask = (topics, n) => deep ? '1. Interview me: ask ONE short question at a time and wait for my answer before the next one (about ' + n + ' questions in total). Find out: ' + topics + '.'
+      : '1. Interview me: ask all your questions in ONE message, as a short numbered list (at most ' + n + ' questions), then wait. I will answer them all at once. Find out: ' + topics + '.';
+    const coach = 'You are my planning coach. ', reads = ' My planning app reads your final answer, so the format at the end matters.';
+    let intro, facts = r8BaseFacts(), steps, fmt, rules = [];
+    if (kind === 'next-2-weeks' && g) {
+      intro = coach + 'Plan my next 2 weeks for ONE goal I am already working on.' + reads;
+      facts = facts.concat(r8GoalFacts(pid), ['- My free time per day for the next 14 days (after the tasks already planned):'], r8FreeLines(14));
+      steps = [ask('what changed since I made this plan, what is hard right now, fixed dates in the next 2 weeks, and which days suit me best', 5),
+        '2. Do the maths in 2 or 3 short lines: what is left, the weeks until the deadline, my real pace, and what these 2 weeks must cover. Keep 20% of my free time as a buffer.',
+        '3. Show me the tasks in normal words: concrete actions with minutes, each on a day with enough free time, in the order of the sub-goals. Do not repeat my open tasks. Ask if I want changes.'];
+      fmt = ['PLAN v2 next-2-weeks', 'TASK: YYYY-MM-DD | 45 min | concrete action | sub-goal name', 'CHANGE SUB: sub-goal name | YYYY-MM-DD | 12 h', 'END PLAN'];
+      rules = ['- Only new tasks, all from ' + T + ' to ' + addDays(T, 13) + '. At most 30 tasks. Use the sub-goal names exactly as written above.', '- CHANGE SUB is optional, only for a small fix: sub-goal name | new date (or -) | new hours (or -).'];
+    } else if (kind === 'replan' && g) {
+      intro = coach + 'I am behind on ONE goal. Help me re-plan it honestly.' + reads;
+      facts = facts.concat(r8GoalFacts(pid), ['- My free time per day for the next 14 days:'], r8FreeLines(14));
+      steps = [ask('why I fell behind, how much time I can really give from now on, which dates are fixed and which can move, and what matters most to keep', 5),
+        '2. Do the honest maths in a few short lines: what is left, my real pace, the weeks until the deadline, and where I end up if I keep my real pace.',
+        '3. Offer me 2 or 3 options in normal words (for example new sub-goal dates, more hours a week, a later deadline, a smaller total), each with its numbers. Let me choose, then adjust until I say OK.'];
+      fmt = ['PLAN v2 replan', 'CHANGE SUB: exact sub-goal name | YYYY-MM-DD | 14 h', 'CHANGE WEEKLY: 5', 'CHANGE DEADLINE: YYYY-MM-DD', 'CHANGE TOTAL: 80', 'TASK: YYYY-MM-DD | 30 min | concrete action | sub-goal name', 'END PLAN'];
+      rules = ['- Write only the lines that change. In CHANGE SUB write "-" for what stays the same.', '- CHANGE WEEKLY and CHANGE TOTAL are numbers in ' + r8Unit(g) + '.', '- TASK lines are optional: at most 15, for the next 2 weeks.'];
+    } else if (kind === 'week') {
+      intro = coach + 'Plan my next 7 days across all my active goals.' + reads;
+      facts = facts.concat(r8WeekFacts(), ['- My free time per day for the next 7 days (after the tasks already planned):'], r8FreeLines(7));
+      steps = [ask('what matters most this week, fixed appointments or exams, which goal is hardest to start, and how much energy I have this week', 4),
+        '2. Do the maths in a few short lines: the time each goal needs this week against my free time, keeping 20% as a buffer. If it does not fit, say which goal gets less (higher priority first).',
+        '3. Show me the week in normal words, day by day: concrete tasks with minutes and the goal of each. Ask if I want changes.'];
+      fmt = ['PLAN v2 week', 'TASK: YYYY-MM-DD | 45 min | concrete action | goal name | sub-goal name', 'END PLAN'];
+      rules = ['- Every TASK names its goal exactly as written above. The sub-goal is optional.', '- Only days from ' + T + ' to ' + addDays(T, 6) + '. At most 35 tasks.'];
+    } else if (kind === 'subgoal-tasks' && g && sgFind(pid, o.mid)) {
+      const m = sgFind(pid, o.mid), inf = sgInfo(pid, g, m), end = m.date && m.date >= T ? Math.min(21, diffDays(T, m.date) + 1) : 14;
+      intro = coach + 'Break ONE sub-goal of my goal into concrete tasks.' + reads;
+      facts = facts.concat(r8GoalFacts(pid, true), ['- The sub-goal to break down: "' + m.title + '"' + (m.date ? ', due ' + m.date : ', no date') + (+m.hours ? ', ' + r4r(m.hours) + ' h planned, ' + r4r(inf.ms / 3600000) + ' h done' : '') + '.' + (m.note ? ' Done means: ' + m.note.slice(0, 200) : '')],
+        inf.ls.length ? ['- Its tasks so far (do not repeat them):'].concat(inf.ls.slice(0, 30).map(t => '  ' + (t.isDone ? '[done] ' : '') + t.title)) : ['- It has no tasks yet.'], ['- My free time per day for the next ' + end + ' days:'], r8FreeLines(end));
+      steps = [ask('what exactly "done" means for this sub-goal, what I already did, what material I use, and which parts are hardest', 4),
+        '2. Do the maths in 2 short lines: the hours left for this sub-goal and my free time until its date, keeping 20% as a buffer.',
+        '3. Show me the tasks in normal words: small concrete steps (15 to 90 minutes) in a sensible order, each on a day with enough free time, all before the sub-goal date. Ask if I want changes.'];
+      fmt = ['PLAN v2 subgoal-tasks', 'TASK: YYYY-MM-DD | 45 min | concrete action | ' + m.title, 'END PLAN'];
+      rules = ['- Every TASK ends with the sub-goal name "' + m.title + '". A task without a day uses "-". At most 25 tasks.'];
+    } else if (kind === 'exam') {
+      const tops = String(o.topics || '').split(/\n|;/).map(x => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 40), into = o.exPid && projectById(o.exPid);
+      intro = 'You are my study coach. Plan my preparation for ONE exam: learning, revision rounds and mock exams before the exam date.' + reads;
+      facts = facts.concat(['- The exam: ' + (o.exName || 'my exam') + (o.exDate ? ', on ' + o.exDate + ' (' + diffDays(T, o.exDate) + ' days from today)' : '') + '.', tops.length ? '- The topics:' : '- Topics: ask me.'], tops.map(x => '  ' + x),
+        into ? r8GoalFacts(o.exPid, true) : [], [r8OtherGoals(into ? o.exPid : '')]);
+      steps = [ask('my level in each topic (weak, medium or strong), my material (course notes, past papers), how many hours I can really study each day, and how many mock exams I want', 6),
+        '2. Do the honest maths in a few short lines: the hours each topic needs (more for weak ones) and the hours I have until the exam, keeping 20% as a buffer. If it does not fit, say which topics get less.',
+        '3. Show me the plan in normal words: sub-goals for learning (topics in groups), then 2 or 3 revision rounds, then mock exams near the end, and a light last day. Tasks with minutes for the first 2 weeks and the mock exams with their dates. Ask if I want changes.'];
+      fmt = ['PLAN v2 exam'].concat(into ? [] : ['GOAL: exam name | deadline ' + (o.exDate || 'YYYY-MM-DD') + ' | 8 h a week | priority high | category Study', 'MEASURE: hours 60'], ['SUB: YYYY-MM-DD | 12 h | Learn: topic names | done means …', 'SUB: YYYY-MM-DD | 6 h | Revision round 1 | done means …', 'SUB: YYYY-MM-DD | 4 h | Mock exams | done means …', 'TASK: YYYY-MM-DD | 60 min | concrete action | sub-goal name', 'END PLAN']);
+      rules = [into ? '- Leave out GOAL and MEASURE: the plan goes into my goal "' + into.title + '".' : '- MEASURE: hours and the total hours of the plan.', '- Sub-goals in date order, all before the exam; their hours add up to the total. At most 40 tasks; later tasks without a day use "-".'];
+    } else {
+      kind = 'new-goal';
+      intro = coach + 'Help me turn ONE goal into an honest plan.' + reads;
+      facts = facts.concat([r8OtherGoals('')]);
+      steps = [ask('what exactly I want and how we will know it is done (a number or a result I can check), why it matters, my deadline and fixed dates, where I am now, how many hours I can really give on each day, what I already have (course, books, teacher), and what stopped me before', 8),
+        '2. Do the honest maths in 3 to 5 short lines: the hours the goal needs, the hours I really have until the deadline (minus days off and my other goals), and keep 20% as a buffer. If it does not fit, say so and offer a later deadline or a smaller goal. Let me choose.',
+        '3. Show me the plan in normal words: 3 to 6 sub-goals with dates and hours, a weekly rhythm, and concrete tasks with minutes for the first 2 weeks (the first one today, 10 to 30 minutes). Ask if I want changes.'];
+      fmt = ['PLAN v2 new-goal', 'GOAL: short name | deadline YYYY-MM-DD | 6 h a week | priority high | category Study', 'WHY: one sentence, in my words', 'MEASURE: hours 90', 'SUB: YYYY-MM-DD | 25 h | sub-goal name | done means …', 'TASK: YYYY-MM-DD | 30 min | concrete action | sub-goal name', 'TASK: - | 45 min | a later task, no day yet | sub-goal name', 'REPEAT: 3x week | 45 min | a session I repeat every week', 'END PLAN'];
+      rules = ['- MEASURE is one of: hours <total>, count <total> <what> (for example count 300 pages), tasks, parts.', '- Sub-goals in date order, all before the deadline; their hours add up to the total.', '- Tasks for the first 2 weeks get a day; later tasks use "-". At most 40 tasks. REPEAT is optional. priority is high, medium or low.'];
+    }
+    return [intro, '', 'Talk to me in the language I write in (often Romanian). Keep the format words in English, exactly as shown below.', '', 'WHAT MY APP KNOWS', ...facts, '',
+      'DO THIS, STEP BY STEP', ...steps,
+      '4. When I say OK (or ask for the final plan), write the final answer: ONE code block that starts with the line "PLAN v2 ' + kind + '" and ends with the line "END PLAN", in exactly the format below. Write nothing after it. Never stop before END PLAN.',
+      '', 'FORMAT OF THE FINAL ANSWER', '```', ...fmt, '```',
+      '- One item per line, fields separated by |. Start each line with its word (GOAL:, SUB:, TASK:…). No bold, no bullets, no numbers in front.',
+      '- Dates always as YYYY-MM-DD. Minutes with min (30 min), hours with h (10 h). Never more on a day than its free time; nothing on days off.', ...rules,
+      '', 'EXAMPLE (a different plan, only to show the format):', '```', r8Example(kind, o), '```', '', 'Start now with step 1' + (deep ? ': your first question.' : ': your questions.')].join('\n');
+  }
+
+  // ---------- adding the plan: one Undo for all of it ----------
+  function r8RepDays(n) {
+    const pat = { 1: [1], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] }[clamp(n, 1, 7)];
+    return pat.map(d => { for (let k = 0; k < 7; k++) { const x = (d + k) % 7; if (weekdayLimit(x) > 0) return x; } return d; }).filter((x, i, a) => a.indexOf(x) === i);
+  }
+  async function r8Apply(D) {
+    const plan = D.plan, tg = D.target, bl = !!plan.backlog, on = x => x.on !== false;
+    r8Resolve(plan, tg);
+    const subs = plan.subs.filter(s => on(s) && String(s.title || '').trim()), chs = plan.changes.filter(on), reps = plan.repeats.filter(r => on(r) && String(r.title || '').trim());
+    const tasks = plan.tasks.filter(t => on(t) && String(t.title || '').trim() && t.pid);
+    const E = {}, ent = pid => E[pid] || (E[pid] = { id: uid(), at: S.today, kind: plan.kind || 'new-goal', subs: 0, tasks: 0, changed: 0, u: { t: [], s: [], c: [] } });
+    let pid = tg.mode === 'new' ? '' : tg.pid || '', fail = '';
+    try {
+      if (tg.mode === 'new') {
+        const G = plan.goal || {}, title = String(G.title || '').trim().slice(0, 120);
+        if (!title) { toast('Give the goal a name first.'); return false; }
+        pid = await API.addProject({ title });
+        await loadActive(); buildIndex();
+        const p = projectById(pid);
+        if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: COLORS[goalProjects().length % COLORS.length] }) }); } catch (e2) { /* colour is optional */ } }
+        const M = plan.measure || { type: 'tasks', total: 0, unit: '' };
+        const ng = { deadline: G.deadline || '', why: plan.why || '', startDay: plan.startDay && plan.startDay >= S.today ? plan.startDay : S.today, measure: { type: M.type, total: M.type === 'tasks' || M.type === 'parts' ? 0 : M.total || 0, unit: M.type === 'count' ? M.unit || '' : '', weekly: +G.weekly || 0 },
+          milestones: [], category: G.category || '', priority: G.priority || 2, ongoing: !G.deadline && !!G.ongoing };
+        if (M.start) ng.measure.start = M.start;
+        if (plan.measure2) ng.measure2 = plan.measure2;
+        if (plan.weekTimes) ng.weekTimes = plan.weekTimes;
+        S.goals[pid] = normGoal(ng); ent(pid).newGoal = true;
+        tasks.forEach(t => { if (t.pid === 'new') t.pid = pid; });
+      }
+      const subId = {};
+      if (pid) {
+        const g = goal(pid), e = ent(pid);
+        // a sub-goal with the same (folded) name is matched, not doubled; only its empty date / hours are filled in
+        subs.forEach(s => {
+          const ex = s.match && g.milestones.find(m => m.id === s.match);
+          if (ex) {
+            subId[s.id] = ex.id;
+            if (!ex.date && s.date) { e.u.c.push({ m: ex.id, f: 'date', from: '', to: s.date }); ex.date = s.date; e.changed++; }
+            if (!(+ex.hours > 0) && s.hours) { e.u.c.push({ m: ex.id, f: 'hours', from: null, to: s.hours }); ex.hours = s.hours; e.changed++; }
+            return;
+          }
+          const m = { id: uid(), title: s.title.trim().slice(0, 120), date: s.date || '' };
+          if (s.hours) m.hours = Math.min(+s.hours, 10000);
+          if (s.note) m.note = String(s.note).slice(0, 2000);
+          ['weight', 'count', 'weekTimes'].forEach(k => { if (s[k]) m[k] = s[k]; });
+          g.milestones.push(m); subId[s.id] = m.id; e.u.s.push(m.id); e.subs++;
+        });
+        chs.forEach(c => {
+          const rec = (m, f, from, to) => { e.u.c.push({ m, f, from, to }); e.changed++; };
+          if (c.type === 'sub') {
+            const m = g.milestones.find(x => x.id === c.mid); if (!m) return;
+            if (c.date && c.date !== m.date) { rec(m.id, 'date', m.date || '', c.date); m.date = c.date; }
+            if (c.hours && c.hours !== +m.hours) { rec(m.id, 'hours', +m.hours > 0 ? +m.hours : null, c.hours); m.hours = c.hours; }
+            if (c.rename && c.rename !== m.title) { rec(m.id, 'title', m.title, c.rename); m.title = c.rename; }
+          } else if (c.type === 'weekly' && c.value && c.value !== +g.measure.weekly) { rec('', 'weekly', +g.measure.weekly || 0, c.value); g.measure.weekly = c.value; }
+          else if (c.type === 'deadline' && c.value && c.value !== g.deadline) { rec('', 'deadline', g.deadline || '', c.value); g.deadline = c.value; }
+          else if (c.type === 'total' && c.value && c.value !== +g.measure.total && g.measure.type !== 'tasks' && g.measure.type !== 'parts') { rec('', 'total', +g.measure.total || 0, c.value); g.measure.total = c.value; }
+        });
+        if (!(await saveGoal(pid))) return false;
+      }
+      for (const t of tasks) {
+        const tp = t.pid; if (!tp || tp === 'new' || !projectById(tp)) continue;
+        let ms = t.subRef && t.subRef.slice(0, 2) === 'p:' ? subId[t.subRef.slice(2)] || '' : t.subRef && t.subRef.slice(0, 2) === 'm:' ? t.subRef.slice(2) : '';
+        if (ms && !goal(tp).milestones.some(m => m.id === ms)) ms = '';
+        const day = bl ? '' : t.day && validDay(t.day) && t.day >= S.today ? t.day : '';
+        const id = await API.addTask({ title: String(t.title).trim().slice(0, 300), projectId: tp, timeEstimate: Math.max(0, Math.round((+t.minutes || 0) * 60000)), dueDay: day || null, isIgnoreShortSyntax: true });
+        if (!id || typeof id !== 'string') continue;
+        S.idx[id] = S.idx[id] || { id };
+        if (ms) goal(tp).taskMs[id] = ms;
+        ent(tp).u.t.push(id); ent(tp).tasks++;
+      }
+      if (reps.length && pid && API.addTaskRepeatCfg) {
+        const g = goal(pid);
+        for (const r of reps) {
+          const days = r8RepDays(r.n); let first = S.today; for (let k = 0; k < 7 && days.indexOf(parseDay(first).getDay()) < 0; k++) first = addDays(first, 1);
+          const id = await API.addTask({ title: String(r.title).trim().slice(0, 300), projectId: pid, timeEstimate: Math.round((+r.minutes || 0) * 60000), dueDay: first, isIgnoreShortSyntax: true });
+          if (!id || typeof id !== 'string') continue;
+          S.idx[id] = S.idx[id] || { id }; ent(pid).u.t.push(id); ent(pid).tasks++;
+          const sch = { quickSetting: 'CUSTOM', repeatCycle: 'WEEKLY', repeatEvery: 1, startDate: first }; WD.forEach((n, i) => { sch[n] = days.indexOf(i) >= 0; });
+          if (g.deadline && g.deadline >= first) sch.repeatUntilDay = g.deadline;
+          try { await API.addTaskRepeatCfg(id, sch); } catch (e3) { /* the task stays as a one-off */ }
+        }
+      }
+    } catch (err) { fail = errMsg(err); }
+    // the history entry on every goal it touched (it holds what one Undo removes), one save per goal
+    const keys = Object.keys(E).filter(k => projectById(k) || S.goals[k]);
+    for (const k of keys) { const e = E[k]; if (!e.subs && !e.tasks && !e.changed && !e.newGoal) continue; const g = goal(k); g.aiHist = (g.aiHist || []).concat([e]).slice(-8); await saveGoal(k); }
+    await hardReload();
+    const nS = keys.reduce((a, k) => a + E[k].subs, 0), nT = keys.reduce((a, k) => a + E[k].tasks, 0), nC = keys.reduce((a, k) => a + E[k].changed, 0);
+    const parts = []; if (nC) parts.push(r8Pl(nC, 'change')); if (nS) parts.push(r8Pl(nS, 'sub-goal')); if (nT) parts.push(r8Pl(nT, 'task'));
+    const txt = (tg.mode === 'new' ? 'Goal created' + (parts.length ? ' with ' + parts.join(', ') : '') : parts.length ? (nC ? 'Applied ' : 'Added ') + parts.join(', ').replace(/(\d+ changes?), /, '$1, added ') : 'Nothing was added') + '.' + (fail ? ' Some items could not be added: ' + fail : '');
+    const list = keys.filter(k => (goal(k).aiHist || []).some(e => e.id === E[k].id)).map(k => [k, E[k].id]);
+    if (plan.kind === 'week' && tg.mode !== 'new') { S.tab = 'review'; S.reviewAnchor = S.today; S.openGoalId = null; } else if (pid) { S.tab = 'goals'; S.openGoalId = pid; }
+    R8.note = { text: txt, at: S.tab === 'review' ? 'review' : pid, list };
+    render();
+    toast(txt, list.length && typeof API.deleteTask === 'function' ? { label: 'Undo', fn: () => r8Undo(list) } : undefined);
+    return true;
+  }
+  function r8CanUndo(pid, e) {
+    if (!e || e.undone) return false;
+    const g = goal(pid);
+    return e.u.t.some(id => S.idx[id] && !S.idx[id]._arch) || e.u.s.some(id => g.milestones.some(m => m.id === id)) || e.u.c.some(c => r8ChNow(g, c) === c.to);
+  }
+  function r8ChNow(g, c) {
+    if (c.m) { const m = g.milestones.find(x => x.id === c.m); if (!m) return undefined; return c.f === 'hours' ? (+m.hours > 0 ? +m.hours : null) : c.f === 'title' ? m.title : m.date || ''; }
+    return c.f === 'weekly' ? +g.measure.weekly || 0 : c.f === 'total' ? +g.measure.total || 0 : g.deadline || '';
+  }
+  async function r8Undo(list) {
+    let n = 0;
+    for (const [pid, eid] of list) {
+      const g = S.goals[pid], e = g && (g.aiHist || []).find(x => x.id === eid); if (!e || e.undone) continue;
+      if (typeof API.deleteTask === 'function') for (const id of e.u.t) { if (S.idx[id] && !S.idx[id]._arch) { try { await API.deleteTask(id); n++; } catch (x) { /* keep going */ } } delete g.taskMs[id]; }
+      g.milestones = g.milestones.filter(m => e.u.s.indexOf(m.id) < 0);
+      e.u.c.slice().reverse().forEach(c => {
+        if (r8ChNow(g, c) !== c.to) return; // changed again since: leave it
+        if (c.m) { const m = g.milestones.find(x => x.id === c.m); if (!m) return; if (c.f === 'hours') { if (c.from) m.hours = c.from; else delete m.hours; } else if (c.f === 'title') m.title = c.from || m.title; else m.date = c.from || ''; }
+        else if (c.f === 'weekly') g.measure.weekly = +c.from || 0; else if (c.f === 'total') g.measure.total = +c.from || 0; else g.deadline = c.from || '';
+      });
+      e.undone = true;
+      if (e.newGoal) g.archived = true;
+      await saveGoal(pid);
+    }
+    R8.note = null;
+    await hardReload();
+    toast('Undone' + (n ? ': ' + r8Pl(n, 'task') + ' removed' : '') + (list.some(([pid]) => S.goals[pid] && (S.goals[pid].aiHist || []).some(e => e.newGoal && e.undone)) ? '. The new goal was archived.' : '.'));
+  }
+
+  // ---------- the dialog: 1 what → 2 options → 3 copy and open an AI → 4 paste, check, preview, add ----------
+  function r8Copy(text, statusEl, okMsg, area) {
+    const done = ok => { if (statusEl) statusEl.textContent = ok ? okMsg : 'Could not copy automatically. The text is selected: press Ctrl+C.'; };
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => { try { area.focus(); area.select(); done(document.execCommand('copy')); } catch (e) { done(false); } }); }
+    catch (e) { try { area.focus(); area.select(); done(document.execCommand('copy')); } catch (e2) { done(false); } }
+  }
+  function r8Dialog(o) {
+    o = o || {};
+    if (o.kind === 'new-goal' || o.kind === 'exam') { /* fine without a goal */ } else if (R8_NEEDS_GOAL[o.kind] && !o.pid) o.kind = '';
+    const D = { step: o.kind ? 2 : 1, from: o.from || (o.pid ? 'goal' : ''), kind: o.kind || '', pid: o.pid || '', mid: o.mid || '', mode: S.set.aiMode || 'quick', exName: '', exDate: '', topics: '', exPid: o.kind === 'exam' && o.pid ? o.pid : '', text: '', res: null, plan: null, target: { mode: 'new', pid: '' }, moves: null, probs: [] };
+    openModal('<div class="r8"><h3>' + ic('sparkles') + ' Plan with an AI</h3><ol class="r8-steps" aria-label="Steps"></ol><div id="r8-body"></div></div>', m => {
+      m.classList.add('r8-m'); D.m = m; r8Draw(D);
+      m.addEventListener('click', e => r8Click(D, e));
+      m.addEventListener('input', e => r8Input(D, e));
+      m.addEventListener('change', e => r8Input(D, e, true));
+    });
+    return D;
+  }
+  function r8Kinds(D) {
+    const order = D.from === 'today' ? ['week', 'new-goal', 'next-2-weeks', 'replan', 'subgoal-tasks', 'exam'] : D.from === 'goal' ? ['next-2-weeks', 'replan', 'subgoal-tasks', 'exam', 'new-goal', 'week'] : R8_KINDS.map(k => k[0]);
+    return order.map(k => R8_KINDS.find(x => x[0] === k));
+  }
+  function r8Draw(D, focusSel) {
+    const m = D.m, names = ['What to plan', 'Options', 'Ask the AI', 'Paste the answer'];
+    m.querySelector('.r8-steps').innerHTML = names.map((n, i) => '<li class="' + (i + 1 === D.step ? 'on' : i + 1 < D.step ? 'done' : '') + '"><button type="button" data-r8="goto" data-s="' + (i + 1) + '"' + (i + 1 < D.step ? '' : ' disabled') + (i + 1 === D.step ? ' aria-current="step"' : '') + '><span>' + (i + 1) + '. ' + n + '</span></button></li>').join('');
+    const body = m.querySelector('#r8-body'), act = r8ActiveGoals(), pickGoal = (id, sel, lbl) => '<label class="f">' + lbl + '<select id="' + id + '">' + (id === 'r8-exp' ? '<option value="">A new goal</option>' : '<option value="">Choose a goal…</option>') + act.map(p => '<option value="' + h(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '</select></label>';
+    let html = '';
+    if (D.step === 1) {
+      html = '<p class="small muted">What should the AI help you plan? It works with any free AI chat.</p><div class="r8-kinds" role="radiogroup" aria-label="What to plan">' +
+        r8Kinds(D).map(k => { const dis = R8_NEEDS_GOAL[k[0]] && !act.length; return '<button type="button" class="r8-kind" role="radio" aria-checked="' + (D.kind === k[0]) + '" data-r8="kind" data-k="' + k[0] + '"' + (dis ? ' disabled title="Add a goal first"' : '') + '>' + ic(k[3]) + '<b>' + h(k[1]) + '</b><span class="small muted">' + h(k[2]) + '</span></button>'; }).join('') +
+        '</div><div class="btns"><button class="btn-text" type="button" data-r8="close">Close</button></div>';
+    } else if (D.step === 2) {
+      const k = D.kind, g = D.pid ? goal(D.pid) : null, subs = g ? sgSorted(g).filter(x => !x.done) : [];
+      html = '<p class="small muted">' + h(r8KindName(k)) + '</p><div class="r8-opts">';
+      if (R8_NEEDS_GOAL[k]) html += pickGoal('r8-goal', D.pid, 'Goal');
+      if (k === 'subgoal-tasks') html += '<label class="f">Sub-goal<select id="r8-sub"' + (subs.length ? '' : ' disabled') + '>' + (subs.length ? '<option value="">Choose a sub-goal…</option>' + subs.map(x => '<option value="' + h(x.id) + '"' + (x.id === D.mid ? ' selected' : '') + '>' + h(x.title) + (x.date ? ' · ' + h(fmtDay(x.date, { month: 'short', day: 'numeric' })) : '') + '</option>').join('') : '<option>' + (D.pid ? 'This goal has no open sub-goals' : 'Choose a goal first') + '</option>') + '</select></label>';
+      if (k === 'exam') html += '<label class="f">Exam<input type="text" id="r8-exn" maxlength="80" value="' + h(D.exName) + '" placeholder="ALGA exam" autocomplete="off" /></label><label class="f">Exam date<input type="date" id="r8-exd" value="' + h(D.exDate) + '" /></label>' +
+        '<label class="f">Topics, one per line (type or paste them)<textarea id="r8-top" rows="4" placeholder="Matrices&#10;Determinants&#10;Vector spaces">' + h(D.topics) + '</textarea></label>' + pickGoal('r8-exp', D.exPid, 'Put the plan in');
+      html += '<fieldset class="r8-mode"><legend>The interview</legend>' +
+        '<label class="ck"><input type="radio" name="r8m" value="quick"' + (D.mode !== 'deep' ? ' checked' : '') + ' /><span><b>Quick</b> · all questions in one message, you answer once</span></label>' +
+        '<label class="ck"><input type="radio" name="r8m" value="deep"' + (D.mode === 'deep' ? ' checked' : '') + ' /><span><b>Deep</b> · one question at a time</span></label></fieldset>' +
+        '<label class="f">About me (optional, saved, added to every prompt)<textarea id="r8-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label></div>' +
+        '<p class="danger small" id="r8-err" role="alert"></p><div class="btns"><button class="btn-primary" type="button" data-r8="next">Next: get the prompt</button><button class="btn-text" type="button" data-r8="back">Back</button></div>';
+    } else if (D.step === 3) {
+      D.prompt = r8Prompt(D.kind, D);
+      html = '<ol class="r8-how small"><li>Copy the prompt, open an AI below and paste it.</li><li>Answer its questions. When the plan looks right, say <b>OK</b>.</li><li>It ends with a block that starts with <b>PLAN v2</b> and ends with <b>END PLAN</b>. Copy its whole answer.</li></ol>' +
+        '<textarea id="r8-prompt" rows="7" readonly aria-label="Prompt to copy">' + h(D.prompt) + '</textarea>' +
+        '<div class="btns"><button class="btn-primary" type="button" data-r8="copy">' + ic('copy') + ' Copy prompt</button><span class="small muted" id="r8-copied" role="status"></span></div>' +
+        '<div class="small" style="font-weight:600;margin-top:10px">Copy and open a free AI</div><div class="r8-sites">' + R8_SITES.map(s => '<a class="btn-text r8-site" href="' + h(s[1]) + '" target="_blank" rel="noopener noreferrer" data-r8site>' + h(s[0]) + '</a>').join('') + '</div>' +
+        '<p class="small muted">Nothing is sent by this app. The prompt holds your daily limits, days off and goal numbers' + (D.kind === 'next-2-weeks' || D.kind === 'replan' || D.kind === 'subgoal-tasks' || D.kind === 'week' ? ', and the titles of your open tasks' : '') + '. Read it before you paste.</p>' +
+        '<div class="btns"><button class="btn-primary" type="button" data-r8="next">I have the answer</button><button class="btn-text" type="button" data-r8="back">Back</button></div>';
+    } else {
+      html = '<label class="f">Paste the AI\'s last answer<textarea id="r8-in" rows="6" placeholder="PLAN v2 …&#10;…&#10;END PLAN" aria-label="The AI\'s answer">' + h(D.text) + '</textarea></label>' +
+        '<div class="btns"><button class="btn-primary" type="button" data-r8="read">Read the answer</button><label class="btn-text r8-file">' + ic('inbox') + ' Open a .txt file<input type="file" id="r8-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with the answer" /></label></div>' +
+        '<details class="ai-help"><summary>The AI did not give a PLAN v2 block?</summary><p class="small" style="margin:6px 0">Send it this message, then copy its new answer. A plan written only in words is also read when possible.</p>' +
+          '<textarea id="ai-follow" rows="3" readonly aria-label="Message to send to the AI">' + h(AI_FOLLOW) + '</textarea>' +
+          '<div class="btns" style="margin-top:6px"><button class="btn-text" type="button" data-r8="copy-follow">' + ic('copy') + ' Copy this message</button><span class="small muted" id="ai-copied2" role="status"></span></div></details>' +
+        '<div id="r8-out" aria-live="polite"></div>';
+    }
+    body.innerHTML = html;
+    if (D.step === 4 && D.res) r8DrawOut(D);
+    const f = focusSel && m.querySelector(focusSel); if (f) { try { f.focus(); } catch (e) { /* ignore */ } }
+  }
+  function r8ReadOpts(D) {
+    const m = D.m, v = s => { const x = m.querySelector(s); return x ? x.value : null; };
+    if (v('#r8-goal') !== null) D.pid = v('#r8-goal');
+    if (v('#r8-sub') !== null && m.querySelector('#r8-sub') && !m.querySelector('#r8-sub').disabled) D.mid = v('#r8-sub');
+    if (v('#r8-exn') !== null) { D.exName = v('#r8-exn').trim(); D.exDate = v('#r8-exd'); D.topics = v('#r8-top'); D.exPid = v('#r8-exp') || ''; }
+    const md = m.querySelector('input[name=r8m]:checked'); if (md) D.mode = md.value;
+  }
+  function r8Click(D, e) {
+    const b = e.target.closest('[data-r8],[data-r8site]'); if (!b || !D.m.contains(b)) return;
+    if (b.hasAttribute('data-r8site')) { const ta = D.m.querySelector('#r8-prompt'); r8Copy(D.prompt || '', D.m.querySelector('#r8-copied'), 'Copied. Paste it into ' + b.textContent + ' (Ctrl+V).', ta); return; } // the link opens in a new tab by itself
+    const a = b.dataset.r8;
+    if (a === 'close') { closeModal(); return; }
+    if (a === 'goto') { if (+b.dataset.s < D.step) { if (D.step === 2) r8ReadOpts(D); D.step = +b.dataset.s; r8Draw(D); } return; }
+    if (a === 'kind') { D.kind = b.dataset.k; if (D.kind === 'exam' && !D.exPid && D.from === 'goal') D.exPid = D.pid; D.step = 2; r8Draw(D); return; }
+    if (a === 'back') { if (D.step === 2) r8ReadOpts(D); D.step = Math.max(1, D.step - 1); r8Draw(D); return; }
+    if (a === 'next' && D.step === 2) {
+      r8ReadOpts(D);
+      const err = R8_NEEDS_GOAL[D.kind] && !D.pid ? 'Choose a goal.' : D.kind === 'subgoal-tasks' && !(D.mid && sgFind(D.pid, D.mid)) ? 'Choose a sub-goal.' : D.kind === 'exam' && !(validDay(D.exDate) && D.exDate > S.today) ? 'Pick the exam date (after today).' : D.kind === 'exam' && !String(D.topics).trim() ? 'Write the topics, one per line.' : '';
+      if (err) { D.m.querySelector('#r8-err').textContent = err; return; }
+      const ab = (D.m.querySelector('#r8-about') || {}).value; const abN = String(ab || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+      if (abN !== (S.set.aiAbout || '') || D.mode !== (S.set.aiMode || 'quick')) { if (abN) S.set.aiAbout = abN; else delete S.set.aiAbout; S.set.aiMode = D.mode; saveSettings(); }
+      D.step = 3; r8Draw(D, '[data-r8=copy]'); return;
+    }
+    if (a === 'next' && D.step === 3) { D.step = 4; r8Draw(D, '#r8-in'); return; }
+    if (a === 'copy') { r8Copy(D.prompt, D.m.querySelector('#r8-copied'), 'Copied. Now open an AI and paste it (Ctrl+V).', D.m.querySelector('#r8-prompt')); return; }
+    if (a === 'copy-follow') { r8Copy(AI_FOLLOW, D.m.querySelector('#ai-copied2'), 'Copied. Paste it into the AI chat.', D.m.querySelector('#ai-follow')); return; }
+    if (a === 'read') { D.text = D.m.querySelector('#r8-in').value; r8DoRead(D); return; }
+    if (a === 'save-fail') { const ok = downloadText('AI answer ' + S.today + '.txt', D.text || ''); const s = D.m.querySelector('#r8-saved'); if (s) s.textContent = ok ? 'Saved on this device. Send this file to fix the reader.' : 'Could not save the file here.'; return; }
+    if (a === 'copy-cont') { r8Copy(r8ContMsg(D.res && D.res.cut), D.m.querySelector('#r8-cc'), 'Copied. Paste it into the AI, then paste its answer under the first one and press Read again.', D.m.querySelector('#r8-cont')); return; }
+    if (a === 'fix') { const r = r8Fix(D.plan, D.ctx); D.plan = r.plan; D.moves = r.moves; r8Resolve(D.plan, D.target); r8DrawOut(D); return; }
+    if (a === 'copy-fix') { const ta = D.m.querySelector('#r8-fixmsg'); ta.value = r8FixMsg(D.probs); ta.hidden = false; r8Copy(ta.value, D.m.querySelector('#r8-fc'), 'Copied. Paste it into the AI, then paste its new answer above and press Read again.', ta); return; }
+    if (a === 'add') { r8ReadPreview(D); const n = r8Count(D); if (!n.total) { toast('Nothing is ticked.'); return; } if (D.target.mode === 'new' && !String((D.plan.goal || {}).title || '').trim()) { toast('Give the goal a name first.'); const t = D.m.querySelector('#r8-gt'); if (t) t.focus(); return; } closeModal(); r8Apply(D); return; }
+  }
+  function r8DoRead(D) {
+    D.res = r8Read(D.text, D.kind); D.moves = null;
+    if (D.res.error) { D.plan = null; r8DrawOut(D); return; }
+    D.plan = D.res.plan;
+    if (!D.kind || (D.res.format !== 'v2' && D.kind !== 'new-goal' && D.kind !== 'exam')) D.kind = D.plan.kind || D.kind || 'new-goal';
+    if (D.plan.kind !== D.kind && D.res.format === 'v2' && !(D.plan.kind === 'exam' && D.kind === 'new-goal')) D.plan.kind = D.plan.kind || D.kind;
+    const k = D.plan.kind;
+    if (R8_NEEDS_GOAL[k] && D.pid) D.target = { mode: 'goal', pid: D.pid, mid: k === 'subgoal-tasks' ? D.mid : '' };
+    else if (k === 'week') D.target = { mode: 'week', pid: '' };
+    else if (k === 'exam' && D.exPid) D.target = { mode: 'goal', pid: D.exPid };
+    else if ((k === 'new-goal' || k === 'exam') && !D.plan.goal && D.pid) D.target = { mode: 'goal', pid: D.pid };
+    else if (k === 'new-goal' || k === 'exam' || !D.pid) D.target = { mode: R8_NEEDS_GOAL[k] && act1() ? 'goal' : 'new', pid: R8_NEEDS_GOAL[k] ? act1() : '' };
+    else D.target = { mode: 'goal', pid: D.pid };
+    function act1() { const a = r8ActiveGoals(); return a.length === 1 ? a[0].id : ''; }
+    if (D.target.mode === 'goal' && !D.target.pid) D.target.mode = 'new';
+    r8Resolve(D.plan, D.target); D.ctx = r8Ctx(D.plan, D.target);
+    r8DrawOut(D);
+  }
+  function r8Count(D) {
+    const on = x => x.on !== false, p = D.plan;
+    const s = p.subs.filter(x => on(x) && !(D.target.mode !== 'new' && x.match)).length, sm = p.subs.filter(x => on(x) && D.target.mode !== 'new' && x.match).length;
+    const t = p.tasks.filter(x => on(x) && x.pid).length, c = p.changes.filter(x => on(x) && (x.type !== 'sub' || x.mid)).length, r = p.repeats.filter(on).length;
+    return { s, sm, t, c, r, total: s + sm + t + c + r + (D.target.mode === 'new' ? 1 : 0) };
+  }
+  function r8AddLabel(D) {
+    const n = r8Count(D), parts = [];
+    if (n.c) parts.push(r8Pl(n.c, 'change')); if (n.s) parts.push(r8Pl(n.s, 'sub-goal')); if (n.t) parts.push(r8Pl(n.t, 'task')); if (n.r) parts.push(r8Pl(n.r, 'weekly session'));
+    return D.target.mode === 'new' ? 'Create the goal' + (parts.length ? ' with ' + parts.join(', ') : '') : parts.length ? (n.c ? 'Apply ' : 'Add ') + parts.join(', ') : 'Nothing ticked';
+  }
+  function r8DrawOut(D) {
+    const out = D.m.querySelector('#r8-out'); if (!out) return;
+    const R = D.res;
+    if (!R) { out.innerHTML = ''; return; }
+    if (R.error) {
+      out.innerHTML = '<div class="r8-box r8-bad"><p class="danger" role="alert">' + h(R.error) + '</p>' + (String(D.text || '').trim() ? '<div class="btns"><button class="btn-text" type="button" data-r8="save-fail">' + ic('inbox') + ' Save this answer as a file</button><span class="small muted" id="r8-saved" role="status">Send this file to fix the reader.</span></div>' : '') + '</div>';
+      return;
+    }
+    const p = D.plan; r8Resolve(p, D.target); D.ctx = r8Ctx(p, D.target);
+    let html = '<div class="r8-read small muted">Read: ' + (R.format === 'v2' ? 'PLAN v2' : R.format === 'json' ? 'the older code-block format' : 'a plan written in words') + ' · ' + h(r8KindName(p.kind)) + '</div>';
+    if (R.msgs.length) html += '<div class="r8-box r8-warn">' + R.msgs.map(x => '<p>' + ic('alert') + ' ' + h(x) + '</p>').join('') +
+      (R.cut ? '<p class="small">Ask the AI to finish: copy this message, send it, then paste its answer <b>under</b> the first one in the box above and press Read again.</p><textarea id="r8-cont" rows="3" readonly aria-label="Message for the AI">' + h(r8ContMsg(R.cut)) + '</textarea><div class="btns"><button class="btn-text" type="button" data-r8="copy-cont">' + ic('copy') + ' Copy a continue message</button><span class="small muted" id="r8-cc" role="status"></span></div>' : '') + '</div>';
+    html += r8TargetHtml(D) + '<div id="r8-chk"></div>' + (D.moves ? '<div class="r8-box r8-ok"><b>' + (D.moves.length ? 'What the fix changed:' : 'Nothing needed fixing.') + '</b>' + (D.moves.length ? '<ul class="r8-pl">' + D.moves.map(x => '<li>' + h(x) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +
+      '<div class="r8-pv" id="r8-pv">' + r8PreviewHtml(D) + '</div>' +
+      '<label class="ck"><input type="checkbox" id="r8-bl"' + (p.backlog ? ' checked' : '') + ' /> Put every task in the backlog (no days)</label>' +
+      '<div class="btns"><button class="btn-primary" type="button" data-r8="add" id="r8-add">' + h(r8AddLabel(D)) + '</button><button class="btn-text" type="button" data-r8="close">Cancel</button></div>' +
+      '<p class="small muted">One Undo takes back everything this adds. It also stays on the goal page under "Planned with an AI".</p>';
+    out.innerHTML = html;
+    r8DrawChecks(D);
+  }
+  function r8TargetHtml(D) {
+    const k = D.plan.kind, act = r8ActiveGoals(), tg = D.target;
+    if (k === 'week' && tg.mode === 'week') return '<p class="small">Each task goes into the goal it names.</p>';
+    const canNew = !R8_NEEDS_GOAL[k];
+    if (!canNew && tg.mode === 'goal' && D.pid && tg.pid === D.pid) return '<p class="small">Goes into <b>' + h((projectById(tg.pid) || {}).title || 'the goal') + '</b>.</p>';
+    return '<fieldset class="r8-tg"><legend>Where should it go?</legend>' + (canNew ? '<label class="ck"><input type="radio" name="r8tg" value="new"' + (tg.mode === 'new' ? ' checked' : '') + ' /> A new goal</label>' : '') +
+      '<label class="ck r8-tgg"><input type="radio" name="r8tg" value="goal"' + (tg.mode === 'goal' ? ' checked' : '') + (act.length ? '' : ' disabled') + ' /> <span>' + (canNew ? 'An existing goal' : 'The goal') + '</span><select id="r8-tgp" aria-label="Goal">' + '<option value="">Choose…</option>' + act.map(x => '<option value="' + h(x.id) + '"' + (x.id === tg.pid ? ' selected' : '') + '>' + h(x.title) + '</option>').join('') + '</select></label>' +
+      (canNew ? '<span class="small muted">In an existing goal, sub-goals with the same name are matched, not doubled.</span>' : '') + '</fieldset>';
+  }
+  function r8DrawChecks(D) {
+    const el = D.m.querySelector('#r8-chk'); if (!el) return;
+    r8Resolve(D.plan, D.target);
+    D.probs = checkPlan(D.plan, D.ctx);
+    const nf = D.probs.filter(x => x.fix).length;
+    el.innerHTML = !D.probs.length ? '<div class="r8-box r8-ok">' + ic('check') + ' Checked: no problems found (days off, dates, hours, your daily limits, doubles).</div>'
+      : '<div class="r8-box r8-warn"><b>' + r8Pl(D.probs.length, 'thing') + ' to look at</b><ul class="r8-pl">' + D.probs.map(x => '<li>' + h(x.text) + '</li>').join('') + '</ul>' +
+        '<div class="btns">' + (nf ? '<button class="btn-primary" type="button" data-r8="fix">Fix it for me</button>' : '') + '<button class="btn-text" type="button" data-r8="copy-fix">' + ic('copy') + ' Copy a fix message for the AI</button><span class="small muted" id="r8-fc" role="status"></span></div>' +
+        '<textarea id="r8-fixmsg" rows="4" readonly hidden aria-label="Fix message for the AI"></textarea>' + (nf ? '<p class="small muted">The fix moves tasks to the nearest free day before their sub-goal date, moves past dates to today or later, sorts the sub-goals and removes doubles. You see what moved.</p>' : '') + '</div>';
+    const ab = D.m.querySelector('#r8-add'); if (ab) ab.textContent = r8AddLabel(D);
+    D.m.querySelectorAll('.r8-it[data-id]').forEach(r => r.classList.toggle('r8-has', D.probs.some(x => x.ref === r.dataset.id)));
+  }
+  function r8PreviewHtml(D) {
+    const p = D.plan, tg = D.target, fdl = d => fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' }), ck = (k, x) => '<input type="checkbox" data-on="' + k + ':' + h(x.id) + '"' + (x.on !== false ? ' checked' : '') + ' aria-label="Include" />';
+    const act = r8ActiveGoals(), wk = p.kind === 'week' && tg.mode === 'week';
+    let html = '';
+    if (tg.mode === 'new') {
+      const G = p.goal || (p.goal = { title: '', deadline: '', weekly: 0, priority: 2, category: '', ongoing: false }), M = p.measure;
+      html += '<div class="r8-g"><label class="f">Goal name<input type="text" id="r8-gt" maxlength="120" value="' + h(G.title) + '" placeholder="Name of the goal" /></label>' +
+        '<div class="r8-g2"><label class="f">Deadline<input type="date" id="r8-gd" value="' + h(G.deadline || '') + '" /></label><label class="f">Per week (' + h(M && M.type === 'count' ? M.unit || 'done' : M && M.type === 'tasks' ? 'tasks' : 'h') + ')<input type="number" id="r8-gw" min="0" step="any" value="' + (+G.weekly || '') + '" /></label></div>' +
+        '<div class="small muted">Target: <b>' + (!M || M.type === 'tasks' ? 'finish all tasks' : M.type === 'parts' ? 'finish all sub-goals' : r4r(M.total) + ' ' + h(M.type === 'hours' ? 'hours' : M.unit || 'done') + (M.start ? ' (' + r4r(M.start) + ' already done)' : '')) + '</b>' + (G.category ? ' · ' + h(G.category) : '') + ' · ' + h(PRI[G.priority] || 'Medium') + ' priority</div>' +
+        (p.why ? '<div class="small"><span class="muted">Why:</span> ' + h(p.why) + '</div>' : '') +
+        (p.measure2 ? '<div class="small">Also counting: <b>' + (p.measure2.type === 'hours' ? r4r(p.measure2.total) + ' hours' : p.measure2.type === 'count' ? r4r(p.measure2.total) + ' ' + h(p.measure2.unit || 'done') : p.measure2.type) + '</b></div>' : '') +
+        (p.weekTimes ? '<div class="small">Every week: <b>' + h(p.weekTimes.title) + '</b> ' + p.weekTimes.n + ' times' + (p.weekTimes.minutes ? ', ' + fmtMin(p.weekTimes.minutes) + ' each' : '') + '</div>' : '') + '</div>';
+    } else if (p.goal && p.goal.title && (p.kind === 'new-goal' || p.kind === 'exam')) html += '<p class="small muted">The goal line of the plan ("' + h(p.goal.title) + '") is not used: everything goes into the goal you chose.</p>';
+    const chs = p.changes;
+    if (chs.length) {
+      const g = tg.pid ? goal(tg.pid) : null, ba = (a, b, f) => '<span class="r8-ba"><s>' + h(f(a)) + '</s> → <b>' + h(f(b)) + '</b></span>', fd2 = d => d ? fdl(d) : 'no date', hh = x => x ? r4r(x) + ' h' : 'none';
+      html += '<h5>Changes, before → after (' + chs.length + ')</h5>' + chs.map(c => {
+        let t;
+        if (c.type === 'sub') { const m = g && c.mid ? g.milestones.find(x => x.id === c.mid) : null; t = 'Sub-goal <b>' + h(m ? m.title : c.name) + '</b>' + (m ? '' : ' <span class="warn">not found</span>') + (c.date ? ' · date ' + ba(m ? m.date : '', c.date, fd2) : '') + (c.hours ? ' · hours ' + ba(m ? +m.hours || 0 : 0, c.hours, hh) : '') + (c.rename ? ' · name ' + ba(m ? m.title : c.name, c.rename, x => x) : ''); }
+        else if (c.type === 'weekly') t = 'Weekly target ' + ba(g ? +g.measure.weekly || 0 : 0, c.value, x => r4r(x) + ' ' + (g ? r8Unit(g) : ''));
+        else if (c.type === 'deadline') t = 'Deadline ' + ba(g ? g.deadline : '', c.value, fd2);
+        else t = 'Target total ' + ba(g ? +g.measure.total || 0 : 0, c.value, x => r4r(x) + ' ' + (g ? r8Unit(g) : ''));
+        return '<label class="r8-it r8-ch' + (c.on === false ? ' off' : '') + '" data-id="' + h(c.id) + '">' + ck('c', c) + '<span>' + t + '</span></label>';
+      }).join('');
+    }
+    if (p.subs.length) html += '<h5>Sub-goals (' + p.subs.length + ')</h5>' + p.subs.map(s => '<div class="r8-it' + (s.on === false ? ' off' : '') + '" data-id="' + h(s.id) + '">' + ck('s', s) +
+      '<input type="text" data-f="s:' + h(s.id) + ':title" value="' + h(s.title) + '" maxlength="120" aria-label="Sub-goal name" /><input type="date" data-f="s:' + h(s.id) + ':date" value="' + h(s.date || '') + '" aria-label="Date of ' + h(s.title) + '" />' +
+      '<input type="number" data-f="s:' + h(s.id) + ':hours" min="0" step="any" value="' + (+s.hours || '') + '" placeholder="h" aria-label="Hours for ' + h(s.title) + '" />' +
+      '<span class="r8-meta">' + (tg.mode !== 'new' && s.match ? 'Same name as a sub-goal you have: matched, not doubled. ' : '') + (s.note ? 'Done means: ' + h(s.note) : '') + '</span></div>').join('');
+    if (p.tasks.length) {
+      const subName = t => t.subRef && t.subRef.slice(0, 2) === 'p:' ? ((p.subs.find(s => s.id === t.subRef.slice(2)) || {}).title || '') : t.subRef ? ((t.pid && t.pid !== 'new' && goal(t.pid).milestones.find(m => m.id === t.subRef.slice(2))) || {}).title || '' : '';
+      html += '<h5>Tasks (' + p.tasks.length + ')</h5>' + p.tasks.map(t => '<div class="r8-it' + (t.on === false ? ' off' : '') + '" data-id="' + h(t.id) + '">' + ck('t', t) +
+        '<input type="text" data-f="t:' + h(t.id) + ':title" value="' + h(t.title) + '" maxlength="300" aria-label="Task" /><input type="date" data-f="t:' + h(t.id) + ':day" value="' + h(t.day || '') + '" aria-label="Day of ' + h(t.title) + ' (empty: backlog)" />' +
+        '<input type="number" data-f="t:' + h(t.id) + ':minutes" min="0" max="600" step="1" value="' + (+t.minutes || '') + '" placeholder="min" aria-label="Minutes for ' + h(t.title) + '" />' +
+        '<span class="r8-meta">' + (wk ? '<select data-f="t:' + h(t.id) + ':pickPid" aria-label="Goal of ' + h(t.title) + '"><option value="">' + (t.goalName ? 'No goal "' + h(t.goalName.slice(0, 30)) + '": choose…' : 'Choose a goal…') + '</option>' + act.map(x => '<option value="' + h(x.id) + '"' + (x.id === t.pid ? ' selected' : '') + '>' + h(x.title) + '</option>').join('') + '</select> ' : '') +
+        (t.day ? '' : 'backlog · ') + (subName(t) ? 'sub-goal: ' + h(subName(t)) : t.sub ? '<span class="warn">sub-goal "' + h(t.sub) + '" not found</span>' : 'no sub-goal') + '</span></div>').join('');
+    }
+    if (p.repeats.length) html += '<h5>Every week (' + p.repeats.length + ')</h5>' + p.repeats.map(r => '<label class="r8-it' + (r.on === false ? ' off' : '') + '" data-id="' + h(r.id) + '">' + ck('r', r) + '<span><b>' + h(r.title) + '</b> · ' + r.n + ' times a week' + (r.minutes ? ' · ' + fmtMin(r.minutes) : '') + (API.addTaskRepeatCfg ? '' : ' <span class="warn">(this app version cannot repeat tasks)</span>') + '</span></label>').join('');
+    if (!html) html = '<p class="muted small">The plan is empty.</p>';
+    return html;
+  }
+  function r8ReadPreview(D) {
+    const m = D.m, p = D.plan; if (!p) return;
+    const v = s => { const x = m.querySelector(s); return x ? x.value : null; };
+    if (p.goal && v('#r8-gt') !== null) { p.goal.title = v('#r8-gt').trim().slice(0, 120); const d = v('#r8-gd'); p.goal.deadline = validDay(d) ? d : ''; p.goal.weekly = Math.max(0, +v('#r8-gw') || 0); }
+    const bl = m.querySelector('#r8-bl'); if (bl) p.backlog = bl.checked;
+  }
+  function r8Input(D, e, isChange) {
+    const t = e.target, p = D.plan;
+    if (t.id === 'r8-file' && isChange) { const f = t.files && t.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { D.text = String(rd.result || ''); const ta = D.m.querySelector('#r8-in'); if (ta) ta.value = D.text; r8DoRead(D); }; rd.readAsText(f); return; }
+    if (t.id === 'r8-in') { D.text = t.value; return; }
+    if (t.name === 'r8m') { D.mode = t.value; return; }
+    if (!p) return;
+    if (t.name === 'r8tg' || t.id === 'r8-tgp') {
+      if (!isChange) return;
+      const r = D.m.querySelector('input[name=r8tg]:checked'), sel = D.m.querySelector('#r8-tgp');
+      if (t.id === 'r8-tgp' && sel.value) { const rg = D.m.querySelector('input[name=r8tg][value=goal]'); if (rg) rg.checked = true; }
+      const mode = (D.m.querySelector('input[name=r8tg]:checked') || r || {}).value || 'new';
+      r8ReadPreview(D); D.target = { mode: mode === 'goal' && sel && sel.value ? 'goal' : R8_NEEDS_GOAL[p.kind] ? 'goal' : 'new', pid: sel ? sel.value : '', mid: D.target.mid };
+      if (D.target.mode === 'goal' && !D.target.pid) D.target.mode = R8_NEEDS_GOAL[p.kind] ? 'goal' : 'new';
+      r8DrawOut(D); return;
+    }
+    if (t.id === 'r8-bl') { p.backlog = t.checked; r8DrawChecks(D); return; }
+    if (/^r8-g[tdw]$/.test(t.id)) { r8ReadPreview(D); clearTimeout(D.tm); D.tm = setTimeout(() => r8DrawChecks(D), 250); return; }
+    const on = t.dataset.on, fl = t.dataset.f;
+    const find = (k, id) => (k === 's' ? p.subs : k === 't' ? p.tasks : k === 'c' ? p.changes : p.repeats).find(x => x.id === id);
+    if (on) { const [k, id] = on.split(':'), x = find(k, id); if (x) { x.on = t.checked; const row = t.closest('.r8-it'); if (row) row.classList.toggle('off', !t.checked); } r8DrawChecks(D); return; }
+    if (fl) {
+      const [k, id, f] = fl.split(':'), x = find(k, id); if (!x) return;
+      if (f === 'title') x.title = t.value;
+      else if (f === 'date' || f === 'day') x[f] = validDay(t.value) ? t.value : '';
+      else if (f === 'hours') x.hours = Math.max(0, +t.value || 0);
+      else if (f === 'minutes') x.minutes = clamp(Math.round(+t.value || 0), 0, 600);
+      else if (f === 'pickPid') { x.pickPid = t.value; if (isChange) { r8Resolve(p, D.target); D.ctx = r8Ctx(p, D.target); } }
+      clearTimeout(D.tm); D.tm = setTimeout(() => r8DrawChecks(D), isChange ? 0 : 250);
+    }
+  }
+
+  // ---------- where it shows: entry points, the goal page history, the guide, settings ----------
+  function r8HistHtml(pid) {
+    const g = goal(pid), a = (g.aiHist || []).slice().reverse(); if (!a.length) return '';
+    return '<div class="card section r8-hist"><h4>' + ic('sparkles') + ' Planned with an AI</h4>' + a.map(e => {
+      const parts = []; if (e.changed) parts.push(r8Pl(e.changed, 'change')); if (e.subs) parts.push(r8Pl(e.subs, 'sub-goal')); if (e.tasks) parts.push(r8Pl(e.tasks, 'task'));
+      return '<div class="r8-h"><span><b>' + h(fmtDay(e.at, { month: 'short', day: 'numeric' })) + '</b> · ' + h(r8KindName(e.kind)) + (e.newGoal ? ' (new goal)' : '') + '</span><span class="small muted">' + (e.undone ? 'undone' : h(parts.join(', ') || 'nothing added')) + '</span><span class="spacer"></span>' +
+        (r8CanUndo(pid, e) && typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r8-undo" data-pid="' + h(pid) + '" data-e="' + h(e.id) + '" title="Remove what this plan added and put back what it changed">Undo</button>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function r8NoteHtml() {
+    const n = R8.note; if (!n) return '';
+    return '<div class="card rv-line r8-note" role="status">' + ic('check') + '<span class="spacer">' + h(n.text) + '</span>' + (n.list && n.list.length && typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r8-note-undo">Undo</button>' : '') + '<button class="btn-text ib" data-act="r8-note-x" aria-label="Hide this note" title="Hide">' + ic('x') + '</button></div>';
+  }
+  function r8GuideHtml() {
+    return '<div class="card g-note r8-guide" id="r8-guide"><h4>' + ic('sparkles') + ' Plan with a free AI</h4>' +
+      '<p>Any free AI chat works: ChatGPT, Gemini, Copilot, DeepSeek, Le Chat or Claude. You do not need a paid plan, and the app never sends anything by itself.</p>' +
+      '<ol class="r8-gl"><li>Press <b>Plan with an AI</b>: on the Goals page, on a goal page (next 2 weeks, re-plan, a sub-goal), on a sub-goal card, or on Today (your week). Choose what to plan.</li>' +
+      '<li>Choose <b>Quick</b> (all questions at once) or <b>Deep</b> (one at a time). Copy the prompt, open the AI with one of the buttons and paste it.</li>' +
+      '<li>Answer the questions. The AI does the maths with a 20% buffer and shows the plan in words. When it looks right, say <b>OK</b>.</li>' +
+      '<li>It writes a block from <b>PLAN v2</b> to <b>END PLAN</b>. Copy its whole answer and paste it into the app (or open it as a .txt file).</li>' +
+      '<li>The app checks it: days off, past dates, hours that do not add up, your daily limits, your real pace, doubles. Press <b>Fix it for me</b>, or send the AI the fix message. Untick or edit anything, then add it. One Undo takes it all back.</li></ol>' +
+      '<p><b>If the import fails:</b> the AI forgot the block → copy the message under "The AI did not give a PLAN v2 block?". The answer was cut off → copy the continue message, send it, paste the rest under the first part. Still failing → "Save this answer as a file" and send the file, so the reader can be fixed.</p>' +
+      '<details><summary>Example of a final answer</summary><pre class="r8-ex">' + h(r8Example('new-goal')) + '</pre></details>' +
+      '<div class="g-where"><span class="small muted">"About me" in Settings → Adding tasks is added to every prompt.</span><button class="btn-primary" data-act="ai-goal">' + ic('sparkles') + ' Plan with an AI</button></div></div>';
+  }
+  function r8SettingsHtml() {
+    return '<div class="card" id="r8-set"><h4>' + ic('sparkles') + ' Planning with an AI</h4><label class="f">About me (optional, one line added to every AI prompt)<textarea id="r8-set-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
+      '<label class="f">Interview<select id="r8-set-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick: all questions in one message</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep: one question at a time</option></select></label>' +
+      '<div class="btns"><button class="btn-text" data-act="r8-set-save">' + ic('check') + ' Save these two</button></div><p class="small muted set-note">Kept on your devices with the other settings. It only leaves the device when you paste a prompt into an AI yourself.</p></div>';
+  }
+  function r8After() {
+    try {
+      if (S.loading || S.error) return;
+      const n = R8.note;
+      if (n && !((S.tab === 'goals' && S.openGoalId && n.at === S.openGoalId) || (S.tab === 'review' && n.at === 'review'))) R8.note = null;
+      if (S.tab === 'goals' && S.openGoalId) {
+        const pid = S.openGoalId, hero = view.querySelector('.g-hero');
+        if (R8.note && hero) hero.insertAdjacentHTML('afterend', r8NoteHtml());
+        const hs = r8HistHtml(pid), side = view.querySelector('.d-side');
+        if (hs && side) { side.insertAdjacentHTML('beforeend', '<div class="r8-gp-hist" data-o="98">' + hs + '</div>'); try { balanceDetail(); } catch (e) { /* ignore */ } }
+      } else if (S.tab === 'review' && R8.note) { const head = view.querySelector('.cal-head'); if (head) head.insertAdjacentHTML('afterend', r8NoteHtml()); }
+      else if (S.tab === 'today') { const c = view.querySelector('.hero-close'); if (c && r8ActiveGoals().length && !c.querySelector('[data-act=r8-week]')) c.insertAdjacentHTML('beforeend', '<button class="btn-text" data-act="r8-week" title="Plan the next 7 days of all your goals with a free AI">' + ic('sparkles') + ' Plan my week with AI</button>'); }
+      else if (S.tab === 'guide') { const gd = view.querySelector('.guide'); if (gd && !gd.querySelector('#r8-guide')) gd.insertAdjacentHTML('beforeend', '<div class="g-grid g-extra r8-gg">' + r8GuideHtml() + '</div>'); }
+      else if (S.tab === 'settings') { const sec = view.querySelector('#set-sec-adding'), grid = sec && sec.nextElementSibling; if (grid && !view.querySelector('#r8-set')) grid.insertAdjacentHTML('beforeend', r8SettingsHtml()); }
+    } catch (e) { console.warn('goals-calendar: round 8 extras failed', e); }
+  }
+  Object.assign(acts, {
+    'ai-goal': () => r8Dialog({ from: S.tab === 'today' ? 'today' : '' }),
+    'r8-ai': el => r8Dialog({ pid: el.dataset.id, from: 'goal' }),
+    'r8-plan-menu': el => {
+      const pid = el.dataset.id, g = goal(pid), hasSub = g.milestones.some(m => !m.done), it = (k, t, d, dis) => '<button type="button" class="r8-mi" data-k="' + k + '"' + (dis ? ' disabled' : '') + '><b>' + t + '</b><span class="small muted">' + d + '</span></button>';
+      openPop(el, '<div class="r8-menu" role="menu" aria-label="Plan it for me">' + it('fill', 'Fill my free days', 'Tasks without a day get the earliest free days. No AI.') +
+        '<div class="r8-msep small muted">With a free AI</div>' + it('next-2-weeks', 'My next 2 weeks', 'New tasks that fit your free time') + it('replan', 'I am behind: re-plan', 'New dates or hours, shown before and after') +
+        it('subgoal-tasks', 'Break a sub-goal into tasks', hasSub ? 'Small tasks with minutes' : 'Add a sub-goal first', !hasSub) + it('more', 'Other AI plans…', 'Exam prep, a new goal, my week') + '</div>', p => {
+        p.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { const k = b.dataset.k; closePop(); if (k === 'fill') planGoal(pid); else r8Dialog({ pid, kind: k === 'more' ? '' : k, from: 'goal' }); }; });
+      });
+    },
+    'r8-sg': el => r8Dialog({ pid: S.openGoalId || el.dataset.pid, mid: el.dataset.id, kind: 'subgoal-tasks', from: 'goal' }),
+    'r8-week': () => r8Dialog({ kind: 'week', from: 'today' }),
+    'r8-undo': el => r8Undo([[el.dataset.pid, el.dataset.e]]),
+    'r8-note-undo': () => { const n = R8.note; if (n && n.list) r8Undo(n.list); },
+    'r8-note-x': () => { R8.note = null; render(); },
+    'r8-set-save': async () => {
+      const a = document.getElementById('r8-set-about'), md = document.getElementById('r8-set-mode'); if (!a || !md) return;
+      const s = snapTake({ set: ['aiAbout', 'aiMode'] }), v = a.value.replace(/\s+/g, ' ').trim().slice(0, 400);
+      if (v) S.set.aiAbout = v; else delete S.set.aiAbout; S.set.aiMode = md.value === 'deep' ? 'deep' : 'quick';
+      if (await saveSettings()) toast('Saved. It is added to every AI prompt.', snapUndo(s));
+    },
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.modal.r8-m{max-width:680px}.r8 h3{display:flex;align-items:center;gap:8px}' +
+    '.r8-steps{display:flex;gap:6px;list-style:none;margin:0 0 14px;padding:0}.r8-steps li{flex:1;min-width:0}' +
+    '.r8-steps button{width:100%;display:flex;flex-direction:column;align-items:stretch;gap:5px;background:none;border:0;padding:0;color:var(--text-color-muted);font:inherit;font-size:.74rem;font-weight:600;text-align:left;cursor:pointer;min-height:0}' +
+    '.r8-steps button::before{content:"";display:block;height:4px;border-radius:2px;background:var(--track)}.r8-steps button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.r8-steps .on button,.r8-steps .done button{color:var(--text-color)}.r8-steps .on button::before,.r8-steps .done button::before{background:var(--pri)}.r8-steps button:disabled{cursor:default}.r8-steps .done button:hover span{text-decoration:underline}' +
+    '.r8-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:8px 0 12px}' +
+    '.r8-kind{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;text-align:left;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-color);font:inherit;cursor:pointer;white-space:normal}' +
+    '.r8-kind .ic{grid-row:span 2;margin-top:2px;color:var(--pri)}.r8-kind:hover:not(:disabled){background:var(--hover)}.r8-kind[aria-checked=true]{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}.r8-kind:disabled{opacity:.45;cursor:not-allowed}' +
+    '.r8-opts{display:grid;gap:10px}.r8-opts fieldset,.r8-tg{border:1px solid var(--line);border-radius:10px;padding:6px 12px 8px;margin:10px 0 0;display:grid;gap:0;min-width:0}.r8 legend{font-size:.8rem;font-weight:700;padding:0 4px}' +
+    '.r8 .ck input[type=radio]{accent-color:var(--pri);width:18px;height:18px;margin:0;flex:none}.r8-tgg select{flex:1 1 160px;min-width:0}.r8-tgg{flex-wrap:wrap}' +
+    '.r8-how{margin:0 0 10px;padding-left:20px}.r8-how li{margin:2px 0}' +
+    '.r8-sites{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.r8-site{text-decoration:none;color:var(--text-color)}' +
+    '.r8-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:.88rem;display:grid;gap:6px}.r8-box p{margin:0}' +
+    '.r8-warn{border-left:4px solid var(--amber)}.r8-ok{border-left:4px solid var(--ok)}.r8-bad{border-left:4px solid var(--danger)}' +
+    '.r8-box .ic{width:16px;height:16px;vertical-align:-3px}.r8-pl{margin:0;padding-left:20px}.r8-pl li{margin:2px 0;overflow-wrap:anywhere}.r8-read{margin-top:12px}' +
+    '.r8-pv{margin-top:6px}.r8-pv h5{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-color-muted);margin:14px 0 4px}' +
+    '.r8-g{display:grid;gap:6px;margin-top:10px}.r8-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}' +
+    '.r8-it{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:.88rem;cursor:default}' +
+    '.r8-it input[type=text]{flex:1 1 200px;min-width:0}.r8-it input[type=date]{flex:0 0 148px;min-width:0}.r8-it input[type=number]{flex:0 0 74px;width:74px}' +
+    '.r8-it .r8-meta{flex:1 1 100%;font-size:.78rem;color:var(--text-color-muted);padding-left:29px;overflow-wrap:anywhere}.r8-it .r8-meta:empty{display:none}.r8-it .r8-meta select{min-height:30px;padding:2px 8px;font-size:.8rem;max-width:100%}' +
+    '.r8-it>span:not(.r8-meta){flex:1 1 0;min-width:0;overflow-wrap:anywhere}.r8-it.off>:not(input[type=checkbox]){opacity:.45}.r8-it.r8-has{box-shadow:inset 3px 0 0 var(--amber);padding-left:6px}' +
+    '.r8-ba s{color:var(--text-color-muted)}label.r8-it{cursor:pointer}' +
+    '.r8-file{position:relative;overflow:hidden;cursor:pointer}.r8-file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.r8-file:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 25%,transparent)}' +
+    '.r8-hist .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line);font-size:.88rem}.r8-hist .r8-h:first-of-type{border-top:0}.r8-hist .btn-text{min-height:30px;padding:0 10px}' +
+    '.r8-note{margin-top:14px;border-left:4px solid var(--ok)}.r8-note .ic{color:var(--ok)}' +
+    '.r8-menu{display:grid;gap:2px;min-width:250px;max-width:320px}.r8-mi{display:grid;gap:1px;text-align:left;padding:8px 10px;border:0;border-radius:9px;background:none;color:var(--text-color);font:inherit;cursor:pointer;white-space:normal}.r8-mi:hover:not(:disabled),.r8-mi:focus-visible{background:var(--hover)}.r8-mi:disabled{opacity:.5;cursor:not-allowed}.r8-msep{padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px;font-weight:600}' +
+    '.r8-gl{margin:0 0 10px;padding-left:20px}.r8-gl li{margin:4px 0}.r8-guide p{margin-bottom:8px}.r8-ex{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem;background:var(--field);border-radius:8px;padding:8px 10px;margin:6px 0}.r8-gg{grid-template-columns:1fr}' +
+    '@media (max-width:560px){.r8-steps button{font-size:0;gap:0}.r8-steps .on button{font-size:.74rem;gap:5px}.r8-it input[type=date]{flex:1 1 130px}.r8-it .r8-meta{padding-left:0}.modal.r8-m{padding:16px 14px}.r8-g2{grid-template-columns:1fr 1fr}}' +
+    '</style>');
+  Object.assign(window.__gcTest, { r8: { read: (t, k) => r8Read(t, k), prompt: (k, o) => r8Prompt(k, o), example: k => r8Example(k), day: (v, r) => r8Day(v, r), min: v => r8Min(v), hrs: v => r8Hrs(v),
+    resolve: (p, tg) => r8Resolve(p, tg), ctx: (p, tg) => r8Ctx(p, tg), check: (p, c) => checkPlan(p, c), fix: (p, c) => r8Fix(p, c), fixMsg: P => r8FixMsg(P), contMsg: c => r8ContMsg(c),
+    dialog: o => r8Dialog(o), apply: D => r8Apply(D), undo: l => r8Undo(l), canUndo: (pid, e) => r8CanUndo(pid, goal(pid).aiHist ? goal(pid).aiHist.find(x => x.id === e) : null), note: () => R8.note } });
+  // ==================== end of round 8 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };

@@ -1,4 +1,4 @@
-// Checks round 5: the "Plan a goal with an AI" prompt (interview, honest maths, marker line, every field the importer
+// Checks round 5 (prompt and dialog updated in round 8 for PLAN v2): the "Plan a goal with an AI" prompt (interview, honest maths, marker line, every field the importer
 // reads, a valid example, today's date / limits / days off filled in) and the forgiving importer (code fences, text around
 // the braces, trailing commas, curly quotes, "1h 30m" minutes, round 4 fields, a plan written only in words), plus the
 // preview with an editable name before anything is created.
@@ -56,24 +56,23 @@ const prose = [
   const q = s => doc.querySelector(s), txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ');
   const t = w.__gcTest, P = s => { try { return t.parseAiPlan(s); } catch (e) { return { err: e.message }; } };
 
-  // ---------- the prompt ----------
-  const pr = t.aiPrompt(), MARK = t.aiMark;
+  // ---------- the prompt (round 8: P1, the PLAN v2 prompt replaced the JSON one; the JSON answer still imports below) ----------
+  const pr = t.aiPrompt(), R8 = t.r8, MARK = t.aiMark;
   ok('p1 the prompt names today with its weekday', pr.indexOf(day(0)) >= 0 && /Today is (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), /.test(pr));
-  ok('p1 the daily limits are filled in', /Mon 2h, Tue 2h, Wed 2h, Thu 2h, Fri 2h, Sat 1h, Sun 1h/.test(pr), (pr.match(/most time I can give per day: [^\n]*/) || [''])[0]);
+  ok('p1 the daily limits are filled in', /Mon 120 min, Tue 120 min, Wed 120 min, Thu 120 min, Fri 120 min, Sat 60 min, Sun 60 min/.test(pr), (pr.match(/most time I can give per day: [^\n]*/) || [''])[0]);
   ok('p1 upcoming days off with their label, not past ones', pr.indexOf(day(3) + ' to ' + day(4) + ' (Wedding)') >= 0 && pr.indexOf('Old') < 0);
   ok('p1 other active goals are named with their weekly hours', /"Spanish B2" \(about 5 h a week\)/.test(pr));
-  ok('p1 one question at a time, the interview topics', /ONE question at a time/.test(pr) && /why it matters/i.test(pr) && /deadline/.test(pr) && /starting level/.test(pr) && /each day of the week/.test(pr) && /days I cannot work/.test(pr) && /fixed dates/.test(pr) && /What stopped me before/.test(pr) && /courses, books/.test(pr));
-  ok('p1 the honest maths with a 20% buffer and a smaller goal or later deadline', /20% as a buffer/.test(pr) && /80%/.test(pr) && /later deadline/.test(pr) && /smaller goal/.test(pr) && /Do not just agree/.test(pr));
-  ok('p1 sub-goals with dates and hours, weekly rhythm, small first tasks starting today', /sub-goals in order, each with a date/.test(pr) && /weekly rhythm/i.test(pr) && /first two or three tasks small/.test(pr) && /first one on today/.test(pr));
-  ok('p1 the marker line is at the top, in step 4, in the example and at the end', pr.split(MARK).length - 1 >= 4 && pr.indexOf(MARK) < pr.indexOf('STEP 1') && pr.lastIndexOf(MARK) > pr.indexOf('Example of a correct final answer'));
-  ok('p1 nothing after the code block; add it if missing', /Write NOTHING after the code block/.test(pr) && /If you are about to end your answer without the code block, add it/.test(pr));
-  ok('p1 every field the importer reads is described', ['"title"', '"why"', '"deadline"', '"start"', '"ongoing"', '"category"', '"priority"', '"measure.type"', '"measure.start"', '"measure2"', '"weekTimes"', '"hours"', '"weight"', '"count"', '"note"', '"minutes"', '"day"', '"milestone"', '"parts"'].every(k => pr.indexOf(k) >= 0));
-  ok('p1 language rule: my language, JSON keys in English', /language I write in/.test(pr) && /JSON key/.test(pr) && /in English/.test(pr));
-  const exBlock = pr.slice(pr.indexOf('Example of a correct final answer'));
-  const ex = P(exBlock);
-  ok('p1 the example in the prompt is valid and imports', !ex.err && ex.title === 'Pass the B2 English exam' && ex.milestones.length === 3 && ex.tasks.length === 3 && ex.tasks[0].day === day(0) && ex.milestones[0].hours === 25, JSON.stringify(ex).slice(0, 300));
-  ok('p1 the example dates are in the future and before its deadline', ex.deadline === day(120) && ex.milestones.every(m => m.date > day(0) && m.date <= ex.deadline));
-  ok('p1 follow-up message asks for the marker and one json block', /COPY THIS INTO THE APP:/.test(t.aiFollow) && /```json code block/.test(t.aiFollow));
+  ok('p1 short numbered steps: interview, honest maths, plan in words, final answer', /\n1\. Interview me/.test(pr) && /\n2\. Do the honest maths/.test(pr) && /\n3\. Show me the plan in normal words/.test(pr) && /\n4\. When I say OK/.test(pr) && pr.length < 5200, pr.length);
+  ok('p1 the interview topics', /how we will know it is done/.test(pr) && /why it matters/.test(pr) && /deadline and fixed dates/.test(pr) && /where I am now/.test(pr) && /each day/.test(pr) && /what stopped me before/.test(pr));
+  ok('p1 the honest maths with a 20% buffer and a smaller goal or later deadline', /20% as a buffer/.test(pr) && /later deadline or a smaller goal/.test(pr) && /Let me choose/.test(pr));
+  ok('p1 sub-goals with dates and hours, weekly rhythm, small first tasks starting today', /3 to 6 sub-goals with dates and hours/.test(pr) && /weekly rhythm/.test(pr) && /the first one today, 10 to 30 minutes/.test(pr));
+  ok('p1 PLAN v2 in step 4, the format and the example; nothing after END PLAN', pr.split('PLAN v2 new-goal').length - 1 >= 3 && /Write nothing after it\. Never stop before END PLAN/.test(pr) && pr.split('END PLAN').length - 1 >= 4);
+  ok('p1 every line kind the reader knows is in the format', ['GOAL:', 'WHY:', 'MEASURE:', 'SUB:', 'TASK:', 'REPEAT:', 'deadline', 'h a week', 'priority', 'category', 'done means'].every(k => pr.indexOf(k) >= 0));
+  ok('p1 language rule: my language, format words in English', /language I write in/.test(pr) && /format words in English/.test(pr));
+  const ex = R8.read(pr.slice(pr.indexOf('EXAMPLE')));
+  ok('p1 the example in the prompt is valid and imports', !ex.error && ex.plan.goal.title === 'Pass the B2 English exam' && ex.plan.subs.length === 3 && ex.plan.tasks.length === 3 && ex.plan.tasks[0].day === day(0) && ex.plan.subs[0].hours === 25, JSON.stringify(ex).slice(0, 300));
+  ok('p1 the example dates are in the future and before its deadline', ex.plan.goal.deadline === day(120) && ex.plan.subs.every(m => m.date > day(0) && m.date <= ex.plan.goal.deadline));
+  ok('p1 follow-up message asks for PLAN v2 … END PLAN in one code block', /PLAN v2/.test(t.aiFollow) && /END PLAN/.test(t.aiFollow) && /ONE code block/.test(t.aiFollow));
 
   // ---------- the importer ----------
   const full = 'Super, here is your plan!\n\nVerdict: realistic.\n\n' + MARK + '\n```json\n{\n  "title": "Half marathon",\n  "why": "Feel strong",\n  "deadline": "' + day(100) + '",\n  "start": "' + day(0) + '",\n  "category": "Health",\n  "priority": "medium",\n' +
@@ -118,28 +117,36 @@ const prose = [
   const pv = t.aiPreviewHtml(heavy);
   ok('v1 preview warns: over the limit, day off, after the deadline, too many hours a week', /More than your limit on/.test(pv) && /Tasks on a day off/.test(pv) && /after the deadline/.test(pv) && /It needs about 70 h a week/.test(pv), pv.replace(/<[^>]+>/g, ' ').slice(0, 600));
 
-  // ---------- the dialog ----------
-  q('.tab[data-tab=guide]').click(); await wait(40);
-  q('#view [data-act=ai-goal]').click(); await wait(40);
-  ok('d1 the dialog shows the prompt with the marker', q('#ai-prompt') && q('#ai-prompt').value.indexOf(MARK) >= 0);
-  ok('d1 it explains what to copy back', /Copy the whole last answer of the AI, or just the block under "COPY THIS INTO THE APP:"/.test(txt(q('.modal'))));
-  ok('d1 "The AI did not give a code block?" has the follow-up message and a copy button', /The AI did not give a code block\?/.test(txt(q('.ai-help summary'))) && q('#ai-follow').value === t.aiFollow && !!q('[data-copy2]'));
-  q('#ai-in').value = prose; q('#ai-in').dispatchEvent(new w.Event('input', { bubbles: true }));
-  q('[data-check]').click(); await wait(30);
-  ok('d2 the preview lists what will be created, with an editable name', !!q('#ai-title') && q('#ai-title').value === p.title && /4 sub-goals/.test(txt(q('#ai-prev'))) && /4 tasks \(3 on a day, 1 to the backlog\)/.test(txt(q('#ai-prev'))), txt(q('#ai-prev')).slice(0, 300));
-  ok('d2 it says the plan was read from text', /read from the AI's text/.test(txt(q('#ai-prev'))));
-  ok('d2 the button now creates the goal', q('[data-check]').textContent === 'Create this goal');
-  q('#ai-title').value = 'Business English'; q('[data-check]').click(); await wait(400);
+  // ---------- the dialog (round 8: the four-step AI dialog replaced the round 5 one) ----------
+  const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true }));
+  const toStep4 = async () => {
+    q('.tab[data-tab=guide]').click(); await wait(40);
+    q('#view [data-act=ai-goal]').click(); await wait(40);
+    q('.r8-kind[data-k="new-goal"]').click(); await wait(20);
+    q('[data-r8=next]').click(); await wait(20);
+  };
+  await toStep4();
+  ok('d1 step 3 shows the prompt with PLAN v2', q('#r8-prompt') && q('#r8-prompt').value.indexOf('PLAN v2 new-goal') >= 0);
+  ok('d1 it explains what to copy back', /Copy its whole answer/.test(txt(q('.modal'))));
+  q('[data-r8=next]').click(); await wait(20);
+  ok('d1 "The AI did not give a PLAN v2 block?" has the follow-up message and a copy button', /The AI did not give a PLAN v2 block\?/.test(txt(q('.ai-help summary'))) && q('#ai-follow').value === t.aiFollow && !!q('[data-r8=copy-follow]'));
+  q('#r8-in').value = prose; fire(q('#r8-in'), 'input');
+  q('[data-r8=read]').click(); await wait(30);
+  const pvT = txt(q('#r8-out'));
+  ok('d2 the preview lists what will be created, with an editable name', !!q('#r8-gt') && q('#r8-gt').value === p.title && /Sub-goals \(4\)/.test(pvT) && /Tasks \(4\)/.test(pvT) && q('#r8-pv').querySelectorAll('input[data-f$=":day"]').length === 4, pvT.slice(0, 300));
+  ok('d2 it says the plan was read from text', /read from the AI's text/.test(pvT));
+  ok('d2 the button now creates the goal', /^Create the goal with 4 sub-goals, 4 tasks$/.test(q('[data-r8=add]').textContent), q('[data-r8=add]').textContent);
+  q('#r8-gt').value = 'Business English'; fire(q('#r8-gt'), 'input'); q('[data-r8=add]').click(); await wait(400);
   ok('d3 the goal is created with the name typed in the preview', added.projects.length === 1 && added.projects[0].title === 'Business English');
   const ng = JSON.parse(store.goal_np1 || '{}');
   ok('d3 its data: 130 h, 10 a week, deadline, four sub-goals', ng.measure && ng.measure.type === 'hours' && ng.measure.total === 130 && ng.measure.weekly === 10 && ng.deadline === day(92) && ng.milestones.length === 4 && ng.priority === 1, JSON.stringify(ng).slice(0, 300));
   ok('d3 four tasks with their minutes and days', added.tasks.length === 4 && added.tasks[0].timeEstimate === 90 * 60000 && added.tasks[0].dueDay === day(1) && !added.tasks[3].dueDay, JSON.stringify(added.tasks.map(x => [x.timeEstimate, x.dueDay])));
   ok('d3 the first task is linked to the first sub-goal', ng.taskMs && ng.taskMs.nt1 === ng.milestones[0].id, JSON.stringify(ng.taskMs));
   // a JSON plan with round 4 fields is saved with them
-  q('.tab[data-tab=guide]').click(); await wait(40); q('#view [data-act=ai-goal]').click(); await wait(40);
-  q('#ai-in').value = full; q('#ai-in').dispatchEvent(new w.Event('input', { bubbles: true })); q('[data-check]').click(); await wait(30);
-  ok('d4 preview shows the second measure and the times a week', /Also counting: 300 km/.test(txt(q('#ai-prev'))) && /Every week: Run 3 times, 40m each/.test(txt(q('#ai-prev'))) && /5 already done/.test(txt(q('#ai-prev'))), txt(q('#ai-prev')).slice(0, 400));
-  q('[data-check]').click(); await wait(400);
+  await toStep4(); q('[data-r8=next]').click(); await wait(20);
+  q('#r8-in').value = full; fire(q('#r8-in'), 'input'); q('[data-r8=read]').click(); await wait(30);
+  ok('d4 preview shows the second measure and the times a week', /Also counting: 300 km/.test(txt(q('#r8-out'))) && /Every week: Run 3 times, 40m each/.test(txt(q('#r8-out'))) && /5 already done/.test(txt(q('#r8-out'))), txt(q('#r8-out')).slice(0, 400));
+  q('[data-r8=add]').click(); await wait(400);
   const g2 = JSON.parse(store.goal_np2 || '{}');
   ok('d4 saved with start value, second measure, times a week and sub-goal targets', g2.measure && g2.measure.start === 5 && g2.measure2 && g2.measure2.unit === 'km' && g2.weekTimes && g2.weekTimes.n === 3 && g2.milestones[0].hours === 15 && g2.milestones[0].weight === 2 && g2.milestones[0].count.total === 80 && g2.startDay === day(0) && g2.category === 'Health', JSON.stringify(g2).slice(0, 400));
   ok('no script errors', !errs.length, errs.join(' | '));
