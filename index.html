@@ -4156,7 +4156,7 @@
     popEl.style.top = Math.round(r.bottom + (window.scrollY || 0) + 6) + 'px';
     popEl.style.left = Math.round(clamp(r.left + (window.scrollX || 0), 8, Math.max(8, vw - w - 8))) + 'px';
     if (onMount) onMount(popEl);
-    const f = popEl.querySelector('input,button'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } }
+    const f = popEl.querySelector('[data-autofocus]') || popEl.querySelector('input,button'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } // r17: a card can name its first field
   }
   document.addEventListener('mousedown', e => { if (popEl && !popEl.contains(e.target)) closePop(); }, true);
   // change one goal, save, redraw, offer undo
@@ -8171,6 +8171,7 @@
       });
       // a stage too short for its name keeps only the tooltip (the name is still a button to rename it)
       inn.querySelectorAll('.mt-sgn').forEach(el => { el.classList.remove('nofit'); if (el.scrollWidth > el.clientWidth + 1 || el.parentNode.clientWidth < 34) el.classList.add('nofit'); });
+      r17Labels(inn); // r17: stage names step aside for Today (or hide, keeping the tooltip)
       const nt = mt.querySelector('.mt-nt'), nl = [];
       Array.prototype.slice.call(nt.querySelectorAll('.mt-ndl')).forEach(el => {
         el.style.display = ''; el.style.transform = 'none'; el.style.left = '0px'; el.style.top = '0px';
@@ -8197,22 +8198,23 @@
     if (!day) { tip.hidden = true; return; }
     tip.hidden = false; tip.textContent = text;
     tip.style.left = 'clamp(40px, ' + r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day).toFixed(2) + '%, calc(100% - 40px))';
+    r17TipFit(tip, r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day)); // r17: a wide tip ("Dec 22 · 3.5 h a week") stays inside the box
   }
   function r7HidePlus(except) {
     view.querySelectorAll('.mt-box').forEach(b => { if (b === except) return; const p = b.querySelector('.mt-plus'); if (p && !p.hidden) { p.hidden = true; r7Tip(b, null); } });
   }
   function r7AddPop(anchor, day, ev) {
     const pid = S.openGoalId; if (!pid) return;
-    openPop(anchor, '<form class="pop-f r7-card"><div class="pop-h">Add on the line</div>' +
-      '<label class="f">Name<input type="text" data-k="t" maxlength="120" placeholder="For example: Atestare AM, or: exam booked" required autocomplete="off" /></label>' +
-      '<label class="f">Date<input type="date" data-k="d" value="' + h(day) + '" /></label>' +
-      '<div class="btns"><button class="btn-primary" type="submit">' + ic('milestone') + ' Add sub-goal</button><button class="btn-text" type="button" data-x="note">Add as a note</button></div>' +
-      '<div class="small muted" style="margin-top:6px">A note is only a marker on the line, for example "exam booked". It does not count for progress.</div></form>', p => {
+    openPop(anchor, '<form class="pop-f r7-card r17-card r17-sm" aria-label="Add on the line">' + r17Head('Add on the line') +
+      '<div class="r17-grid"><label class="f r17-full">Name<input type="text" data-k="t" maxlength="120" placeholder="e.g. Atestare AM or exam booked" required autocomplete="off" /></label>' +
+      '<label class="f r17-full">Date<input type="date" data-k="d" value="' + h(day) + '" /></label></div>' +
+      '<div class="btns r17-btns"><button class="btn-primary" type="submit">' + ic('milestone') + ' Add sub-goal</button><button class="btn-text" type="button" data-x="note">Add as a note</button></div>' +
+      '<div class="small muted r17-hint">A note is only a marker on the line, for example "exam booked". It does not count for progress.</div></form>', p => {
+      r17Mount(p, anchor, ev); // r17
       const val = () => ({ t: p.querySelector('[data-k=t]').value.trim(), d: p.querySelector('[data-k=d]').value });
       p.querySelector('form').onsubmit = e => { e.preventDefault(); const v = val(); if (!v.t) return; if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddSub(pid, v.t, v.d); };
       p.querySelector('[data-x=note]').onclick = () => { const v = val(); if (!v.t) { p.querySelector('[data-k=t]').focus(); return; } if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddNote(pid, v.t, v.d); };
     });
-    if (ev && popEl && typeof ev.pageX === 'number' && ev.pageX) { const w = popEl.offsetWidth || 280, vw = document.documentElement.clientWidth || window.innerWidth || 400; popEl.style.left = Math.round(clamp(ev.pageX - 40, 8, Math.max(8, vw - w - 8))) + 'px'; }
   }
   function r7AddSub(pid, title, date) {
     const g = goal(pid);
@@ -8223,9 +8225,11 @@
   }
   function r7NotePop(el) {
     const pid = S.openGoalId, g = goal(pid), n = r7Notes(g).find(x => x.id === el.dataset.id); if (!n) return;
-    openPop(el, '<form class="pop-f r7-card"><label class="f">Note on the line<input type="text" data-k="t" maxlength="80" value="' + h(n.text) + '" required autocomplete="off" /></label>' +
-      '<label class="f">Date<input type="date" data-k="d" value="' + h(n.date) + '" /></label>' +
-      '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x="del">' + ic('x') + ' Remove</button></div></form>', p => {
+    openPop(el, '<form class="pop-f r7-card r17-card r17-sm" aria-label="Note on the line">' + r17Head('Note on the line') +
+      '<div class="r17-grid"><label class="f r17-full">Text<input type="text" data-k="t" maxlength="80" value="' + h(n.text) + '" required autocomplete="off" /></label>' +
+      '<label class="f r17-full">Date<input type="date" data-k="d" value="' + h(n.date) + '" /></label></div>' +
+      '<div class="btns r17-btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text r17-del" type="button" data-x="del">Remove</button></div></form>', p => {
+      r17Mount(p, el); // r17
       p.querySelector('form').onsubmit = e => {
         e.preventDefault(); const t = p.querySelector('[data-k=t]').value.trim().slice(0, 80), d = p.querySelector('[data-k=d]').value;
         if (!t || !validDay(d)) return; closePop(); if (t === n.text && d === n.date) return;
@@ -8236,9 +8240,10 @@
   }
   function r7StagePop(el) {
     const pid = S.openGoalId, g = goal(pid), key = el.dataset.key, i = +el.dataset.i || 0, cur = (g.tlStages && g.tlStages[key]) || '';
-    openPop(el, '<form class="pop-f r7-card"><label class="f">Name of this stage<input type="text" data-k="t" maxlength="40" value="' + h(cur) + '" placeholder="Stage ' + (i + 1) + '" autocomplete="off" /></label>' +
+    openPop(el, '<form class="pop-f r7-card r17-card r17-sm" aria-label="Name of this stage">' + r17Head('Stage ' + (i + 1)) + '<label class="f">Name of this stage<input type="text" data-k="t" maxlength="40" value="' + h(cur) + '" placeholder="Stage ' + (i + 1) + '" autocomplete="off" /></label>' +
       '<div class="small muted">A short name, for example "Grammar" or "Practice tests". Leave it empty for "Stage ' + (i + 1) + '".</div>' +
-      '<div class="btns"><button class="btn-primary" type="submit">Save</button></div></form>', p => {
+      '<div class="btns r17-btns"><button class="btn-primary" type="submit">Save</button></div></form>', p => {
+      r17Mount(p, el); // r17
       p.querySelector('form').onsubmit = e => {
         e.preventDefault(); const v = p.querySelector('[data-k=t]').value.trim().slice(0, 40); closePop(); if (v === cur) return;
         patchGoal(pid, gg => { const o = Object.assign({}, gg.tlStages || {}); if (v) o[key] = v; else delete o[key]; if (Object.keys(o).length) gg.tlStages = o; else delete gg.tlStages; }, v ? 'Stage renamed to "' + v + '".' : 'Stage name back to "Stage ' + (i + 1) + '".');
@@ -8253,16 +8258,16 @@
     const ls = inf.ls.slice().sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : (a.created || 0) - (b.created || 0));
     const nd = r7NeedPerWeek(pid, m.id, m.date), ro = g.completed;
     const prog = (+m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : 'No tasks yet') + (inf.ms && !(+m.hours > 0) ? ' · ' + fmtMin(inf.ms / 60000) + ' tracked' : '') + (nd && !m.done && m.date >= S.today ? ' · needs ' + r7NeedTxt(nd) : '');
-    openPop(el, '<form class="pop-f r7-card" data-id="' + h(m.id) + '">' +
-      '<label class="f">Sub-goal<input type="text" data-k="t" maxlength="120" value="' + h(m.title) + '" required autocomplete="off" /></label>' +
-      '<div class="row"><label class="f">Date<input type="date" data-k="d" value="' + h(m.date || '') + '" /></label><label class="f">Hours target<input type="number" data-k="h" min="0" step="any" placeholder="none" value="' + (+m.hours > 0 ? h(m.hours) : '') + '" /></label></div>' +
-      '<div class="small muted">' + (m.done ? 'Done' + (validDay(m.done) ? ' on ' + h(r7Fd(m.done)) : '') + ' · ' : '') + h(prog) + '</div>' +
-      (ls.length ? '<div class="r7-tasks">' + ls.slice(0, 40).map(t => '<div class="sg-row' + (t.isDone ? ' done' : '') + '"><input type="checkbox" data-r7done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (t._arch || (t.subTaskIds || []).length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '" />' +
-        '<span class="sg-rt" title="' + h(t.title) + '">' + h(t.title) + '</span><span class="small muted">' + (ownDay(t) ? h(fmtDay(ownDay(t), R7MD)) : 'no day') + '</span></div>').join('') + (ls.length > 40 ? '<div class="small muted">…and ' + (ls.length - 40) + ' more</div>' : '') + '</div>' : '') +
-      '<div class="btns"><button class="btn-primary" type="submit">Save</button>' +
+    openPop(el, '<form class="pop-f r7-card r17-card" data-id="' + h(m.id) + '" aria-label="' + h('Sub-goal: ' + m.title) + '">' + r17Head('Sub-goal') + // r17: header with a close button, fields in a grid
+      '<div class="r17-grid"><label class="f r17-full">Name<input type="text" data-k="t" maxlength="120" value="' + h(m.title) + '" required autocomplete="off" /></label>' +
+      '<label class="f">Date<input type="date" data-k="d" value="' + h(m.date || '') + '" /></label><label class="f">Hours target<input type="number" data-k="h" min="0" step="any" placeholder="none" value="' + (+m.hours > 0 ? h(m.hours) : '') + '" /></label></div>' +
+      '<div class="small muted r17-prog">' + (m.done ? 'Done' + (validDay(m.done) ? ' on ' + h(r7Fd(m.done)) : '') + ' · ' : '') + h(prog) + '</div>' +
+      (ls.length ? '<ul class="r7-tasks r17-tl" aria-label="Tasks of this sub-goal">' + ls.slice(0, 40).map(t => r17TaskRow(t)).join('') + (ls.length > 40 ? '<li class="small muted r17-more">…and ' + (ls.length - 40) + ' more</li>' : '') + '</ul>' : '') +
+      '<div class="btns r17-btns"><button class="btn-primary" type="submit">Save</button>' +
         '<button class="btn-text" type="button" data-x="done">' + (m.done ? 'Reopen' : ic('check') + ' Mark done') + '</button>' +
         (!ro && !m.done ? '<button class="btn-text" type="button" data-x="ai" title="Break this sub-goal into tasks with a free AI">' + ic('sparkles') + ' Tasks with AI</button>' : '') + // r8
-        '<button class="btn-text" type="button" data-x="del" title="Delete this sub-goal (its tasks stay)">' + ic('x') + ' Delete</button></div></form>', p => {
+        '<button class="btn-text r17-del" type="button" data-x="del" title="Delete this sub-goal (its tasks stay)">Delete</button></div></form>', p => {
+      r17Mount(p, el); // r17: close button, focus on the name, placed next to the diamond inside the goal card
       const ai = p.querySelector('[data-x=ai]'); if (ai) ai.onclick = () => { closePop(); r8Dialog({ pid, mid: m.id, kind: 'subgoal-tasks', from: 'goal' }); }; // r8
       p.querySelector('form').onsubmit = e => {
         e.preventDefault();
@@ -14427,6 +14432,148 @@
     set: (k, v) => { if (v === undefined) delete S.set[k]; else S.set[k] = v; },
   };
   // ==================== end of round 16 ====================
+
+  // ==================== round 17 ====================
+  // The small cards on the goal page timeline (the sub-goal card, "Add on the line", a note, a stage name):
+  //  - wider (sub-goal card 380 px, the others 320 px, at most 92% of the window), fields in a grid, nothing cut at the edge;
+  //  - placed next to the diamond (or the clicked spot), centred on it, kept inside the goal card and the window: below the
+  //    line when it fits in the goal card, else above, else wherever the window has room (then it scrolls inside);
+  //    a small arrow points at the diamond; a clear border and shadow from the theme colours;
+  //  - a × close button, Escape closes (the shared popover handler), focus goes to the name field and back to the diamond;
+  //  - on a phone (window 560 px or less) it is a full-width sheet at the bottom.
+  // The task list in the sub-goal card: one row per task, the title on up to 2 lines (full title on hover), the date (and
+  // time) on the right, done tasks muted with their tick, its own scroll after about 6 tasks.
+  // Above the line: a stage name steps aside for Today (its pill and line), is shortened when there is little room, and is
+  // hidden (tooltip kept) when there is no room. Today keeps its place; month names already give way to it (round 7).
+  // No new data.
+  const R17 = { minName: 44 };
+  function r17Head(title) {
+    return '<div class="r17-hd"><span class="pop-h">' + h(title) + '</span><button type="button" class="r17-x" data-x="close" aria-label="Close" title="Close (Esc)">' + ic('x') + '</button></div>';
+  }
+  function r17TaskRow(t) {
+    const d = ownDay(t), tm = t.dueWithTime && d && logicalDay(t.dueWithTime) === d ? fmtTime(new Date(t.dueWithTime)) : '';
+    const when = d ? fmtDay(d, R7MD) + (tm ? ' · ' + tm : '') : 'no day';
+    return '<li class="r17-tr' + (t.isDone ? ' done' : '') + '"><input type="checkbox" data-r7done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (t._arch || (t.subTaskIds || []).length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '" />' +
+      '<span class="r17-tt" title="' + h(t.title) + '">' + h(t.title) + '</span><span class="r17-td">' + h(when) + '</span></li>';
+  }
+  // Where a card of w × ht goes for the anchor rect a (viewport px): centred on it, inside card ∩ win sideways
+  // (the window alone when the goal card is narrower than the card); below / above the anchor inside card ∩ win, else
+  // inside the window, else on the roomier side of the window with a max height (it scrolls inside then).
+  function r17Fit(a, w, ht, card, win, gap) {
+    gap = gap == null ? 10 : gap;
+    const cx = (a.left + a.right) / 2;
+    let X = { left: Math.max(card.left, win.left), right: Math.min(card.right, win.right) };
+    if (X.right - X.left < w) X = win;
+    const left = Math.round(clamp(cx - w / 2, X.left, Math.max(X.left, X.right - w)));
+    const inner = { top: Math.max(card.top, win.top), bottom: Math.min(card.bottom, win.bottom) };
+    let side = null, top = 0, maxH = null;
+    [inner, win].some(B => {
+      if (ht <= B.bottom - (a.bottom + gap)) { side = 'below'; top = a.bottom + gap; return true; }
+      if (ht <= (a.top - gap) - B.top) { side = 'above'; top = a.top - gap - ht; return true; }
+      return false;
+    });
+    if (!side) {
+      const below = win.bottom - (a.bottom + gap), above = (a.top - gap) - win.top;
+      if (below >= above) { side = 'below'; top = a.bottom + gap; maxH = Math.max(160, Math.floor(below)); }
+      else { side = 'above'; maxH = Math.max(160, Math.floor(above)); top = Math.max(win.top, a.top - gap - maxH); }
+    }
+    return { left, top: Math.round(top), side, maxH, arrow: Math.round(clamp(cx - left, 18, w - 18)) };
+  }
+  function r17Rect(el) { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
+  // the diamond a card belongs to (a click on the label points at its diamond), or the clicked spot on the line
+  function r17AnchorRect(p) {
+    const el = p._r17.el, pt = p._r17.pt;
+    if (el.classList && el.classList.contains('mt-hit') && pt) { const tr = el.closest('.mt-in').querySelector('.mt-track'), r = r17Rect(tr || el); return { left: pt, right: pt, top: r.top - 8, bottom: r.bottom + 8 }; }
+    const lab = el.closest && el.closest('.mt-l');
+    if (lab) { const dm = Array.prototype.slice.call(view.querySelectorAll('.mt-m[data-id]')).find(x => x.dataset.id === lab.dataset.id); if (dm) return r17Rect(dm); }
+    return r17Rect(el);
+  }
+  function r17Place(p) {
+    if (!p || !p._r17 || !document.contains(p._r17.el)) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth || 400, vh = window.innerHeight || document.documentElement.clientHeight || 700;
+    p.classList.remove('r17-below', 'r17-above', 'r17-scroll', 'r17-sheet'); p.style.maxHeight = ''; p.style.removeProperty('--r17-ax');
+    if (vw <= 560) { p.classList.add('r17-sheet'); p.style.left = ''; p.style.top = ''; return; }
+    const holder = p._r17.el.closest('.g-hero') || p._r17.el.closest('.card') || view, tl = p.querySelector('.r17-tl');
+    if (tl) tl.style.maxHeight = '';
+    const fit = () => r17Fit(r17AnchorRect(p), p.offsetWidth || 380, p.offsetHeight || 300, r17Rect(holder), { left: 8, right: vw - 8, top: 8, bottom: vh - 8 });
+    let R = fit();
+    // too tall for the room: the task list gives up height first (it scrolls), so the card keeps its arrow and buttons
+    if (R.maxH && tl && tl.offsetHeight) { tl.style.maxHeight = Math.max(96, tl.offsetHeight - (p.offsetHeight - R.maxH) - 6) + 'px'; R = fit(); }
+    p.classList.add('r17-' + R.side); if (R.maxH) { p.classList.add('r17-scroll'); p.style.maxHeight = R.maxH + 'px'; }
+    p.style.setProperty('--r17-ax', R.arrow + 'px');
+    p.style.left = (R.left + (window.scrollX || 0)) + 'px'; p.style.top = (R.top + (window.scrollY || 0)) + 'px';
+  }
+  function r17Mount(p, el, ev) {
+    p.classList.add('r17-pop'); if (p.querySelector('.r17-sm')) p.classList.add('r17-sm');
+    p._r17 = { el, pt: ev && typeof ev.clientX === 'number' && ev.clientX ? ev.clientX : null };
+    const x = p.querySelector('[data-x=close]'); if (x) x.onclick = () => closePop();
+    const f = p.querySelector('[data-k=t]'); if (f) f.setAttribute('data-autofocus', '');
+    r17Place(p);
+  }
+  window.addEventListener('resize', () => { if (popEl && popEl._r17) r17Place(popEl); });
+  // the "+ Dec 22" tip on the line: centred on the spot, never past the box edges
+  function r17TipFit(tip, pct) {
+    const W = tip.parentNode ? tip.parentNode.clientWidth : 0, w = tip.offsetWidth; if (!W || !w) return;
+    tip.style.left = Math.round(clamp(pct / 100 * W, w / 2 + 2, Math.max(w / 2 + 2, W - w / 2 - 2))) + 'px';
+  }
+  // A stage name in the row above the line. seg: the stage's own stretch {l, r}; w: the name's full width; zone: the part Today
+  // takes {l, r} or null. Returns { l, w, cut } (centred in the room it gets, shortened when cut) or { hide: true }.
+  function r17StageFit(seg, w, zone, minW) {
+    minW = minW || R17.minName;
+    const L = seg.l + 3, Rt = seg.r - 3;
+    const room = (a, b) => { const r = b - a; if (r < Math.min(w, minW)) return null; const ww = Math.min(w, r); return { l: Math.round((a + b) / 2 - ww / 2), w: Math.round(ww), cut: ww < w }; };
+    const c = room(L, Rt); if (!c) return { hide: true };
+    if (!zone || c.l + c.w + 4 <= zone.l || c.l - 4 >= zone.r) return c;
+    const a = room(L, zone.l - 4), b = room(zone.r + 4, Rt);
+    const best = a && b ? (b.w > a.w || (b.w === a.w && !b.cut) ? b : a) : a || b;
+    return best || { hide: true };
+  }
+  function r17Labels(inn) {
+    const ir = inn.getBoundingClientRect(); if (!ir.width) return;
+    const pill = inn.querySelector('.mt-today-l'), line = inn.querySelector('.mt-today');
+    let zone = null;
+    [pill, line].forEach(el => { if (!el || el.style.visibility === 'hidden') return; const r = el.getBoundingClientRect(); if (!r.width && !r.height) return; const z = { l: r.left - ir.left - (el === line ? 5 : 0), r: r.right - ir.left + (el === line ? 5 : 0) }; zone = zone ? { l: Math.min(zone.l, z.l), r: Math.max(zone.r, z.r) } : z; });
+    inn.querySelectorAll('.mt-sgn').forEach(el => {
+      el.classList.remove('nofit', 'r17-cut'); el.style.left = ''; el.style.transform = ''; el.style.maxWidth = ''; el.style.width = '';
+      const sg = el.parentNode, sl = sg.offsetLeft, seg = { l: sl, r: sl + sg.offsetWidth }, w = el.scrollWidth + 1;
+      const F = r17StageFit(seg, w, zone);
+      if (F.hide) { el.classList.add('nofit'); return; }
+      el.style.left = (F.l - sl) + 'px'; el.style.transform = 'none'; el.style.width = F.w + 'px'; el.style.maxWidth = 'none';
+      if (F.cut) el.classList.add('r17-cut');
+    });
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.pop.r17-pop{width:min(400px,92vw);max-width:min(400px,92vw);min-width:0;box-sizing:border-box;padding:12px 14px 14px;border-radius:14px;z-index:56;' +
+      'border:1px solid color-mix(in srgb,var(--text-color) 18%,var(--line));box-shadow:0 2px 6px rgba(0,0,0,.08),0 18px 44px rgba(0,0,0,.22)}' +
+    ':root[data-dark="1"] .pop.r17-pop{--r17-bg:color-mix(in srgb,var(--surface) 94%,var(--text-color));background:var(--r17-bg);box-shadow:0 2px 6px rgba(0,0,0,.3),0 18px 44px rgba(0,0,0,.55)}' +
+    '.pop.r17-pop.r17-sm{width:min(320px,92vw)}.r17-pop .r7-card{width:auto}.pop.r17-pop.r17-scroll{overflow:auto}' +
+    '.r17-pop.r17-below::before,.r17-pop.r17-above::before{content:"";position:absolute;left:var(--r17-ax,50%);width:12px;height:12px;margin-left:-6px;background:var(--r17-bg,var(--surface));transform:rotate(45deg);' +
+      'border:1px solid color-mix(in srgb,var(--text-color) 18%,var(--line))}' +
+    '.r17-pop.r17-below::before{top:-7px;border-right:0;border-bottom:0}.r17-pop.r17-above::before{bottom:-7px;border-left:0;border-top:0}.r17-pop.r17-scroll::before{display:none}' +
+    '.r17-hd{display:flex;align-items:center;gap:8px;margin:-4px -6px 8px 0}.r17-hd .pop-h{flex:1;min-width:0;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.r17-x{flex:none;width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--text-color-muted);cursor:pointer}' +
+    '.r17-x:hover{background:var(--hover);color:var(--text-color)}.r17-x .ic{width:16px;height:16px}' +
+    '.r17-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 10px}.r17-grid .f{margin:0;min-width:0}.r17-full{grid-column:1/-1}' +
+    '.r17-grid input{width:100%;min-width:0;box-sizing:border-box}' +
+    '.r17-prog{margin-top:10px;line-height:1.35}' +
+    '.r17-pop .r17-tl{list-style:none;margin:8px 0 0;padding:0;max-height:min(254px,42vh);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}' +
+    '.r17-tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:7px 2px;font-size:.84rem;line-height:1.3;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}' +
+    '.r17-tr:last-child{border-bottom:0}.r17-tr input{margin:0;width:18px;height:18px;flex:none}' +
+    '.r17-tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;min-width:0}' +
+    '.r17-td{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--text-color-muted);padding-top:1px}' +
+    '.r17-tr.done .r17-tt{color:var(--text-color-muted)}.r17-more{padding:6px 2px}' +
+    '.r17-pop .r17-btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}' +
+    '.r17-pop .r17-btns .btn-primary,.r17-pop .r17-btns .btn-text{min-height:34px;padding:0 9px;font-size:.8rem;gap:5px}' +
+    '.r17-pop .r17-btns .r17-del{margin-left:auto;border-color:transparent;background:none;color:var(--danger-ink)}' +
+    '.r17-pop .r17-btns .r17-del:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}' +
+    '.r17-hint{margin-top:10px;line-height:1.35}' +
+    '.pop.r17-pop.r17-sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;border-bottom:0;' +
+      'padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 30px rgba(0,0,0,.25)}' +
+    '.r17-sheet .r17-btns .btn-primary,.r17-sheet .r17-btns .btn-text{min-height:40px}.r17-sheet .r17-tl{max-height:38vh}' +
+    '.mt-sgn.r17-cut{text-overflow:ellipsis}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r17 = { fit: (a, w, ht, card, win, gap) => r17Fit(a, w, ht, card, win, gap), stageFit: (seg, w, zone, minW) => r17StageFit(seg, w, zone, minW) };
+  // ==================== end of round 17 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
