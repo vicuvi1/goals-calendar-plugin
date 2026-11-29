@@ -11175,7 +11175,7 @@
       (day < S.today ? '<button class="btn-text ib" data-r11day="' + addDays(day, 1) + '" aria-label="Day after" title="Day after">' + ic('right') + '</button>' : '');
     openModal('<h3>Time records · ' + h(fmtDay(day, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h3><p class="small muted">The time recorded on each task that day. Type a new time (1:30 or 45m), move it to another task, or delete it.</p>' +
       '<div class="r11a-recs" id="r11a-recs">' + r11aRecBody(day) + '</div>' +
-      '<div class="btns"><button class="btn-primary" data-x>Done</button><button class="btn-text" data-r11undo disabled>Undo my changes</button>' + nav + '</div>', m => {
+      '<div class="btns"><button class="btn-primary" data-x autofocus>Done</button><button class="btn-text" data-r11undo disabled>Undo my changes</button>' + nav + '</div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-r11undo]').onclick = async () => { const u = r11aRecAll(); if (!u.length) return; R11A.rec.undo = []; try { await r11aApply(u); } catch (e) { toast('Could not undo: ' + errMsg(e)); buildIndex(); } r11aRecPaint(); toast('Your changes to this day are undone.'); };
       m.querySelectorAll('[data-r11day]').forEach(b => { b.onclick = () => { const d = b.dataset.r11day; closeModal(); r11aRecDialog(d); }; });
@@ -11265,7 +11265,7 @@
   }
   function r11aCheckDialog() {
     openModal('<h3>Check my data</h3><p class="small muted">Gaps and odd numbers in your tasks and time, each with a fix right here.</p><div id="r11a-chk">' + r11aCheckBody() + '</div>' +
-      '<div class="btns"><button class="btn-primary" data-x>Done</button><button class="btn-text" data-r11again>Check again</button></div>', m => {
+      '<div class="btns"><button class="btn-primary" data-x autofocus>Done</button><button class="btn-text" data-r11again>Check again</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-r11again]').onclick = () => { const b = document.getElementById('r11a-chk'); if (b) b.innerHTML = r11aCheckBody(); };
       m.addEventListener('click', r11aFixClick);
@@ -11377,7 +11377,7 @@
         if (hl) { // A6: the split of today's time
           const all = r11aWorkMs(S.today, S.today), oth = r11aOtherMs(S.today, S.today);
           if (all > 0) hl.title = hl.title.replace(/^Done today: [^.]*\./, 'Done today: ' + fmtMin(all / 60000) + ' (' + fmtMin((all - oth) / 60000) + ' on goals, ' + fmtMin(oth / 60000) + ' other).');
-          const sm = hl.querySelector('.small.muted'); if (oth > 0 && sm) sm.insertAdjacentHTML('beforeend', '<span class="r11a-oth"> · ' + fmtMin(oth / 60000) + ' outside goals</span>');
+          const sm = hl.querySelector(':scope > .small.muted'); if (oth > 0 && sm) sm.insertAdjacentHTML('beforeend', '<span class="r11a-oth"> · ' + fmtMin(oth / 60000) + ' outside goals</span>');
         }
         if (R11A.ask) r11aAskPaint();
       } else if (S.tab === 'goals' && S.openGoalId) {
@@ -11438,21 +11438,21 @@
     '.r11a-chip:hover{background:var(--hover)}.r11a-chip.on{border-color:var(--pri);color:var(--pri);font-weight:600}.r11a-chip:focus-visible{outline:2px solid var(--pri);outline-offset:1px}.r11a-chip:disabled{opacity:.55;cursor:default}' +
     '.r11a-oth{display:inline-flex;gap:4px;align-items:center;margin:0}.r11a-oth input{width:110px;min-height:28px;padding:2px 8px}.r11a-x{margin-left:auto}' +
     // A2 / R2 lines on Today
-    '.r11a-lines{margin:0 0 6px}.r11a-lines .r9-line{margin:0 0 4px}.r11a-run .spacer,.r11a-head .spacer{min-width:0;flex:1 1 200px}.r11a-cut{display:inline-flex;align-items:center;gap:2px}.r11a-cut select{min-height:30px;padding:2px 6px}' +
+    '.r11a-lines{margin:0 0 6px}.r11a-lines .r9-line{margin:0 0 4px}.r11a-run .spacer,.r11a-head .spacer{min-width:0;flex:1 1 200px}.r11a-cut{display:inline-flex;align-items:center;gap:2px}.r11a-cut select{min-height:30px;padding:2px 6px;font-size:.84rem;width:auto}' +
     '.r11a-head .ic:first-child{color:var(--gc)}' +
     // A3 / A8 rows with a fix
     '.r11a-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 2px;border-top:1px solid var(--line)}.r11a-row:first-child{border-top:0}.r11a-cd{margin-bottom:6px}' +
-    '.r11a-rt{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}.r11a-tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.r11a-ti{flex:none}.r11a-rt .dot{flex:none}' +
-    '.r11a-cs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.r11a-cs select{min-height:28px;max-width:180px}.r11a-ok{color:var(--ok);display:inline-flex;align-items:center;gap:4px}.r11a-row.fixed .r11a-tt{color:var(--text-color-muted)}' +
+    '.r11a-rt{display:flex;align-items:center;gap:8px;flex:1 1 100%;min-width:0}.r11a-tt{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:30%}.r11a-ti{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r11a-rt .dot{flex:none}' +
+    '.r11a-cs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:16px}.r11a-cs select{min-height:28px;max-width:200px;font-size:.84rem}.r11a-ok{color:var(--ok);display:inline-flex;align-items:center;gap:4px}.r11a-row.fixed .r11a-tt{color:var(--text-color-muted)}' +
     '.r11a-cs-sec{margin:0 0 14px}.r11a-cs-sec h4{margin:0 0 4px;display:flex;align-items:center;gap:6px}#r11a-chk{max-height:min(60vh,560px);overflow:auto}' +
     // A4 time records
     '.r11a-rtot{margin:0 0 8px}.r11a-rec{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line)}.r11a-rn{display:grid;min-width:0}.r11a-rn b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '.r11a-ctl{display:flex;align-items:center;gap:6px;margin-left:auto}.r11a-min{width:72px;text-align:right;min-height:32px}.r11a-ctl select{max-width:150px;min-height:32px}.r11a-ro{margin-left:auto;color:var(--text-color-muted)}.r11a-recs{max-height:min(58vh,520px);overflow:auto}' +
+    '.r11a-ctl{display:flex;align-items:center;gap:6px;margin-left:auto}.r11a-min{width:72px;text-align:right;min-height:32px}.r11a-ctl select{max-width:150px;min-width:0;min-height:32px;font-size:.84rem}.r11a-ro{margin-left:auto;color:var(--text-color-muted)}.r11a-recs{max-height:min(58vh,520px);overflow:auto}' +
     // A7, A9, D4, diary
     '.r11a-wk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--pri) 6%,transparent)}.r11a-wk .spacer{flex:1 1 140px}' +
     '.r11a-cnt{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.r11a-today{display:inline-flex;align-items:center;gap:4px}.r11a-today input{width:58px;min-height:28px;padding:2px 6px;text-align:right}' +
     '.r11a-cpop{min-width:200px;padding:4px 6px}.r11a-robtn{margin-top:6px}.r11a-dyr{min-height:24px;padding:0 8px;font-size:.78rem;margin-left:6px}' +
-    '@media (max-width:560px){.r11a-ask{margin-left:0}.r11a-ctl{margin-left:0;width:100%}.r11a-ctl select{flex:1;max-width:none}}' +
+    '@media (max-width:560px){.r11a-ask{margin-left:0}.r11a-ctl{margin-left:0;width:100%;min-width:0}.r11a-ctl select{flex:1 1 0;max-width:none;width:0}.r11a-ctl .ib{flex:none}}' +
     '</style>');
   // ==================== end of round 11 A ====================
 
