@@ -91,7 +91,7 @@ const boot = async () => {
   await tab('goals');
   ok('h1 the Goals page header has a History button', !!q('#view [data-act=go-tab][data-t=history]'));
   q('#view [data-act=go-tab][data-t=history]').click(); await wait(50);
-  ok('h1 it opens the History page', q('#view').className === 'v-history' && txt(q('#view h1')) === 'History');
+  ok('h1 it opens the History page', q('#view').className === 'v-history' && /^History\??$/.test(txt(q('#view h1'))));
   const items = t.historyItems('done');
   ok('h1 finished goals only by default: the half marathon and the licence (archived project too)', items.length === 2 && items.map(x => x.pid).join() === 'p3,p4', items.map(x => x.pid).join());
   const hm = items[0];

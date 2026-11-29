@@ -14,7 +14,7 @@ const tasks = [
   T('c', 'Read chapter 1', { projectId: 'p2', isDone: true, doneOn: Date.now() - 86400000, timeSpentOnDay: { [day(-1)]: 0.5 * H }, timeSpent: 0.5 * H }),
   T('c2', 'Read chapter 2', { projectId: 'p2', timeEstimate: H }),
   T('e', 'Mock test', { projectId: 'p2', timeEstimate: 2 * H }),
-  T('f', 'Run', { projectId: 'p3', timeSpentOnDay: { [day(-7)]: 1 * H }, timeSpent: 1 * H }),
+  T('f', 'Run', { projectId: 'p3', timeSpentOnDay: { [day(-7)]: 1 * H, [day(-100)]: 0.5 * H }, timeSpent: 1.5 * H }), // r9: an old record, so the week charts have more than 12 weeks of data
 ];
 const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Spanish B2', theme: { primary: '#e91e63' } }, { id: 'p2', title: 'Pass the exam', theme: { primary: '#2196f3' } }, { id: 'p3', title: 'Stay fit', theme: { primary: '#4caf50' } }];
 const store = {
@@ -79,7 +79,7 @@ const boot = async () => {
   ok('c5 the tab row and the host footer have Progress', !!q('.tab[data-tab=progress]') && !!q('#host-foot [data-tab=progress]'));
   ok('c5 HOST_TABS knows progress (host address ?tab=progress)', /HOST_TABS = \[[^\]]*'progress'/.test(html));
   await tab('progress');
-  ok('c5 the page is titled Progress', txt(q('#view h1')) === 'Progress' && q('#view').className === 'v-progress');
+  ok('c5 the page is titled Progress', /^Progress\??$/.test(txt(q('#view h1'))) && q('#view').className === 'v-progress');
   ok('c5 goal picker: All goals + every goal', qa('#pg-goal option').length === 4 && q('#pg-goal').value === '');
   ok('c5 All goals shows c8, c4 and c6', !!q('.st-card') && !!q('.pd-card') && !!q('.wp-card'));
   ok('c8 12 weekly stacked bars by default (12 weeks)', qa('.st-card .cb-c').length === 12, qa('.st-card .cb-c').length);

@@ -114,9 +114,11 @@ const boot = async () => {
   await tab('goals');
   ok('F8 the note uses the number (3 goals > 2) and can be dismissed (round 9 G1)', /more than two/.test(txt(q('.r9-many'))) && !!q('.r9-many [data-act=r9-q-ok]'));
   await tab('year');
-  ok('F8 the Year page uses the same number', /more than two/.test(txt(q('.yr-note'))));
-  q('.yr-note [data-act=fx-goto]').click(); await wait(80);
-  ok('F8 "Change this number" opens Settings', !!q('#set-sec-goals'));
+  // round 9: the advice line is shown once, on Goals; the Year page's quarter card no longer repeats it
+  ok('F8 the Year page does not repeat the warning (r9)', !q('.yr-note') && !/goals are active this quarter/.test(txt(q('#view'))));
+  // round 9 G1: the Goals note says the number can be changed in Settings (in its "?"), no link; open Settings directly
+  await tab('settings');
+  ok('F8 the number is in Settings', !!q('#set-sec-goals'));
 
   // ---------- F3 + F6: periods ----------
   q('[data-act=fx-period][data-k=exam]').click(); await wait(60);

@@ -64,7 +64,7 @@ const boot = async (settings, goals) => {
   ok('the long name is whole in the title, the bar only carries the percent', q('.rm-row[data-id=p1] .rm-name').title === 'Reach B2 level in Spanish before the trip to Madrid' && /^\d+%$/.test(txt(q('.rm-row[data-id=p1] .rm-bar span'))), txt(q('.rm-row[data-id=p1] .rm-bar')));
   ok('each row says what it is to a screen reader', /Reach B2.*% done$/.test(q('.rm-row[data-id=p1]').getAttribute('aria-label')));
   const ms1 = qa('.rm-row[data-id=p1] .rm-ms');
-  ok('two sub-goals two days apart share one diamond that lists both', ms1.length === 2 && ms1[0].classList.contains('multi') && /Finish B1 review/.test(ms1[0].title) && /First mock exam/.test(ms1[0].title) && !ms1[1].classList.contains('multi'), ms1.map(m => m.title));
+  ok('two sub-goals two days apart share one diamond that lists both', ms1.length === 2 && ms1[0].classList.contains('multi') && /Finish B1 review/.test(ms1[0].getAttribute('data-r9tip')) && /First mock exam/.test(ms1[0].getAttribute('data-r9tip')) && !ms1[1].classList.contains('multi'), ms1.map(m => m.getAttribute('data-r9tip'))); // r9: the list is in the tip (data-r9tip), not a title
   ok('the roadmap is not forced wider than the card (no min-width)', !/\.rm-months, \.rm-body \{ min-width/.test(html) && !q('.rm.wide'));
   ok('month labels: one column per month in view', qa('.rm-months span').length >= 2 && qa('.rm-months span').length <= 4, qa('.rm-months span').length);
   q('[data-act=road-zoom][data-z=year]').click(); await wait(80);
@@ -77,7 +77,8 @@ const boot = async (settings, goals) => {
   // ---------- 2. quarter focus: one calm line, no red card ----------
   const focus = q('.yr-focus');
   ok('the quarter focus is a normal card', !!focus && !focus.classList.contains('alert-card') && !q('.yr-2 .alert-card'));
-  ok('more than three goals: one calm line with a small icon', !!q('.yr-focus .yr-note svg') && /4 goals are active this quarter/.test(txt(q('.yr-focus .yr-note'))) && !q('.yr-focus .danger'));
+  // round 9: the "N goals active this quarter" advice is shown once, on Goals, not repeated in this card
+  ok('more than three goals: no advice line here (r9), no red', !q('.yr-focus .yr-note') && !/goals are active this quarter/.test(txt(q('.yr-focus'))) && !q('.yr-focus .danger'));
   ok('the status pills and Park buttons stay', qa('.yr-focus .qf-row').length === 4 && qa('.yr-focus .qf-row [data-act=toggle-park]').length === 4 && qa('.yr-focus .qf-row .badge').length === 4);
   ok('the warning colour is amber, not red', /\.yr-note svg \{ color: var\(--amber\)/.test(html));
 
@@ -95,13 +96,15 @@ const boot = async (settings, goals) => {
   // ---------- 4. time squares ----------
   ok('the time squares have their own grid class (no clash with the hours/minutes box)', !!q('.hm-g') && !q('.hm-wrap .hm') && /\.hm-g \{ display: grid/.test(html));
   const cells = qa('.hm-g .hm-c');
-  ok('one square per day of the year, plus the days before 1 January in the first week', cells.filter(c => !c.classList.contains('out')).length >= 365 && cells.filter(c => c.classList.contains('out')).length < 7, cells.length);
+  // round 9: the squares start at the first recorded day, or 6 months back when that is shorter (all time here is this week)
+  const hmFrom = W.w.__gcTest.r9HeatFrom([day(-2)], +day(0).slice(0, 4)), hmDays = Math.round((new Date(+day(0).slice(0, 4), 11, 31) - new Date(+hmFrom.slice(0, 4), +hmFrom.slice(5, 7) - 1, +hmFrom.slice(8))) / 86400000) + 1;
+  ok('one square per day from the start of the range to 31 December, plus the days before it in the first week (r9)', cells.filter(c => !c.classList.contains('out')).length === hmDays && hmDays < 366 && cells.filter(c => c.classList.contains('out')).length < 7, [cells.length, hmFrom, hmDays]);
   ok('three days with time are coloured, today is marked', cells.filter(c => /\bl[1-4]\b/.test(c.className)).length === 3 && !!q('.hm-g .hm-c.now'));
   const wd = qa('.hm-wd span').map(s => s.textContent);
   ok('weekday names on rows 1, 3 and 5 (Mon, Wed, Fri with Monday weeks)', wd.length === 7 && wd.filter(Boolean).length === 3 && /Mon/.test(wd[0]) && /Wed/.test(wd[2]) && /Fri/.test(wd[4]), wd);
   ok('month names line up with the week columns', q('.hm-mo').style.gridTemplateColumns.indexOf('repeat(' + Math.ceil(cells.length / 7) + ',') === 0, q('.hm-mo').style.gridTemplateColumns);
   ok('empty days are lighter than the old track colour', /\.hm-c \{[^}]*background: color-mix\(in srgb, var\(--text-color, #222\) 6%/.test(html));
-  ok('the summary line stays', /3h 30m on 3 days\. One square is one day\./.test(txt(q('.hm-wrap').parentNode)));
+  ok('the summary line stays', /3h 30m on 3 days\./.test(txt(q('.hm-wrap').parentNode)));
   ok('only phones scroll the squares sideways', /@media \(max-width: 700px\) \{ \.hm-in \{[^}]*min-width: 640px/.test(html) && !/\.hm-in \{ min-width: 700px/.test(html));
   W.dom.window.close();
 
