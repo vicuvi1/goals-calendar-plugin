@@ -9308,6 +9308,9 @@
       m.addEventListener('click', e => r8Click(D, e));
       m.addEventListener('input', e => r8Input(D, e));
       m.addEventListener('change', e => r8Input(D, e, true));
+      // the answer is read as soon as it is pasted (or with Ctrl+Enter after an edit)
+      m.addEventListener('paste', e => { const t = e.target; if (!t || t.id !== 'r8-in') return; setTimeout(() => { D.text = t.value; if (D.text.trim()) r8DoRead(D); }, 0); });
+      m.addEventListener('keydown', e => { const t = e.target; if (t && t.id === 'r8-in' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); D.text = t.value; if (D.text.trim()) r8DoRead(D); } });
     });
     return D;
   }
@@ -9345,8 +9348,8 @@
         '<p class="small muted">Nothing is sent by this app. The prompt holds your daily limits, days off and goal numbers' + (D.kind === 'next-2-weeks' || D.kind === 'replan' || D.kind === 'subgoal-tasks' || D.kind === 'week' ? ', and the titles of your open tasks' : '') + '. Read it before you paste.</p>' +
         '<div class="btns"><button class="btn-primary" type="button" data-r8="next">I have the answer</button><button class="btn-text" type="button" data-r8="back">Back</button></div>';
     } else {
-      html = '<label class="f">Paste the AI\'s last answer<textarea id="r8-in" rows="6" placeholder="PLAN v2 …&#10;…&#10;END PLAN" aria-label="The AI\'s answer">' + h(D.text) + '</textarea></label>' +
-        '<div class="btns"><button class="btn-primary" type="button" data-r8="read">Read the answer</button><label class="btn-text r8-file">' + ic('inbox') + ' Open a .txt file<input type="file" id="r8-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with the answer" /></label></div>' +
+      html = '<label class="f">Paste the AI\'s last answer<textarea id="r8-in" rows="6" placeholder="Paste the AI\'s answer here. It is read at once (Ctrl+Enter after an edit)." aria-label="The AI\'s answer">' + h(D.text) + '</textarea></label>' +
+        '<div class="btns"><button class="btn-text" type="button" data-r8="read">Read again</button><label class="btn-text r8-file">' + ic('inbox') + ' Open a .txt file<input type="file" id="r8-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with the answer" /></label></div>' +
         '<details class="ai-help"><summary>The AI did not give a PLAN v2 block?</summary><p class="small" style="margin:6px 0">Send it this message, then copy its new answer. A plan written only in words is also read when possible.</p>' +
           '<textarea id="ai-follow" rows="3" readonly aria-label="Message to send to the AI">' + h(AI_FOLLOW) + '</textarea>' +
           '<div class="btns" style="margin-top:6px"><button class="btn-text" type="button" data-r8="copy-follow">' + ic('copy') + ' Copy this message</button><span class="small muted" id="ai-copied2" role="status"></span></div></details>' +

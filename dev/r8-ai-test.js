@@ -185,7 +185,7 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
   ok('t5 it saves a .txt on this device, with the note', blobs === 1 && /Send this file to fix the reader/.test(q('#r8-saved').textContent));
   // a plan with problems → checks → fix → edit → add
   const ans = 'Here you go!\n\n```\nPLAN v2 next-2-weeks\nTASK: ' + day(3) + ' | 30 min | Vocabulary 1 | Unit 3 done\nTASK: ' + day(1) + ' | 40 min | Listening A | Unit 3 done\nTASK: ' + day(2) + ' | 45 min | Unit 3 vocabulary | Unit 3 done\nTASK: ' + day(4) + ' | 30 min | Reading B | Mock exam\nTASK: ' + day(5) + ' | 20 min | Drop me | Mock exam\nCHANGE SUB: Mock exam | ' + day(45) + ' | 12 h\nEND PLAN\n```';
-  q('#r8-in').value = ans; fire(q('#r8-in'), 'input'); q('[data-r8=read]').click(); await wait(40);
+  q('#r8-in').value = ans; fire(q('#r8-in'), 'paste'); await wait(40); // read at once on paste, no button
   ok('r0 read: kind and target', /PLAN v2 · My next 2 weeks/.test(txt(q('.r8-read'))) && /Goes into Spanish B2/.test(txt(q('#r8-out'))));
   ok('c2 the checks list the day off and the double', /"Vocabulary 1" is on .*a day off \(Wedding\)/.test(txt(q('#r8-chk'))) && /"Unit 3 vocabulary" is already an open task/.test(txt(q('#r8-chk'))) && !!q('[data-r8=fix]'));
   q('[data-r8=copy-fix]').click(); await wait(20);
