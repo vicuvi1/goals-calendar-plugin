@@ -1638,7 +1638,8 @@
     return true;
   }
   // The one place that says how much fits on a day. A day off holds nothing.
-  function limitFor(day) { if (dayOff(day)) return 0; const pr = fxPeriodOn(day); if (pr && pr.limit != null) return pr.limit; const l = S.set.dayLimits, v = l ? l[parseDay(day).getDay()] : null; return typeof v === 'number' ? v : 180; }
+  // round 16 J1: a work shift makes the day smaller (r16ShiftLimit)
+  function limitFor(day) { if (dayOff(day)) return 0; const pr = fxPeriodOn(day); if (pr && pr.limit != null) return r16ShiftLimit(day, pr.limit); const l = S.set.dayLimits, v = l ? l[parseDay(day).getDay()] : null; return r16ShiftLimit(day, typeof v === 'number' ? v : 180); }
   function parseDur(s) {
     s = String(s == null ? '' : s).trim().toLowerCase().replace(',', '.'); if (!s) return null;
     let m = /^(\d{1,2}):(\d{1,2})$/.exec(s); if (m) return +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
@@ -2311,6 +2312,7 @@
     r11gAfter(); // round 11 G: the Notes button on the goal page, the monthly check switch in Settings
     r11tAfter(); // round 11 T: rename in place, note icons, Select on the goal page, search and trash links
     r13After(); // round 13: Inbox goal suggestions, best hours, real times, the week's one insight
+    r16After(); // round 16: shift marks, my line on Today, Settings cards, Save a report, button and field names
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -3733,7 +3735,8 @@
         weekStart: S.set.weekStart === 0 ? 0 : 1,
         search: hostSearch(),
         // round 6 U11: the date style and clock chosen in Settings, so the app can write dates the same way
-        fmt: { date: lkDateStyle() || 'auto', clock: lkClock() } });
+        fmt: { date: lkDateStyle() || 'auto', clock: lkClock() },
+        line: r16FocusLine() }); // round 16 P3: only when "Also on the focus screen" is ticked (left out otherwise)
       if (out === lastPublished) return;
       lastPublished = out; localStorage.setItem('gcHostData', out);
     } catch (e) { /* storage blocked: the host just shows nothing */ }
@@ -11638,7 +11641,7 @@
       r11gGroup('Goal', [live ? r11gItem('done', 'trophy', 'Goal completed') : r11gItem('reopen', 'trophy', 'Reopen goal'), r11gItem('notes', 'note', 'Notes and files'),
         onList ? r11gItem('mvl', 'up', 'Move earlier in the list') : '', onList ? r11gItem('mvr', 'down', 'Move later in the list') : '',
         live ? r11gItem('park', 'flag', g.paused ? 'Resume it' : 'Park it (pause for now)') : '', r11gItem('arch', 'inbox', 'Archive it'), API.addProject ? r11gItem('copy', 'copy', 'Copy goal') : '']) +
-      r11gGroup('Export', [API.addProject ? r11gItem('tpl', 'copy', 'Save as template') : '', r11gItem('print', 'list', 'Print'), r11gItem('r6doc', 'note', 'Save as a document')]);
+      r11gGroup('Export', [API.addProject ? r11gItem('tpl', 'copy', 'Save as template') : '', r11gItem('print', 'list', 'Print'), r11gItem('r6doc', 'note', 'Save as a document'), r11gItem('r16rep', 'chart', 'Save a report')]);
   }
   function r11gMenu(pid, openEdit) {
     const p = projectById(pid); if (!p) return;
@@ -13116,6 +13119,370 @@
     inbox: () => r13InboxList().map(x => ({ id: x.t.id, pid: x.pid })), best: () => r13Best(), bestText: () => r13BestText(), hard: pid => r13Hard(pid), realOn: () => r13RealOn(), real: (pid, m) => r13Real(pid, m),
     both: () => r13BothCount(), insights: wr => r13Insights(wr || weekRange(S.today)), facts: () => r8BaseFacts(), needAt: pid => needAt(pid), formParse: (t, d) => r13FormParse(t, d), set: (k, v) => { if (v === undefined) delete S.set[k]; else S.set[k] = v; } };
   // ==================== end of round 13 ====================
+
+  // ==================== round 16 ====================
+  // J1 work shifts: Settings → "Work shifts" holds a weekly pattern (Mon 17:00–21:00) and one-off shifts (a date and hours).
+  //    limitFor() takes the shift off that day (limit minus the shift hours, or "after a shift: at most N"), so every planner,
+  //    the week strip, the calendar, Today's "left", the app's planner (limits.byDay) and the AI free-time lines use the
+  //    smaller number. Shift days show a small "shift 17–21" on Today's week strip and on Calendar days.
+  //    Calendar events: the PluginAPI has no way to read calendar events (only tasks and projects), so that part is not built.
+  // C4 Save a report: Week review, Progress and the goal page More → Export. Period (this week, this month, custom) and
+  //    goals → one clean printable page (HTML file, saved with downloadText like "Save as a document"): totals, time per goal
+  //    against its target, sub-goals reached, tasks done, the best day, a small chart, notes only when ticked.
+  // P3 My lines: Settings → "My lines". Today shows one under the date, the same all day, the next one tomorrow. Off by default;
+  //    the app's focus screen gets the line (gcHostData.line) only when "Also on the focus screen" is ticked.
+  // Q3 accessibility: dev/r16-a11y-test.js scans every page and dialog (names, labels, keyboard, focus rings, charts, contrast).
+  //    Names, labels, keyboard reach, the dialog focus trap and chart texts were already fine; the contrast fixes are here:
+  //    readable accent text on dark looks, a deeper accent under white button labels on dark looks, the theme's label colour
+  //    for marks on the accent (near-black on Lion's gold), the readable red for red text.
+  // Q1 speed: one day's total reads the day straight from the per-render map; "time added by hand" parses each month once.
+  // New optional fields: S.set.shifts { weekly: [{ wd, from, to }], once: [{ day, from, to }], rule: 'minus'|'cap', cap: minutes },
+  //   S.set.myLines { on: bool, focus: bool, lines: [string] }. Old data loads as before (no shifts, no lines).
+  const R16 = { shSrc: null, sh: null, mrc: {} };
+
+  // ---------- J1: work shifts ----------
+  function r16Hm(s) { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; }
+  function r16HmTxt(min) { return pad(Math.floor(min / 60) % 24) + ':' + pad(min % 60); }
+  function r16ShNorm(x) {
+    x = x && typeof x === 'object' ? x : {};
+    const ok = s => s && typeof s === 'object' && r16Hm(s.from) != null && r16Hm(s.to) != null && r16Hm(s.from) !== r16Hm(s.to);
+    const hm = v => r16HmTxt(r16Hm(v));
+    const weekly = (Array.isArray(x.weekly) ? x.weekly : []).filter(s => ok(s) && [0, 1, 2, 3, 4, 5, 6].indexOf(s.wd) >= 0).map(s => ({ wd: s.wd, from: hm(s.from), to: hm(s.to) })).slice(0, 21);
+    const once = (Array.isArray(x.once) ? x.once : []).filter(s => ok(s) && validDay(s.day)).map(s => ({ day: s.day, from: hm(s.from), to: hm(s.to) })).slice(-200);
+    const c = Math.round(+x.cap);
+    return { weekly, once, rule: x.rule === 'cap' ? 'cap' : 'minus', cap: c >= 0 && c <= 1440 ? c : 60 };
+  }
+  function r16Sh() { const src = S.set && S.set.shifts; if (!R16.sh || R16.shSrc !== src) { R16.shSrc = src; R16.sh = r16ShNorm(src); } return R16.sh; }
+  function r16HasShifts() { const x = r16Sh(); return !!(x.weekly.length || x.once.length); }
+  // the shifts of one day, earliest first
+  function r16ShiftsOn(day) {
+    const x = r16Sh(); if (!x.weekly.length && !x.once.length) return [];
+    const wd = parseDay(day).getDay();
+    return x.weekly.filter(s => s.wd === wd).concat(x.once.filter(s => s.day === day)).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  }
+  function r16Len(s) { let m = r16Hm(s.to) - r16Hm(s.from); if (m <= 0) m += 1440; return m; } // 22:00–06:00 is 8 hours
+  function r16ShiftMin(day) { return r16ShiftsOn(day).reduce((a, s) => a + r16Len(s), 0); }
+  // called by limitFor(): the day's usual (or period) limit, made smaller by a shift
+  function r16ShiftLimit(day, base) {
+    if (!(base > 0)) return base;
+    const sh = r16ShiftsOn(day); if (!sh.length) return base;
+    const x = r16Sh();
+    return x.rule === 'cap' ? Math.min(base, x.cap) : Math.max(0, base - sh.reduce((a, s) => a + r16Len(s), 0));
+  }
+  function r16T(hm) { const m = r16Hm(hm); return Math.floor(m / 60) + (m % 60 ? ':' + pad(m % 60) : ''); } // 17:00 → 17, 17:30 → 17:30
+  function r16ShiftText(sh) { return 'shift ' + sh.map(s => r16T(s.from) + '–' + r16T(s.to)).join(', '); }
+  function r16DayShiftText(day) { const sh = r16ShiftsOn(day); return sh.length ? r16ShiftText(sh) : ''; }
+  async function r16ShSave(next, msg) {
+    const prev = S.set.shifts;
+    const n = r16ShNorm(next), keep = n.weekly.length || n.once.length || n.rule !== 'minus' || n.cap !== 60;
+    if (keep) S.set.shifts = n; else delete S.set.shifts;
+    if (!(await saveSettings())) { if (prev === undefined) delete S.set.shifts; else S.set.shifts = prev; return false; }
+    const card = view.querySelector('.r16-shc'); if (card) card.outerHTML = r16ShCardHtml();
+    if (msg) toast(msg);
+    return true;
+  }
+  function r16ShRow(label, s, k, i) {
+    return '<div class="r16-shr"><span class="spacer"><b>' + h(label) + '</b> ' + h(s.from + '–' + s.to) + ' <span class="muted small">(' + fmtMin(r16Len(s)) + ')</span></span>' +
+      '<button type="button" class="btn-text ib r16-x" data-act="r16-sh-del" data-k="' + k + '" data-i="' + i + '" aria-label="' + h('Remove the shift ' + label + ' ' + s.from + '–' + s.to) + '" title="Remove">' + ic('x') + '</button></div>';
+  }
+  function r16ShCardHtml() {
+    const x = r16Sh(), y = addDays(S.today, -1);
+    const wk = x.weekly.map((s, i) => ({ s, i })).sort((a, b) => ((a.s.wd - S.set.weekStart + 7) % 7) - ((b.s.wd - S.set.weekStart + 7) % 7) || (a.s.from < b.s.from ? -1 : 1));
+    const on = x.once.map((s, i) => ({ s, i })).filter(o => o.s.day >= y).sort((a, b) => (a.s.day < b.s.day ? -1 : a.s.day > b.s.day ? 1 : a.s.from < b.s.from ? -1 : 1));
+    const rows = wk.map(o => r16ShRow('Every ' + cap16(WD[o.s.wd]), o.s, 'w', o.i)).concat(on.map(o => r16ShRow(fmtDay(o.s.day), o.s, 'o', o.i))).join('');
+    // what the next 7 days look like with the shifts
+    const nx = []; for (let i = 0; i < 14 && nx.length < 4; i++) { const d = addDays(S.today, i), sh = r16ShiftsOn(d); if (!sh.length || dayOff(d)) continue; nx.push(fmtDay(d) + ': ' + fmtMin(limitFor(d)) + ' to study (' + r16ShiftText(sh) + ')'); }
+    return '<div class="card r16-shc"><h4>' + ic('clock') + ' Work shifts</h4><p class="small muted" style="margin:0 0 8px">Hours at your other job. On a shift day less study time is planned, everywhere: Today, the calendar, "Plan it for me" and the AI plans.</p>' +
+      '<div class="r16-shl">' + (rows || '<div class="small muted">No shifts yet.</div>') + '</div>' +
+      '<form class="r16-shf" id="r16-sh-form"><label class="f">When<select id="r16-sh-wd">' + wdOrder().map(i => '<option value="' + i + '">Every ' + h(cap16(WD[i])) + '</option>').join('') + '<option value="once">One date…</option></select></label>' +
+      '<label class="f" id="r16-sh-dw" hidden>Date<input type="date" id="r16-sh-day" value="' + h(S.today) + '" /></label>' +
+      '<label class="f">From<input type="time" id="r16-sh-from" value="17:00" required /></label><label class="f">To<input type="time" id="r16-sh-to" value="21:00" required /></label>' +
+      '<button class="btn-text" type="submit">' + ic('plus') + ' Add shift</button></form>' +
+      '<div class="fields r16-shrule"><label class="f">On a shift day<select id="r16-sh-rule"><option value="minus"' + (x.rule === 'minus' ? ' selected' : '') + '>Take the shift off the limit</option><option value="cap"' + (x.rule === 'cap' ? ' selected' : '') + '>Plan at most…</option></select></label>' +
+      '<label class="f" id="r16-sh-cw"' + (x.rule === 'cap' ? '' : ' hidden') + '>At most<input type="text" inputmode="numeric" autocomplete="off" id="r16-sh-cap" value="' + h(durText(x.cap)) + '" aria-label="After a shift, plan at most (hours:minutes)" /></label></div>' +
+      (nx.length ? '<p class="small r16-shn">' + nx.map(h).join('<br>') + '</p>' : '') +
+      '<p class="small muted set-note">Saved right away. Example: a 3h day with a 17–21 shift has nothing left with the first rule; with "at most 1:00" it keeps 1h.</p></div>';
+  }
+  function cap16(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  async function r16ShAdd(f) {
+    const q = s => f.querySelector(s), w = q('#r16-sh-wd').value, from = q('#r16-sh-from').value, to = q('#r16-sh-to').value, x = r16Sh();
+    if (r16Hm(from) == null || r16Hm(to) == null) { toast('Type the start and end time, for example 17:00 and 21:00.'); return; }
+    if (r16Hm(from) === r16Hm(to)) { toast('The shift starts and ends at the same time.'); return; }
+    const next = { weekly: x.weekly.slice(), once: x.once.slice(), rule: x.rule, cap: x.cap }; let label;
+    if (w === 'once') {
+      const d = q('#r16-sh-day').value; if (!validDay(d)) { toast('Pick the date of the shift.'); return; }
+      next.once.push({ day: d, from, to }); label = fmtDay(d);
+    } else { next.weekly.push({ wd: +w, from, to }); label = 'every ' + cap16(WD[+w]); }
+    await r16ShSave(next, 'Shift added: ' + label + ', ' + from + '–' + to + '.');
+  }
+  Object.assign(acts, {
+    'r16-sh-del': async el => {
+      const x = r16Sh(), next = { weekly: x.weekly.slice(), once: x.once.slice(), rule: x.rule, cap: x.cap }, i = +el.dataset.i;
+      (el.dataset.k === 'w' ? next.weekly : next.once).splice(i, 1);
+      if (await r16ShSave(next, 'Shift removed.')) { const b = view.querySelector('.r16-shc .r16-shf select'); if (b) b.focus(); }
+    },
+  });
+  view.addEventListener('submit', e => { const f = e.target; if (f && f.id === 'r16-sh-form') { e.preventDefault(); r16ShAdd(f); } });
+  view.addEventListener('change', e => {
+    const t = e.target; if (!t || !t.id) return;
+    if (t.id === 'r16-sh-wd') { const dw = view.querySelector('#r16-sh-dw'); if (dw) dw.hidden = t.value !== 'once'; }
+    else if (t.id === 'r16-sh-rule' || t.id === 'r16-sh-cap') {
+      const x = r16Sh(), rule = view.querySelector('#r16-sh-rule').value, ci = view.querySelector('#r16-sh-cap'), c = ci ? parseDur(ci.value) : x.cap;
+      if (c == null || c > 1440) { toast('Type minutes (60) or hours and minutes (1:00).'); return; }
+      r16ShSave({ weekly: x.weekly, once: x.once, rule, cap: c }, rule === 'cap' ? 'On a shift day at most ' + fmtMin(c) + ' is planned.' : 'On a shift day the shift hours come off the limit.');
+    }
+  });
+  // the small mark on the week strip and the calendar
+  function r16Marks() {
+    if (!r16HasShifts()) return;
+    view.querySelectorAll('.wk-d[data-day], .grid .day[data-day]').forEach(el => {
+      const d = el.dataset.day; if (d < S.today) return; // past shifts change nothing any more
+      const sh = r16ShiftsOn(d); if (!sh.length || el.querySelector('.r16-sh')) return;
+      const t = r16ShiftText(sh), tag = '<span class="r16-sh" aria-hidden="true"><span class="r16-shw">shift </span>' + h(t.replace(/^shift /, '')) + '</span>';
+      if (el.classList.contains('wk-d')) el.insertAdjacentHTML('beforeend', tag);
+      else { const dh = el.querySelector('.dh'); if (dh) dh.insertAdjacentHTML('afterend', tag); else el.insertAdjacentHTML('afterbegin', tag); }
+      ['aria-label', 'title'].forEach(a => { const v = el.getAttribute(a); if (v) el.setAttribute(a, v + ', work ' + t); });
+    });
+  }
+  // the hero's "limit 1h a day" says why it is smaller today
+  fxLimitNote = (orig => function (day) { const s = r16DayShiftText(day); return orig(day) + (s && !dayOff(day) ? ' (' + h(s) + ')' : ''); })(fxLimitNote);
+  // the app's planner reads limits.byDay over the weekday limits: shift days go there too (next 90 days)
+  fxHostByDay = (orig => function () {
+    const o = orig(); if (!r16HasShifts()) return o;
+    const end = addDays(S.today, 90); for (let d = S.today; d <= end; d = addDays(d, 1)) if (!dayOff(d) && r16ShiftsOn(d).length) o[d] = limitFor(d);
+    return o;
+  })(fxHostByDay);
+  // AI prompts: the free-time lines already use limitFor(); they also say why a day is short, and the facts name the pattern
+  r8FreeLines = (orig => function (n, from) {
+    return orig(n, from).map(l => { const m = /^\s*(\d{4}-\d{2}-\d{2})/.exec(l), s = m && !dayOff(m[1]) && r16DayShiftText(m[1]); return s ? l + ' (work ' + s + ')' : l; });
+  })(r8FreeLines);
+  r8BaseFacts = (orig => function () {
+    const L = orig(), x = r16Sh(); if (!x.weekly.length && !x.once.filter(s => s.day >= S.today).length) return L;
+    const wk = x.weekly.map(s => r8Cap(WD[s.wd]).slice(0, 3) + ' ' + s.from + '–' + s.to), on = x.once.filter(s => s.day >= S.today && s.day <= addDays(S.today, 30)).slice(0, 8).map(s => s.day + ' ' + s.from + '–' + s.to);
+    L.push('- I also work shifts at a second job' + (wk.length ? ': every ' + wk.join(', ') : '') + (on.length ? (wk.length ? '; extra shifts ' : ': ') + on.join(', ') : '') + '. ' +
+      (x.rule === 'cap' ? 'On a shift day I can study at most ' + x.cap + ' min' : 'The shift hours come off my study time that day') + ' (the free time below already counts this).');
+    return L;
+  })(r8BaseFacts);
+
+  // ---------- P3: my lines ----------
+  function r16Lines() { const o = S.set.myLines && typeof S.set.myLines === 'object' ? S.set.myLines : {}; return { on: o.on === true, focus: o.focus === true, lines: (Array.isArray(o.lines) ? o.lines : []).map(s => String(s || '').trim().slice(0, 200)).filter(Boolean).slice(0, 30) }; }
+  // one line per day: the same all day, the next one tomorrow (cycles through the list)
+  function r16LineOf(day) { const L = r16Lines(); if (!L.lines.length) return ''; const n = diffDays('2024-01-01', day); return L.lines[((n % L.lines.length) + L.lines.length) % L.lines.length]; }
+  function r16TodayLine() { const L = r16Lines(); return L.on ? r16LineOf(S.today) : ''; }
+  function r16FocusLine() { const L = r16Lines(); return L.on && L.focus && L.lines.length ? r16LineOf(S.today) : undefined; }
+  function r16LinesCardHtml() {
+    const L = r16Lines();
+    return '<div class="card r16-lc"><h4>' + ic('note') + ' My lines</h4><p class="small muted" style="margin:0 0 8px">A few lines of your own: a reason, a quote, a reminder. Today shows one quietly under the date, a different one each day.</p>' +
+      '<textarea id="r16-lines" rows="4" maxlength="4000" aria-label="My lines, one per line" placeholder="One line per row. For example: Small steps every day.">' + h(L.lines.join('\n')) + '</textarea>' +
+      '<label class="ck"><input type="checkbox" id="r16-lines-on"' + (L.on ? ' checked' : '') + ' /> <span>Show one on Today</span></label>' +
+      '<label class="ck"><input type="checkbox" id="r16-lines-focus"' + (L.focus ? ' checked' : '') + (L.on ? '' : ' disabled') + ' /> <span>Also on the focus screen</span></label>' +
+      '<p class="small muted set-note">Saved when you leave the box. Off by default.</p></div>';
+  }
+  async function r16LinesSave() {
+    const ta = view.querySelector('#r16-lines'), on = view.querySelector('#r16-lines-on'), fo = view.querySelector('#r16-lines-focus'); if (!ta || !on) return;
+    const prev = S.set.myLines, lines = ta.value.split(/\r?\n/).map(s => s.trim().slice(0, 200)).filter(Boolean).slice(0, 30);
+    const o = { on: !!on.checked, focus: !!(fo && fo.checked && on.checked), lines };
+    if (!o.on && !o.focus && !lines.length) delete S.set.myLines; else S.set.myLines = o;
+    if (fo) fo.disabled = !on.checked;
+    if (!(await saveSettings())) { if (prev === undefined) delete S.set.myLines; else S.set.myLines = prev; return; }
+    toast(o.on ? (lines.length ? 'Saved. Today shows one of your ' + r8Pl(lines.length, 'line') + '.' : 'Saved. Write a line or two to see them on Today.') : 'Saved. Your lines are not shown.');
+  }
+  view.addEventListener('change', e => { const t = e.target; if (t && (t.id === 'r16-lines' || t.id === 'r16-lines-on' || t.id === 'r16-lines-focus')) r16LinesSave(); });
+
+  // ---------- C4: save a report ----------
+  function r16Fd(d, y) { return fmtDay(d, y ? { day: 'numeric', month: 'short', year: 'numeric' } : { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function r16Range(kind, anchor) {
+    const t = anchor || S.today;
+    if (kind === 'month') { const a = t.slice(0, 8) + '01', e = parseDay(a); e.setMonth(e.getMonth() + 1); e.setDate(0); return [a, localDay(e)]; }
+    return weekRange(t);
+  }
+  function r16ReportData(a, b, pids, withNotes) {
+    const days = diffDays(a, b) + 1, set = {}; pids.forEach(id => { set[id] = 1; });
+    const per = {}; // day → ms on the chosen goals
+    const gs = pids.map(pid => projectById(pid)).filter(Boolean).map(p => {
+      const g = goal(p.id), ms = spentMs(p.id, a, b), mt = g.measure.type, wk = +g.measure.weekly || 0;
+      const map = dayMsMap(p.id); Object.keys(map).forEach(d => { if (d >= a && d <= b) per[d] = (per[d] || 0) + map[d]; });
+      const tasks = (S.leaves[p.id] || []).filter(t => t.isDone && t.doneOn && (() => { const d = logicalDay(t.doneOn); return d >= a && d <= b; })()).sort((x, z) => x.doneOn - z.doneOn);
+      const sg = (g.milestones || []).filter(m => m.done && m.done >= a && m.done <= b).sort((x, z) => (x.done < z.done ? -1 : 1));
+      const target = wk > 0 ? wk * days / 7 : 0, val = mt === 'hours' ? ms / 3600000 : valueIn(p.id, a, b);
+      return { p, g, ms, tasks, sg, mt, target, val, unit: unitLabel(g) };
+    });
+    const best = Object.keys(per).sort((x, z) => per[z] - per[x] || (x < z ? -1 : 1))[0] || null;
+    const notes = [];
+    if (withNotes) {
+      Object.keys(S.set.reviewNotes || {}).sort().forEach(k => {
+        if (k < addDays(a, -6) || k > b) return; const o = S.set.reviewNotes[k] || {}, L = [];
+        if (o.good) L.push(['What went well', o.good]); if (o.bad) L.push(['What was hard', o.bad]); if (o.next) L.push(['Next week', o.next]);
+        Object.keys(o.own || {}).forEach(id => { const x = o.own[id]; if (x && x.a) L.push([x.q || 'My question', x.a]); });
+        if (L.length) notes.push({ wk: k, L });
+      });
+    }
+    return { a, b, days, gs, per, best, notes, totMs: gs.reduce((s, x) => s + x.ms, 0), allMs: r11aWorkMs(a, b) };
+  }
+  // a small bar chart: one bar a day (up to 45 days), else one a week; black on white
+  function r16ChartSvg(R) {
+    const bars = [];
+    if (R.days <= 45) for (let d = R.a; d <= R.b; d = addDays(d, 1)) bars.push({ l: R.days <= 8 ? fmtDay(d, { weekday: 'short' }) : String(+d.slice(8)), t: r16Fd(d), v: (R.per[d] || 0) / 3600000 });
+    else for (let w = wkStart(R.a); w <= R.b; w = addDays(w, 7)) { let ms = 0; for (let i = 0; i < 7; i++) { const d = addDays(w, i); if (d >= R.a && d <= R.b) ms += R.per[d] || 0; } bars.push({ l: fmtDay(w, { day: 'numeric', month: 'short' }), t: 'Week of ' + r16Fd(w), v: ms / 3600000 }); }
+    const W = 640, H = 150, top = 14, bot = 22, n = bars.length, bw = W / Math.max(n, 1), max = Math.max(0.5, ...bars.map(x => x.v)), step = niceStep(max), ymax = Math.ceil(max / step) * step;
+    const y = v => top + (H - top - bot) * (1 - v / ymax), every = Math.ceil(n / 16);
+    let s = '';
+    for (let v = 0; v <= ymax + 1e-9; v += step) s += '<line x1="0" x2="' + W + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" stroke="#ddd" stroke-width="1"/><text x="2" y="' + (y(v) - 2).toFixed(1) + '" font-size="9" fill="#666">' + r1(v) + 'h</text>';
+    bars.forEach((x, i) => {
+      const bh = Math.max(0, y(0) - y(x.v)), xx = i * bw + bw * 0.18;
+      s += '<rect x="' + xx.toFixed(1) + '" y="' + y(x.v).toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#333"><title>' + h(x.t + ': ' + fmtMin(x.v * 60)) + '</title></rect>';
+      if (i % every === 0) s += '<text x="' + (i * bw + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" font-size="9" fill="#444" text-anchor="middle">' + h(x.l) + '</text>';
+    });
+    const alt = (R.days <= 45 ? 'Hours per day: ' : 'Hours per week: ') + bars.filter(x => x.v > 0).map(x => x.t + ' ' + fmtMin(x.v * 60)).join(', ');
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + h(alt || 'No time recorded') + '"><title>' + h(alt || 'No time recorded') + '</title>' + s + '</svg>';
+  }
+  function r16ReportHtml(a, b, pids, withNotes) {
+    const R = r16ReportData(a, b, pids, withNotes), same = a.slice(0, 4) === b.slice(0, 4);
+    const per = (a === b ? r16Fd(a, true) : fmtDay(a, same ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ' – ' + r16Fd(b, true));
+    const tN = R.gs.reduce((s, x) => s + x.tasks.length, 0), sN = R.gs.reduce((s, x) => s + x.sg.length, 0);
+    const tv = (v, u) => (u === 'h' ? fmtMin(v * 60) : String(Math.round(v)));
+    let body = '<header><h1>Report · ' + h(per) + '</h1><p class="m">' + R.days + ' day' + (R.days === 1 ? '' : 's') + ' · ' + R.gs.length + ' goal' + (R.gs.length === 1 ? '' : 's') + ' · made ' + h(r16Fd(S.today, true)) + '</p></header>' +
+      '<section class="tot"><div><b>' + h(fmtMin(R.totMs / 60000)) + '</b><span>on these goals' + (R.allMs > R.totMs + 60000 ? ' (' + h(fmtMin(R.allMs / 60000)) + ' in all)' : '') + '</span></div>' +
+      '<div><b>' + tN + '</b><span>tasks done</span></div><div><b>' + sN + '</b><span>sub-goals reached</span></div>' +
+      '<div><b>' + (R.best ? h(r16Fd(R.best)) : '–') + '</b><span>' + (R.best ? 'best day, ' + h(fmtMin(R.per[R.best] / 60000)) : 'no time recorded') + '</span></div></section>' +
+      r16ChartSvg(R) +
+      '<table><thead><tr><th>Goal</th><th class="n">Time</th><th class="n">Against target</th><th class="n">Tasks done</th><th class="n">Sub-goals</th></tr></thead><tbody>' +
+      R.gs.map(x => {
+        const un = x.unit === 'h' ? '' : ' ' + x.unit; // "7h of 6h", "5 of 6 applications"
+        const tg = x.target > 0 ? tv(x.val, x.unit) + ' of ' + tv(x.target, x.unit) + un + ' (' + Math.round(x.val / x.target * 100) + '%)' : (x.mt === 'hours' ? '–' : x.val > 0 ? tv(x.val, x.unit) + un : '–');
+        return '<tr><td>' + h(x.p.title) + '</td><td class="n">' + h(fmtMin(x.ms / 60000)) + '</td><td class="n">' + h(tg) + '</td><td class="n">' + x.tasks.length + '</td><td class="n">' + x.sg.length + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    const sgs = R.gs.filter(x => x.sg.length);
+    if (sgs.length) body += '<h2>Sub-goals reached</h2><ul>' + sgs.map(x => x.sg.map(m => '<li>' + h(m.title) + ' <span class="m">· ' + h(x.p.title) + ', ' + h(r16Fd(m.done)) + '</span></li>').join('')).join('') + '</ul>';
+    const tg = R.gs.filter(x => x.tasks.length);
+    if (tg.length) {
+      const cap = Math.max(4, Math.floor(36 / tg.length)); // keeps the page to about one sheet
+      body += '<h2>Tasks done</h2><div class="cols">' + tg.map(x => '<div><h3>' + h(x.p.title) + '</h3><ul>' + x.tasks.slice(0, cap).map(t => '<li>' + h(t.title) + '</li>').join('') + (x.tasks.length > cap ? '<li class="m">and ' + (x.tasks.length - cap) + ' more</li>' : '') + '</ul></div>').join('') + '</div>';
+    }
+    if (R.notes.length) body += '<h2>Notes</h2>' + R.notes.map(n => '<div class="nt"><h3>Week of ' + h(r16Fd(n.wk)) + '</h3>' + n.L.map(x => '<p><b>' + h(x[0]) + ':</b> ' + h(String(x[1]).slice(0, 600)) + '</p>').join('') + '</div>').join('');
+    if (!R.gs.length) body += '<p>No goals chosen.</p>';
+    const css = '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:24px auto;max-width:760px;padding:0 16px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;background:#fff}' +
+      'h1{font-size:21px;margin:0 0 2px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}h3{font-size:13px;margin:6px 0 2px}' +
+      '.m{color:#555}header{margin-bottom:12px}.tot{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}.tot div{border:1px solid #ccc;border-radius:6px;padding:8px 10px}' +
+      '.tot b{display:block;font-size:17px}.tot span{color:#444;font-size:11px}.chart{width:100%;height:auto;display:block;margin:4px 0 12px}' +
+      'table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #ddd;vertical-align:top}th{font-size:11px;color:#444;font-weight:600;border-bottom:1px solid #999}.n{text-align:right;white-space:nowrap}' +
+      'ul{margin:2px 0 6px;padding-left:18px}li{margin:1px 0}.cols{columns:2;column-gap:24px}.cols>div{break-inside:avoid}.nt p{margin:2px 0}' +
+      '@media print{body{margin:0;max-width:none;padding:0}}@media (max-width:560px){.tot{grid-template-columns:repeat(2,1fr)}.cols{columns:1}th,td{padding:4px 3px;font-size:12px}.n{white-space:normal}}';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Report ' + h(per) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>';
+  }
+  function r16ReportDialog(o) {
+    o = o || {};
+    const anchor = o.anchor || S.today, wr = r16Range('week', anchor), mr = r16Range('month', anchor);
+    const ps = allGoalProjects().filter(p => { const g = goal(p.id); return !g.archived || spentMs(p.id, mr[0] < wr[0] ? mr[0] : wr[0], wr[1] > mr[1] ? wr[1] : mr[1]) > 0; });
+    const pre = o.pids && o.pids.length ? o.pids : ps.filter(p => !goal(p.id).completed || spentMs(p.id, mr[0], mr[1]) > 0).map(p => p.id);
+    const rng = r => fmtDay(r[0], { day: 'numeric', month: 'short' }) + ' – ' + fmtDay(r[1], { day: 'numeric', month: 'short' });
+    openModal('<h3>Save a report</h3><p class="small muted" style="margin-top:0">One clean page to print or keep: time per goal against its target, tasks and sub-goals done, the best day and a small chart. It is saved as a file on this device.</p>' +
+      '<fieldset class="r16-fs"><legend>Period</legend><div class="r16-rads">' +
+      '<label class="ck"><input type="radio" name="r16-per" value="week" checked /> <span>' + (anchor === S.today ? 'This week' : 'That week') + ' <span class="muted small">' + h(rng(wr)) + '</span></span></label>' +
+      '<label class="ck"><input type="radio" name="r16-per" value="month" /> <span>' + (anchor.slice(0, 7) === S.today.slice(0, 7) ? 'This month' : 'That month') + ' <span class="muted small">' + h(fmtDay(mr[0], { month: 'long', year: 'numeric' })) + '</span></span></label>' +
+      '<label class="ck"><input type="radio" name="r16-per" value="custom" /> <span>Other dates</span></label></div>' +
+      '<div class="r16-cust" hidden><label class="f">From<input type="date" id="r16-rp-a" value="' + h(wr[0]) + '" /></label><label class="f">To<input type="date" id="r16-rp-b" value="' + h(wr[1]) + '" /></label></div></fieldset>' +
+      '<fieldset class="r16-fs"><legend>Goals</legend><div class="r16-gl">' + (ps.length ? ps.map(p => '<label class="ck"><input type="checkbox" data-r16g="' + h(p.id) + '"' + (pre.indexOf(p.id) >= 0 ? ' checked' : '') + ' /> <span class="dot" style="background:' + h(colorOf(p.id)) + '"></span> <span>' + h(p.title) + '</span></label>').join('') : '<div class="small muted">No goals yet.</div>') + '</div>' +
+      (ps.length > 1 ? '<div class="btns r16-gall"><button type="button" class="btn-text" data-all="1">All</button><button type="button" class="btn-text" data-all="0">None</button></div>' : '') + '</fieldset>' +
+      '<label class="ck"><input type="checkbox" id="r16-rp-notes" /> <span>Include my notes (Week review answers)</span></label>' +
+      '<div class="btns"><button class="btn-primary" data-r16dl>' + ic('note') + ' Save the report</button><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      const q = s => m.querySelector(s);
+      m.classList.add('r16-rm');
+      q('[data-x]').onclick = closeModal;
+      m.querySelectorAll('input[name=r16-per]').forEach(r => { r.onchange = () => { q('.r16-cust').hidden = m.querySelector('input[name=r16-per]:checked').value !== 'custom'; }; });
+      m.querySelectorAll('[data-all]').forEach(b => { b.onclick = () => m.querySelectorAll('[data-r16g]').forEach(c => { c.checked = b.dataset.all === '1'; }); });
+      q('[data-r16dl]').onclick = () => {
+        const k = m.querySelector('input[name=r16-per]:checked').value;
+        let a, b; if (k === 'custom') { a = q('#r16-rp-a').value; b = q('#r16-rp-b').value; } else [a, b] = k === 'month' ? mr : wr;
+        if (!validDay(a) || !validDay(b)) { toast('Pick both dates.'); return; }
+        if (b < a) { const t = a; a = b; b = t; }
+        if (diffDays(a, b) > 731) { toast('Pick two years or less.'); return; }
+        const pids = [...m.querySelectorAll('[data-r16g]:checked')].map(c => c.dataset.r16g);
+        if (!pids.length) { toast('Tick at least one goal.'); return; }
+        const name = 'Report ' + a + (a === b ? '' : ' to ' + b) + '.html';
+        if (downloadText(name, r16ReportHtml(a, b, pids, q('#r16-rp-notes').checked))) { closeModal(); toast('Saved "' + name + '". It stays on this device.'); }
+        else toast('This window could not save the file.');
+      };
+    });
+  }
+  r6MenuRun = (orig => function (pid) { return Object.assign(orig(pid), { r16rep: () => r16ReportDialog({ pids: [pid] }) }); })(r6MenuRun);
+  Object.assign(acts, {
+    'r16-report': el => r16ReportDialog(el.dataset.from === 'review' ? { anchor: S.reviewAnchor || S.today } : el.dataset.from === 'progress' && pgv().pid ? { pids: [pgv().pid] } : {}),
+  });
+
+  // ---------- Q1: speed ----------
+  // one day's total reads that day from the per-render map instead of walking every day
+  r11aSum = (orig => function (a, b, keep) {
+    if (keep || a !== b) return orig(a, b, keep);
+    const x = r11aMap()[a]; if (!x) return 0; let ms = 0; Object.keys(x).forEach(k => { ms += x[k]; }); return ms;
+  })(r11aSum);
+  // "time added by hand" parses a month's focus records once (until that month changes)
+  manualRecs = function (pid) {
+    const out = [];
+    Object.keys(S.focusRaw || {}).forEach(k => {
+      const raw = S.focusRaw[k] || '[]', c = R16.mrc[k];
+      let list = c && c.raw === raw ? c.list : null;
+      if (!list) { let arr = []; try { arr = JSON.parse(raw); } catch (e) { arr = []; } list = (Array.isArray(arr) ? arr : []).filter(r => r && r.mode === 'manual' && typeof r.start === 'number'); R16.mrc[k] = { raw, list }; }
+      list.forEach(r => { if (!pid || r.projectId === pid) out.push(Object.assign({}, r)); });
+    });
+    return out.sort((a, b) => b.start - a.start);
+  };
+
+  // ---------- after render ----------
+  function r16After() {
+    try {
+      if (S.loading || S.error || !S.dataOk) return;
+      r16Marks();
+      if (S.tab === 'today') {
+        const ln = r16TodayLine(), h1 = view.querySelector('.hero-main h1');
+        if (ln && h1 && !view.querySelector('.r16-line')) h1.insertAdjacentHTML('afterend', '<p class="r16-line">' + h(ln) + '</p>');
+        const lb = view.querySelector('.hero-load .r12-lim'), st = r16DayShiftText(S.today); // "limit 1h today (shift 17–21)" instead of "… a day"
+        if (lb && st && !dayOff(S.today)) { lb.textContent = 'limit ' + fmtMin(limitFor(S.today)) + ' today (' + st + ')'; lb.setAttribute('aria-label', 'Limit ' + fmtMin(limitFor(S.today)) + ' today, work ' + st + '. Change daily limits and shifts'); }
+      } else if (S.tab === 'settings') {
+        const dl = view.querySelector('#doff-list'), g1 = dl && dl.closest('.set-grid');
+        if (g1 && !view.querySelector('.r16-shc')) g1.insertAdjacentHTML('beforeend', r16ShCardHtml());
+        const rq = view.querySelector('#set-rq-0'), g2 = rq && rq.closest('.set-grid');
+        if (g2 && !view.querySelector('.r16-lc')) g2.insertAdjacentHTML('beforeend', r16LinesCardHtml());
+      } else if (S.tab === 'review') {
+        const hd = view.querySelector('.r9-head'); if (hd && !hd.querySelector('[data-act=r16-report]')) hd.insertAdjacentHTML('beforeend', '<button type="button" class="btn-text r16-rb" data-act="r16-report" data-from="review">' + ic('note') + ' Save a report</button>');
+      } else if (S.tab === 'progress') {
+        const hd = view.querySelector('.pg-head'); if (hd && !hd.querySelector('[data-act=r16-report]')) hd.insertAdjacentHTML('beforeend', '<button type="button" class="btn-text r16-rb" data-act="r16-report" data-from="progress">' + ic('note') + ' Save a report</button>');
+      }
+    } catch (e) { console.warn('goals-calendar: round 16 extras failed', errMsg(e)); }
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    // J1
+    '.r16-sh{display:block;font-size:.66rem;line-height:1.2;color:var(--text-color-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
+    '.wk-d .r16-sh{margin-top:1px}.grid .day .r16-sh{margin:1px 0 2px}' +
+    '.r16-shl{display:grid;gap:2px;margin-bottom:8px}.r16-shr{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}.r16-shr:last-child{border-bottom:0}' +
+    '.r16-x{padding:2px 6px;min-height:28px}.r16-x .ic{width:14px;height:14px}' +
+    '.r16-shf{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}.r16-shf .f{flex:0 1 auto;margin:0}.r16-shf select{max-width:170px}.r16-shf input[type=time]{width:128px}' +
+    '.r16-shc [hidden],.r16-rm [hidden]{display:none!important}.r16-shrule{display:flex;flex-wrap:wrap;gap:8px}.r16-shrule .f{flex:0 1 auto;margin:0}' +
+    '.r16-shrule{margin-top:10px}.r16-shrule input{width:90px}.r16-shn{margin:8px 0 0;color:var(--text-color)}' +
+    // P3
+    '.r16-line{margin:6px 0 0;font-style:italic;color:var(--text-color-muted);font-size:.95rem;max-width:60ch;overflow-wrap:anywhere}' +
+    '.r16-lc textarea{width:100%;box-sizing:border-box;margin-bottom:6px;resize:vertical}.r16-lc .ck{display:flex;align-items:center;gap:6px;margin-top:6px}' +
+    // C4
+    '.r16-rb .ic{width:16px;height:16px}.pg-head .r16-rb,.r9-head .r16-rb{margin-left:auto}.pg-head .spacer + select ~ .r16-rb{margin-left:0}' +
+    '.r16-fs{border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px;margin:0 0 12px;min-width:0}.r16-fs legend{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-color-muted);padding:0 4px}' +
+    '.r16-rads{display:grid;gap:4px}.r16-cust{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.r16-gl{display:grid;gap:4px;max-height:210px;overflow:auto}.r16-gl .ck{display:flex;align-items:center;gap:6px}' +
+    '.r16-gl .dot{width:9px;height:9px;flex:none}.r16-gall{margin-top:6px;justify-content:flex-start}.modal.r16-rm{max-width:520px}' +
+    // Q3: readable accent text on dark looks (the plain accent is below 4.5:1 on Aurora's cards); white marks on the accent
+    // follow the theme's label colour (near-black on Lion's gold); red text uses the readable red
+    ':root[data-dark="1"] :is(.tl-row.now .tl-time,.tl-now,.g-num,.rc-n,.cat,.eyebrow,.badge.done,.pl-day.today,.btn-text.on,.lk-row a,.dt-v a,.rm-today span,.mt-today-l,.r8p-ln,.r11a-chip.on){color:var(--pri-ink)}' +
+    '.chipf.on,.mt-plus,.mt-m .ic{color:var(--pri-on)}input[type=checkbox]:checked::after{border-color:var(--pri-on)}' +
+    '.danger{color:var(--danger-ink)}' +
+    // the label on filled accent buttons: Aurora's white on violet is 4.2:1; a 12% deeper accent on dark looks gives 5.2:1 (Lion 7:1)
+    ':root[data-dark="1"] .btn-primary:not(.seg .btn-primary){background:color-mix(in srgb,var(--pri) 88%,#000)}' +
+    '@media (max-width:800px){.wk-d .r16-sh{font-size:.6rem}.wk-d .r16-shw{display:none}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r16 = {
+    limitFor: d => limitFor(d), shiftsOn: d => r16ShiftsOn(d), shiftText: d => r16DayShiftText(d), norm: x => r16ShNorm(x), lineOf: d => r16LineOf(d), focusLine: () => r16FocusLine(),
+    reportHtml: (a, b, pids, n) => r16ReportHtml(a, b, pids, n), reportData: (a, b, pids, n) => { const R = r16ReportData(a, b, pids, n); return { totMs: R.totMs, best: R.best, notes: R.notes.length, gs: R.gs.map(x => ({ id: x.p.id, ms: x.ms, tasks: x.tasks.length, sg: x.sg.length, target: x.target, val: x.val })) }; },
+    freeLines: n => r8FreeLines(n || 7), facts: () => r8BaseFacts(), hostByDay: () => fxHostByDay(), manualRecs: pid => manualRecs(pid), workMs: (a, b) => r11aWorkMs(a, b),
+    set: (k, v) => { if (v === undefined) delete S.set[k]; else S.set[k] = v; },
+  };
+  // ==================== end of round 16 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
