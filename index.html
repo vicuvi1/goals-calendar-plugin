@@ -1378,12 +1378,13 @@
     <button class="tab" role="tab" data-tab="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h7"/><circle cx="19" cy="12" r="1.5"/><circle cx="14" cy="18" r="1.5"/></svg><span class="tl">Year</span></button>
     <button class="tab" role="tab" data-tab="review"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="tl">Week</span></button>
     <button class="tab" role="tab" data-tab="progress"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17v-5M11 17V6M16 17v-8M21 17v-3"/></svg><span class="tl">Progress</span></button>
+    <button class="tab" role="tab" data-tab="planner"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span class="tl">Planner</span></button>
     <span class="spacer"></span>
     <button class="tab" role="tab" data-tab="guide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2H6"/><path d="M9 8h6M9 12h4"/></svg><span class="tl">Guide</span></button>
     <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
   </div>
   <div id="view" role="tabpanel"><div class="state muted">Loading…</div></div>
-  <div id="host-foot" class="host-foot" hidden><button type="button" data-tab="progress">Progress</button><button type="button" data-tab="history">History</button><button type="button" data-tab="guide">Guide</button><button type="button" data-tab="settings">Reminders and daily limits</button></div>
+  <div id="host-foot" class="host-foot" hidden><button type="button" data-tab="progress">Progress</button><button type="button" data-tab="history">History</button><button type="button" data-tab="planner">Planner</button><button type="button" data-tab="guide">Guide</button><button type="button" data-tab="settings">Reminders and daily limits</button></div>
 </div>
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite"></div>
@@ -1395,7 +1396,7 @@
   const INBOX_ID = 'INBOX_PROJECT';
   // Host navigation: My Productivity has one sidebar entry per page and passes the page as ?tab= in its own
   // address. Then this view hides its tab row and keeps that address in step. Elsewhere nothing changes.
-  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'history', 'guide', 'settings'];
+  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'history', 'planner', 'guide', 'settings'];
   function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
   function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
   // 2.19.0: an open goal is part of the address too (&goal=<id>), so the sidebar's "Goals", the browser's Back and a reload all behave
@@ -2295,6 +2296,7 @@
     else if (S.tab === 'guide') renderGuide();
     else if (S.tab === 'progress') renderProgress();
     else if (S.tab === 'history') renderHistory();
+    else if (S.tab === 'planner') renderPlanner(); // r8 Part P
     else renderSettings();
     selApply(); r6After(); r8After(); kbApply(false);
     publishToHost();
@@ -3697,6 +3699,8 @@
       subSoon: subGoalsSoon(3).length, dayOff: !!dayOff(day),
       // r6 flex F2, numbers only: the first day of the week (0 = Sunday, 1 = Monday) and the Week review day (-1 = 7 days after the last one)
       weekStart: S.set.weekStart === 0 ? 0 : 1, reviewWd: typeof S.set.reviewWd === 'number' ? S.set.reviewWd : -1,
+      // r8 Part P, a number only: how many rows "What needs planning" on the Planner page has (the app's sidebar shows a calm dot)
+      planNeed: (() => { try { return r8Needs().length; } catch (e) { return 0; } })(),
       ...coachNumbers(day, mine),
     };
   }
@@ -8551,6 +8555,8 @@
   function r8NormSet(set) {
     if (typeof set.aiAbout === 'string' && set.aiAbout.trim()) set.aiAbout = set.aiAbout.replace(/\s+/g, ' ').trim().slice(0, 400); else delete set.aiAbout;
     if (set.aiMode !== 'quick' && set.aiMode !== 'deep') delete set.aiMode;
+    if (!R8_SITES.some(s => s[0] === set.aiFav)) delete set.aiFav; // P: favourite AI, its button first
+    if (typeof set.aiBuffer === 'number' && isFinite(set.aiBuffer) && set.aiBuffer >= 0 && set.aiBuffer <= 50) set.aiBuffer = Math.round(set.aiBuffer); else delete set.aiBuffer; // P: spare time % in prompts (20)
     return set;
   }
   function r8NormGoal(g) {
@@ -8605,7 +8611,7 @@
   const R8_ABOUT = /^(?:~|≈|about |approx\.? |circa |cca\.? |aprox\.? |around |ca\. )/;
   function r8IsDur(f) {
     const s = fold(f).trim().replace(R8_ABOUT, '');
-    return /^\d+(?:[.,]\d+)?\s*(?:h|hr|hrs|hour|hours|ore|ora|min|mins|minute|minutes|m)(?![a-z])/.test(s) || /^\d{1,2}:\d{2}$/.test(s) || /^\d+\s*'$/.test(s);
+    return /^\d+(?:[.,]\d+)?\s*(?:de\s+)?(?:h|hr|hrs|hour|hours|ore|ora|min|mins|minute|minutes|m)(?![a-z])/.test(s) || /^\d{1,2}:\d{2}$/.test(s) || /^\d+\s*'$/.test(s);
   }
   function r8Min(f) { const s = fold(f).trim().replace(R8_ABOUT, '').replace(/\s*'$/, ' min'); return clamp(aiDurMin(s), 0, 600); }
   function r8Hrs(f) {
@@ -8818,13 +8824,26 @@
 
   // ---------- what the plan points at: goals and sub-goals ----------
   function r8ActiveGoals() { return goalProjects().filter(p => { const g = goal(p.id); return !g.completed; }); }
+  // the goal an answer pasted without context is most likely for: its GOAL line, then the most sub-goal / goal names it uses
+  function r8GuessGoal(plan) {
+    const act = r8ActiveGoals(); if (!act.length) return '';
+    if (plan.goal && plan.goal.title) { const p = r8Match(plan.goal.title, act); if (p) return p.id; }
+    let best = '', bn = 0;
+    act.forEach(p => {
+      const ms = goal(p.id).milestones; let n = 0;
+      plan.tasks.forEach(t => { if (t.sub && r8Match(t.sub, ms)) n++; if (t.goalName && r8Match(t.goalName, [p])) n++; });
+      plan.changes.forEach(c => { if (c.name && r8Match(c.name, ms)) n++; });
+      if (n > bn) { bn = n; best = p.id; }
+    });
+    return best || (act.length === 1 ? act[0].id : '');
+  }
   function r8Resolve(plan, tg) {
     const pid = tg.mode === 'new' ? '' : tg.pid || '', g = pid ? goal(pid) : null, ms = g ? g.milestones : [];
     const psubs = plan.subs.filter(s => s.on !== false), week = plan.kind === 'week' && tg.mode !== 'new';
     plan.subs.forEach(s => { const m = g ? r8Match(s.title, ms) : null; s.match = m ? m.id : ''; });
     plan.tasks.forEach(t => {
       if (week) { if (t.pickPid) t.pid = t.pickPid; else { const p = r8Match(t.goalName, r8ActiveGoals()); t.pid = p ? p.id : (pid && !t.goalName ? pid : ''); } }
-      else t.pid = pid || 'new';
+      else t.pid = pid || (tg.mode === 'goal' ? '' : 'new');
       t.subRef = ''; t.subDate = ''; t.subUnknown = false;
       const tg2 = t.pid && t.pid !== 'new' ? goal(t.pid) : null;
       if (t.sub) {
@@ -8883,7 +8902,8 @@
     const ds = subs.map(s => s.date).filter(Boolean); if (ds.some((d, i) => i && d < ds[i - 1])) add('order', 'The sub-goals are not in date order.', true);
     if (!bl) tasks.forEach(t => { if (t.day && t.subDate && t.day > t.subDate && t.subDate >= T) add('after-sub', q(t.title) + ' (' + fd(t.day) + ') comes after the date of its sub-goal (' + fd(t.subDate) + ').', true, t.id); });
     tasks.forEach(t => { if (t.subUnknown) add('unknown-sub', q(t.title) + ' names the sub-goal ' + q(t.sub) + ', which is not in the plan or the goal.', true, t.id); });
-    tasks.forEach(t => { if (!t.pid) add('unknown-goal', q(t.title) + ': there is no goal called ' + q(t.goalName || '?') + '. Pick its goal below, or untick it.', false, t.id); });
+    if (!ctx.pid && plan.kind !== 'week') add('goal', 'Choose the goal this plan is for, under "Where should it go?".', false);
+    else tasks.forEach(t => { if (!t.pid) add('unknown-goal',q(t.title) + ': there is no goal called ' + q(t.goalName || '?') + '. Pick its goal below, or untick it.', false, t.id); });
     chs.forEach(c => { if (c.type === 'sub' && !c.mid) add('unknown-sub', 'The change for ' + q(c.name) + ' names a sub-goal this goal does not have. Untick it, or rename it in the goal first.', false, c.id); });
     // C2: days off, and days the goal is paused
     if (!bl) tasks.forEach(t => {
@@ -8904,7 +8924,7 @@
       const subH = (isNew ? [] : (G.subs || []).map(m => { const c = chs.find(x => x.type === 'sub' && x.mid === m.id && x.hours); return c ? c.hours : m.hours; }))
         .concat(subs.filter(s => !s.match).map(s => +s.hours || 0)).reduce((a, b) => a + b, 0);
       const base = isNew ? TOT - ((plan.measure && plan.measure.start) || 0) : TOT;
-      if (subH > 0 && (isNew || subs.length || chs.some(c => c.type === 'sub' && c.hours) || chT) && Math.abs(subH - base) > Math.max(2, base * 0.1)) add('hours', 'The sub-goals add up to ' + r4r(subH) + ' h, but the goal is ' + r4r(base) + ' h.', false);
+      if (subH > 0 && (isNew || plan.kind === 'replan' || plan.kind === 'exam' || chT) &&Math.abs(subH - base) > Math.max(2, base * 0.1)) add('hours', 'The sub-goals add up to ' + r4r(subH) + ' h, but the goal is ' + r4r(base) + ' h.', false);
       const left = Math.max(0, TOT - (isNew ? (plan.measure && plan.measure.start) || 0 : G.done || 0));
       if (W && deadline && deadline > T && left > 0) {
         const weeks = diffDays(T, deadline) / 7, cap = ctx.wl.reduce((a, b) => a + b, 0) / 60;
@@ -9073,7 +9093,7 @@
       intro = coach + 'I am behind on ONE goal. Help me re-plan it honestly.' + reads;
       facts = facts.concat(r8GoalFacts(pid), ['- My free time per day for the next 14 days:'], r8FreeLines(14));
       steps = [ask('why I fell behind, how much time I can really give from now on, which dates are fixed and which can move, and what matters most to keep', 5),
-        '2. Do the honest maths in a few short lines: what is left, my real pace, the weeks until the deadline, and where I end up if I keep my real pace.',
+        '2. Do the honest maths in a few short lines: what is left, my real pace, the weeks until the deadline, and where I end up if I keep my real pace. Plan with at most 80% of my free time: keep 20% as a buffer.',
         '3. Offer me 2 or 3 options in normal words (for example new sub-goal dates, more hours a week, a later deadline, a smaller total), each with its numbers. Let me choose, then adjust until I say OK.'];
       fmt = ['PLAN v2 replan', 'CHANGE SUB: exact sub-goal name | YYYY-MM-DD | 14 h', 'CHANGE WEEKLY: 5', 'CHANGE DEADLINE: YYYY-MM-DD', 'CHANGE TOTAL: 80', 'TASK: YYYY-MM-DD | 30 min | concrete action | sub-goal name', 'END PLAN'];
       rules = ['- Write only the lines that change. In CHANGE SUB write "-" for what stays the same.', '- CHANGE WEEKLY and CHANGE TOTAL are numbers in ' + r8Unit(g) + '.', '- TASK lines are optional: at most 15, for the next 2 weeks.'];
@@ -9121,8 +9141,22 @@
       '', 'FORMAT OF THE FINAL ANSWER', '```', ...fmt, '```',
       '- One item per line, fields separated by |. Start each line with its word (GOAL:, SUB:, TASK:…). No bold, no bullets, no numbers in front.',
       '- Dates always as YYYY-MM-DD. Minutes with min (30 min), hours with h (10 h). Never more on a day than its free time; nothing on days off.', ...rules,
-      '', 'EXAMPLE (a different plan, only to show the format):', '```', r8Example(kind, o), '```', '', 'Start now with step 1' + (deep ? ': your first question.' : ': your questions.')].join('\n');
+      '', 'EXAMPLE (a different plan, only to show the format):', '```', r8Example(kind, o), '```', '', 'Start now with step 1' + (deep ? ': your first question.' : ': your questions.')].join('\n')
+      .replace(/20%(?= (?:as a buffer|of my free time))/g, r8Buf() + '%');
   }
+  function r8Buf() { return typeof S.set.aiBuffer === 'number' ? S.set.aiBuffer : 20; }
+  function r8Sites() { const f = S.set.aiFav; return R8_SITES.filter(s => s[0] === f).concat(R8_SITES.filter(s => s[0] !== f)); }
+  // P: flows whose prompt was copied but not imported yet, on this device only (localStorage, not synced), 10 at most, 30 days
+  const R8_DK = 'gcR8Drafts';
+  function r8Drafts() {
+    try { const lim = Date.now() - 30 * 86400000, a = JSON.parse(localStorage.getItem(R8_DK) || '[]'); return (Array.isArray(a) ? a : []).filter(d => d && typeof d.id === 'string' && +d.at > lim && R8_KINDS.some(k => k[0] === d.kind)).slice(-10); } catch (e) { return []; }
+  }
+  function r8DraftsPut(a) { try { localStorage.setItem(R8_DK, JSON.stringify(a.slice(-10))); } catch (e) { /* storage blocked: no drafts */ } }
+  function r8DraftSave(D) {
+    D.draftId = D.draftId || uid();
+    r8DraftsPut(r8Drafts().filter(x => x.id !== D.draftId).concat([{ id: D.draftId, kind: D.kind, pid: D.pid || '', mid: D.mid || '', exName: D.exName || '', exDate: D.exDate || '', topics: String(D.topics || '').slice(0, 2000), exPid: D.exPid || '', mode: D.mode, at: Date.now() }]));
+  }
+  function r8DraftDrop(id) { if (id) r8DraftsPut(r8Drafts().filter(x => x.id !== id)); }
 
   // ---------- adding the plan: one Undo for all of it ----------
   function r8RepDays(n) {
@@ -9260,9 +9294,11 @@
   function r8Dialog(o) {
     o = o || {};
     if (o.kind === 'new-goal' || o.kind === 'exam') { /* fine without a goal */ } else if (R8_NEEDS_GOAL[o.kind] && !o.pid) o.kind = '';
-    const D = { step: o.kind ? 2 : 1, from: o.from || (o.pid ? 'goal' : ''), kind: o.kind || '', pid: o.pid || '', mid: o.mid || '', mode: S.set.aiMode || 'quick', exName: '', exDate: '', topics: '', exPid: o.kind === 'exam' && o.pid ? o.pid : '', text: '', res: null, plan: null, target: { mode: 'new', pid: '' }, moves: null, probs: [] };
+    const D = { step: o.text != null || o.step === 4 ? 4 : o.kind ? 2 : 1, from: o.from || (o.pid ? 'goal' : ''), kind: o.kind || '', pid: o.pid || '', mid: o.mid || '', mode: o.mode || S.set.aiMode || 'quick', exName: o.exName || '', exDate: o.exDate || '', topics: o.topics || '',
+      exPid: o.exPid || (o.kind === 'exam' && o.pid ? o.pid : ''), text: o.text || '', res: null, plan: null, target: { mode: 'new', pid: '' }, moves: null, probs: [], draftId: o.draftId || '' };
     openModal('<div class="r8"><h3>' + ic('sparkles') + ' Plan with an AI</h3><ol class="r8-steps" aria-label="Steps"></ol><div id="r8-body"></div></div>', m => {
       m.classList.add('r8-m'); D.m = m; r8Draw(D);
+      if (D.step === 4 && D.text.trim()) r8DoRead(D);
       m.addEventListener('click', e => r8Click(D, e));
       m.addEventListener('input', e => r8Input(D, e));
       m.addEventListener('change', e => r8Input(D, e, true));
@@ -9299,7 +9335,7 @@
       html = '<ol class="r8-how small"><li>Copy the prompt, open an AI below and paste it.</li><li>Answer its questions. When the plan looks right, say <b>OK</b>.</li><li>It ends with a block that starts with <b>PLAN v2</b> and ends with <b>END PLAN</b>. Copy its whole answer.</li></ol>' +
         '<textarea id="r8-prompt" rows="7" readonly aria-label="Prompt to copy">' + h(D.prompt) + '</textarea>' +
         '<div class="btns"><button class="btn-primary" type="button" data-r8="copy">' + ic('copy') + ' Copy prompt</button><span class="small muted" id="r8-copied" role="status"></span></div>' +
-        '<div class="small" style="font-weight:600;margin-top:10px">Copy and open a free AI</div><div class="r8-sites">' + R8_SITES.map(s => '<a class="btn-text r8-site" href="' + h(s[1]) + '" target="_blank" rel="noopener noreferrer" data-r8site>' + h(s[0]) + '</a>').join('') + '</div>' +
+        '<div class="small" style="font-weight:600;margin-top:10px">Copy and open a free AI</div><div class="r8-sites">' + r8Sites().map(s => '<a class="btn-text r8-site" href="' + h(s[1]) + '" target="_blank" rel="noopener noreferrer" data-r8site>' + h(s[0]) + '</a>').join('') + '</div>' +
         '<p class="small muted">Nothing is sent by this app. The prompt holds your daily limits, days off and goal numbers' + (D.kind === 'next-2-weeks' || D.kind === 'replan' || D.kind === 'subgoal-tasks' || D.kind === 'week' ? ', and the titles of your open tasks' : '') + '. Read it before you paste.</p>' +
         '<div class="btns"><button class="btn-primary" type="button" data-r8="next">I have the answer</button><button class="btn-text" type="button" data-r8="back">Back</button></div>';
     } else {
@@ -9323,7 +9359,7 @@
   }
   function r8Click(D, e) {
     const b = e.target.closest('[data-r8],[data-r8site]'); if (!b || !D.m.contains(b)) return;
-    if (b.hasAttribute('data-r8site')) { const ta = D.m.querySelector('#r8-prompt'); r8Copy(D.prompt || '', D.m.querySelector('#r8-copied'), 'Copied. Paste it into ' + b.textContent + ' (Ctrl+V).', ta); return; } // the link opens in a new tab by itself
+    if (b.hasAttribute('data-r8site')) { r8DraftSave(D); const ta = D.m.querySelector('#r8-prompt'); r8Copy(D.prompt || '', D.m.querySelector('#r8-copied'), 'Copied. Paste it into ' + b.textContent + ' (Ctrl+V).', ta); return; } // the link opens in a new tab by itself
     const a = b.dataset.r8;
     if (a === 'close') { closeModal(); return; }
     if (a === 'goto') { if (+b.dataset.s < D.step) { if (D.step === 2) r8ReadOpts(D); D.step = +b.dataset.s; r8Draw(D); } return; }
@@ -9338,14 +9374,14 @@
       D.step = 3; r8Draw(D, '[data-r8=copy]'); return;
     }
     if (a === 'next' && D.step === 3) { D.step = 4; r8Draw(D, '#r8-in'); return; }
-    if (a === 'copy') { r8Copy(D.prompt, D.m.querySelector('#r8-copied'), 'Copied. Now open an AI and paste it (Ctrl+V).', D.m.querySelector('#r8-prompt')); return; }
+    if (a === 'copy') { r8DraftSave(D); r8Copy(D.prompt, D.m.querySelector('#r8-copied'), 'Copied. Now open an AI and paste it (Ctrl+V).', D.m.querySelector('#r8-prompt')); return; }
     if (a === 'copy-follow') { r8Copy(AI_FOLLOW, D.m.querySelector('#ai-copied2'), 'Copied. Paste it into the AI chat.', D.m.querySelector('#ai-follow')); return; }
     if (a === 'read') { D.text = D.m.querySelector('#r8-in').value; r8DoRead(D); return; }
     if (a === 'save-fail') { const ok = downloadText('AI answer ' + S.today + '.txt', D.text || ''); const s = D.m.querySelector('#r8-saved'); if (s) s.textContent = ok ? 'Saved on this device. Send this file to fix the reader.' : 'Could not save the file here.'; return; }
     if (a === 'copy-cont') { r8Copy(r8ContMsg(D.res && D.res.cut), D.m.querySelector('#r8-cc'), 'Copied. Paste it into the AI, then paste its answer under the first one and press Read again.', D.m.querySelector('#r8-cont')); return; }
     if (a === 'fix') { const r = r8Fix(D.plan, D.ctx); D.plan = r.plan; D.moves = r.moves; r8Resolve(D.plan, D.target); r8DrawOut(D); return; }
     if (a === 'copy-fix') { const ta = D.m.querySelector('#r8-fixmsg'); ta.value = r8FixMsg(D.probs); ta.hidden = false; r8Copy(ta.value, D.m.querySelector('#r8-fc'), 'Copied. Paste it into the AI, then paste its new answer above and press Read again.', ta); return; }
-    if (a === 'add') { r8ReadPreview(D); const n = r8Count(D); if (!n.total) { toast('Nothing is ticked.'); return; } if (D.target.mode === 'new' && !String((D.plan.goal || {}).title || '').trim()) { toast('Give the goal a name first.'); const t = D.m.querySelector('#r8-gt'); if (t) t.focus(); return; } closeModal(); r8Apply(D); return; }
+    if (a === 'add') { r8ReadPreview(D); const n = r8Count(D); if (!n.total) { toast('Nothing is ticked.'); return; } if (D.target.mode === 'new' && !String((D.plan.goal || {}).title || '').trim()) { toast('Give the goal a name first.'); const t = D.m.querySelector('#r8-gt'); if (t) t.focus(); return; } closeModal(); r8Apply(D).then(ok => { if (ok) r8DraftDrop(D.draftId); }); return; }
   }
   function r8DoRead(D) {
     D.res = r8Read(D.text, D.kind); D.moves = null;
@@ -9353,15 +9389,13 @@
     D.plan = D.res.plan;
     if (!D.kind || (D.res.format !== 'v2' && D.kind !== 'new-goal' && D.kind !== 'exam')) D.kind = D.plan.kind || D.kind || 'new-goal';
     if (D.plan.kind !== D.kind && D.res.format === 'v2' && !(D.plan.kind === 'exam' && D.kind === 'new-goal')) D.plan.kind = D.plan.kind || D.kind;
-    const k = D.plan.kind;
-    if (R8_NEEDS_GOAL[k] && D.pid) D.target = { mode: 'goal', pid: D.pid, mid: k === 'subgoal-tasks' ? D.mid : '' };
-    else if (k === 'week') D.target = { mode: 'week', pid: '' };
+    // where it goes: the goal the dialog was opened for, else a guess from the GOAL line, sub-goal and goal names (P: paste box)
+    const k = D.plan.kind, guess = () => D.pid || r8GuessGoal(D.plan);
+    if (k === 'week') D.target = { mode: 'week', pid: '' };
+    else if (R8_NEEDS_GOAL[k]) D.target = { mode: 'goal', pid: guess(), mid: k === 'subgoal-tasks' ? D.mid : '' };
     else if (k === 'exam' && D.exPid) D.target = { mode: 'goal', pid: D.exPid };
-    else if ((k === 'new-goal' || k === 'exam') && !D.plan.goal && D.pid) D.target = { mode: 'goal', pid: D.pid };
-    else if (k === 'new-goal' || k === 'exam' || !D.pid) D.target = { mode: R8_NEEDS_GOAL[k] && act1() ? 'goal' : 'new', pid: R8_NEEDS_GOAL[k] ? act1() : '' };
-    else D.target = { mode: 'goal', pid: D.pid };
-    function act1() { const a = r8ActiveGoals(); return a.length === 1 ? a[0].id : ''; }
-    if (D.target.mode === 'goal' && !D.target.pid) D.target.mode = 'new';
+    else if (!(D.plan.goal && D.plan.goal.title) && guess()) D.target = { mode: 'goal', pid: guess() };
+    else D.target = { mode: 'new', pid: '' };
     r8Resolve(D.plan, D.target); D.ctx = r8Ctx(D.plan, D.target);
     r8DrawOut(D);
   }
@@ -9597,6 +9631,93 @@
   Object.assign(window.__gcTest, { r8: { read: (t, k) => r8Read(t, k), prompt: (k, o) => r8Prompt(k, o), example: k => r8Example(k), day: (v, r) => r8Day(v, r), min: v => r8Min(v), hrs: v => r8Hrs(v),
     resolve: (p, tg) => r8Resolve(p, tg), ctx: (p, tg) => r8Ctx(p, tg), check: (p, c) => checkPlan(p, c), fix: (p, c) => r8Fix(p, c), fixMsg: P => r8FixMsg(P), contMsg: c => r8ContMsg(c),
     dialog: o => r8Dialog(o), apply: D => r8Apply(D), undo: l => r8Undo(l), canUndo: (pid, e) => r8CanUndo(pid, goal(pid).aiHist ? goal(pid).aiHist.find(x => x.id === e) : null), note: () => R8.note } });
+  // ---------- P: the Planner page (tab=planner), the home of AI planning ----------
+  // "What needs planning" is worked out from what the app already knows; no pop-ups, one button per row.
+  const R8_EXAM = /exam|examen|test|atestare|colocviu|partial|mock|simulare|admitere|bac(?![a-z])/i, R8_REV = /revis|recap|mock|simular|past paper|subiect|exam|test|repet/i;
+  function r8Needs() {
+    const T = S.today, out = [], seen = {}, add = (o, key) => { if (!seen[key]) { seen[key] = 1; out.push(o); } };
+    const q = s => '"' + String(s).slice(0, 50) + '"', fd = d => fmtDay(d, { month: 'short', day: 'numeric' });
+    r8ActiveGoals().filter(p => { const g = goal(p.id); return !g.paused && !g.archived; }).forEach(p => {
+      const pid = p.id, g = goal(pid), st = status(pid);
+      if (st.state === 'behind' && !st.ongoing) add({ k: 'replan', pid, text: q(p.title) + ' is behind' + (st.reasons[0] ? ' (' + st.reasons[0] + ')' : '') + '.', btn: 'Re-plan' }, 'g' + pid);
+      else if (st.stalled && !st.planned) add({ k: 'next-2-weeks', pid, text: q(p.title) + ' has nothing planned in the next 7 days.', btn: 'Plan next 2 weeks' }, 'g' + pid);
+      const open = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch);
+      const ex = sgSorted(g).find(m => !m.done && m.date && m.date >= T && m.date <= addDays(T, 21) && R8_EXAM.test(m.title)) || (g.deadline && g.deadline >= T && g.deadline <= addDays(T, 21) && (R8_EXAM.test(p.title) || /study|studiu/i.test(g.category || '')) ? { title: p.title, date: g.deadline } : null);
+      if (ex && !open.some(u => R8_REV.test(u.t.title || ''))) add({ k: 'exam', pid, exName: ex.title, exDate: ex.date, text: q(ex.title) + ' is in ' + r8Pl(diffDays(T, ex.date), 'day') + ' and has no revision tasks yet.', btn: 'Exam prep' }, 'x' + pid);
+      const sg = sgSorted(g).find(m => !m.done && m.date && m.date >= T && m.date <= addDays(T, 60) && !sgLeaves(pid, g, m.id).length);
+      if (sg) add({ k: 'subgoal-tasks', pid, mid: sg.id, text: 'The sub-goal ' + q(sg.title) + ' of ' + q(p.title) + ' (' + fd(sg.date) + ') has no tasks.', btn: 'Break into tasks' }, 's' + sg.id);
+    });
+    const wd = parseDay(T).getDay();
+    if ((wd === 5 || wd === 6 || wd === 0) && r8ActiveGoals().length) {
+      const a = addDays(wkStart(T), 7), b = addDays(a, 6), min = S.units.filter(u => u.open && !u.arch && u.day && u.day >= a && u.day <= b).reduce((s, u) => s + (u.min || 0), 0);
+      if (min < 60) add({ k: 'week', pid: '', text: 'Next week (from ' + fd(a) + ') has ' + (min ? 'only ' + fmtMin(min) : 'nothing') + ' planned.', btn: 'Plan my week' }, 'week');
+    }
+    return out.slice(0, 8);
+  }
+  function r8HistAll() {
+    const rows = [];
+    allGoalProjects().forEach(p => { (goal(p.id).aiHist || []).forEach((e, i) => rows.push({ pid: p.id, e, i })); });
+    return rows.sort((x, y) => x.e.at < y.e.at ? 1 : x.e.at > y.e.at ? -1 : y.i - x.i);
+  }
+  function r8HistRow(pid, e, withGoal) {
+    const parts = []; if (e.changed) parts.push(r8Pl(e.changed, 'change')); if (e.subs) parts.push(r8Pl(e.subs, 'sub-goal')); if (e.tasks) parts.push(r8Pl(e.tasks, 'task'));
+    const p = projectById(pid);
+    return '<div class="r8-h"><span><b>' + h(fmtDay(e.at, { month: 'short', day: 'numeric' })) + '</b> · ' + h(r8KindName(e.kind)) + (e.newGoal ? ' (new goal)' : '') + (withGoal && p ? ' · <button type="button" class="pill-link" data-act="open-goal" data-id="' + h(pid) + '">' + h(p.title) + '</button>' : '') + '</span>' +
+      '<span class="small muted">' + (e.undone ? 'undone' : h(parts.join(', ') || 'nothing added')) + '</span><span class="spacer"></span>' +
+      (r8CanUndo(pid, e) && typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r8-undo" data-pid="' + h(pid) + '" data-e="' + h(e.id) + '" title="Remove what this plan added and put back what it changed">Undo</button>' : '') + '</div>';
+  }
+  function r8Ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : r8Pl(Math.round(m / 1440), 'day') + ' ago'; }
+  function renderPlanner() {
+    const needs = r8Needs(), drafts = r8Drafts().slice().reverse(), hist = r8HistAll().slice(0, 30), act = r8ActiveGoals();
+    const card = (cls, icon, title, body) => '<section class="card r8p-c ' + cls + '"><h4>' + ic(icon) + ' ' + title + '</h4>' + body + '</section>';
+    const needH = needs.length ? needs.map((n, i) => '<div class="r8-h r8-need"><span class="r8-nt">' + h(n.text) + '</span><span class="spacer"></span><button class="btn-text" data-act="r8-need" data-i="' + i + '">' + ic('sparkles') + ' ' + h(n.btn) + '</button></div>').join('')
+      : '<p class="muted small">Nothing needs planning right now.</p>';
+    const startH = '<div class="r8-kinds">' + R8_KINDS.map(k => { const dis = R8_NEEDS_GOAL[k[0]] && !act.length; return '<button type="button" class="r8-kind" data-act="r8-start" data-k="' + k[0] + '"' + (dis ? ' disabled title="Add a goal first"' : '') + '>' + ic(k[3]) + '<b>' + h(k[1]) + '</b><span class="small muted">' + h(k[2]) + '</span></button>'; }).join('') + '</div>';
+    const pasteH = '<p class="small muted" style="margin:0 0 8px">Got an answer from an AI? Paste it here any time. The kind of plan and the goal are found from its lines.</p>' +
+      '<textarea id="r8p-in" rows="4" placeholder="PLAN v2 …&#10;…&#10;END PLAN" aria-label="Paste an AI answer"></textarea>' +
+      '<div class="btns"><button class="btn-primary" data-act="r8p-read">Read the answer</button><label class="btn-text r8-file">' + ic('inbox') + ' Open a .txt file<input type="file" id="r8p-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with an AI answer" /></label></div>';
+    const draftH = drafts.map(d => { const p = d.pid && projectById(d.pid); return '<div class="r8-h"><span><b>' + h(r8KindName(d.kind)) + '</b>' + (p ? ' · ' + h(p.title) : d.kind === 'exam' && d.exName ? ' · ' + h(d.exName) : '') + '</span><span class="small muted">prompt copied ' + h(r8Ago(d.at)) + '</span><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="r8-draft-go" data-id="' + h(d.id) + '">Continue</button><button class="btn-text ib" data-act="r8-draft-del" data-id="' + h(d.id) + '" aria-label="Delete this draft" title="Delete">' + ic('x') + '</button></div>'; }).join('');
+    const histH = hist.length ? hist.map(x => r8HistRow(x.pid, x.e, true)).join('') : '<p class="muted small">No AI plans yet. What you add from an AI shows here, with an Undo while its items still exist.</p>';
+    const setH = '<label class="f">About me (optional, one line added to every prompt)<textarea id="r8p-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
+      '<div class="r8p-row"><label class="f">Interview<select id="r8p-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick: all questions at once</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep: one question at a time</option></select></label>' +
+      '<label class="f">Favourite AI<select id="r8p-fav"><option value="">None</option>' + R8_SITES.map(s => '<option' + (S.set.aiFav === s[0] ? ' selected' : '') + '>' + h(s[0]) + '</option>').join('') + '</select></label>' +
+      '<label class="f">Spare time kept free (%)<input type="number" id="r8p-buf" min="0" max="50" step="1" value="' + r8Buf() + '" /></label></div>' +
+      '<div class="btns"><button class="btn-text" data-act="r8p-save">' + ic('check') + ' Save</button></div><p class="small muted set-note">The favourite AI\'s button comes first. The spare time is the buffer the AI keeps in its maths (20% is a good start). Stored with your settings; it only leaves the device in a prompt you paste yourself.</p>';
+    view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Planner</h2><div class="small muted">Plan with any free AI: the app writes the prompt, you talk to the AI, then paste its answer back here.</div></div></div>' +
+      '<div class="r8p">' + '<div class="r8p-main">' + card('r8p-need', 'flag', 'What needs planning', needH) + card('r8p-start', 'sparkles', 'Start a plan', startH) + card('r8p-paste', 'list', 'Paste an answer', pasteH) + '</div>' +
+      '<div class="r8p-side">' + (drafts.length ? card('r8p-drafts', 'clock', 'In progress', '<p class="small muted" style="margin:0 0 4px">Prompts you copied but did not import yet. Kept on this device for 30 days.</p>' + draftH) : '') +
+      card('r8-hist r8p-hist', 'repeat', 'History', histH) + card('r8p-set', 'sliders', 'Planning settings', setH) + '</div></div>' +
+      '<div class="r8p-help">' + r8GuideHtml().replace(' id="r8-guide"', ' id="r8-help"') + '</div>';
+    R8.needs = needs;
+  }
+  view.addEventListener('change', e => {
+    const t = e.target; if (!t || t.id !== 'r8p-file') return;
+    const f = t.files && t.files[0]; if (!f) return;
+    const rd = new FileReader(); rd.onload = () => { t.value = ''; r8Dialog({ text: String(rd.result || '') }); }; rd.readAsText(f);
+  });
+  Object.assign(acts, {
+    'r8-need': el => { const n = (R8.needs || [])[+el.dataset.i]; if (!n) return; r8Dialog({ kind: n.k, pid: n.pid, mid: n.mid || '', exName: n.exName || '', exDate: n.exDate || '', exPid: n.k === 'exam' ? n.pid : '', from: n.pid ? 'goal' : 'today' }); },
+    'r8-start': el => { const k = el.dataset.k; r8Dialog({ kind: k, from: k === 'week' ? 'today' : '' }); },
+    'r8p-read': () => { const ta = document.getElementById('r8p-in'), v = ta ? ta.value : ''; if (!v.trim()) { toast('Paste the AI\'s answer first.'); if (ta) ta.focus(); return; } ta.value = ''; r8Dialog({ text: v }); },
+    'r8-draft-go': el => { const d = r8Drafts().find(x => x.id === el.dataset.id); if (!d) { render(); return; } r8Dialog(Object.assign({}, d, { step: 4, draftId: d.id, from: d.pid ? 'goal' : '' })); },
+    'r8-draft-del': el => { r8DraftDrop(el.dataset.id); render(); },
+    'r8p-save': async () => {
+      const v = id => (document.getElementById(id) || {}).value || '';
+      const s = snapTake({ set: ['aiAbout', 'aiMode', 'aiFav', 'aiBuffer'] }), ab = v('r8p-about').replace(/\s+/g, ' ').trim().slice(0, 400), bf = Math.round(+v('r8p-buf'));
+      if (ab) S.set.aiAbout = ab; else delete S.set.aiAbout;
+      S.set.aiMode = v('r8p-mode') === 'deep' ? 'deep' : 'quick';
+      if (R8_SITES.some(x => x[0] === v('r8p-fav'))) S.set.aiFav = v('r8p-fav'); else delete S.set.aiFav;
+      if (v('r8p-buf') !== '' && bf >= 0 && bf <= 50) S.set.aiBuffer = bf; else delete S.set.aiBuffer;
+      if (await saveSettings()) { render(); toast('Planning settings saved.', snapUndo(s)); }
+    },
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.r8p{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}.r8p-main,.r8p-side{display:grid;gap:16px;min-width:0}.r8p-c h4 .ic{width:15px;height:15px}' +
+    '.r8p .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}.r8p .r8-h:first-of-type{border-top:0}.r8p .r8-h .btn-text{min-height:30px;padding:0 10px}' +
+    '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}.r8p-help{margin-top:16px}.r8p-help .g-note{max-width:none}' +
+    '@media (max-width:860px){.r8p{grid-template-columns:minmax(0,1fr)}}' +
+    '</style>');
   // ==================== end of round 8 ====================
 
   let started = false;

@@ -1,0 +1,14 @@
+Perfect! Mai jos este planul (cuvintele cheie rămân în engleză, cum ai cerut):
+
+PLAN v2 new-goal
+GOAL: Spaniolă B1 | deadline 2027-06-15 | 4 h a week | priority medium | category Limbi
+WHY: Vreau să vorbesc cu familia prietenei mele.
+MEASURE: hours 80
+SUB: 2027-02-28 | 30 h | Gramatica de bază (A2) | done means toate unitățile 1-8
+SUB: 2027-04-30 | 30 h | Conversație | done means 10 sesiuni cu un tutore
+SUB: 2027-06-10 | 20 h | Examen simulat | done means un test B1 complet
+TASK: 2026-12-14 | 20 min | Test de plasare online | Gramatica de bază (A2)
+TASK: 2026-12-16 | 45 min | Unitatea 1: verbe regulate | Gramatica de bază (A2)
+END PLAN
+
+Spor la învățat! 💪

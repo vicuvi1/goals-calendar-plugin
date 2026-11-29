@@ -1,0 +1,5 @@
+PLAN v2 new-goal
+GOAL: Read 12 books | deadline 2027-12-31 | 25 pages a week | priority low | category Personal
+MEASURE: count 3000 pages
+TASK: - | 30 min | Pick the first book
+END PLAN

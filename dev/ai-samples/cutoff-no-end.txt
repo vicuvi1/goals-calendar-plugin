@@ -1,0 +1,9 @@
+PLAN v2 new-goal
+GOAL: Pass the ALGA exam | deadline 2027-01-25 | 7 h a week | priority high | category Study
+WHY: I need it to keep my scholarship.
+MEASURE: hours 50
+SUB: 2027-01-05 | 20 h | Matrices and determinants | done means every exercise type solved once
+SUB: 2027-01-15 | 18 h | Vector spaces | done means seminar sheets 4 to 7 done
+SUB: 2027-01-23 | 12 h | Mock exams | done means 2 past papers in exam time
+TASK: 2026-12-14 | 30 min | Sort the course notes by chapter | Matrices and determinants
+TASK: 2026-12-15 | 60 min | Matrices: exercises 1-10 | Matrices and determinants
