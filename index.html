@@ -13750,7 +13750,7 @@
     'ap-must': () => { if (apMustOn()) apMustBack(); else apMustStart(); },
     'ap-must-back': () => apMustBack(),
     'ap-must-list': () => { const m = S.set.ap.must; openModal('<h3>' + ic('flag') + ' Parked this week</h3>' + apRowsHtml(m.list.filter(x => S.unitById[x.id]).map(x => ({ id: x.id, from: x.from, to: S.unitById[x.id].day || '', why: '' })), false) + '<div class="btns"><button class="btn-primary" data-act="ap-must-back" data-x>Bring back</button><button class="btn-text" data-x>Close</button></div>', mm => { mm.classList.add('r14-pm'); mm.querySelectorAll('[data-x]').forEach(b => { b.onclick = () => { closeModal(); if (b.dataset.act) apMustBack(); }; }); }); },
-    'ap-repair': () => { const p = R14.repair; if (!p) return; apPreview(apRun('repair', { manual: true }), { title: 'Missed day', intro: 'Unfinished tasks from earlier days go to free days, the buffer day first.', post: a => { a.seen = S.today; }, after: () => { R14.repair = null; } }); },
+    'ap-repair': () => { const p = R14.repair; if (!p) return; apPreview(apRun('repair', { manual: true }), { title: 'Missed day', intro: 'Unfinished tasks from earlier days go to free days' + (apBufWd() >= 0 ? ', the buffer day first.' : '.'), post: a => { a.seen = S.today; }, after: () => { R14.repair = null; } }); },
     'ap-repair-no': async () => { R14.repair = null; apCfg().seen = S.today; await saveSettings(); render(); },
     'ap-repair-x': () => { R14.repairDone = null; render(); },
     'ap-undo': el => { R14.repairDone = null; apUndo(el.dataset.id); },
@@ -13810,7 +13810,8 @@
     '.r14-shf{display:flex;gap:6px;margin-top:8px}.r14-shf input{flex:1;min-width:0}' +
     '.r14-log{display:grid;gap:10px;max-height:60vh;overflow:auto}.r14-lg{border:1px solid var(--line);border-radius:10px;padding:8px 12px}.r14-lg.on{border-color:var(--pri)}.r14-lh{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.r14-lg .r14-rows{max-height:none;margin:4px 0 0}' +
     '.r14-tf{display:flex;align-items:flex-end;gap:8px;padding:4px}' +
-    '@media (max-width:600px){.r14-ch .spacer{flex:1 1 100%}.r14-now .r14-nt{font-size:1.25rem}.r14-fg{grid-template-columns:1fr 1fr}}' +
+    '.r14-ap{min-width:0}.r14-fg{grid-template-columns:repeat(2,minmax(0,1fr))}.r14-fg input,.r14-fg select{min-width:0;width:100%;box-sizing:border-box}' +
+    '@media (max-width:600px){.r14-nw ~ .r9-day .r9-menu{left:auto;right:0}.r14-ch .spacer{flex:1 1 100%}.r14-now .r14-nt{font-size:1.25rem}.r14-fg{grid-template-columns:1fr 1fr}}' +
     '</style>');
   if (window.__gcTest) window.__gcTest.r14 = { run: (k, o) => apRun(k, o || { manual: true }), apply: (p, rows, o) => apApply(p, rows || p.rows, o), undo: id => apUndo(id), preview: (p, o) => apPreview(p, o), log: () => apLogGet(),
     lock: id => apLock(S.unitById[id]), cap: (d, slip) => apCap(d, slip), realCap: wd => apRealCap(wd), fair: () => apFairShares(), learnWd: pid => apLearnWd(pid), learnPart: pid => apLearnPart(pid), next: () => r14NextTask(),
