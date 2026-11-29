@@ -6795,13 +6795,23 @@
   const LK_DATE = [['', 'As my browser writes it'], ['dmy-dot', '28.11'], ['d-mon', '28 Nov'], ['mon-d', 'Nov 28']];
   function lkDateStyle() { const v = S.set && S.set.dateFmt; return v === 'dmy-dot' || v === 'd-mon' || v === 'mon-d' ? v : ''; }
   function lkClock() { return S.set && +S.set.clock === 12 ? 12 : 24; }
+  // r9 B speed: toLocaleDateString builds a new formatter on every call (the slowest single step of a page switch);
+  // a formatter kept per set of options gives the same text. Options with a time part keep the old call.
+  const R9_DTF = {};
+  function r9LocDate(d, o) {
+    if (isNaN(d) || o.hour || o.minute || o.second || o.timeStyle || o.dateStyle) return d.toLocaleDateString(undefined, o);
+    const k = JSON.stringify(o);
+    let f = R9_DTF[k];
+    if (!f) { try { f = R9_DTF[k] = new Intl.DateTimeFormat(undefined, o); } catch (e) { return d.toLocaleDateString(undefined, o); } }
+    return f.format(d);
+  }
   function fmtDate(d, o) {
     const st = lkDateStyle();
-    if (!st || !o.day) return d.toLocaleDateString(undefined, o);
-    const mon = () => d.toLocaleDateString(undefined, { month: o.month === 'long' ? 'long' : 'short' }), y = o.year ? d.getFullYear() : 0;
+    if (!st || !o.day) return r9LocDate(d, o);
+    const mon = () => r9LocDate(d, { month: o.month === 'long' ? 'long' : 'short' }), y = o.year ? d.getFullYear() : 0;
     const core = st === 'dmy-dot' ? d.getDate() + '.' + pad(d.getMonth() + 1) + (y ? '.' + y : '')
       : st === 'd-mon' ? d.getDate() + ' ' + mon() + (y ? ' ' + y : '') : mon() + ' ' + d.getDate() + (y ? ', ' + y : '');
-    return o.weekday ? d.toLocaleDateString(undefined, { weekday: o.weekday }) + ', ' + core : core;
+    return o.weekday ? r9LocDate(d, { weekday: o.weekday }) + ', ' + core : core;
   }
   function fmtTime(d) {
     const hh = d.getHours(), mm = pad(d.getMinutes());
@@ -9794,6 +9804,76 @@
     '@media (max-width:560px){.r8p-kinds{grid-template-columns:minmax(0,1fr)}.r8p-kinds .r8-kind span{white-space:normal}}' +
     '</style>');
   // ==================== end of round 8 ====================
+
+  // ==================== round 9 B: Progress, Year, Week review, History; speed ====================
+  // ---------- F2 speed: one render pass computes each goal's numbers once ----------
+  // A page asks status(), spentMs(), activeDays() ... for the same goal many times while it is drawn (cards, tiles,
+  // charts, the data for the app). During one render() nothing changes, so the first answer is kept until the pass
+  // ends. Outside render() every call computes afresh, as before. __gcTest.r9Memo(false) turns it off for tests.
+  const R9P = { depth: 0, m: null, off: false };
+  function r9Memo(name, fn, key) {
+    return function () {
+      if (!R9P.depth || R9P.off || !R9P.m) return fn.apply(null, arguments);
+      const k = key.apply(null, arguments); if (k === null) return fn.apply(null, arguments);
+      const c = R9P.m[name] || (R9P.m[name] = new Map());
+      if (c.has(k)) return c.get(k);
+      const v = fn.apply(null, arguments); c.set(k, v); return v;
+    };
+  }
+  const r9K = function () { return Array.prototype.join.call(arguments, '\u0001'); };
+  status = r9Memo('status', status, pid => String(pid));
+  const spentMs0 = spentMs, doneIn0 = doneIn;
+  // within a pass, a goal's tasks are read once: time per day (every number, as spentMs adds them) and the finish days
+  function r9Idx(pid) {
+    const c = R9P.m.idx || (R9P.m.idx = {}); if (c[pid]) return c[pid];
+    const ms = {}, done = [];
+    (S.leaves[pid] || []).forEach(t => {
+      const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (typeof o[d] === 'number') ms[d] = (ms[d] || 0) + o[d]; });
+      if (t.isDone && t.doneOn) done.push(logicalDay(t.doneOn));
+    });
+    return (c[pid] = { ms, days: Object.keys(ms), done });
+  }
+  spentMs = r9Memo('spentMs', (pid, a, b) => {
+    if (!R9P.depth || R9P.off || !R9P.m) return spentMs0(pid, a, b);
+    const x = r9Idx(pid); let ms = 0;
+    x.days.forEach(d => { if ((!a || d >= a) && (!b || d <= b)) ms += x.ms[d]; });
+    return ms;
+  }, (pid, a, b) => r9K(pid, a || '', b || ''));
+  doneIn = r9Memo('doneIn', (pid, a, b) => {
+    if (!R9P.depth || R9P.off || !R9P.m) return doneIn0(pid, a, b);
+    return r9Idx(pid).done.filter(d => d >= a && d <= b).length;
+  }, r9K);
+  activeDays = r9Memo('activeDays', activeDays, pid => String(pid));
+  dayMsMap = r9Memo('dayMsMap', dayMsMap, pid => String(pid));
+  valueIn = r9Memo('valueIn', valueIn, (pid, a, b, M, log) => M || log ? null : r9K(pid, a, b));
+  // History asks, year by year back to 2000, whether a year has any work: one walk over the tasks answers all years
+  function r9YearsWithWork() {
+    const ys = {};
+    S.projects.forEach(p => {
+      if (!S.goals[p.id]) return;
+      const sum = {};
+      (S.leaves[p.id] || []).forEach(t => {
+        const o = t.timeSpentOnDay || {};
+        Object.keys(o).forEach(d => { const y = d.slice(0, 4); if (typeof o[d] === 'number' && d >= y + '-01-01' && d <= y + '-12-31') sum[y] = (sum[y] || 0) + o[d]; });
+        if (t.isDone && t.doneOn) ys[logicalDay(t.doneOn).slice(0, 4)] = 1;
+      });
+      Object.keys(sum).forEach(y => { if (sum[y] > 0) ys[y] = 1; });
+      const c = (S.goals[p.id].completedOn || '').slice(0, 4); if (c) ys[c] = 1;
+    });
+    return ys;
+  }
+  r6YearHas = (orig => y => {
+    if (!R9P.depth || R9P.off || !R9P.m) return orig(y);
+    if (!R9P.m.years) R9P.m.years = r9YearsWithWork();
+    return !!R9P.m.years[String(y)];
+  })(r6YearHas);
+  render = (orig => function () {
+    R9P.depth++; if (R9P.depth === 1) R9P.m = {};
+    try { return orig.apply(null, arguments); } finally { R9P.depth--; if (!R9P.depth) R9P.m = null; }
+  })(render);
+  Object.assign(window.__gcTest, { r9Memo: on => { R9P.off = !on; } });
+
+  // ==================== end of round 9 B ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
