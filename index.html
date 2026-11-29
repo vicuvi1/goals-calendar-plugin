@@ -9670,7 +9670,7 @@
   function r8HistRow(pid, e, withGoal) {
     const parts = []; if (e.changed) parts.push(r8Pl(e.changed, 'change')); if (e.subs) parts.push(r8Pl(e.subs, 'sub-goal')); if (e.tasks) parts.push(r8Pl(e.tasks, 'task'));
     const p = projectById(pid);
-    return '<div class="r8-h"><span><b>' + h(fmtDay(e.at, { month: 'short', day: 'numeric' })) + '</b> · ' + h(r8KindName(e.kind)) + (e.newGoal ? ' (new goal)' : '') + (withGoal && p ? ' · <button type="button" class="pill-link" data-act="open-goal" data-id="' + h(pid) + '">' + h(p.title) + '</button>' : '') + '</span>' +
+    return '<div class="r8-h"><span><b>' + h(fmtDay(e.at, { month: 'short', day: 'numeric' })) + '</b> · ' + h(r8KindName(e.kind)) + (e.newGoal ? ' (new goal)' : '') + (withGoal && p ? '<span class="r8-hsep"> · </span><button type="button" class="pill-link" data-act="open-goal" data-id="' + h(pid) + '">' + h(p.title) + '</button>' : '') + '</span>' +
       '<span class="small muted">' + (e.undone ? 'undone' : h(parts.join(', ') || 'nothing added')) + '</span><span class="spacer"></span>' +
       (r8CanUndo(pid, e) && typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r8-undo" data-pid="' + h(pid) + '" data-e="' + h(e.id) + '" title="Remove what this plan added and put back what it changed">Undo</button>' : '') + '</div>';
   }
@@ -9698,7 +9698,7 @@
       (drafts.length > 1 ? '<div class="r8p-others">' + drafts.slice(1).map(d => '<div class="r8-h"><span class="r8-nt"><b>' + h(dTitle(d)) + '</b><span class="small muted">copied ' + h(r8Ago(d.at)) + '</span></span>' +
         '<button class="btn-text" data-act="r8-draft-go" data-id="' + h(d.id) + '">Continue</button><button class="btn-text ib" data-act="r8-draft-del" data-id="' + h(d.id) + '" aria-label="Drop this draft" title="Drop">' + ic('x') + '</button></div>').join('') + '</div>' : '') : '';
     const histH = hist.map(x => r8HistRow(x.pid, x.e, true)).join('');
-    const setH = '<label class="f">About me (added to every prompt)<textarea id="r8p-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
+    const setH = '<label class="f">About me (added to every prompt)<textarea id="r8p-about" rows="3" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
       '<div class="r8p-row"><label class="f">Interview<select id="r8p-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick (all at once)</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep (one by one)</option></select></label>' +
       '<label class="f" title="The buffer the AI keeps free in its maths. 20% is a good start.">Spare time (%)<input type="number" id="r8p-buf" min="0" max="50" step="1" value="' + r8Buf() + '" /></label></div>' +
       '<div class="small muted r8p-saved" id="r8p-saved" role="status" aria-live="polite"></div>';
@@ -9775,7 +9775,9 @@
     '.r8p-top .r8-h,.r8p .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}.r8p-top .r8-h:first-of-type,.r8p .r8-h:first-of-type{border-top:0}.r8p-top .r8-h .btn-text,.r8p .r8-h .btn-text{min-height:30px;padding:0 10px}' +
     '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}' +
     // polish: rows of What needs planning (dot, name, reason, one button), the Continue card, small text links, the paste boxes, the start grid
-    '.r8p-need .r8-nt{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.r8p-need .r8-nt b{font-weight:600}.r8p-need .dot{width:10px;height:10px}.r8p-nodot{background:var(--line)}.r8p-need:not(.open) .r8p-more{display:none}' +
+    '.r8p-top .r8-h{flex-wrap:nowrap}.r8p-top .r8-h .btn-text{flex:none}.r8p-top .r8-nt{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.r8p-top .r8-nt b{font-weight:600}' +
+    '.r8p-hist .r8-h>span:first-child{flex:1 1 100%}.r8p-hist .r8-hsep{display:none}.r8p-hist .pill-link{display:block;text-align:left;margin:2px 0 0 -5px}' +
+    '.r8p-need .r8-nt b{font-weight:600}.r8p-need .dot{width:10px;height:10px}.r8p-nodot{background:var(--line)}.r8p-need:not(.open) .r8p-more{display:none}' +
     '.r8p-quiet{margin:0;padding:2px 2px}.r8p-new{margin:-6px 0 14px;color:var(--text-color-muted)}.r8p-h{justify-content:space-between}' +
     '.r8p-ln{font:inherit;background:none;border:0;padding:2px 4px;margin:0 -4px;min-height:0;border-radius:6px;color:var(--pri);text-decoration:underline;text-underline-offset:2px;cursor:pointer;box-shadow:none;width:auto}.r8p-ln:hover{background:var(--hover)}.r8p-ln:focus-visible,.r8-file.r8p-ln:focus-within{outline:2px solid var(--pri);outline-offset:1px}' +
     '.r8p-showmore{margin-top:6px}.r8p-links{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px}.r8p-links>span[aria-hidden]{color:var(--text-color-muted)}' +
