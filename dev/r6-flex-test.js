@@ -136,7 +136,7 @@ const boot = async () => {
   ok('F3 gcHostData.limits: today 6h, byDay has the period days, its day off in daysOff', hd.limits.today === 360 && hd.limits.byDay[day(1)] === 360 && !hd.limits.byDay[day(2)] && hd.limits.daysOff.some(x => x.from === day(2)), JSON.stringify(hd.limits).slice(0, 300));
   ok('F6 paused goal shows as paused for the app', hd.progress.p2.state === 'parked');
   await tab('today');
-  ok('F3 Today says which period sets the limit', /6h limit \(Exam weeks\)/.test(txt(q('.hero-load'))), txt(q('.hero-load')));
+  ok('F3 Today says which period sets the limit', /limit 6h a day \(Exam weeks\)/.test(txt(q('.hero-load'))) /* round 9: done · left · limit */, txt(q('.hero-load')));
   // a day after the period: back to normal (simulate by moving the period into the past)
   await tab('settings'); q('#set-periods [data-act=fx-period][data-id]').click(); await wait(60);
   q('#fx-pa').value = day(-20); q('#fx-pb').value = day(-1); ev(q('#fx-pf'), 'submit'); await wait(200);

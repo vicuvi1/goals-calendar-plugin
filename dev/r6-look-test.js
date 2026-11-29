@@ -76,8 +76,8 @@ const boot = async api => {
   // ---------- U7: week strip ----------
   const days = qa('.wk-strip .wk-d');
   ok('U7 seven days at the top of Today', days.length === 7);
-  ok('U7 today is marked and its planned time shows', !!q('.wk-d.today') && q('.wk-d.today').dataset.day === day(0) && /0\.5h/.test(txt(q('.wk-d.today'))), txt(q('.wk-d.today')));
-  ok('U7 the day limit shows on today and future days', /\/2h/.test(txt(q('.wk-d.today'))), txt(q('.wk-d.today')));
+  ok('U7 today is marked and shows the time done today; planned left is in its tooltip (round 9)', !!q('.wk-d.today') && q('.wk-d.today').dataset.day === day(0) && /done/.test(txt(q('.wk-d.today'))) && /30m left/.test(q('.wk-d.today').title), q('.wk-d.today').title);
+  ok('U7 the day limit shows on today (tooltip) and future days', /limit 2h/.test(q('.wk-d.today').title), q('.wk-d.today').title);
   const fut = days.find(b => b.dataset.day > day(0));
   if (fut) { fut.click(); await wait(40); ok('U7 a click opens that day', !!q('.modal') && /Planned:/.test(txt(q('.modal')))); doc.querySelector('.modal [data-x]').click(); await wait(20); }
   else ok('U7 (today is the last day of the week, click checked on today)', (q('.wk-d.today').click(), !!q('.modal')));

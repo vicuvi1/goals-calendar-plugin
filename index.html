@@ -1172,6 +1172,7 @@
   /* U7: the week strip at the top of Today */
   .wk-strip { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 4px; flex: 0 1 430px; min-width: 300px; }
   .wk-d { font: inherit; color: var(--text-color); display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 5px 6px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; text-align: left; min-width: 0; }
+  .bar.lk-2 { display: flex; } .bar.lk-2 .fill { border-radius: 0; } .bar.lk-2 .lk-done { background: var(--ok, #2e9e5b); } .bar.lk-2 .lk-left { opacity: .55; }
   .wk-d:hover { border-color: color-mix(in srgb, var(--pri) 50%, var(--line)); }
   .wk-d .wk-w { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .wk-d .wk-h small { font-size: .68rem; font-weight: 500; color: var(--text-color-muted); }
@@ -3534,6 +3535,14 @@
           : '<div class="ex-t" title="' + h(x.p.title) + '">' + h(x.p.title) + '</div><div class="small muted">' + h(fmtDay(x.st.g.deadline)) + '</div>') + '</div>';
     }).join('') + '</div>';
   }
+  // Today's time: done so far (recorded today) and what is still planned, against the daily limit
+  function lkHeroLoad(mins, lim, offT) {
+    const done = Math.round(dayTotalMs(S.today) / 60000), over = mins + done > lim && !offT, base = Math.max(lim, mins + done, 1);
+    const tip = 'Done today: ' + fmtMin(done) + ' (timer and time added by hand). Left: ' + fmtMin(mins) + ' planned on open tasks. ' + (offT ? 'Today is a day off.' : 'Your daily limit: ' + fmtMin(lim) + '.');
+    return '<div class="hero-load" title="' + h(tip) + '"><div class="hero-num' + (over ? ' lt' : '') + '">' + (done ? fmtMin(done) : '0m') + ' <span class="muted small" style="font-weight:400">done</span> · ' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">left</span></div>' +
+      '<div class="small muted">' + (offT ? 'today is a day off' : 'limit ' + fmtMin(lim) + ' a day') + fxLimitNote(S.today) + '</div>' +
+      '<div class="bar thin lk-2"><div class="fill lk-done" style="width:' + clamp(Math.round(done / base * 100), 0, 100) + '%"></div><div class="fill lk-left" style="width:' + clamp(Math.round(mins / base * 100), 0, 100) + '%' + (over ? ';background:var(--late)' : '') + '"></div></div></div>';
+  }
   function renderToday() {
     const open = S.units.filter(u => u.open && !u.arch);
     const overdue = open.filter(u => u.day && u.day < S.today).sort(byDayThenCreated);
@@ -3543,8 +3552,7 @@
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="lt">' + overdue.length + ' overdue</span>' : '') + '</div></div>' + lkWeekStrip() +
       '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
-      '<div class="hero-load"><div class="small muted">Still to do today</div><div class="hero-num' + (mins > lim && !offT ? ' lt' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">' + (offT ? 'today is a day off' + fxLimitNote(S.today) : 'of ' + fmtMin(lim) + ' limit' + fxLimitNote(S.today)) + '</span></div>' +
-      '<div class="bar thin"><div class="fill" style="width:' + (offT ? 0 : clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100)) + '%' + (mins > lim && !offT ? ';background:var(--late)' : '') + '"></div></div></div></div>';
+      lkHeroLoad(mins, lim, offT) + '</div>';
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review) html += r9WeekLine(lr); // round 9 T4: one quiet line, on the review day only
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
@@ -6826,10 +6834,11 @@
     for (let i = 0; i < 7; i++) {
       const d = addDays(a, i), past = d < S.today, off = !!dayOff(d), lim = limitFor(d);
       const v = past ? Math.round(dayTotalMs(d) / 60000) : dayLoad(d), over = !past && !off && v > lim;
-      const tip = fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }) + ': ' + (past ? fmtMin(v) + ' recorded' : fmtMin(v) + ' planned' + (off ? ', day off' : ' of ' + fmtMin(lim)));
+      const isT = d === S.today, dn = isT ? Math.round(dayTotalMs(d) / 60000) : 0;
+      const tip = fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' }) + ': ' + (past ? fmtMin(v) + ' done' : isT ? fmtMin(dn) + ' done, ' + fmtMin(v) + ' left' + (off ? ', day off' : ', limit ' + fmtMin(lim)) : fmtMin(v) + ' planned' + (off ? ', day off' : ', limit ' + fmtMin(lim)));
       s += '<button type="button" class="wk-d' + (d === S.today ? ' today' : '') + (past ? ' past' : '') + (off ? ' off' : '') + (over ? ' over' : '') + '" data-act="add-day" data-day="' + d + '" title="' + h(tip) + '" aria-label="' + h(tip) + '">' +
         '<span class="wk-w">' + h(parseDay(d).toLocaleDateString(undefined, { weekday: 'short' })) + ' ' + (+d.slice(8)) + '</span>' +
-        '<span class="wk-h">' + (v ? hh(v) : '–') + '<small>' + (off ? ' off' : past ? '' : '/' + hh(lim)) + '</small></span>' +
+        '<span class="wk-h">' + (isT ? hh(dn) + '<small> done</small>' : (v ? hh(v) : '–') + '<small>' + (off ? ' off' : past ? '' : '/' + hh(lim)) + '</small>') + '</span>' +
         '<span class="wk-b"><i style="width:' + (off ? 0 : clamp(Math.round(v / Math.max(lim, 1) * 100), v ? 6 : 0, 100)) + '%"></i></span></button>';
     }
     return '<div class="wk-strip" role="group" aria-label="This week, planned time per day">' + s + '</div>';
