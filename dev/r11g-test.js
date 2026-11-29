@@ -135,9 +135,9 @@ const api = {
 
   // ---------- G4: ongoing goals and habits ----------
   ok('G4 a count habit (3 runs a week, 1 run this week, Thursday): Behind', R.week('run').val === 1 && R.week('run').target === 3 && R.st('run') === 'behind', JSON.stringify(R.week('run')));
-  ok('G4 the number behind it: "By yesterday it should have been about 1.3 runs"', /This week: 1 runs of 3 runs\. By yesterday it should have been about 1\.3 runs\./.test(R.num('run')), R.num('run'));
+  ok('G4 the number behind it: "This week: 1 of 3 runs. 2 by yesterday would have been on pace."', /This week: 1 of 3 runs\. 2 by yesterday would have been on pace\./.test(R.num('run')), R.num('run'));
   ok('G4 hours goal 3 of 5 h by Thursday: On track', Math.abs(R.week('piano').val - 3) < 1e-9 && R.st('piano') === 'ok' && /On pace/.test(R.num('piano')), R.num('piano'));
-  ok('G4 "2 times a week" (sessions): 1 of 2 times → On track, counted in times', R.week('swim').unit === 'times' && R.week('swim').val === 1 && R.week('swim').target === 2 && R.st('swim') === 'ok' && /1 times of 2 times/.test(R.num('swim')), R.num('swim'));
+  ok('G4 "2 times a week" (sessions): 1 of 2 times → On track, counted in times', R.week('swim').unit === 'times' && R.week('swim').val === 1 && R.week('swim').target === 2 && R.st('swim') === 'ok' && /This week: 1 of 2 times\. On pace/.test(R.num('swim')), R.num('swim'));
   ok('G4 habits: the count habit and the session habit; the hours goal is not one', R.habit('run') && R.habit('swim') && !R.habit('piano'));
   await goList();
   ok('G4 card: this week against the target, the 7 days as small boxes (Mon ticked)', /This week 1 \/ 3 runs/.test(txt(card('run'))) && card('run').querySelectorAll('.r11g-tks.sm .r11g-tk').length === 7 && card('run').querySelectorAll('.r11g-tk.on').length === 1 && !/deadline/i.test(txt(card('run').querySelector('.r9-prog'))), txt(card('run')));
@@ -218,7 +218,7 @@ const api = {
   nb.click(); await wait(120);
   ok('G6 one Notes page: back, search, 6 tabs', !!q('.r11g-np') && !!q('[data-act=r11g-nx]') && !!q('#r11g-q') && qa('.r11g-tabs [data-act=r11g-nt]').length === 6 && !q('#g-summary'));
   const its = R.items('es'), kinds = {}; its.forEach(i => { kinds[i.k] = (kinds[i.k] || 0) + 1; });
-  ok('G6 everything together: comments, notes, sub-goal note, timeline note, links, results, details, mistakes, diary', kinds.Comment === 3 && kinds.Note === 2 && kinds['Sub-goal note'] === 1 && kinds['Timeline note'] === 1 && kinds.Link === 2 && kinds.Result === 1 && kinds.Detail === 1 && kinds.Mistake === 1 && kinds.Diary >= 2, JSON.stringify(kinds));
+  ok('G6 everything together: comments, notes, sub-goal note, timeline note, links, results, details, mistakes, diary', kinds.Comment === 3 && kinds.Note === 2 && kinds['Sub-goal note'] === 1 && kinds['Timeline note'] === 1 && kinds.Link === 2 && kinds.Result === 1 && kinds.Detail === 1 && kinds.Mistake === 1 && kinds.Diary === 1 /* only the day with a sub-goal done; days with time only stay in the Diary tab */, JSON.stringify(kinds));
   ok('G6 "Everything" lists them, newest first, undated last', qa('.r11g-ni').length === its.length && its[0].day >= its[1].day && !its[its.length - 1].day);
   const lk = qa('.r11g-ni a').map(a => txt(a));
   ok('G6 links with short names (no long address on screen)', lk.indexOf('example.com/courses/…') >= 0 && lk.indexOf('Drive folder') >= 0 && lk.indexOf('youtube.com/watch') >= 0 && !lk.some(t => /https?:/.test(t)), lk.join(' | '));
