@@ -44,7 +44,7 @@ const api = {
   ok('n5 the week row only from Friday', (wd === 5 || wd === 6 || wd === 0) === !!row(/Next week\s*From /), need);
   ok('n7 five rows or fewer: no "Show more"', qa('.r8p-need .r8-need').length <= 5 && !q('[data-act=r8p-more]'));
   ok('n6 the app gets the number only (a calm dot in the sidebar)', JSON.parse(w.localStorage.getItem('gcHostData') || '{}').summary.planNeed === qa('.r8p-need .r8-need').length && !/Atestare/.test(JSON.stringify(JSON.parse(w.localStorage.getItem('gcHostData')).summary)));
-  ok('s1 six cards to start a plan', qa('.r8p-start .r8-kind').length === 6);
+  ok('s1 seven cards to start a plan (r10: Continue a goal)', qa('.r8p-start .r8-kind').length === 7);
   ok('s2 the start cards have one short line each', /Idea → sub-goals and first tasks/.test(txt(q('.r8p-start'))) && !/From an idea to sub-goals/.test(txt(q('.r8p-start'))));
   ok('h1 no History card before the first AI plan; no help card on the page, a "New here?" line instead', !q('.r8p-hist') && !q('#r8-help') && !q('.r8-guide') && /New here\? Pick what to plan/.test(txt(q('.r8p-new'))));
   q('.r8p-new [data-act=r8p-how]').click(); await wait(30);

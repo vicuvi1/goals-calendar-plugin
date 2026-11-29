@@ -1,0 +1,15 @@
+Great work on stage 1! Here is the plan for the next stage:
+
+```
+PLAN v2 next-stage
+CHANGE DEADLINE: 2027-03-20
+CHANGE TOTAL: 120
+SUB: 2027-01-31 | 15 h | Past papers, round 2 | done means 4 papers in exam time
+SUB: 2027-03-10 | 20 h | Oral exam practice | done means 8 speaking sessions
+TASK: 2026-12-14 | 20 min | List what went wrong in the last mock exam | Past papers, round 2
+TASK: 2026-12-15 | 60 min | Past paper 2022, part 1, timed | Past papers, round 2
+TASK: - | 45 min | Speaking: describe a photo and record it | Oral exam practice
+END PLAN
+```
+
+You did 28 hours in stage 1, keep going!

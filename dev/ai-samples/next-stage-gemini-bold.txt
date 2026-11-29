@@ -1,0 +1,7 @@
+Here is the **next stage**:
+
+**PLAN v2 next stage**
+* **CHANGE DEADLINE:** 2027-02-28
+* **SUB:** 2027-02-20 | 12 h | Final revision | done means all formulas on one page
+* **TASK:** 2026-12-14 | 30 min | Redo the 3 hardest exercises | Final revision
+**END PLAN**
