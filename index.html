@@ -2307,6 +2307,7 @@
     r12After(); // round 12 UI: done tasks fold, goal cards open from the ring and title, Guide link in Settings
     r11aAfter(); // round 11 A: timer and deadline lines, Time records, weekly target, Check my data
     r11gAfter(); // round 11 G: the Notes button on the goal page, the monthly check switch in Settings
+    r11tAfter(); // round 11 T: rename in place, note icons, Select on the goal page, search and trash links
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -2576,7 +2577,7 @@
       if (g && !ro) s += fxKindSel(g, t); // r6 flex F12: learn / practise / revise / write
     }
     s += '</div>';
-    if (u.kind === 'parent' && u.open) s += openSubs.map(x => '<div class="task sub"><input type="checkbox" data-done="' + h(x.id) + '"' + (ro ? ' disabled' : '') + ' aria-label="Done: ' + h(x.title) + '" /><span class="t">' + h(x.title) + (remMin(x) ? ' <span class="muted small">· ' + fmtMin(remMin(x)) + '</span>' : '') + '</span></div>').join('');
+    s += r11tSubs(u, ro); // round 11 T3: every sub-task in a fold (tick, rename, add, reorder)
     return s;
   }
   function byDayThenCreated(a, b) { const x = a.day || '9999', y = b.day || '9999'; return x < y ? -1 : x > y ? 1 : (a.t.created || 0) - (b.t.created || 0); }
@@ -3493,7 +3494,7 @@
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       hmField('', 'id="qa-min"', 0, true) +
       '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
-      '<button class="btn-primary" type="submit">Add</button></form>' +
+      '<button class="btn-primary" type="submit">Add</button>' + r11tRepFieldHtml(null, true) + '</form>' + // round 11 T2: repeat
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +
       '<button class="btn-text" data-act="numbered" data-id="' + h(pid) + '">' + ic('plus') + ' Numbered tasks</button>' +
       (API.addTaskRepeatCfg ? '<button class="btn-text" data-act="repeat" data-id="' + h(pid) + '">' + ic('repeat') + ' Repeating block</button>' : '') +
@@ -5068,7 +5069,10 @@
       const pid = S.openGoalId, g = goal(pid), id = el.dataset.id, old = g.milestones.find(x => x.id === id), links = {};
       Object.keys(g.taskMs).forEach(k => { if (g.taskMs[k] === id) { links[k] = id; delete g.taskMs[k]; } });
       g.milestones = g.milestones.filter(x => x.id !== id);
-      if (await saveGoal(pid)) { render(); toast('Sub-goal "' + old.title + '" deleted. Its tasks stay in the goal.', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.milestones.push(old); Object.assign(gg.taskMs, links); await saveGoal(pid); render(); } }); }
+      if (await saveGoal(pid)) {
+        const tr = r11tTrashAdd([{ kind: 'subgoal', title: old.title, pid, data: { m: old, links } }]); // round 11 T6: a copy in the trash
+        render(); toast('Sub-goal "' + old.title + '" deleted. Its tasks stay in the goal.', { label: 'Undo', fn: async () => { r11tTrashDrop(tr); const gg = goal(pid); gg.milestones.push(old); Object.assign(gg.taskMs, links); await saveGoal(pid); render(); } });
+      }
     },
     bulk: el => bulkDialog(el.dataset.id),
     repeat: el => repeatDialog(el.dataset.id),
@@ -5814,8 +5818,12 @@
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
       const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
-      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '' })) {
-        toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
+      const rep = f.querySelector('[data-r11rep]'); if (r11tRepCheck(rep)) { toast(r11tRepCheck(rep)); return; } // round 11 T2
+      const nid = await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '' });
+      if (nid) {
+        const ru = typeof nid === 'string' && r11tRepChanged(rep) ? await r11tRepApply(nid, rep) : null;
+        if (ru) await hardReload();
+        toast('Task added.' + (ru ? ' ' + ru.msg : '')); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
     }
   });
@@ -5912,7 +5920,7 @@
   function selApply() {
     if (!S.sel) return;
     const old = view.querySelector('.sel-bar'); if (old) old.remove();
-    if (S.sel.on && S.tab !== 'today' && S.tab !== 'calendar') selStop();
+    if (S.sel.on && S.tab !== 'today' && S.tab !== 'calendar' && !(S.tab === 'goals' && S.openGoalId)) selStop(); // round 11 T7: the goal page too
     view.classList.toggle('sel-mode', S.sel.on);
     if (!S.sel.on || S.loading || S.error) return;
     view.querySelectorAll('.chip[data-task]').forEach(c => { const on = !!S.sel.ids[c.dataset.task]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
@@ -5920,7 +5928,7 @@
     view.insertAdjacentHTML('beforeend', '<div class="sel-bar" role="toolbar" aria-label="Selected tasks"><b class="sel-n">' + (n ? n + ' selected' : (S.tab === 'calendar' ? 'Click the tasks you want' : 'Tick the tasks you want')) + '</b>' +
       '<button class="btn-primary" data-act="sel-move"' + dis + '>Move to…</button><button class="btn-text" data-act="sel-goal"' + dis + '>Move to goal…</button>' +
       '<button class="btn-text" data-act="sel-time"' + dis + '>' + ic('clock') + ' Set time…</button>' +
-      '<button class="btn-text" data-act="sel-done"' + dis + '>' + ic('check') + ' Mark done</button><button class="btn-text" data-act="sel-off">Cancel</button></div>');
+      '<button class="btn-text" data-act="sel-done"' + dis + '>' + ic('check') + ' Mark done</button>' + r11tSelBtns(dis) + '<button class="btn-text" data-act="sel-off">Cancel</button></div>');
   }
   const nTasks = n => n + ' task' + (n === 1 ? '' : 's');
   async function batchMove(ids, day) {
@@ -6484,7 +6492,9 @@
     const row = (k, t) => '<div class="kb-row"><span class="kb-keys">' + k.map(x => '<kbd>' + x + '</kbd>').join(' ') + '</span><span>' + t + '</span></div>';
     openModal('<h3>Keyboard</h3><p class="small muted" style="margin-top:0">On Today, on the list of goals and in the Calendar. The keys work when you are not typing in a box.</p>' +
       row(['↑', '↓'], 'Move the marker between tasks and goals (also <kbd>j</kbd> and <kbd>k</kbd>)') + row(['Enter'], 'Open the marked task or goal') + row(['x'], 'Mark the task done (press again to undo)') +
-      row(['t'], 'Move the task to tomorrow') + row(['l'], 'Add time to the goal') + row(['n'], 'Write a new task') + row(['?'], 'Show this list') + row(['Esc'], 'Close a window') +
+      row(['t'], 'Move the task to tomorrow') + row(['l'], 'Add time to the goal') + row(['n'], 'Write a new task') +
+      row(['F2'], 'Rename the marked task (or click its title)') + row(['Ctrl', 'K'], 'Search tasks, goals, sub-goals, notes and the diary') + // round 11 T
+      row(['?'], 'Show this list') + row(['Esc'], 'Close a window') +
       '<div class="btns"><button class="btn-primary" data-x>Close</button></div>', m => { m.querySelector('[data-x]').onclick = closeModal; });
   }
   document.addEventListener('keydown', e => {
@@ -10465,6 +10475,7 @@
         '<label class="f">Time<input type="time" id="r10-tm" value="' + h(hm0) + '" title="Optional. Clear it to remove the time." /></label></div>' +
       '<div class="r10-row r10-row2"><label class="f">Goal<select id="r10-goal"' + (isSub ? ' disabled title="A sub-task stays with its parent task"' : '') + '>' + gOpts + '</select></label>' +
         '<label class="f">Sub-goal<select id="r10-ms">' + msOpts(pid0, ms0) + '</select></label></div>' +
+      r11tRepFieldHtml(t) + // round 11 T2: repeat
       '<label class="f">Notes<textarea id="r10-notes" rows="3">' + h(t.notes || '') + '</textarea></label>' +
       '<p class="danger small" id="r10-err" role="alert"></p>' +
       '<div class="btns"><button class="btn-primary" type="submit">Save</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
@@ -10473,6 +10484,7 @@
       const syncMs = () => { const p = gs.value; mss.innerHTML = msOpts(p, p === pid0 ? ms0 : ''); mss.disabled = !(p && S.goals[p] && goal(p).milestones.length); };
       syncMs(); if (ms0) mss.value = ms0;
       gs.onchange = syncMs;
+      r11tRepWire(m, t); const rep = m.querySelector('[data-r11rep]'); // round 11 T2
       m.querySelector('[data-x]').onclick = closeModal;
       if (focusSel) setTimeout(() => { const f = m.querySelector(focusSel); if (f && !f.disabled) { try { f.focus(); } catch (e) { /* ignore */ } } }, 40);
       m.querySelector('#r10-ef').onsubmit = async e => {
@@ -10481,6 +10493,7 @@
         if (!title) { err.textContent = 'Give the task a title.'; return; }
         if (day && !validDay(day)) { err.textContent = 'That day does not look right.'; return; }
         if (tm && !/^\d{1,2}:\d{2}$/.test(tm)) { err.textContent = 'That time does not look right.'; return; }
+        if (r11tRepCheck(rep)) { err.textContent = r11tRepCheck(rep); return; }
         const pid = isSub ? pid0 : gs.value || '', ms = mss.disabled ? '' : mss.value || '', notes = v('#r10-notes');
         const ch = {}, prev = {}, put = (k, val, old) => { ch[k] = val; prev[k] = old; };
         if (title !== t.title) put('title', title, t.title);
@@ -10492,17 +10505,20 @@
         const pidN = pid || INBOX_ID, pidO = t.projectId || INBOX_ID;
         if (!isSub && pidN !== pidO) put('projectId', pidN, pidO);
         const msChanged = pid !== pid0 || ms !== ms0, pids = [pid0, pid].filter(x => x && S.goals[x]);
-        if (!Object.keys(ch).length && !msChanged) { closeModal(); return; }
+        const repCh = r11tRepChanged(rep); // round 11 T2
+        if (!Object.keys(ch).length && !msChanged && !repCh) { closeModal(); return; }
         const s = snapTake({ pids });
         try { if (Object.keys(ch).length) await API.updateTask(id, ch); }
         catch (x) { err.textContent = 'Could not save: ' + errMsg(x); return; }
+        const repUndo = repCh ? await r11tRepApply(id, rep) : null;
+        if (!Object.keys(ch).length && !msChanged) { closeModal(); await hardReload(); if (repUndo) toast(repUndo.msg, repUndo.noUndo ? undefined : { label: 'Undo', fn: async () => { try { await repUndo(); } catch (x) { /* keep going */ } await hardReload(); } }); return; }
         if (msChanged) {
           if (g0) delete g0.taskMs[id];
           if (pid && ms && S.goals[pid]) goal(pid).taskMs[id] = ms;
           for (const p of pids) await saveGoal(p);
         }
         closeModal(); await hardReload();
-        toast('Saved.', { label: 'Undo', fn: async () => { try { if (Object.keys(prev).length) await API.updateTask(id, prev); } catch (x) { /* keep going */ } await snapRestore(s); toast('Undone.'); } });
+        toast('Saved.' + (repUndo ? ' ' + repUndo.msg : ''), { label: 'Undo', fn: async () => { try { if (Object.keys(prev).length) await API.updateTask(id, prev); } catch (x) { /* keep going */ } try { if (repUndo) await repUndo(); } catch (x) { /* keep going */ } await snapRestore(s); toast('Undone.'); } });
       };
     });
   }
@@ -10540,10 +10556,11 @@
     if (g) [t].concat(kids).forEach(x => { if (g.taskMs[x.id]) snap.ms[x.id] = g.taskMs[x.id]; });
     try { await API.deleteTask(id); } catch (e) { toast('Could not delete: ' + errMsg(e)); return; }
     if (g && Object.keys(snap.ms).length) { Object.keys(snap.ms).forEach(k => { delete g.taskMs[k]; }); await saveGoal(pid); }
+    const tr = r11tTrashAdd([{ kind: 'task', title: t.title, pid: snap.pid || t.projectId || '', data: snap }]); // round 11 T6: a copy in the trash
     await hardReload();
-    toast('Deleted "' + t.title + '".', { label: 'Undo', fn: () => r10Restore(snap) });
+    toast('Deleted "' + t.title + '".', { label: 'Undo', fn: () => { r11tTrashDrop(tr); return r10Restore(snap); } });
   }
-  async function r10Restore(snap) {
+  async function r10Restore(snap, quiet) { // round 11 T6: quiet = no reload and no message (the trash and Undo of many do those); true when it worked
     const make = async (s, parentId) => {
       const o = { title: s.title, projectId: s.projectId, timeEstimate: s.timeEstimate, isDone: s.isDone, dueDay: s.dueWithTime ? null : s.dueDay, isIgnoreShortSyntax: true };
       if (s.notes) o.notes = s.notes;
@@ -10565,9 +10582,9 @@
       if (snap.pid && S.goals[snap.pid] && Object.keys(snap.ms).length) { const g = goal(snap.pid); Object.keys(snap.ms).forEach(k => { if (map[k]) { S.idx[map[k]] = S.idx[map[k]] || { id: map[k] }; g.taskMs[map[k]] = snap.ms[k]; } }); await saveGoal(snap.pid); }
       const ord = r7TodayOrder(), at = snap.ord ? snap.ord.indexOf(m.id) : -1; // back in its place in Today's own order
       if (at >= 0 && ord) { const ids = ord.filter(x => x !== m.id); ids.splice(Math.min(at, ids.length), 0, map[m.id]); S.set.todayOrder = { day: S.today, ids }; await saveSettings(); }
-      await hardReload();
-      toast('"' + m.title + '" is back.');
-    } catch (e) { toast('Could not bring it back: ' + errMsg(e)); }
+      if (!quiet) { await hardReload(); toast('"' + m.title + '" is back.'); }
+      return true;
+    } catch (e) { toast('Could not bring it back: ' + errMsg(e)); return false; }
   }
 
   // ---------- Part 2: a period's numbers (stage review) ----------
@@ -12060,6 +12077,590 @@
     finish: (pid, f) => r11gFinishCard(pid, f), week: pid => r11gWeek(status(pid)), habit: pid => r11gHabit(status(pid)), tick: (pid, d) => r11gTick(pid, d), hcRows: () => r11gHcRows().map(p => p.id), hc: (k, pid) => r11gHcDo(k, pid), setHc: o => { S.set.healthCheck = o; },
     items: pid => r11gNoteItems(pid), match: (it, q) => r11gMatch(it, q), shortUrl: u => r11gShortUrl(u), notes: (pid, t) => r11gOpenNotes(pid, t), num: pid => r9Num(status(pid)), st: pid => r9Status(status(pid)).k };
   // ==================== end of round 11 G ====================
+  // ==================== round 11 T ====================
+  // Tasks, everywhere the plugin shows them (Today, the goal page, sub-goal cards, calendar chips). Builds on round 10's menu.
+  // T1 Click a task title (or Enter on it; F2 on a focused row, the keyboard marker or a calendar chip) to rename it in place.
+  //    Enter or leaving the box saves (one updateTask, with Undo), Escape cancels. A narrow chip opens the small Edit instead.
+  // T2 Repeat when adding (goal page) or editing a task: none / every day / weekdays / every N days / weekly on days / monthly.
+  //    It is the app's own repeat (addTaskRepeatCfg / updateTaskRepeatCfg), so the app makes the copies (synced, one per day).
+  //    No doubles: before adding, the task is read again; one that already repeats gets its repeat changed, never a second
+  //    one, and only one save per task runs at a time. A paused repeat counts as "none".
+  // T3 A task with sub-tasks shows a fold: tick, rename, add, reorder (drag or Alt+↑/↓, reorderTasks for the parent).
+  // T4 A note icon on rows whose task has notes: a calm popover to read (links as short names) and edit them.
+  // T5 Ctrl+K (or the search button) finds open and done tasks, goals, sub-goals, notes and diary entries (the app's own
+  //    search knows nothing of goals, sub-goals or the diary, so the plugin has its own).
+  // T6 Trash: tasks and sub-goals deleted here are kept 30 days (at most 200) in synced data 'trash'; Settings → Trash.
+  // T7 Select also on the goal page; the bar adds Sub-goal… and Delete (to the trash), each with one Undo.
+  // Data (new, optional): synced key 'trash' = { v: 1, items: [{ id, kind: 'task' | 'subgoal', at, title, pid, data }] }.
+  Object.assign(ICONS, {
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+    restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  });
+  const R11T = { ren: null, fold: {}, repBusy: {}, cfgs: null, drag: null, trashQ: Promise.resolve() };
+  const R11T_TABS = ['today', 'goals', 'calendar'];
+  function r11tFind(sel, attr, val) { return [...view.querySelectorAll(sel)].find(x => x.getAttribute(attr) === val) || null; }
+  function r11tRowById(id) { const ck = r11tFind('.task > input[data-done], .sg-row > input[data-done]', 'data-done', id); return ck ? ck.parentElement : r11tFind('.chip[data-task]', 'data-task', id); }
+  function r11tFlash(el) { if (!el) return; el.classList.add('r11-flash'); try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } setTimeout(() => el.classList.remove('r11-flash'), 1800); }
+
+  // ---------- T1: rename in place ----------
+  function r11tRenStart(id, row) {
+    const t = S.idx[id]; if (!t || !row || !view.contains(row)) return false;
+    if (t._arch) { toast('This task is archived and can no longer be changed.'); return false; }
+    if (R11T.ren) r11tRenEnd(false);
+    const chip = row.classList.contains('chip');
+    if (chip && (row.offsetWidth || 0) < 140) { r10EditDialog(id, '#r10-t'); return true; } // too small to type in
+    const tEl = chip ? row : row.querySelector(':scope > .t, :scope > .sg-rt'); if (!tEl) return false;
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'r11-ren'; inp.value = t.title; inp.maxLength = 300; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Rename task');
+    const dr = row.closest('[draggable="true"]');
+    R11T.ren = { id, row, tEl, inp, old: t.title, chip, html: chip ? row.innerHTML : '', dr };
+    if (chip) { row.textContent = ''; row.appendChild(inp); } else { tEl.style.display = 'none'; tEl.before(inp); } // (the title's own CSS would beat [hidden])
+    if (dr) dr.setAttribute('draggable', 'false');
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); r11tRenEnd(true, true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); r11tRenEnd(false, true); }
+      else e.stopPropagation(); // typing never reaches the page's own keys
+    });
+    inp.addEventListener('click', e => e.stopPropagation());
+    inp.addEventListener('blur', () => { if (R11T.ren && R11T.ren.inp === inp) r11tRenEnd(true); });
+    try { inp.focus(); inp.select(); } catch (e) { /* ignore */ }
+    return true;
+  }
+  async function r11tRenEnd(save, refocus) {
+    const r = R11T.ren; if (!r) return; R11T.ren = null;
+    const v = r.inp.value.replace(/\s+/g, ' ').trim();
+    if (r.chip) r.row.innerHTML = r.html; else { r.inp.remove(); r.tEl.style.display = ''; }
+    if (r.dr) r.dr.setAttribute('draggable', 'true');
+    const back = () => { const row = r11tRowById(r.id), f = row && (row.classList.contains('chip') ? row : row.querySelector(':scope > .t, :scope > .sg-rt')); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } };
+    if (!save || v === r.old) { if (refocus) back(); return; }
+    if (!v) { toast('A task needs a title. Nothing changed.'); if (refocus) back(); return; }
+    try { await API.updateTask(r.id, { title: v }); } catch (e) { toast('Could not rename: ' + errMsg(e)); return; }
+    if (S.idx[r.id]) S.idx[r.id].title = v;
+    await hardReload(); if (refocus) back();
+    toast('Renamed.', { label: 'Undo', fn: async () => { try { await API.updateTask(r.id, { title: r.old }); } catch (e) { toast('Could not undo: ' + errMsg(e)); return; } await hardReload(); } });
+  }
+  view.addEventListener('click', e => {
+    if (e.defaultPrevented || (S.sel && S.sel.on) || e.button) return;
+    const tEl = e.target.closest && e.target.closest('.task > .t, .sg-row > .sg-rt'); if (!tEl || !view.contains(tEl)) return;
+    if (e.target.closest('a,button,input,select,textarea')) return;
+    try { if (String(window.getSelection ? window.getSelection() : '')) return; } catch (x) { /* ignore */ } // selecting text to copy it
+    const r = r10RowOf(tEl); if (!r) return;
+    e.preventDefault(); r11tRenStart(r.id, r.row);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'F2' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || modalRoot.innerHTML || popEl || R11T.ren) return;
+    let r = r10RowOf(document.activeElement);
+    if (!r && S.kb && /^task:/.test(S.kb.key || '')) { const on = view.querySelector('.kb-on'); r = on && r10RowOf(on.querySelector('.task') || on); }
+    if (!r) return;
+    e.preventDefault(); r11tRenStart(r.id, r.row);
+  });
+
+  // ---------- T2: repeat ----------
+  const R11T_REP = [['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Weekdays (Mon–Fri)'], ['n', 'Every N days…'], ['w', 'Weekly on…'], ['monthly', 'Monthly, same date']];
+  // a repeat config of the app as one short sign: none | daily | weekdays | n:3 | w:1,3 | monthly | other
+  function r11tRepOf(c) {
+    if (!c || c.isPaused) return 'none';
+    const q = c.quickSetting || '', ev = Math.max(1, Math.round(+c.repeatEvery || 1)), days = WD.map((n, i) => c[n] ? i : -1).filter(i => i >= 0);
+    if (q === 'DAILY') return 'daily';
+    if (q === 'MONDAY_TO_FRIDAY') return 'weekdays';
+    if (q === 'MONTHLY_CURRENT_DATE') return 'monthly';
+    if (q === 'WEEKLY_CURRENT_WEEKDAY') return days.length ? 'w:' + days.join(',') : 'other';
+    if (q && q !== 'CUSTOM') return 'other';
+    if (c.repeatCycle === 'DAILY') return ev === 1 ? 'daily' : 'n:' + ev;
+    if (c.repeatCycle === 'WEEKLY' && ev === 1 && days.length) return 'w:' + days.join(',');
+    if (c.repeatCycle === 'MONTHLY' && ev === 1) return 'monthly';
+    return 'other';
+  }
+  function r11tSched(sig, start, until) {
+    let s;
+    if (sig === 'daily') s = { quickSetting: 'DAILY' };
+    else if (sig === 'weekdays') s = { quickSetting: 'MONDAY_TO_FRIDAY' };
+    else if (sig === 'monthly') s = { quickSetting: 'MONTHLY_CURRENT_DATE' };
+    else if (/^n:\d+$/.test(sig)) s = { quickSetting: 'CUSTOM', repeatCycle: 'DAILY', repeatEvery: clamp(Math.round(+sig.slice(2)), 2, 365) };
+    else if (/^w:[0-6](,[0-6])*$/.test(sig)) { const d = sig.slice(2).split(',').map(Number); s = { quickSetting: 'CUSTOM', repeatCycle: 'WEEKLY', repeatEvery: 1 }; WD.forEach((n, i) => { s[n] = d.indexOf(i) >= 0; }); }
+    else return null;
+    s.startDate = start;
+    if (until && until >= start) s.repeatUntilDay = until;
+    return s;
+  }
+  function r11tRepText(sig) {
+    if (/^n:/.test(sig)) return 'every ' + sig.slice(2) + ' days';
+    if (/^w:./.test(sig)) return 'every ' + sig.slice(2).split(',').map(d => fmtDay(addDays('2024-01-07', +d), { weekday: 'short' })).join(', ');
+    return ({ daily: 'every day', weekdays: 'on weekdays', monthly: 'every month' })[sig] || '';
+  }
+  async function r11tCfgs(fresh) {
+    if (typeof API.getAppState !== 'function') return null;
+    if (R11T.cfgs && !fresh) return R11T.cfgs;
+    try { const st = await API.getAppState(); R11T.cfgs = (st && st.taskRepeatCfgs) || {}; } catch (e) { R11T.cfgs = null; }
+    return R11T.cfgs;
+  }
+  function r11tRepFieldHtml(t, compact) {
+    if (typeof API.addTaskRepeatCfg !== 'function') return '';
+    if (t && t.parentId && S.idx[t.parentId]) return ''; // a sub-task comes back with its parent
+    const has = !!(t && t.repeatCfgId);
+    if (has && typeof API.updateTaskRepeatCfg !== 'function') return '<p class="small muted r11-repro">' + ic('repeat') + ' This task repeats. Change how in Super Productivity.</p>';
+    return '<div class="r11-rep' + (compact ? ' r11-rep-c' : '') + '" data-r11rep data-orig="' + (has ? 'loading' : 'none') + '">' +
+      '<label class="f">Repeat<select class="r11-rs"' + (has ? ' disabled' : '') + '>' + R11T_REP.map(o => '<option value="' + o[0] + '">' + h(o[1]) + '</option>').join('') + '</select></label>' +
+      '<label class="f r11-rn" hidden>Every<span class="r11-rnw"><input type="number" class="r11-rni" min="2" max="365" step="1" value="2" aria-label="Every how many days" /> days</span></label>' +
+      '<div class="f r11-rw" hidden><span>On</span><div class="wd">' + wdOrder().map(d => '<label><input type="checkbox" data-r11wd="' + d + '" />' + h(fmtDay(addDays('2024-01-07', d), { weekday: 'short' })) + '</label>').join('') + '</div></div></div>';
+  }
+  function r11tRepSig(box) {
+    const v = box.querySelector('.r11-rs').value;
+    if (v === 'n') return 'n:' + clamp(Math.round(+box.querySelector('.r11-rni').value || 2), 2, 365);
+    if (v === 'w') { const d = [...box.querySelectorAll('[data-r11wd]')].filter(c => c.checked).map(c => +c.dataset.r11wd).sort((a, b) => a - b); return 'w:' + d.join(','); }
+    return v;
+  }
+  function r11tRepShow(box) {
+    const v = box.querySelector('.r11-rs').value;
+    box.querySelector('.r11-rn').hidden = v !== 'n'; box.querySelector('.r11-rw').hidden = v !== 'w';
+  }
+  function r11tRepSet(box, sig) {
+    const sel = box.querySelector('.r11-rs');
+    if (sig === 'other' && !sel.querySelector('option[value=other]')) sel.insertAdjacentHTML('beforeend', '<option value="other">Custom (as set in the app)</option>');
+    sel.value = /^n:/.test(sig) ? 'n' : /^w:/.test(sig) ? 'w' : sig;
+    if (/^n:/.test(sig)) box.querySelector('.r11-rni').value = sig.slice(2);
+    if (/^w:/.test(sig)) { const d = sig.slice(2).split(','); box.querySelectorAll('[data-r11wd]').forEach(c => { c.checked = d.indexOf(c.dataset.r11wd) >= 0; }); }
+    r11tRepShow(box);
+  }
+  // wire the field; a task that repeats shows its current repeat once the app's state is read
+  function r11tRepWire(root, t) {
+    const box = root.querySelector('[data-r11rep]'); if (!box || box.dataset.wired) return;
+    box.dataset.wired = '1';
+    const sel = box.querySelector('.r11-rs');
+    sel.addEventListener('change', () => {
+      if (sel.value === 'w' && ![...box.querySelectorAll('[data-r11wd]')].some(c => c.checked)) { const d = String(parseDay((t && ownDay(t)) || S.today).getDay()); box.querySelectorAll('[data-r11wd]').forEach(c => { c.checked = c.dataset.r11wd === d; }); }
+      r11tRepShow(box);
+    });
+    if (t && t.repeatCfgId) r11tCfgs(true).then(c => { const s = c ? r11tRepOf(c[t.repeatCfgId]) : 'other'; if (!c || !c[t.repeatCfgId]) { box.dataset.orig = 'other'; r11tRepSet(box, 'other'); } else { box.dataset.orig = s; r11tRepSet(box, s); } sel.disabled = false; });
+  }
+  function r11tRepCheck(box) {
+    if (!box) return '';
+    const sig = r11tRepSig(box);
+    if (sig === 'w:') return 'Pick at least one day for the repeat.';
+    return '';
+  }
+  function r11tRepChanged(box) { if (!box) return false; const o = box.dataset.orig, s = r11tRepSig(box); return o !== 'loading' && s !== 'other' && s !== 'w:' && s !== o; }
+  // Sets the repeat of task id to what the field says. Returns an undo function (with .msg), or null when nothing changed.
+  async function r11tRepApply(id, box) {
+    if (!r11tRepChanged(box)) return null;
+    if (R11T.repBusy[id]) return null; // a second click while the first save runs
+    R11T.repBusy[id] = 1;
+    const sig = r11tRepSig(box);
+    try {
+      let t = S.idx[id];
+      try { const all = await API.getTasks(); const f = (all || []).find(x => x.id === id); if (f) t = f; } catch (e) { /* use what we have */ }
+      if (!t) return null;
+      const cid = t.repeatCfgId || '', pid = projectOf(t), g = pid && S.goals[pid] ? goal(pid) : null;
+      const day = ownDay(t), start = day && day > S.today ? day : S.today, until = g && g.deadline ? g.deadline : '';
+      const cfgs = cid ? await r11tCfgs(true) : null, prev = cfgs && cfgs[cid] ? cfgs[cid] : null, prevSig = prev ? r11tRepOf(prev) : cid ? 'other' : 'none';
+      if (sig === prevSig) return null; // already so (another device, or a double click)
+      // the result: an undo function that also carries the message (msg); a no-op one when there is no way back
+      const res = (fn, msg) => Object.assign(fn || (async () => {}), { msg, noUndo: !fn });
+      if (sig === 'none') {
+        if (!cid || typeof API.updateTaskRepeatCfg !== 'function') return null;
+        await API.updateTaskRepeatCfg(cid, { isPaused: true });
+        return res(async () => { await API.updateTaskRepeatCfg(cid, { isPaused: false }); }, 'The task no longer repeats.');
+      }
+      const sch = r11tSched(sig, start, until); if (!sch) return null;
+      const msg = 'Repeats ' + r11tRepText(sig) + (sch.repeatUntilDay ? ' until ' + fmtDay(sch.repeatUntilDay) : '') + '.';
+      if (cid) {
+        if (typeof API.updateTaskRepeatCfg !== 'function') return null;
+        await API.updateTaskRepeatCfg(cid, Object.assign({ isPaused: false }, sch));
+        const back = prevSig === 'none' ? { isPaused: true } : r11tSched(prevSig, start, prev && prev.repeatUntilDay ? prev.repeatUntilDay : until);
+        return res(back ? async () => { await API.updateTaskRepeatCfg(cid, back); } : null, msg);
+      }
+      const nid = await API.addTaskRepeatCfg(id, sch);
+      return res(typeof API.updateTaskRepeatCfg === 'function' && nid ? async () => { await API.updateTaskRepeatCfg(nid, { isPaused: true }); } : null, msg);
+    } catch (e) { toast('Could not set the repeat: ' + errMsg(e)); return null; }
+    finally { delete R11T.repBusy[id]; }
+  }
+
+  // ---------- T3: sub-tasks in a fold ----------
+  function r11tFoldOpen(t) { const v = R11T.fold[t.id]; return typeof v === 'boolean' ? v : !t.isDone; }
+  function r11tSubs(u, ro) {
+    const t = u.t, kids = r10Kids(t); if (!kids.length) return '';
+    const open = r11tFoldOpen(t), done = kids.filter(k => k.isDone).length, can = !ro && !t._arch, dnd = can && typeof API.reorderTasks === 'function' && kids.length > 1;
+    let s = '<div class="r11-fold" data-r11p="' + h(t.id) + '"><button type="button" class="r11-ft" data-act="r11-fold" data-id="' + h(t.id) + '" aria-expanded="' + open + '">' + ic(open ? 'down' : 'right') + '<span>Sub-tasks ' + done + '/' + kids.length + '</span></button>';
+    if (open) {
+      s += '<div class="r11-subs" role="list">' + kids.map(k => {
+        const kd = ownDay(k);
+        return '<div class="task sub r11-sr' + (k.isDone ? ' done' : '') + '" role="listitem" data-r11sub="' + h(k.id) + '"' + (dnd ? ' draggable="true"' : '') + '>' +
+          (dnd ? '<span class="r11-grip" aria-hidden="true" title="Drag to change the order (or Alt+↑ / Alt+↓)">⋮⋮</span>' : '') +
+          '<input type="checkbox" data-done="' + h(k.id) + '"' + (k.isDone ? ' checked' : '') + (ro || k._arch ? ' disabled' : '') + ' aria-label="Done: ' + h(k.title) + '" />' +
+          '<span class="t">' + h(k.title) + (!k.isDone && remMin(k) ? ' <span class="muted small">· ' + fmtMin(remMin(k)) + '</span>' : '') + (kd && kd !== u.day ? ' <span class="muted small">· ' + h(fmtDay(kd, { month: 'short', day: 'numeric' })) + '</span>' : '') + '</span></div>';
+      }).join('') + '</div>';
+      if (can) s += '<form class="r11-sadd" data-r11add="' + h(t.id) + '"><input type="text" class="r11-sin" maxlength="300" placeholder="Add a sub-task" aria-label="Add a sub-task to ' + h(t.title) + '" autocomplete="off" /><button class="btn-text" type="submit">' + ic('plus') + ' Add</button></form>';
+    }
+    return s + '</div>';
+  }
+  view.addEventListener('submit', async e => {
+    const f = e.target; if (!f.classList || !f.classList.contains('r11-sadd')) return;
+    e.preventDefault();
+    const pid = f.dataset.r11add, p = S.idx[pid], inp = f.querySelector('.r11-sin'), title = inp.value.replace(/\s+/g, ' ').trim();
+    if (!p || !title) return;
+    inp.value = '';
+    let nid;
+    try { nid = await API.addTask({ title, parentId: pid, projectId: p.projectId || null, isIgnoreShortSyntax: true }); }
+    catch (x) { inp.value = title; toast('Could not add the sub-task: ' + errMsg(x)); return; }
+    R11T.fold[pid] = true;
+    await hardReload();
+    const n = r11tFind('.r11-sadd', 'data-r11add', pid); if (n) { try { n.querySelector('.r11-sin').focus({ preventScroll: true }); } catch (x) { /* ignore */ } }
+    toast('Sub-task added.', typeof API.deleteTask === 'function' && typeof nid === 'string' ? { label: 'Undo', fn: async () => { try { await API.deleteTask(nid); } catch (x) { /* gone */ } await hardReload(); } } : undefined);
+  });
+  async function r11tReorder(pid, ids, focusId) {
+    const p = S.idx[pid]; if (!p || typeof API.reorderTasks !== 'function') return false;
+    const prev = (p.subTaskIds || []).slice(); if (prev.join() === ids.join()) return false;
+    try { await API.reorderTasks(ids, pid, 'task'); } catch (e) { toast('Could not change the order: ' + errMsg(e)); return false; }
+    p.subTaskIds = ids.slice();
+    await hardReload();
+    const row = r11tFind('.r11-sr', 'data-r11sub', focusId), ck = row && row.querySelector('input[data-done]');
+    if (ck) { try { ck.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    return true;
+  }
+  function r11tMoved(pid, id, to) { const ids = ((S.idx[pid] || {}).subTaskIds || []).filter(x => x !== id); ids.splice(clamp(to, 0, ids.length), 0, id); return ids; }
+  // capture phase: these run before the Today row order keys and drag (round 7) see the event
+  view.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const r = e.target.closest && e.target.closest('.r11-sr'); if (!r || e.target.classList.contains('r11-ren')) return;
+    e.preventDefault(); e.stopPropagation();
+    const pid = r.closest('.r11-fold').dataset.r11p, ids = ((S.idx[pid] || {}).subTaskIds || []), i = ids.indexOf(r.dataset.r11sub), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    r11tReorder(pid, r11tMoved(pid, r.dataset.r11sub, j), r.dataset.r11sub);
+  }, true);
+  view.addEventListener('dragstart', e => {
+    const r = e.target.closest && e.target.closest('.r11-sr[draggable="true"]'); if (!r) return;
+    e.stopPropagation();
+    R11T.drag = { id: r.dataset.r11sub, pid: r.closest('.r11-fold').dataset.r11p };
+    r.classList.add('r11-dragging');
+    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', R11T.drag.id); } catch (x) { /* ignore */ }
+  }, true);
+  const r11tDropAt = e => { const r = e.target.closest && e.target.closest('.r11-sr'); if (!r || !R11T.drag || r.closest('.r11-fold').dataset.r11p !== R11T.drag.pid) return null; const b = r.getBoundingClientRect(); return { r, after: e.clientY > b.top + b.height / 2 }; };
+  view.addEventListener('dragover', e => {
+    if (!R11T.drag) return; e.stopPropagation();
+    const d = r11tDropAt(e); view.querySelectorAll('.r11-before,.r11-after').forEach(x => x.classList.remove('r11-before', 'r11-after'));
+    if (!d) return; e.preventDefault(); d.r.classList.add(d.after ? 'r11-after' : 'r11-before');
+  }, true);
+  view.addEventListener('drop', e => {
+    if (!R11T.drag) return; e.stopPropagation();
+    const d = r11tDropAt(e), g = R11T.drag; R11T.drag = null; if (!d) return;
+    e.preventDefault();
+    const ids = ((S.idx[g.pid] || {}).subTaskIds || []).filter(x => x !== g.id), at = ids.indexOf(d.r.dataset.r11sub);
+    if (d.r.dataset.r11sub === g.id || at < 0) { render(); return; }
+    r11tReorder(g.pid, r11tMoved(g.pid, g.id, at + (d.after ? 1 : 0)), g.id);
+  }, true);
+  view.addEventListener('dragend', () => { if (!R11T.drag) return; R11T.drag = null; view.querySelectorAll('.r11-dragging,.r11-before,.r11-after').forEach(x => x.classList.remove('r11-dragging', 'r11-before', 'r11-after')); }, true);
+
+  // ---------- T4: notes on a row ----------
+  function r11tLinkName(u) {
+    try {
+      const x = new URL(u), p = x.pathname.replace(/\/$/, ''), last = p.split('/').pop() || '', host = x.hostname.replace(/^www\./, '');
+      let seg = ''; try { seg = decodeURIComponent(last); } catch (e) { seg = last; }
+      return host + (!p ? '' : p.length <= 18 ? p : '/…/' + (seg.length > 18 ? seg.slice(0, 17) + '…' : seg));
+    } catch (e) { return u; }
+  }
+  function r11tNotesHtml(txt) {
+    const re = /\[([^\]\n]{1,80})\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/gi;
+    let out = '', last = 0, m;
+    while ((m = re.exec(txt))) {
+      let raw = m[2] || m[3], tail = '';
+      if (m[3]) { const tm = /[.,;:!?)\]]+$/.exec(raw); if (tm) { tail = tm[0]; raw = raw.slice(0, -tail.length); } }
+      const url = safeUrl(raw);
+      out += h(txt.slice(last, m.index)) + (url ? '<a href="' + h(url) + '" target="_blank" rel="noopener noreferrer" title="' + h(url) + '">' + ic('link') + ' ' + h(m[1] || r11tLinkName(url)) + '</a>' : h(m[1] ? m[0] : raw)) + h(tail);
+      last = re.lastIndex;
+    }
+    return (out + h(txt.slice(last))).replace(/\n/g, '<br>');
+  }
+  function r11tNotePop(btn, id) {
+    const t = S.idx[id]; if (!t) return;
+    const read = () => '<div class="pop-h">' + ic('note') + ' Notes</div><div class="r11-nt">' + ((t.notes || '').trim() ? r11tNotesHtml((t.notes || '').trim()) : '<span class="muted">No notes.</span>') + '</div>' +
+      (t._arch ? '' : '<div class="btns"><button class="btn-text" type="button" data-r11e>' + ic('edit') + ' Edit</button></div>');
+    openPop(btn, '<div class="r11-np">' + read() + '</div>', m => {
+      m.classList.add('r11-npop'); m.setAttribute('aria-label', 'Notes: ' + t.title);
+      const box = m.querySelector('.r11-np');
+      const wire = () => { const b = box.querySelector('[data-r11e]'); if (b) b.onclick = edit; };
+      const edit = () => {
+        box.innerHTML = '<div class="pop-h">' + ic('note') + ' Notes</div><textarea class="r11-nta" rows="6" maxlength="20000" aria-label="Notes">' + h(t.notes || '') + '</textarea>' +
+          '<div class="btns"><button class="btn-primary" type="button" data-r11s>Save</button><button class="btn-text" type="button" data-r11c>Cancel</button></div>';
+        const ta = box.querySelector('textarea'); try { ta.focus(); } catch (e) { /* ignore */ }
+        box.querySelector('[data-r11s]').onclick = () => r11tNoteSave(id, ta.value);
+        box.querySelector('[data-r11c]').onclick = () => { box.innerHTML = read(); wire(); const b = box.querySelector('[data-r11e]'); if (b) b.focus(); };
+        ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); r11tNoteSave(id, ta.value); } });
+      };
+      wire();
+    });
+  }
+  async function r11tNoteSave(id, v) {
+    const t = S.idx[id]; if (!t) { closePop(); return; }
+    const old = t.notes || '';
+    if (v === old) { closePop(); return; }
+    try { await API.updateTask(id, { notes: v }); } catch (e) { toast('Could not save the notes: ' + errMsg(e)); return; }
+    t.notes = v; closePop(); await hardReload();
+    toast('Notes saved.', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { notes: old }); } catch (e) { /* keep going */ } await hardReload(); } });
+  }
+
+  // ---------- T5: search ----------
+  function r11tNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function r11tSearch(q) {
+    const words = r11tNorm(q).split(/\s+/).filter(Boolean); if (!words.length) return [];
+    const hit = s => { if (!s) return false; const n = r11tNorm(s); return words.every(w => n.indexOf(w) >= 0); };
+    const snip = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); const i = Math.max(0, r11tNorm(s).indexOf(words[0])); const a = Math.max(0, i - 30); return (a ? '…' : '') + s.slice(a, a + 90) + (s.length > a + 90 ? '…' : ''); };
+    const out = [], gName = pid => { const p = projectById(pid); return p ? p.title : ''; };
+    allGoalProjects().forEach(p => {
+      const g = S.goals[p.id] ? goal(p.id) : null;
+      if (hit(p.title) || (g && hit(g.why))) out.push({ grp: 'Goals', kind: 'goal', pid: p.id, title: p.title, sub: g && g.archived ? 'archived' : g && g.completed ? 'achieved' : g && g.deadline ? 'deadline ' + fmtDay(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' }) : '' });
+      if (!g) return;
+      g.milestones.forEach(m => { if (hit(m.title) || hit(m.note)) out.push({ grp: 'Sub-goals', kind: 'sub', pid: p.id, id: m.id, title: m.title, sub: p.title + (m.date ? ' · ' + fmtDay(m.date, { month: 'short', day: 'numeric' }) : '') + (m.done ? ' · done' : '') }); });
+      if (hit(g.notes)) out.push({ grp: 'Notes', kind: 'gnote', pid: p.id, title: 'Goal notes: ' + p.title, sub: snip(g.notes) });
+      g.links.forEach(l => { if (hit(l.title) || hit(l.url)) out.push({ grp: 'Notes', kind: 'gnote', pid: p.id, title: l.title || r11tLinkName(l.url), sub: p.title + ' · link' }); });
+      const cm = (c, sg) => { if (hit(c.text)) out.push({ grp: 'Diary', kind: 'diary', pid: p.id, at: c.at, title: snip(c.text), sub: p.title + (sg ? ' · ' + sg : '') + ' · ' + fmtDay(localDay(new Date(c.at)), { month: 'short', day: 'numeric' }) }); };
+      g.comments.forEach(c => cm(c, '')); g.milestones.forEach(m => (m.comments || []).forEach(c => cm(c, m.title)));
+      r7Notes(g).forEach(n => { if (hit(n.text)) out.push({ grp: 'Diary', kind: 'diary', pid: p.id, title: n.text, sub: p.title + ' · ' + fmtDay(n.date, { month: 'short', day: 'numeric' }) }); });
+      g.results.forEach(x => { const tx = [x.title, x.note, x.text].filter(v => typeof v === 'string').join(' '); if (hit(tx)) out.push({ grp: 'Diary', kind: 'diary', pid: p.id, title: snip(tx), sub: p.title + ' · result · ' + fmtDay(x.date, { month: 'short', day: 'numeric' }) }); });
+    });
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if (!t || !t.title) return;
+      const pid = projectOf(t), where = (pid && pid !== INBOX_ID ? gName(pid) : 'Inbox') + (ownDay(t) ? ' · ' + fmtDay(ownDay(t), { month: 'short', day: 'numeric' }) : '');
+      if (hit(t.title)) out.push({ grp: t.isDone ? 'Done tasks' : 'Open tasks', kind: 'task', id: t.id, title: t.title, sub: where + (t.isDone && t.doneOn ? ' · done ' + fmtDay(logicalDay(t.doneOn), { month: 'short', day: 'numeric' }) : '') + (t._arch ? ' · archived' : '') });
+      else if (hit(t.notes)) out.push({ grp: 'Notes', kind: 'tnote', id: t.id, title: t.title, sub: snip(t.notes) });
+    });
+    const order = ['Goals', 'Sub-goals', 'Open tasks', 'Done tasks', 'Notes', 'Diary'];
+    const day = it => it.kind === 'task' || it.kind === 'tnote' ? (S.idx[it.id] && (ownDay(S.idx[it.id]) || (S.idx[it.id].doneOn ? localDay(new Date(S.idx[it.id].doneOn)) : ''))) || '' : '';
+    return out.map((x, i) => Object.assign(x, { i })).sort((a, b) => (order.indexOf(a.grp) - order.indexOf(b.grp)) || (a.grp === 'Done tasks' || a.grp === 'Diary' ? (day(b) < day(a) ? -1 : day(b) > day(a) ? 1 : (b.at || 0) - (a.at || 0)) : (day(a) || '9999') < (day(b) || '9999') ? -1 : (day(a) || '9999') > (day(b) || '9999') ? 1 : a.i - b.i));
+  }
+  function r11tSearchDialog(q0) {
+    closePop();
+    let items = [], act = 0;
+    openModal('<h3 class="r11-sh">' + ic('search') + ' Search</h3><input type="search" id="r11-q" placeholder="Tasks, goals, sub-goals, notes, diary…" autocomplete="off" aria-label="Search" aria-controls="r11-res" aria-autocomplete="list" autofocus />' +
+      '<div id="r11-res" class="r11-res" role="listbox" aria-label="Results"></div><p class="small muted r11-sk">↑ ↓ to choose · Enter to open · Esc to close</p>', m => {
+      m.classList.add('r11-sm');
+      const inp = m.querySelector('#r11-q'), res = m.querySelector('#r11-res');
+      const mark = () => { res.querySelectorAll('.r11-so').forEach(b => { const on = +b.dataset.i === act; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) { inp.setAttribute('aria-activedescendant', b.id); try { b.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } } }); };
+      const draw = () => {
+        const all = r11tSearch(inp.value), shown = [], per = {};
+        all.forEach(x => { per[x.grp] = (per[x.grp] || 0) + 1; if (per[x.grp] <= 8) shown.push(x); });
+        items = shown; act = 0;
+        if (!inp.value.trim()) { res.innerHTML = ''; inp.removeAttribute('aria-activedescendant'); return; }
+        if (!shown.length) { res.innerHTML = '<div class="muted small r11-sn">Nothing found.</div>'; inp.removeAttribute('aria-activedescendant'); return; }
+        let o = '', grp = '';
+        shown.forEach((x, i) => {
+          if (x.grp !== grp) { if (grp && per[grp] > 8) o += '<div class="small muted r11-smore">…and ' + (per[grp] - 8) + ' more</div>'; grp = x.grp; o += '<div class="r11-sg" role="presentation">' + h(grp) + ' <span class="muted">' + per[grp] + '</span></div>'; }
+          o += '<button type="button" role="option" class="r11-so" id="r11-o' + i + '" data-i="' + i + '" tabindex="-1"><b>' + h(x.title) + '</b>' + (x.sub ? '<span class="small muted">' + h(x.sub) + '</span>' : '') + '</button>';
+        });
+        if (per[grp] > 8) o += '<div class="small muted r11-smore">…and ' + (per[grp] - 8) + ' more</div>';
+        res.innerHTML = o; mark();
+      };
+      inp.addEventListener('input', draw);
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; act = (act + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (items[act]) r11tGo(items[act]); }
+      });
+      res.addEventListener('click', e => { const b = e.target.closest('.r11-so'); if (b && items[+b.dataset.i]) r11tGo(items[+b.dataset.i]); });
+      if (q0) { inp.value = q0; draw(); }
+    });
+  }
+  function r11tOpenGoal(pid) { S.tab = 'goals'; S.openGoalId = pid; selStop(); render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+  function r11tGo(it) {
+    closeModal();
+    if (it.kind !== 'task' && it.kind !== 'tnote') {
+      const g = S.goals[it.pid];
+      if (g && g.archived) { S.tab = 'goals'; S.openGoalId = null; render(); toast('That goal is archived. It is in "Archived goals" at the bottom of Goals.'); return; }
+      r11tOpenGoal(it.pid);
+      const sel = it.kind === 'sub' ? null : it.kind === 'diary' ? '[data-gp="diary"], [data-gp="comments"]' : it.kind === 'gnote' ? '[data-gp="notes"]' : '';
+      const el = it.kind === 'sub' ? r11tFind('.sg[data-sg]', 'data-sg', it.id) : sel ? view.querySelector(sel) : null;
+      if (el) r11tFlash(el);
+      return;
+    }
+    const t = S.idx[it.id]; if (!t) { toast('That task is gone.'); return; }
+    const pid = projectOf(t), g = pid && S.goals[pid];
+    if (pid && pid !== INBOX_ID && projectById(pid) && !(g && g.archived)) r11tOpenGoal(pid); else { S.tab = 'today'; S.openGoalId = null; render(); }
+    let row = r11tRowById(it.id);
+    if (!row && S.tab === 'goals') { const top = t.parentId && S.idx[t.parentId]; if (top) { R11T.fold[top.id] = true; render(); row = r11tRowById(it.id); } }
+    if (row) { const d = row.closest('details'); if (d) d.open = true; r11tFlash(row); }
+    if (it.kind === 'tnote' && row) { const b = row.querySelector('.r11-nb'); if (b) { r11tNotePop(b, it.id); return; } }
+    if (!row) { if (t._arch) toast('"' + t.title + '" is archived (done ' + (t.doneOn ? fmtDay(localDay(new Date(t.doneOn))) : 'a while ago') + ').'); else r10EditDialog(it.id); }
+  }
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'k' || S.loading || S.error) return;
+    e.preventDefault();
+    const q = modalRoot.querySelector('#r11-q'); if (q) { try { q.focus(); q.select(); } catch (x) { /* ignore */ } return; }
+    if (R11T.ren) r11tRenEnd(null);
+    r11tSearchDialog();
+  });
+
+  // ---------- T6: the trash ----------
+  const R11T_DAYS = 30, R11T_MAX = 200;
+  function r11tTrashNorm(raw) {
+    let o = null; try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { o = null; }
+    const cut = Date.now() - R11T_DAYS * 86400000;
+    const items = (o && Array.isArray(o.items) ? o.items : []).filter(x => x && typeof x === 'object' && typeof x.id === 'string' && (x.kind === 'task' || x.kind === 'subgoal') && +x.at > cut && x.data && typeof x.data === 'object')
+      .map(x => ({ id: x.id, kind: x.kind, at: +x.at, title: typeof x.title === 'string' ? x.title.slice(0, 300) : '', pid: typeof x.pid === 'string' ? x.pid : '', data: x.data }))
+      .sort((a, b) => b.at - a.at).slice(0, R11T_MAX);
+    return { v: 1, items };
+  }
+  async function r11tTrashGet() { const raw = await API.loadSyncedData('trash'); return r11tTrashNorm(raw); }
+  // One write at a time, each on the newest copy (another device may have added to it). A failed read writes nothing.
+  function r11tTrashEdit(fn) {
+    const run = async () => {
+      let tr; try { tr = await r11tTrashGet(); } catch (e) { toast('The trash could not be read, so it was not changed.'); return null; }
+      const r = fn(tr); tr.items = r11tTrashNorm(tr).items;
+      try { await API.persistDataSynced(JSON.stringify(tr), 'trash'); } catch (e) { toast('Could not save the trash: ' + errMsg(e)); }
+      return r;
+    };
+    const p = R11T.trashQ.then(run, run); R11T.trashQ = p.catch(() => {}); return p;
+  }
+  function r11tTrashAdd(list) {
+    const now = Date.now(), ids = list.map(() => 'tr' + now.toString(36) + uid());
+    r11tTrashEdit(tr => { list.forEach((x, i) => tr.items.unshift({ id: ids[i], kind: x.kind, at: now, title: x.title || '', pid: x.pid || '', data: x.data })); });
+    return ids;
+  }
+  function r11tTrashDrop(ids) { return r11tTrashEdit(tr => { tr.items = tr.items.filter(x => ids.indexOf(x.id) < 0); }); }
+  async function r11tTrashRestore(it) {
+    if (it.kind === 'task') { const ok = await r10Restore(it.data, true); if (!ok) return false; await r11tTrashDrop([it.id]); await hardReload(); toast('"' + it.title + '" is back.'); return true; }
+    const d = it.data, pid = it.pid, m = d && d.m;
+    if (!m || typeof m.id !== 'string') { await r11tTrashDrop([it.id]); return false; }
+    if (!projectById(pid)) { toast('Its goal no longer exists, so the sub-goal cannot come back.'); return false; }
+    const g = goal(pid);
+    if (!g.milestones.some(x => x.id === m.id)) g.milestones.push(m);
+    Object.keys(d.links || {}).forEach(k => { if (S.idx[k] && !g.taskMs[k]) g.taskMs[k] = m.id; });
+    if (!(await saveGoal(pid))) return false;
+    await r11tTrashDrop([it.id]); buildIndex(); render(); toast('Sub-goal "' + m.title + '" is back.');
+    return true;
+  }
+  function r11tAgo(ts) { const n = diffDays(localDay(new Date(ts)), localDay(new Date())); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
+  async function r11tTrashDialog() {
+    let tr; try { tr = await r11tTrashGet(); } catch (e) { toast('Could not open the trash: ' + errMsg(e)); return; }
+    const its = tr.items, left = ts => Math.max(1, R11T_DAYS - diffDays(localDay(new Date(ts)), localDay(new Date())));
+    openModal('<h3>' + ic('trash') + ' Trash</h3><p class="small muted" style="margin-top:0">Tasks and sub-goals you deleted here stay for ' + R11T_DAYS + ' days (at most ' + R11T_MAX + '). Restore makes them again with the same fields.</p>' +
+      (its.length ? '<div class="r11-tl">' + its.map(x => {
+        const p = x.pid && projectById(x.pid);
+        return '<div class="r11-ti">' + ic(x.kind === 'task' ? 'check' : 'milestone') + '<div class="r11-tt"><b>' + h(x.title || '(no title)') + '</b><span class="small muted">' + (x.kind === 'task' ? 'Task' : 'Sub-goal') + (p ? ' · ' + h(p.title) : '') + ' · deleted ' + h(r11tAgo(x.at)) + ' · ' + left(x.at) + ' days left</span></div>' +
+          '<button class="btn-text" type="button" data-r11rs="' + h(x.id) + '">' + ic('restore') + ' Restore</button></div>';
+      }).join('') + '</div>' : '<div class="state muted" style="padding:18px">The trash is empty.</div>') +
+      '<div class="btns">' + (its.length ? '<button class="btn-text danger" type="button" data-r11empty>Empty the trash</button>' : '') + '<span class="spacer"></span><button class="btn-text" type="button" data-x>Close</button></div>', m => {
+      m.classList.add('r11-trm');
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-r11rs]').forEach(b => { b.onclick = async () => { const it = its.find(x => x.id === b.dataset.r11rs); if (!it) return; b.disabled = true; closeModal(); if (await r11tTrashRestore(it)) r11tTrashDialog(); }; });
+      const em = m.querySelector('[data-r11empty]');
+      if (em) em.onclick = async () => { if (!(await confirmBox('Empty the trash?', its.length + ' item' + (its.length === 1 ? '' : 's') + ' will be gone for good.'))) { r11tTrashDialog(); return; } await r11tTrashEdit(t => { t.items = []; }); toast('The trash is empty.'); };
+    });
+  }
+
+  // ---------- T7: select many (goal page too); delete and sub-goal for many ----------
+  function r11tSelPid(ids) { const ps = {}; ids.forEach(id => { const u = S.unitById[id]; ps[(u && u.pid) || ''] = 1; }); const k = Object.keys(ps); return k.length === 1 && k[0] && S.goals[k[0]] ? k[0] : ''; }
+  function r11tSelBtns(dis) {
+    const ids = selIds(), pid = r11tSelPid(ids), anySg = goalProjects().some(p => S.goals[p.id] && goal(p.id).milestones.length);
+    const sgOk = !!(pid && goal(pid).milestones.length);
+    return (anySg ? '<button class="btn-text" data-act="r11-sel-sg"' + (sgOk ? '' : ' disabled') + ' title="' + (sgOk ? 'Link them to a sub-goal' : 'Pick tasks of one goal that has sub-goals') + '">' + ic('milestone') + ' Sub-goal…</button>' : '') +
+      (typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r11-sel-del"' + dis + '>' + ic('trash') + ' Delete</button>' : '');
+  }
+  async function r11tBatchDelete(ids) {
+    if (typeof API.deleteTask !== 'function') return 0;
+    const us = ids.map(id => S.unitById[id]).filter(Boolean), arch = us.filter(u => u.arch).length, on = {};
+    let can = us.filter(u => !u.arch); can.forEach(u => { on[u.id] = 1; });
+    can = can.filter(u => !(u.t.parentId && on[u.t.parentId])); // a selected parent takes its sub-tasks along
+    if (!can.length) { toast(arch ? 'Archived tasks cannot be deleted from here.' : 'Nothing to delete.'); return 0; }
+    const ord = r7TodayOrder(), snaps = [], touched = {}; let err = '';
+    for (const u of can) {
+      const t = u.t, kids = r10Kids(t), pid = projectOf(t), g = pid && S.goals[pid] ? goal(pid) : null;
+      const snap = { main: r10Snap(t), kids: kids.map(r10Snap), pid: g ? pid : '', ms: {}, ord };
+      if (g) [t].concat(kids).forEach(x => { if (g.taskMs[x.id]) snap.ms[x.id] = g.taskMs[x.id]; });
+      try { await API.deleteTask(t.id); } catch (e) { err = errMsg(e); continue; }
+      if (g && Object.keys(snap.ms).length) { Object.keys(snap.ms).forEach(k => { delete g.taskMs[k]; }); touched[pid] = 1; }
+      snaps.push(snap);
+    }
+    for (const p of Object.keys(touched)) await saveGoal(p);
+    const tr = snaps.length ? r11tTrashAdd(snaps.map(s => ({ kind: 'task', title: s.main.title, pid: s.pid || s.main.projectId || '', data: s }))) : [];
+    selStop(); await hardReload();
+    toast(nTasks(snaps.length) + ' deleted. They are in the trash for ' + R11T_DAYS + ' days.' + (arch ? ' ' + arch + ' archived left as they are.' : '') + (err ? ' Some could not be deleted: ' + err : ''),
+      snaps.length ? { label: 'Undo', fn: async () => { r11tTrashDrop(tr); let n = 0; for (const s of snaps) { if (await r10Restore(s, true)) n++; } await hardReload(); toast(nTasks(n) + ' back.'); } } : undefined);
+    return snaps.length;
+  }
+  async function r11tBatchSg(ids, pid, mid) {
+    const g = goal(pid), prev = {};
+    ids.forEach(id => { const u = S.unitById[id]; if (!u || u.arch || u.pid !== pid) return; prev[id] = g.taskMs[id] || ''; if (mid) g.taskMs[id] = mid; else delete g.taskMs[id]; });
+    const n = Object.keys(prev).length; if (!n) return 0;
+    if (!(await saveGoal(pid))) { Object.keys(prev).forEach(id => { if (prev[id]) g.taskMs[id] = prev[id]; else delete g.taskMs[id]; }); return 0; }
+    const m = mid && sgFind(pid, mid);
+    selStop(); buildIndex(); render();
+    toast(nTasks(n) + (m ? ' linked to "' + m.title + '".' : ' have no sub-goal now.'), { label: 'Undo', fn: async () => { const gg = goal(pid); Object.keys(prev).forEach(id => { if (prev[id]) gg.taskMs[id] = prev[id]; else delete gg.taskMs[id]; }); await saveGoal(pid); buildIndex(); render(); } });
+    return n;
+  }
+  function r11tSelSgDialog() {
+    const ids = selIds(), pid = r11tSelPid(ids); if (!ids.length || !pid) return;
+    const g = goal(pid);
+    openModal('<h3>Sub-goal for ' + nTasks(ids.length) + '</h3><label class="f">Sub-goal<select id="r11-ssg"><option value="">No sub-goal</option>' +
+      sgSorted(g).filter(m => !m.done).map(m => '<option value="' + h(m.id) + '">' + h(m.title) + (m.date ? ' · ' + h(fmtDay(m.date, { month: 'short', day: 'numeric' })) : '') + '</option>').join('') + '</select></label>' +
+      '<div class="btns"><button class="btn-primary" type="button" data-go>Set</button><button class="btn-text" type="button" data-x>Cancel</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-go]').onclick = () => { const v = m.querySelector('#r11-ssg').value; closeModal(); r11tBatchSg(ids, pid, v); };
+    });
+  }
+  Object.assign(acts, {
+    'r11-fold': el => { const t = S.idx[el.dataset.id]; if (!t) return; R11T.fold[t.id] = !r11tFoldOpen(t); render(); const b = r11tFind('.r11-ft', 'data-id', t.id); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } },
+    'r11-note': el => r11tNotePop(el, el.dataset.id),
+    'r11-search': () => r11tSearchDialog(),
+    'r11-trash': () => r11tTrashDialog(),
+    'r11-sel-del': () => r11tBatchDelete(selIds()),
+    'r11-sel-sg': () => r11tSelSgDialog(),
+  });
+
+  // ---------- after each render: titles, note icons, repeat marks, Select on the goal page, search and trash links ----------
+  function r11tAfter() {
+    if (R11T.ren && !document.contains(R11T.ren.inp)) R11T.ren = null;
+    if (S.loading || S.error) return;
+    if (R11T_TABS.indexOf(S.tab) >= 0) {
+      view.querySelectorAll('.task, .sg-row').forEach(row => {
+        const ck = row.querySelector(':scope > input[data-done]'), t = ck && S.idx[ck.dataset.done]; if (!t) return;
+        const tEl = row.querySelector(':scope > .t, :scope > .sg-rt'); if (!tEl) return;
+        if (!t._arch && !(S.sel && S.sel.on)) { tEl.setAttribute('tabindex', '0'); tEl.setAttribute('role', 'button'); tEl.setAttribute('title', 'Click to rename (F2)'); tEl.classList.add('r11-tt'); }
+        if (row.classList.contains('sg-row') && isRepeat(t) && !row.querySelector('.r11-rpm')) tEl.insertAdjacentHTML('afterend', '<span class="muted small r11-rpm" title="Repeating task">' + ic('repeat') + '</span>');
+        if ((t.notes || '').trim() && !row.querySelector(':scope > .r11-nb')) tEl.insertAdjacentHTML('afterend', '<button type="button" class="btn-text ib r11-nb" data-act="r11-note" data-id="' + h(t.id) + '" title="Notes" aria-label="Notes: ' + h(t.title) + '">' + ic('note') + '</button>');
+      });
+      view.querySelectorAll('.tl-body > .r11-fold').forEach(f => { const g = f.parentElement.querySelector(':scope > .tl-goal'); if (g) g.after(f); }); // the goal name stays under its task
+      view.querySelectorAll('.chip[data-task]').forEach(c => { const t = S.idx[c.dataset.task]; if (t && isRepeat(t)) { c.classList.add('r11-rp'); c.title = (c.title || t.title) + ' · repeats'; } });
+    }
+    if (S.tab === 'today') { const hc = view.querySelector('.hero-close'); if (hc && !hc.querySelector('[data-act="r11-search"]')) hc.insertAdjacentHTML('afterbegin', '<span class="r11-sw"><button class="btn-text ib" data-act="r11-search" title="Search (Ctrl+K)" aria-label="Search (Ctrl+K)">' + ic('search') + '</button></span>'); } // a wrapper: the Day menu (round 9) takes only the bare buttons
+    if (S.tab === 'goals' && S.openGoalId) {
+      const qa = document.getElementById('qa'); if (qa) r11tRepWire(qa, null);
+      const top = view.querySelector('.gp-top'); if (top && !top.querySelector('[data-act="r11-search"]')) top.insertAdjacentHTML('beforeend', '<button class="btn-text ib" data-act="r11-search" title="Search (Ctrl+K)" aria-label="Search (Ctrl+K)">' + ic('search') + '</button>');
+      const hd = view.querySelector('.pl-plan > h4'), selOn = !!(S.sel && S.sel.on), n = (S.unitsBy[S.openGoalId] || []).filter(u => !u.arch).length;
+      if (hd && (n > 1 || selOn) && !hd.querySelector('[data-act^="sel-"]')) hd.insertAdjacentHTML('beforeend', '<span class="spacer"></span><button class="btn-text' + (selOn ? ' on' : '') + '" data-act="' + (selOn ? 'sel-off' : 'sel-on') + '" aria-pressed="' + selOn + '" title="Tick several tasks, then move, change or delete them together">' + (selOn ? 'Stop selecting' : 'Select') + '</button>');
+      if (selOn) view.querySelectorAll('.pl-plan .task:not(.sub)').forEach(row => {
+        const ck = row.querySelector(':scope > input[data-done]'), id = ck && ck.dataset.done, u = id && S.unitById[id];
+        if (!u || row.querySelector(':scope > .sel-ck')) return;
+        row.insertAdjacentHTML('afterbegin', '<label class="sel-ck" title="Select"><input type="checkbox" data-sel="' + h(id) + '"' + (S.sel.ids[id] ? ' checked' : '') + (u.arch ? ' disabled' : '') + ' aria-label="Select: ' + h(u.t.title) + '" /></label>');
+      });
+    }
+    const rvt = S.tab === 'settings' && !view.querySelector('.r11-trc') && view.querySelector('.rv-tools'); // next to "Keyboard shortcuts" at the bottom
+    if (rvt) rvt.insertAdjacentHTML('beforeend', '<button class="btn-text r11-trc" data-act="r11-trash" title="Tasks and sub-goals you deleted here stay ' + R11T_DAYS + ' days, so you can bring them back">' + ic('trash') + ' Trash</button>');
+    else if (S.tab === 'settings' && !view.querySelector('.r11-trc')) view.insertAdjacentHTML('beforeend', '<div class="card section r11-trc"><div class="row"><div class="spacer"><h4 style="margin:0 0 4px">' + ic('trash') + ' Trash</h4><div class="small muted">Tasks and sub-goals you deleted here stay ' + R11T_DAYS + ' days, so you can bring them back.</div></div><button class="btn-text" data-act="r11-trash">Open the trash</button></div></div>');
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style id="r11t-css">' +
+    '.r11-tt{cursor:text;border-radius:4px}.r11-tt:focus-visible{outline:2px solid var(--pri);outline-offset:2px}' +
+    '.r11-ren{flex:1;min-width:140px;font:inherit;padding:3px 8px;min-height:30px;border:1px solid var(--pri);border-radius:8px;background:var(--surface);color:var(--text-color)}' +
+    '.chip .r11-ren{min-width:0;width:100%;min-height:22px;padding:1px 4px;font-size:inherit}' +
+    '.r11-flash{animation:r11fl 1.6s ease-out}@keyframes r11fl{0%,40%{background:color-mix(in srgb,var(--pri) 18%,transparent)}100%{background:transparent}}' +
+    '.r11-nb{min-height:26px!important;padding:0 6px!important}.r11-nb .ic{width:1em;height:1em}.r11-rpm{display:inline-flex;align-items:center}.r11-rpm .ic{width:.95em;height:.95em}' +
+    '.chip.r11-rp::before{content:"\\21BB";margin-right:3px;opacity:.75}' +
+    '.r11-npop{max-width:min(340px,calc(100vw - 16px))}.r11-nt{font-size:.9rem;line-height:1.5;max-height:240px;overflow:auto;overflow-wrap:anywhere;padding:2px 4px}.r11-nt a{color:var(--pri);text-decoration:none;white-space:nowrap}.r11-nt a:hover{text-decoration:underline}.r11-nt a .ic{width:.9em;height:.9em}' +
+    '.r11-nta{width:100%;min-width:260px;font:inherit;font-size:.9rem;box-sizing:border-box}.r11-np .btns{margin-top:6px}' +
+    '.r11-fold{flex-basis:100%;margin:0 0 4px 30px}.ov-row{flex-wrap:wrap}.r11-ft{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:.8rem;color:var(--text-color-muted);background:none;border:0;padding:2px 6px;border-radius:6px;cursor:pointer;min-height:26px}.r11-ft:hover{color:var(--text-color);background:var(--hover)}' +
+    '.r11-subs .task.sub{padding-left:6px;min-height:34px}.r11-grip{cursor:grab;color:var(--text-color-muted);opacity:.5;font-size:.8rem;letter-spacing:-2px;user-select:none}.r11-sr:hover .r11-grip{opacity:1}' +
+    '.r11-dragging{opacity:.4}.r11-before{box-shadow:inset 0 2px 0 var(--pri)}.r11-after{box-shadow:inset 0 -2px 0 var(--pri)}' +
+    '.r11-sadd{display:flex;gap:6px;align-items:center;padding:2px 0 2px 6px;flex-wrap:nowrap}.r11-sin{flex:1 1 auto;width:0;min-width:0;min-height:30px;font-size:.88rem}.r11-fold,.r11-subs .task .t{min-width:0}.r11-sadd .btn-text{min-height:30px;padding:0 8px}' +
+    '.r11-rep [hidden]{display:none!important}.r11-rep{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-end}.r11-rep .wd{display:flex;flex-wrap:wrap;gap:4px}.r11-rnw{display:inline-flex;align-items:center;gap:6px}.r11-rni{width:72px}.r11-rep-c{flex-basis:100%;margin-top:2px;align-items:center}.r11-rep-c > .f{flex-direction:row;align-items:center;gap:8px;margin:0}#qa .r11-rep select{flex:none;width:auto;max-width:100%}.r11-repro{margin:6px 0}' +
+    '.r11-sm{width:min(620px,calc(100vw - 24px))}.r11-sh{display:flex;align-items:center;gap:8px}#r11-q{width:100%;box-sizing:border-box;font-size:1rem;min-height:40px}.r11-res{max-height:min(60vh,460px);overflow:auto;margin-top:8px}' +
+    '.r11-sg{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-color-muted);margin:10px 4px 4px}.r11-so{display:grid;gap:1px;width:100%;text-align:left;font:inherit;background:none;border:0;border-radius:8px;padding:7px 10px;color:var(--text-color);cursor:pointer}' +
+    '.r11-so b{font-weight:600;overflow-wrap:anywhere}.r11-so.on,.r11-so:hover{background:color-mix(in srgb,var(--pri) 12%,transparent)}.r11-smore,.r11-sn{padding:4px 10px}.r11-sk{margin:8px 0 0}' +
+    '.r11-tl{display:grid;gap:4px;max-height:min(60vh,480px);overflow:auto}.r11-ti{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.r11-tt{flex:1;min-width:0;display:grid}.r11-tt b{font-weight:600;overflow-wrap:anywhere}' +
+    'div.r11-trc{margin-top:16px}' +
+    '.sel-mode .pl-plan .task > input[data-done],.sel-mode .pl-plan .task > .ib,.sel-mode .pl-plan .task > select,.sel-mode .pl-plan .task > input[type=date]{display:none}' +
+    '@media (max-width:800px){.task > .r11-ren{flex:1 1 calc(100% - 52px)}.r11-fold{margin-left:12px}.r11-nta{min-width:0}.r11-subs .task.sub{justify-content:flex-start;flex-wrap:nowrap;column-gap:8px}.r11-subs .task.sub .t{flex:1 1 0}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r11t = { ren: (id, row) => r11tRenStart(id, row || r11tRowById(id)), renEnd: s => r11tRenEnd(s, true), repOf: c => r11tRepOf(c), sched: (s, a, b) => r11tSched(s, a, b), search: q => r11tSearch(q),
+    searchDialog: q => r11tSearchDialog(q), go: it => r11tGo(it), notesHtml: s => r11tNotesHtml(s), trashGet: () => r11tTrashGet(), trashDialog: () => r11tTrashDialog(), trashNorm: r => r11tTrashNorm(r), wait: () => R11T.trashQ,
+    batchDelete: ids => r11tBatchDelete(ids), batchSg: (ids, pid, mid) => r11tBatchSg(ids, pid, mid), reorder: (pid, ids, f) => r11tReorder(pid, ids, f), fold: R11T.fold };
+  // ==================== end of round 11 T ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
