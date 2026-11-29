@@ -1349,6 +1349,13 @@
   .r7-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 220px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.22); }
   .r7-menu .btn-text { justify-content: flex-start; border-color: transparent; width: 100%; }
   .badge[data-tip] { cursor: help; }
+  .r7-tdl .tl-row { position: relative; }
+  .r7-grip { position: absolute; left: -13px; top: 13px; width: 12px; cursor: grab; color: var(--text-color-muted); letter-spacing: -2px; font-size: .8rem; line-height: 1; user-select: none; opacity: 0; transition: opacity .12s; }
+  .r7-tdl .tl-row:hover .r7-grip, .r7-tdl .tl-row:focus-within .r7-grip { opacity: 1; }
+  .r7-tdl .tl-row[data-r7mv] { cursor: grab; } .r7-tdl .tl-row[data-r7mv] input, .r7-tdl .tl-row[data-r7mv] button { cursor: pointer; }
+  .r7-tdl .tl-row.r7-dragging { opacity: .45; }
+  .r7-tdl .tl-row.r7-ot { box-shadow: inset 0 2px 0 var(--pri); } .r7-tdl .tl-row.r7-ob { box-shadow: inset 0 -2px 0 var(--pri); }
+  @media (hover: none) { .r7-grip { opacity: .6; } }
   .mt-m:not(.done) { background: linear-gradient(to top left, color-mix(in srgb, var(--mc) 75%, transparent) var(--f, 0%), var(--surface) var(--f, 0%)); }
   .mt-lt { display: block; }
   .mt-l.next, .mt-m.next { margin-top: 0; font-size: .76rem; } .mt-l.next { padding-top: 5px; } .mt-m.next { padding-top: 0; } /* the global .next (goal cards) must not move them */
@@ -1859,7 +1866,7 @@
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
-    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set);
+    normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set);
     set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
     if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)
     S.goalSort = set.cards.sort;
@@ -1901,7 +1908,7 @@
   // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
   let refreshTimer = null, dataPending = false, dragId = null, dragGoal = null, popEl = null;
   function busy() {
-    if (modalRoot.innerHTML || dragId || dragGoal || popEl || r7Drag || r7Key) return true;
+    if (modalRoot.innerHTML || dragId || dragGoal || popEl || r7Drag || r7Key || r7RowDrag) return true;
     const a = document.activeElement;
     // the empty one-line add box keeps focus after adding a task; it must not stop the view from refreshing
     if (a && a.id === 'ql-text' && !a.value) return false;
@@ -3634,14 +3641,19 @@
     if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : canPlan ? '' : ' Add a task above, or add tasks to a goal.') + (!canPlan && !overdue.length ? '<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add a task</button></div>' : '') + (canPlan && !overdue.length ?'<div class="btns" style="justify-content:center;margin-top:10px"><button class="btn-primary" data-act="plan-today">' + ic('sparkles') + ' Plan today from my goals</button></div>' : '') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
-      const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || (fpT ? (b.pid === fpT) - (a.pid === fpT) : 0) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
+      // r7: the owner's own order (drag or Alt+↑/↓) wins; tasks with a fixed time keep their time order
+      const list = r7TodaySort(todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || (fpT ? (b.pid === fpT) - (a.pid === fpT) : 0) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b)), tm);
       const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
+      S.r7TodayIds = list.filter(u => u.open).map(u => u.id);
+      html += '<div class="r7-tdl">';
       list.forEach(u => {
-        const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
-        html += '<div class="tl-row kf' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + (w ? '' : ' nt') + '" data-kid="' + h(u.id) + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' + selCk(u) +
-          '<div class="tl-time">' + (w ? h(fmtTime(w)) : '') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
+        const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs, mv = u.open && !u.arch && !w && !selOn;
+        html += '<div class="tl-row kf' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + (w ? '' : ' nt') + '" data-kid="' + h(u.id) + '"' + (mv ? ' draggable="true" data-r7mv="1"' : '') + ' style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' + selCk(u) +
+          (mv ? '<span class="r7-grip" aria-hidden="true" title="Drag to change the order (or Alt+↑ / Alt+↓)">⋮⋮</span>' : '') +
+          '<div class="tl-time"' + (w && u.open ? ' title="A fixed time: this task stays in time order. Change its time in Super Productivity."' : '') + '>' + (w ? h(fmtTime(w)) : '') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
           '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + (fpT && u.pid === fpT ? ic('pin') + ' ' : '') + h(p ? p.title : 'No goal') + '</div></div></div>';
       });
+      html += '</div>';
     }
     html += '</div>';
     const weekly = rows.filter(x => x.st.g.measure.type === 'count'); side += TB('weekly');
@@ -8403,6 +8415,84 @@
     for (const t of list) { const d = t.doneOn ? logicalDay(t.doneOn) : S.today; if (await r7Credit(t, d, false)) any = true; }
     return any;
   }
+  // ---------- part C: change the order of Today's list (drag a row by its grip, or Alt+↑ / Alt+↓) ----------
+  // The times in the list are the tasks' own fixed times from the app (dueWithTime), not slots made from the order,
+  // so a timed task keeps its time and its place in time order; tasks without a time move freely, also between timed ones.
+  // The order is kept in the plugin settings as S.set.todayOrder = { day, ids } (optional; ignored once the day is over).
+  // Not the app's Today order: the plugin API's reorderTasks only knows projects and parent tasks, and writing the
+  // TODAY tag's whole taskIds list would overwrite the app's own order (and needs permissions the manifest does not ask for).
+  function r7NormSet(set) {
+    const o = set.todayOrder;
+    if (o == null) return;
+    if (!o || typeof o !== 'object' || !validDay(o.day) || !Array.isArray(o.ids)) { delete set.todayOrder; return; }
+    set.todayOrder = { day: o.day, ids: o.ids.filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i).slice(0, 300) };
+  }
+  function r7TodayOrder() { const o = S.set.todayOrder; return o && o.day === S.today && Array.isArray(o.ids) && o.ids.length ? o.ids : null; }
+  // list: the usual order (open first, focus goal, time, day). Tasks in the saved order take the places of the saved
+  // tasks in that order; new tasks keep their usual place; then the timed tasks are put back in time order in their places.
+  function r7TodaySort(list, tm) {
+    const ord = r7TodayOrder(), open = list.filter(u => u.open), done = list.filter(u => !u.open);
+    if (ord) {
+      const ix = {}; ord.forEach((id, i) => { ix[id] = i; });
+      const known = open.filter(u => ix[u.id] != null).sort((a, b) => ix[a.id] - ix[b.id]);
+      let k = 0; for (let i = 0; i < open.length; i++) if (ix[open[i].id] != null) open[i] = known[k++];
+    }
+    const slots = [], timed = [];
+    open.forEach((u, i) => { if (tm(u)) { slots.push(i); timed.push(u); } });
+    timed.sort((a, b) => tm(a) - tm(b)).forEach((u, j) => { open[slots[j]] = u; });
+    return open.concat(done);
+  }
+  let r7OrdSnap = null, r7OrdT = null, r7RowDrag = null;
+  function r7OrderSet(ids, focusId) {
+    if (r7OrdSnap === null) r7OrdSnap = JSON.stringify(S.set.todayOrder || null); // what Undo goes back to (once per burst)
+    S.set.todayOrder = { day: S.today, ids: ids.slice(0, 300) };
+    render();
+    if (focusId) { const r = Array.prototype.slice.call(view.querySelectorAll('.r7-tdl .tl-row')).find(x => x.dataset.kid === focusId), f = r && r.querySelector('input[data-done]'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } }
+    clearTimeout(r7OrdT);
+    r7OrdT = setTimeout(async () => { // one save for a burst of Alt+arrow presses
+      const before = r7OrdSnap; r7OrdSnap = null;
+      if (!(await saveSettings())) { const b = JSON.parse(before); if (b) S.set.todayOrder = b; else delete S.set.todayOrder; render(); return; }
+      toast('Order changed.', { label: 'Undo', fn: async () => { const b = JSON.parse(before); if (b) S.set.todayOrder = b; else delete S.set.todayOrder; if (await saveSettings()) render(); } });
+    }, focusId ? 700 : 0);
+  }
+  function r7Fixed(id) {
+    const t = S.idx[id]; if (!t || !t.dueWithTime) return false;
+    toast('"' + t.title + '" has a fixed time (' + fmtTime(new Date(t.dueWithTime)) + '), so it stays in time order. Change its time in Super Productivity, or move the tasks around it.');
+    return true;
+  }
+  view.addEventListener('keydown', e => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const row = e.target.closest && e.target.closest('.r7-tdl .tl-row'); if (!row || S.tab !== 'today') return;
+    e.preventDefault();
+    const ids = (S.r7TodayIds || []).slice(), id = row.dataset.kid, i = ids.indexOf(id); if (i < 0) return;
+    if (r7Fixed(id)) return;
+    const j = i + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= ids.length) return;
+    ids.splice(i, 1); ids.splice(j, 0, id);
+    r7OrderSet(ids, id);
+  });
+  view.addEventListener('dragstart', e => {
+    const r = e.target.closest && e.target.closest('.r7-tdl .tl-row[data-r7mv]'); if (!r) return;
+    r7RowDrag = r.dataset.kid; r.classList.add('r7-dragging');
+    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r7RowDrag); } catch (err) { /* ignore */ }
+  });
+  function r7RowAt(e) { const r = e.target.closest && e.target.closest('.r7-tdl .tl-row'); return r && !r.classList.contains('done') && r.dataset.kid !== r7RowDrag ? r : null; }
+  view.addEventListener('dragover', e => {
+    if (!r7RowDrag) return; const r = r7RowAt(e);
+    view.querySelectorAll('.r7-ot, .r7-ob').forEach(x => { if (x !== r) x.classList.remove('r7-ot', 'r7-ob'); });
+    if (!r) return; e.preventDefault();
+    const b = r.getBoundingClientRect(), after = b.height ? e.clientY > b.top + b.height / 2 : false;
+    r.classList.toggle('r7-ob', after); r.classList.toggle('r7-ot', !after);
+  });
+  view.addEventListener('drop', e => {
+    if (!r7RowDrag) return; const r = r7RowAt(e), id = r7RowDrag; r7RowDrag = null;
+    if (!r) return; e.preventDefault();
+    const after = r.classList.contains('r7-ob'), ids = (S.r7TodayIds || []).filter(x => x !== id);
+    let k = ids.indexOf(r.dataset.kid); if (k < 0) return; if (after) k++;
+    ids.splice(k, 0, id);
+    if (ids.join() !== (S.r7TodayIds || []).join()) r7OrderSet(ids, null); else render();
+  });
+  view.addEventListener('dragend', () => { r7RowDrag = null; view.querySelectorAll('.r7-ot, .r7-ob, .r7-dragging').forEach(x => x.classList.remove('r7-ot', 'r7-ob', 'r7-dragging')); });
+
   Object.assign(window.__gcTest, { r7: { range: pid => r7Range(goal(pid)), layout: () => r7Layout(), setDate: (pid, id, d) => r7SetDate(pid, id, d), needPerWeek: (pid, id, d) => r7NeedPerWeek(pid, id, d), sweep: () => r7Sweep(), onComplete: p => r7OnComplete(p), goal: pid => JSON.parse(JSON.stringify(goal(pid))), set: () => JSON.parse(JSON.stringify(S.set)) } });
   // ==================== end of round 7 ====================
 
