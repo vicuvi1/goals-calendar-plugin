@@ -9365,7 +9365,7 @@
   }
   function r8Click(D, e) {
     const b = e.target.closest('[data-r8],[data-r8site]'); if (!b || !D.m.contains(b)) return;
-    if (b.hasAttribute('data-r8site')) { r8DraftSave(D); const ta = D.m.querySelector('#r8-prompt'); r8Copy(D.prompt || '', D.m.querySelector('#r8-copied'), 'Copied. Paste it into ' + b.textContent + ' (Ctrl+V).', ta); return; } // the link opens in a new tab by itself
+    if (b.hasAttribute('data-r8site')) { r8DraftSave(D); const nm = b.textContent.trim(); if (S.set.aiFav !== nm && R8_SITES.some(s => s[0] === nm)) { S.set.aiFav = nm; saveSettings(); } /* polish: the last AI used comes first next time */ const ta = D.m.querySelector('#r8-prompt'); r8Copy(D.prompt || '', D.m.querySelector('#r8-copied'), 'Copied. Paste it into ' + b.textContent + ' (Ctrl+V).', ta); return; } // the link opens in a new tab by itself
     const a = b.dataset.r8;
     if (a === 'close') { closeModal(); return; }
     if (a === 'goto') { if (+b.dataset.s < D.step) { if (D.step === 2) r8ReadOpts(D); D.step = +b.dataset.s; r8Draw(D); } return; }
@@ -9566,6 +9566,7 @@
       '<div class="btns"><button class="btn-text" data-act="r8-set-save">' + ic('check') + ' Save these two</button></div><p class="small muted set-note">Kept on your devices with the other settings. It only leaves the device when you paste a prompt into an AI yourself.</p></div>';
   }
   function r8After() {
+    document.documentElement.classList.toggle('r8p-on', S.tab === 'planner'); // polish: the shared footer links are hidden on the Planner page
     try {
       if (S.loading || S.error) return;
       const n = R8.note;
@@ -9645,18 +9646,19 @@
     const q = s => '"' + String(s).slice(0, 50) + '"', fd = d => fmtDay(d, { month: 'short', day: 'numeric' });
     r8ActiveGoals().filter(p => { const g = goal(p.id); return !g.paused && !g.archived; }).forEach(p => {
       const pid = p.id, g = goal(pid), st = status(pid);
-      if (st.state === 'behind' && !st.ongoing) add({ k: 'replan', pid, text: q(p.title) + ' is behind' + (st.reasons[0] ? ' (' + st.reasons[0] + ')' : '') + '.', btn: 'Re-plan' }, 'g' + pid);
-      else if (st.stalled && !st.planned) add({ k: 'next-2-weeks', pid, text: q(p.title) + ' has nothing planned in the next 7 days.', btn: 'Plan next 2 weeks' }, 'g' + pid);
+      // polish: each row is the goal name + a short reason + one button (name / why); the reason never repeats the name
+      if (st.state === 'behind' && !st.ongoing) add({ k: 'replan', pid, name: p.title, why: 'Behind' + (st.reasons[0] ? ': ' + st.reasons[0] : ''), btn: 'Re-plan' }, 'g' + pid);
+      else if (st.stalled && !st.planned) add({ k: 'next-2-weeks', pid, name: p.title, why: 'Nothing planned in the next 7 days', btn: 'Plan next 2 weeks' }, 'g' + pid);
       const open = (S.unitsBy[pid] || []).filter(u => u.open && !u.arch);
       const ex = sgSorted(g).find(m => !m.done && m.date && m.date >= T && m.date <= addDays(T, 21) && R8_EXAM.test(m.title)) || (g.deadline && g.deadline >= T && g.deadline <= addDays(T, 21) && (R8_EXAM.test(p.title) || /study|studiu/i.test(g.category || '')) ? { title: p.title, date: g.deadline } : null);
-      if (ex && !open.some(u => R8_REV.test(u.t.title || ''))) add({ k: 'exam', pid, exName: ex.title, exDate: ex.date, text: q(ex.title) + ' is in ' + r8Pl(diffDays(T, ex.date), 'day') + ' and has no revision tasks yet.', btn: 'Exam prep' }, 'x' + pid);
+      if (ex && !open.some(u => R8_REV.test(u.t.title || ''))) add({ k: 'exam', pid, exName: ex.title, exDate: ex.date, name: p.title, why: (ex.title === p.title ? 'Exam' : q(ex.title)) + ' in ' + r8Pl(diffDays(T, ex.date), 'day') + ', no revision tasks yet', btn: 'Exam prep' }, 'x' + pid);
       const sg = sgSorted(g).find(m => !m.done && m.date && m.date >= T && m.date <= addDays(T, 60) && !sgLeaves(pid, g, m.id).length);
-      if (sg) add({ k: 'subgoal-tasks', pid, mid: sg.id, text: 'The sub-goal ' + q(sg.title) + ' of ' + q(p.title) + ' (' + fd(sg.date) + ') has no tasks.', btn: 'Break into tasks' }, 's' + sg.id);
+      if (sg) add({ k: 'subgoal-tasks', pid, mid: sg.id, name: p.title, why: 'Sub-goal ' + q(sg.title) + ' (' + fd(sg.date) + ') has no tasks', btn: 'Break into tasks' }, 's' + sg.id);
     });
     const wd = parseDay(T).getDay();
     if ((wd === 5 || wd === 6 || wd === 0) && r8ActiveGoals().length) {
       const a = addDays(wkStart(T), 7), b = addDays(a, 6), min = S.units.filter(u => u.open && !u.arch && u.day && u.day >= a && u.day <= b).reduce((s, u) => s + (u.min || 0), 0);
-      if (min < 60) add({ k: 'week', pid: '', text: 'Next week (from ' + fd(a) + ') has ' + (min ? 'only ' + fmtMin(min) : 'nothing') + ' planned.', btn: 'Plan my week' }, 'week');
+      if (min < 60) add({ k: 'week', pid: '', name: 'Next week', why: 'From ' + fd(a) + ': ' + (min ? 'only ' + fmtMin(min) : 'nothing') + ' planned', btn: 'Plan my week' }, 'week');
     }
     return out.slice(0, 8);
   }
@@ -9673,56 +9675,118 @@
       (r8CanUndo(pid, e) && typeof API.deleteTask === 'function' ? '<button class="btn-text" data-act="r8-undo" data-pid="' + h(pid) + '" data-e="' + h(e.id) + '" title="Remove what this plan added and put back what it changed">Undo</button>' : '') + '</div>';
   }
   function r8Ago(ms) { const m = Math.round((Date.now() - ms) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : r8Pl(Math.round(m / 1440), 'day') + ' ago'; }
+  // polish: one short line per "Start a plan" card on the Planner page (the dialog keeps the longer text), and short action names
+  const R8P_SHORT = { 'new-goal': 'Idea → sub-goals and first tasks', week: 'All goals, the next 7 days', 'next-2-weeks': 'One goal, fitted to free time', replan: 'New dates, before and after', 'subgoal-tasks': 'Small tasks with minutes', exam: 'Learn, revise, mock exams' };
+  const R8P_ACT = { 'new-goal': 'New goal', week: 'Plan my week', 'next-2-weeks': 'Plan next 2 weeks', replan: 'Re-plan', 'subgoal-tasks': 'Break into tasks', exam: 'Exam prep' };
   function renderPlanner() {
-    const needs = r8Needs(), drafts = r8Drafts().slice().reverse(), hist = r8HistAll().slice(0, 30), act = r8ActiveGoals();
-    const card = (cls, icon, title, body) => '<section class="card r8p-c ' + cls + '"><h4>' + ic(icon) + ' ' + title + '</h4>' + body + '</section>';
-    const needH = needs.length ? needs.map((n, i) => '<div class="r8-h r8-need"><span class="r8-nt">' + h(n.text) + '</span><span class="spacer"></span><button class="btn-text" data-act="r8-need" data-i="' + i + '">' + ic('sparkles') + ' ' + h(n.btn) + '</button></div>').join('')
-      : '<p class="muted small">Nothing needs planning right now.</p>';
-    const startH = '<div class="r8-kinds">' + R8_KINDS.map(k => { const dis = R8_NEEDS_GOAL[k[0]] && !act.length; return '<button type="button" class="r8-kind" data-act="r8-start" data-k="' + k[0] + '"' + (dis ? ' disabled title="Add a goal first"' : '') + '>' + ic(k[3]) + '<b>' + h(k[1]) + '</b><span class="small muted">' + h(k[2]) + '</span></button>'; }).join('') + '</div>';
-    const pasteH = '<p class="small muted" style="margin:0 0 8px">Got an answer from an AI? Paste it here any time. The kind of plan and the goal are found from its lines.</p>' +
-      '<textarea id="r8p-in" rows="4" placeholder="PLAN v2 …&#10;…&#10;END PLAN" aria-label="Paste an AI answer"></textarea>' +
-      '<div class="btns"><button class="btn-primary" data-act="r8p-read">Read the answer</button><label class="btn-text r8-file">' + ic('inbox') + ' Open a .txt file<input type="file" id="r8p-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with an AI answer" /></label></div>';
-    const draftH = drafts.map(d => { const p = d.pid && projectById(d.pid); return '<div class="r8-h"><span><b>' + h(r8KindName(d.kind)) + '</b>' + (p ? ' · ' + h(p.title) : d.kind === 'exam' && d.exName ? ' · ' + h(d.exName) : '') + '</span><span class="small muted">prompt copied ' + h(r8Ago(d.at)) + '</span><span class="spacer"></span>' +
-      '<button class="btn-text" data-act="r8-draft-go" data-id="' + h(d.id) + '">Continue</button><button class="btn-text ib" data-act="r8-draft-del" data-id="' + h(d.id) + '" aria-label="Delete this draft" title="Delete">' + ic('x') + '</button></div>'; }).join('');
-    const histH = hist.length ? hist.map(x => r8HistRow(x.pid, x.e, true)).join('') : '<p class="muted small">No AI plans yet. What you add from an AI shows here, with an Undo while its items still exist.</p>';
-    const setH = '<label class="f">About me (optional, one line added to every prompt)<textarea id="r8p-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
+    // polish: one short page. Top (full width): Continue (a draft waiting for the AI's answer) and What needs planning;
+    // then Start a plan + Paste (main column) with the settings and the history small at the side (below on phones).
+    // Help is a "How it works" link (a modal), and a one-line "New here?" start line until the first AI plan is imported.
+    const needs = r8Needs(), drafts = r8Drafts().slice().reverse(), hist = r8HistAll().slice(0, 30), act = r8ActiveGoals(), isNew = !hist.length;
+    const card = (cls, icon, title, body, tag) => '<' + (tag || 'section') + ' class="card r8p-c ' + cls + '"><h4>' + ic(icon) + ' ' + title + '</h4>' + body + '</' + (tag || 'section') + '>';
+    const needH = needs.map((n, i) => '<div class="r8-h r8-need' + (i >= 5 ? ' r8p-more' : '') + '">' + (n.pid ? '<span class="dot" style="background:' + h(colorOf(n.pid)) + '"></span>' : '<span class="dot r8p-nodot"></span>') +
+      '<span class="r8-nt"><b>' + h(n.name) + '</b><span class="small muted">' + h(n.why) + '</span></span><button class="btn-text" data-act="r8-need" data-i="' + i + '">' + h(n.btn) + '</button></div>').join('') +
+      (needs.length > 5 ? '<button type="button" class="r8p-ln r8p-showmore" data-act="r8p-more">Show ' + (needs.length - 5) + ' more</button>' : '');
+    const startH = '<div class="r8-kinds r8p-kinds">' + R8_KINDS.map(k => { const dis = R8_NEEDS_GOAL[k[0]] && !act.length; return '<button type="button" class="r8-kind" data-act="r8-start" data-k="' + k[0] + '"' + (dis ? ' disabled title="Add a goal first"' : ' title="' + h(k[2]) + '"') + '>' + ic(k[3]) + '<b>' + h(k[1]) + '</b><span class="small muted">' + h(R8P_SHORT[k[0]] || k[2]) + '</span></button>'; }).join('') + '</div>';
+    const box = (id, did, label, rows) => '<textarea id="' + id + '" class="r8p-drop" rows="' + rows + '"' + (did ? ' data-id="' + h(did) + '"' : '') + ' placeholder="Paste the AI\'s answer here, or drop a .txt file. It is read at once." aria-label="' + h(label) + '" title="Paste (Ctrl+V) or drop a .txt file; Ctrl+Enter reads typed text"></textarea>';
+    const pasteH = box('r8p-in', '', 'Paste an AI answer', 3) +
+      '<div class="r8p-links small"><label class="r8p-ln r8-file">Open a .txt file<input type="file" id="r8p-file" accept=".txt,.md,text/plain" aria-label="Open a .txt file with an AI answer" /></label></div>';
+    const dTitle = d => { const p = d.pid && projectById(d.pid); return (R8P_ACT[d.kind] || r8KindName(d.kind)) + (p ? ' ' + p.title : d.kind === 'exam' && d.exName ? ' ' + d.exName : ''); };
+    const d0 = drafts[0];
+    const contH = d0 ? '<div class="r8p-ch"><b>' + h(dTitle(d0)) + '</b><span class="small muted"> · waiting for the AI\'s answer · copied ' + h(r8Ago(d0.at)) + '</span></div>' + box('r8p-cin', d0.id, 'Paste the AI\'s answer for ' + dTitle(d0), 3) +
+      '<div class="r8p-links small"><button type="button" class="r8p-ln" data-act="r8p-recopy" data-id="' + h(d0.id) + '">Copy the prompt again</button><span aria-hidden="true">·</span><button type="button" class="r8p-ln" data-act="r8-draft-del" data-id="' + h(d0.id) + '">Drop</button><span class="muted" id="r8p-cst" role="status"></span></div>' +
+      (drafts.length > 1 ? '<div class="r8p-others">' + drafts.slice(1).map(d => '<div class="r8-h"><span class="r8-nt"><b>' + h(dTitle(d)) + '</b><span class="small muted">copied ' + h(r8Ago(d.at)) + '</span></span>' +
+        '<button class="btn-text" data-act="r8-draft-go" data-id="' + h(d.id) + '">Continue</button><button class="btn-text ib" data-act="r8-draft-del" data-id="' + h(d.id) + '" aria-label="Drop this draft" title="Drop">' + ic('x') + '</button></div>').join('') + '</div>' : '') : '';
+    const histH = hist.map(x => r8HistRow(x.pid, x.e, true)).join('');
+    const setH = '<label class="f">About me (added to every prompt)<textarea id="r8p-about" rows="2" maxlength="400" placeholder="Student, 2nd year maths, second job on weekends, I study best in the morning.">' + h(S.set.aiAbout || '') + '</textarea></label>' +
       '<div class="r8p-row"><label class="f">Interview<select id="r8p-mode"><option value="quick"' + (S.set.aiMode !== 'deep' ? ' selected' : '') + '>Quick (all at once)</option><option value="deep"' + (S.set.aiMode === 'deep' ? ' selected' : '') + '>Deep (one by one)</option></select></label>' +
-      '<label class="f">Favourite AI<select id="r8p-fav"><option value="">None</option>' + R8_SITES.map(s => '<option' + (S.set.aiFav === s[0] ? ' selected' : '') + '>' + h(s[0]) + '</option>').join('') + '</select></label>' +
-      '<label class="f">Spare time kept free (%)<input type="number" id="r8p-buf" min="0" max="50" step="1" value="' + r8Buf() + '" /></label></div>' +
-      '<div class="btns"><button class="btn-text" data-act="r8p-save">' + ic('check') + ' Save</button></div><p class="small muted set-note">The favourite AI\'s button comes first. The spare time is the buffer the AI keeps in its maths (20% is a good start). Stored with your settings; it only leaves the device in a prompt you paste yourself.</p>';
-    view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Planner</h2><div class="small muted">Plan with any free AI: the app writes the prompt, you talk to the AI, then paste its answer back here.</div></div></div>' +
-      '<div class="r8p">' + '<div class="r8p-main">' + card('r8p-need', 'flag', 'What needs planning', needH) + card('r8p-start', 'sparkles', 'Start a plan', startH) + card('r8p-paste', 'list', 'Paste an answer', pasteH) + '</div>' +
-      '<div class="r8p-side">' + (drafts.length ? card('r8p-drafts', 'clock', 'In progress', '<p class="small muted" style="margin:0 0 4px">Prompts you copied but did not import yet. Kept on this device for 30 days.</p>' + draftH) : '') +
-      card('r8-hist r8p-hist', 'repeat', 'History', histH) + card('r8p-set', 'sliders', 'Planning settings', setH) + '</div></div>' +
-      '<div class="r8p-help">' + r8GuideHtml().replace(' id="r8-guide"', ' id="r8-help"') + '</div>';
+      '<label class="f" title="The buffer the AI keeps free in its maths. 20% is a good start.">Spare time (%)<input type="number" id="r8p-buf" min="0" max="50" step="1" value="' + r8Buf() + '" /></label></div>' +
+      '<div class="small muted r8p-saved" id="r8p-saved" role="status" aria-live="polite"></div>';
+    view.innerHTML = '<div class="pg-h r8p-h"><div class="pg-t"><h2>Planner</h2></div>' + (isNew ? '' : '<button type="button" class="r8p-ln" data-act="r8p-how">How it works</button>') + '</div>' +
+      (isNew ? '<p class="r8p-new small">New here? Pick what to plan, copy the prompt into any free AI, paste its answer back. <button type="button" class="r8p-ln" data-act="r8p-how">How it works</button></p>' : '') +
+      '<div class="r8p-top">' + (d0 ? card('r8p-cont', 'clock', 'Continue', contH) : '') +
+      (needs.length ? card('r8p-need', 'flag', 'What needs planning', needH) : '<p class="r8p-need r8p-quiet small muted">Nothing needs planning right now.</p>') + '</div>' +
+      '<div class="r8p">' + '<div class="r8p-main">' + card('r8p-start', 'sparkles', 'Start a plan', startH) + card('r8p-paste', 'list', 'Paste an answer', pasteH) + '</div>' +
+      '<div class="r8p-side">' + card('r8p-set', 'sliders', 'Planning settings', setH) + (hist.length ? card('r8-hist r8p-hist', 'repeat', 'History', histH) : '') + '</div></div>';
     R8.needs = needs;
   }
+  // polish: the paste boxes read by themselves: on paste, on dropping a .txt file (or text), and on Ctrl+Enter; no Read button.
+  // A box with data-id belongs to a draft (Continue): its answer opens the dialog with that draft's kind and goal.
+  function r8pRead(text, did) {
+    const v = String(text || ''); if (!v.trim()) return;
+    const d = did && r8Drafts().find(x => x.id === did);
+    if (d) r8Dialog(Object.assign({}, d, { step: 4, draftId: d.id, from: d.pid ? 'goal' : '', text: v })); else r8Dialog({ text: v });
+  }
+  const r8pBox = t => t && t.classList && t.classList.contains('r8p-drop') && S.tab === 'planner';
+  view.addEventListener('paste', e => { const t = e.target; if (!r8pBox(t)) return; setTimeout(() => { const v = t.value; if (!v.trim()) return; t.value = ''; r8pRead(v, t.dataset.id); }, 0); });
+  view.addEventListener('keydown', e => { const t = e.target; if (!r8pBox(t) || e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); const v = t.value; if (!v.trim()) { toast('Paste the AI\'s answer first.'); return; } t.value = ''; r8pRead(v, t.dataset.id); });
+  view.addEventListener('dragover', e => { if (!r8pBox(e.target)) return; e.preventDefault(); e.target.classList.add('r8p-over'); });
+  view.addEventListener('dragleave', e => { if (r8pBox(e.target)) e.target.classList.remove('r8p-over'); });
+  view.addEventListener('drop', e => {
+    const t = e.target; if (!r8pBox(t)) return; e.preventDefault(); t.classList.remove('r8p-over');
+    const dt = e.dataTransfer, f = dt && dt.files && dt.files[0], did = t.dataset.id;
+    if (f) { const rd = new FileReader(); rd.onload = () => r8pRead(String(rd.result || ''), did); rd.readAsText(f); return; }
+    const s = dt && dt.getData ? dt.getData('text/plain') || dt.getData('text') : ''; if (s) r8pRead(s, did);
+  });
+  // settings save themselves (change = on blur for the text box), with a small "Saved" line; no Save button
+  let r8pSavedT = 0;
+  async function r8pSaveSet() {
+    const v = id => (document.getElementById(id) || {}).value || '';
+    const ab = v('r8p-about').replace(/\s+/g, ' ').trim().slice(0, 400), md = v('r8p-mode') === 'deep' ? 'deep' : 'quick', bfs = v('r8p-buf'), bf = Math.round(+bfs);
+    const nb = bfs !== '' && bf >= 0 && bf <= 50 ? bf : undefined;
+    if (ab === (S.set.aiAbout || '') && md === (S.set.aiMode || 'quick') && nb === S.set.aiBuffer) return;
+    if (ab) S.set.aiAbout = ab; else delete S.set.aiAbout;
+    S.set.aiMode = md;
+    if (nb !== undefined) S.set.aiBuffer = nb; else delete S.set.aiBuffer;
+    const ok = await saveSettings(), st = document.getElementById('r8p-saved');
+    if (st) { st.textContent = ok ? 'Saved' : 'Could not save'; clearTimeout(r8pSavedT); r8pSavedT = setTimeout(() => { if (st.isConnected) st.textContent = ''; }, 2500); }
+  }
   view.addEventListener('change', e => {
-    const t = e.target; if (!t || t.id !== 'r8p-file') return;
+    const t = e.target; if (!t) return;
+    if (t.id === 'r8p-about' || t.id === 'r8p-mode' || t.id === 'r8p-buf') { r8pSaveSet(); return; }
+    if (t.id !== 'r8p-file') return;
     const f = t.files && t.files[0]; if (!f) return;
     const rd = new FileReader(); rd.onload = () => { t.value = ''; r8Dialog({ text: String(rd.result || '') }); }; rd.readAsText(f);
   });
+  function r8pHow() {
+    const g = r8GuideHtml().replace('class="card g-note r8-guide" id="r8-guide"', 'class="r8-guide r8p-howm" id="r8-help"').replace('<h4>', '<h3>').replace('</h4>', '</h3>');
+    openModal(g + '<div class="btns"><button type="button" class="btn-text" data-r8p="close">Close</button></div>', m => {
+      m.classList.add('r8-m');
+      m.addEventListener('click', e => { const b = e.target.closest('[data-act=ai-goal],[data-r8p=close]'); if (!b) return; closeModal(); if (b.dataset.act === 'ai-goal') r8Dialog({}); });
+    });
+  }
   Object.assign(acts, {
     'r8-need': el => { const n = (R8.needs || [])[+el.dataset.i]; if (!n) return; r8Dialog({ kind: n.k, pid: n.pid, mid: n.mid || '', exName: n.exName || '', exDate: n.exDate || '', exPid: n.k === 'exam' ? n.pid : '', from: n.pid ? 'goal' : 'today' }); },
     'r8-start': el => { const k = el.dataset.k; r8Dialog({ kind: k, from: k === 'week' ? 'today' : '' }); },
-    'r8p-read': () => { const ta = document.getElementById('r8p-in'), v = ta ? ta.value : ''; if (!v.trim()) { toast('Paste the AI\'s answer first.'); if (ta) ta.focus(); return; } ta.value = ''; r8Dialog({ text: v }); },
+    'r8p-more': el => { const c = el.closest('.r8p-need'); if (c) c.classList.add('open'); const nx = c && c.querySelector('.r8p-more [data-act=r8-need]'); el.remove(); if (nx) try { nx.focus(); } catch (e) { /* ignore */ } },
+    'r8p-how': () => r8pHow(),
+    'r8p-recopy': el => {
+      const d = r8Drafts().find(x => x.id === el.dataset.id); if (!d) { render(); return; }
+      const st = document.getElementById('r8p-cst'), pr = r8Prompt(d.kind, Object.assign({}, d));
+      r8DraftsPut(r8Drafts().map(x => x.id === d.id ? Object.assign({}, x, { at: Date.now() }) : x));
+      const done = ok => { if (st) st.textContent = ok ? ' Copied. Paste it into the AI.' : ' Could not copy here. Use Continue on the plan dialog.'; };
+      try { navigator.clipboard.writeText(pr).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+    },
     'r8-draft-go': el => { const d = r8Drafts().find(x => x.id === el.dataset.id); if (!d) { render(); return; } r8Dialog(Object.assign({}, d, { step: 4, draftId: d.id, from: d.pid ? 'goal' : '' })); },
     'r8-draft-del': el => { r8DraftDrop(el.dataset.id); render(); },
-    'r8p-save': async () => {
-      const v = id => (document.getElementById(id) || {}).value || '';
-      const s = snapTake({ set: ['aiAbout', 'aiMode', 'aiFav', 'aiBuffer'] }), ab = v('r8p-about').replace(/\s+/g, ' ').trim().slice(0, 400), bf = Math.round(+v('r8p-buf'));
-      if (ab) S.set.aiAbout = ab; else delete S.set.aiAbout;
-      S.set.aiMode = v('r8p-mode') === 'deep' ? 'deep' : 'quick';
-      if (R8_SITES.some(x => x[0] === v('r8p-fav'))) S.set.aiFav = v('r8p-fav'); else delete S.set.aiFav;
-      if (v('r8p-buf') !== '' && bf >= 0 && bf <= 50) S.set.aiBuffer = bf; else delete S.set.aiBuffer;
-      if (await saveSettings()) { render(); toast('Planning settings saved.', snapUndo(s)); }
-    },
   });
   document.head.insertAdjacentHTML('beforeend', '<style>' +
-    '.r8p{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}.r8p-main,.r8p-side{display:grid;gap:16px;min-width:0}.r8p-c h4 .ic{width:15px;height:15px}' +
-    '.r8p .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}.r8p .r8-h:first-of-type{border-top:0}.r8p .r8-h .btn-text{min-height:30px;padding:0 10px}' +
-    '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}.r8p-help{margin-top:16px}.r8p-help .g-note{max-width:none}' +
+    '.r8p{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:16px;align-items:start}.r8p-main,.r8p-side,.r8p-top{display:grid;gap:16px;min-width:0}.r8p-top{margin-bottom:16px}.r8p-c h4 .ic{width:15px;height:15px}' +
+    '.r8p-top .r8-h,.r8p .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}.r8p-top .r8-h:first-of-type,.r8p .r8-h:first-of-type{border-top:0}.r8p-top .r8-h .btn-text,.r8p .r8-h .btn-text{min-height:30px;padding:0 10px}' +
+    '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}' +
+    // polish: rows of What needs planning (dot, name, reason, one button), the Continue card, small text links, the paste boxes, the start grid
+    '.r8p-need .r8-nt{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.r8p-need .r8-nt b{font-weight:600}.r8p-need .dot{width:10px;height:10px}.r8p-nodot{background:var(--line)}.r8p-need:not(.open) .r8p-more{display:none}' +
+    '.r8p-quiet{margin:0;padding:2px 2px}.r8p-new{margin:-6px 0 14px;color:var(--text-color-muted)}.r8p-h{justify-content:space-between}' +
+    '.r8p-ln{font:inherit;background:none;border:0;padding:2px 4px;margin:0 -4px;min-height:0;border-radius:6px;color:var(--pri);text-decoration:underline;text-underline-offset:2px;cursor:pointer;box-shadow:none;width:auto}.r8p-ln:hover{background:var(--hover)}.r8p-ln:focus-visible,.r8-file.r8p-ln:focus-within{outline:2px solid var(--pri);outline-offset:1px}' +
+    '.r8p-showmore{margin-top:6px}.r8p-links{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px}.r8p-links>span[aria-hidden]{color:var(--text-color-muted)}' +
+    '.r8p-ch{margin:0 0 8px;overflow-wrap:anywhere}.r8p-drop{width:100%;box-sizing:border-box;resize:vertical;min-height:72px}.r8p-drop.r8p-over{outline:2px dashed var(--pri);outline-offset:2px}' +
+    '.r8p-cont{border-left:4px solid var(--pri)}.r8p-others{margin-top:10px;border-top:1px solid var(--line)}' +
+    '.r8p-kinds{grid-template-columns:repeat(3,minmax(0,1fr))}.r8p-kinds .r8-kind{height:100%;padding:10px 12px}.r8p-kinds .r8-kind span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.r8p-saved{min-height:1.2em;margin-top:4px}.r8p-howm{margin-bottom:6px}.r8p-howm h3{margin-top:0}' +
+    'html.r8p-on .host-foot{display:none}' +
+    '@media (max-width:1100px){.r8p-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
     '@media (max-width:860px){.r8p{grid-template-columns:minmax(0,1fr)}}' +
+    '@media (max-width:560px){.r8p-kinds{grid-template-columns:minmax(0,1fr)}.r8p-kinds .r8-kind span{white-space:normal}}' +
     '</style>');
   // ==================== end of round 8 ====================
 
