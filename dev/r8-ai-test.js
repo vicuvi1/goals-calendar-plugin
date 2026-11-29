@@ -68,7 +68,7 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
   ok('f5 the continue message names the last complete line', /cut off/.test(R.contMsg(cutR.cut)) && R.contMsg(cutR.cut).indexOf('TASK: 2026-12-15 | 60 min | Matrices: exercises 1-10') >= 0 && /finish with END PLAN/.test(R.contMsg(cutR.cut)));
 
   // ---------- each prompt's own example imports (prompt and reader stay in sync) ----------
-  const kinds = { 'new-goal': [3, 3, 0, 1, {}], 'next-2-weeks': [0, 3, 1, 0, { pid: 'p1' }], replan: [0, 1, 4, 0, { pid: 'p1' }], week: [0, 3, 0, 0, {}], 'subgoal-tasks': [0, 3, 0, 0, { pid: 'p1', mid: 'm1' }], exam: [3, 3, 0, 0, { exName: 'ALGA', exDate: day(40), topics: 'Matrices\nVector spaces' }] };
+  const kinds = { 'new-goal': [3, 3, 0, 1, {}], 'next-2-weeks': [0, 3, 1, 0, { pid: 'p1' }], replan: [0, 1, 4, 0, { pid: 'p1' }], week: [0, 3, 0, 0, {}], 'subgoal-tasks': [0, 3, 0, 0, { pid: 'p1', mid: 'm1' }], exam: [3, 3, 0, 0, { exName: 'ALGA', exDate: day(40), topics: 'Matrices\nVector spaces' }], 'next-stage': [2, 3, 1, 0, { pid: 'p1' }] };
   Object.keys(kinds).forEach(k => {
     const [s, t, c, r, o] = kinds[k], pr = R.prompt(k, Object.assign({ mode: 'quick' }, o)), ex = R.read(pr.slice(pr.indexOf('EXAMPLE (')), k);
     ok('e1 ' + k + ': the example in its prompt imports', !ex.error && ex.plan.kind === k && ex.plan.subs.length === s && ex.plan.tasks.length === t && ex.plan.changes.length === c && ex.plan.repeats.length === r && !ex.msgs.length, JSON.stringify(ex.error || [ex.plan.kind, ex.plan.subs.length, ex.plan.tasks.length, ex.plan.changes.length, ex.msgs]));
@@ -264,7 +264,7 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
   q('.tab[data-tab=goals]').click(); await wait(30);
   ok('w7 the Goals page button says "Plan with an AI"', /Plan with an AI/.test(txt(q('#view [data-act=ai-goal]'))));
   q('#view [data-act=ai-goal]').click(); await wait(30);
-  ok('w7 step 1: six kinds, keyboard buttons', qa('.r8-kind').length === 6 && qa('.r8-kind').every(b => b.tagName === 'BUTTON' && b.getAttribute('role') === 'radio'));
+  ok('w7 step 1: seven kinds (r10: Continue a goal), keyboard buttons', qa('.r8-kind').length === 7 && qa('.r8-kind').every(b => b.tagName === 'BUTTON' && b.getAttribute('role') === 'radio'));
   doc.getElementById('modal-root').innerHTML = '';
   q('.tab[data-tab=guide]').click(); await wait(30);
   ok('w8 the Guide has the AI planning section', /Plan with a free AI/.test(txt(q('#r8-guide'))) && /If the import fails/.test(txt(q('#r8-guide'))) && /PLAN v2 new-goal/.test(txt(q('#r8-guide .r8-ex'))));

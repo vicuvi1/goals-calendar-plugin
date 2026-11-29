@@ -470,6 +470,54 @@
    "day": "2026-12-14"
   }
  },
+ "next-stage-extend.txt": {
+  "kind": "next-stage",
+  "subs": 2,
+  "tasks": 3,
+  "changes": 2,
+  "repeats": 0,
+  "c0": {
+   "type": "deadline",
+   "value": "2027-03-20"
+  },
+  "c1": {
+   "type": "total",
+   "value": 120
+  },
+  "t2": {
+   "day": "",
+   "minutes": 45
+  }
+ },
+ "next-stage-new-ro.txt": {
+  "kind": "next-stage",
+  "goal": "Spaniolă B1, etapa 2",
+  "deadline": "2027-04-30",
+  "subs": 2,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "measure": {
+   "type": "hours",
+   "total": 40,
+   "unit": ""
+  },
+  "t0": {
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "next-stage-gemini-bold.txt": {
+  "kind": "next-stage",
+  "subs": 1,
+  "tasks": 1,
+  "changes": 1,
+  "repeats": 0,
+  "c0": {
+   "type": "deadline",
+   "value": "2027-02-28"
+  }
+ },
  "no-plan.txt": {
   "error": true
  },
