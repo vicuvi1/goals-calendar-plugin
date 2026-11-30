@@ -6716,7 +6716,7 @@
     const boxE = '<div class="wc-box"><h5>Next to your usual week' + (D.cur && D.hasPrev ? r9Help('Compared up to the same weekday, so a week that is still running is not judged too early.') : '') + '</h5>' + (D.hasPrev ? cmp('Time', D.now.ms, D.avg.ms, 't') + cmp('Tasks done', D.now.done, D.avg.done) + cmp('Focus sessions', D.now.focus, D.avg.focus) +
       cbLegend([['', 'Average of the 4 weeks before', 'pl'], ['', D.cur ? 'This week so far' : 'This week', 'pri']])
       : '<div class="small muted">Nothing recorded in the four weeks before, so there is nothing to compare with yet.</div>') + '</div>';
-    return '<div class="card wc"><div class="tc-head"><h4>' + ic('chart') + ' ' + (D.cur ? 'This week in charts' : 'That week in charts') + '</h4><span class="small muted">' + fmtMin(tot / 60000) + ' on your goals</span></div><div class="wc-grid">' + boxA + boxB + boxC + boxE + '</div></div>';
+    return '<div class="card wc"><div class="tc-head"><h4>' + ic('chart') + ' ' + (D.cur ? 'This week in charts' : 'That week in charts') + '</h4><span class="small muted">' + fmtMin(tot / 60000) + (D.goals.some(x => x.p.id === R11A.OTHER) ? ' worked' : ' on your goals') + '</span></div><div class="wc-grid">' + boxA + boxB + boxC + boxE + '</div></div>';
   }
 
   // ---------- h1: goal history, a life timeline of finished goals ----------

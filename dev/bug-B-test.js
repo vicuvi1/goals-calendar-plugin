@@ -153,6 +153,20 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 7. Week review: the charts' header does not call Inbox time "on your goals" ----------
+  {
+    const W = mkWorld();
+    W.tasks.push(T('g1', 'Goal work', { projectId: 'pT', timeSpentOnDay: { [day(0)]: 2 * H }, timeSpent: 2 * H }), T('i1', 'Inbox work', { projectId: 'INBOX_PROJECT', timeSpentOnDay: { [day(0)]: 0.5 * H }, timeSpent: 0.5 * H }));
+    const dom = await boot(W); const w = dom.window, doc = w.document; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const q = s => doc.querySelector(s), txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ');
+    q('[data-tab=review]').click(); await wait(80);
+    ok('week report: 2h 30m worked, 2h on goals', /2h 30m ?worked · 2h on goals/.test(txt(q('.wr'))), txt(q('.wr')).slice(0, 200));
+    const head = txt(q('.wc .tc-head'));
+    ok('week charts header: never "2h 30m on your goals"', !/2h 30m on your goals/.test(head), head);
+    ok('no script errors (7)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
