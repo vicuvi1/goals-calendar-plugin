@@ -1681,8 +1681,9 @@
     // share of each sub-goal finished between a and b: its tasks done then, plus the rest when it was marked done then
     // (round 4: or its hours / number in that time; a weight makes it count more or less)
     if (mt === 'parts') return g.milestones.reduce((s, m) => s + sgFracIn(pid, g, m, a, b) * sgFactor(g, m), 0);
-    // repeating tasks are not progress on a tasks goal (measVal leaves them out), so they are not counted here either
-    return ls.filter(t => { if (!t.isDone || !t.doneOn || isRepeat(t)) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
+    // repeating tasks are not progress on a tasks goal with a finish line (measVal leaves them out), so they are not counted
+    // here either; an ongoing goal only has its week, and a habit's repeating task is exactly what that week counts
+    return ls.filter(t => { if (!t.isDone || !t.doneOn || (isRepeat(t) && !g.ongoing)) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
   }
   function spentMs(pid, a, b) {
     let ms = 0;

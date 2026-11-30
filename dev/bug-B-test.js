@@ -56,6 +56,13 @@ const boot = async W => {
     ok('no script errors (1)', !errs.length, errs.join(' | '));
     dom.window.close();
   }
+  {
+    // ...but an ongoing tasks goal (a habit) counts its repeating task in its week
+    const W = mkWorld(); W.store.goal_pT = JSON.stringify({ ongoing: true, startDay: day(-30), milestones: [], measure: { type: 'tasks', total: 0, weekly: 7 } });
+    const dom = await boot(W); const t = dom.window.__gcTest;
+    ok('ongoing tasks goal: this week counts the repeating task done today', t.r4.status('pT').weekVal >= 1, t.r4.status('pT').weekVal);
+    dom.window.close();
+  }
 
   // ---------- 2. junk dates in old saved data must not crash the Progress page or show NaN ----------
   {
