@@ -11403,6 +11403,7 @@
   function r11aWkSuggest(pid) {
     const g = S.goals[pid]; if (!g || g.completed || g.paused || g.archived) return null;
     const type = g.measure.type; if (['hours', 'count', 'tasks'].indexOf(type) < 0 || +g.measure.weekly > 0) return null;
+    if (g.weekTimes && +g.weekTimes.n > 0) return null; // "N times a week" already is its weekly target (r11gWeek)
     if (S.set.r11aNoWk && S.set.r11aNoWk[pid]) return null;
     const st = status(pid); let v = 0, why = '';
     if (st.need > 0) { v = st.need; why = 'what is left, spread over the weeks to the deadline'; }

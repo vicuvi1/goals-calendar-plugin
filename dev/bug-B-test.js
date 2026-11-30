@@ -94,6 +94,7 @@ const boot = async W => {
     ok('habit 2 of 4 times this week: status pct is 50', st.pct === 50, st.pct);
     q('[data-tab=goals]').click(); await wait(60);
     const card = q('.goal-card[data-id=pH]');
+    ok('habit with a times-a-week target: no "Set N tasks a week?" suggestion', t.r11a.wk('pH') === null, JSON.stringify(t.r11a.wk('pH')));
     ok('habit card: text says 2 / 4 times and the ring says 50%', !!card && /This week 2 \/ 4 times/.test(card.textContent) && /50%/.test(card.querySelector('.ring').textContent), card && card.textContent.replace(/\s+/g, ' ').slice(0, 160));
     ok('no script errors (3)', !errs.length, errs.join(' | '));
     dom.window.close();
