@@ -1821,8 +1821,11 @@
     // o6: a goal with no end date. Only the weekly target counts: no "behind", no forecast, no deadline warnings.
     if (g.ongoing && !g.deadline) {
       const wv = valueIn(pid, wr[0], wr[1]), wt = type === 'parts' ? 0 : +g.measure.weekly || 0;
-      return { pid, g, value, total, pct: wt > 0 ? clamp(Math.round(wv / wt * 100), 0, 100) : 0, reasons: [], expected: null, gap: 0, need: null, daysLeft: null,
-        state: g.completed ? 'done' : g.paused ? 'paused' : wt > 0 ? 'ok' : 'none', stalled: false, fc: null, next: upcoming[0] || null,
+      // without a weekly number, a "times a week" session is the target (as r11gWeek shows it), so the ring follows it too
+      const wtN = !(wt > 0) && g.weekTimes && +g.weekTimes.n > 0 ? +g.weekTimes.n : 0;
+      const wPct = wt > 0 ? clamp(Math.round(wv / wt * 100), 0, 100) : wtN ? clamp(Math.round(r11gTimesIn(pid, g.weekTimes, wr[0], wr[1]) / wtN * 100), 0, 100) : 0;
+      return { pid, g, value, total, pct: wPct, reasons: [], expected: null, gap: 0, need: null, daysLeft: null,
+        state: g.completed ? 'done' : g.paused ? 'paused' : wt > 0 || wtN ? 'ok' : 'none', stalled: false, fc: null, next: upcoming[0] || null,
         weekVal: wv, weekTarget: wt, openCount: openU.length, backlog: openU.filter(u => !u.day), reached: false, planned: false, notStarted: false, ongoing: true, pct1, m2: null };
     }
     let state;

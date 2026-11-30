@@ -78,6 +78,24 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 3. an ongoing habit measured in "times a week": the ring and bar follow the same week number as the text ----------
+  {
+    const W = mkWorld();
+    W.projects.push({ id: 'pH', title: 'Run', theme: { primary: '#4caf50' } });
+    W.store.goal_pH = JSON.stringify({ ongoing: true, startDay: day(-30), measure: { type: 'tasks', total: 0, weekly: 0 }, weekTimes: { n: 4, title: 'Run', minutes: 30 } });
+    // two runs today (today is always in this week), one 8 days ago (never in this week)
+    W.tasks.push(T('h1', 'Run', { projectId: 'pH', isDone: true, doneOn: at(0, 8) }), T('h2', 'Run', { projectId: 'pH', isDone: true, doneOn: at(0, 18) }), T('h3', 'Run', { projectId: 'pH', isDone: true, doneOn: at(-8) }));
+    const dom = await boot(W); const w = dom.window, doc = w.document, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const q = s => doc.querySelector(s);
+    const st = t.status('pH');
+    ok('habit 2 of 4 times this week: status pct is 50', st.pct === 50, st.pct);
+    q('[data-tab=goals]').click(); await wait(60);
+    const card = q('.goal-card[data-id=pH]');
+    ok('habit card: text says 2 / 4 times and the ring says 50%', !!card && /This week 2 \/ 4 times/.test(card.textContent) && /50%/.test(card.querySelector('.ring').textContent), card && card.textContent.replace(/\s+/g, ' ').slice(0, 160));
+    ok('no script errors (3)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
