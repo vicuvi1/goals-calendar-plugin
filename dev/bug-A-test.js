@@ -44,5 +44,20 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A1 undo keeps a pin made after the run', !!(E.SET().ap.pin || {}).b, E.SET().ap);
     E.w.close();
   }
+  // A2: a deleted task restored from the trash is not made again by Ctrl+Z (the toast's Undo stays on the stack)
+  {
+    const E = await boot({ today: '2026-11-30', tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: '2026-11-30' }, { id: 'b', title: 'Other', projectId: 'gS' }], store: { goal_gS: GS } });
+    await E.G.r10.del('a'); await E.G.r11t.wait();
+    await E.G.r11t.trashDialog(); await wait(30);
+    E.q('[data-r11rs]').click(); await wait(150); await E.G.r11t.wait();
+    ok('A2 setup: restored from the trash', E.tasks.filter(t => t.title === 'Vocab').length === 1);
+    if (E.q('.modal [data-x]')) E.q('.modal [data-x]').click();
+    await E.G.r6.undoLast(); await wait(150);
+    ok('A2 Ctrl+Z afterwards does not make a second copy', E.tasks.filter(t => t.title === 'Vocab').length === 1, E.tasks.map(t => t.title));
+    await E.G.r11t.batchDelete(['b']); await E.G.r11t.wait();
+    await E.G.r6.undoLast(); await wait(150);
+    ok('A2 Undo of a select-many delete still brings the task back', E.tasks.filter(t => t.title === 'Other').length === 1, E.tasks.map(t => t.title));
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

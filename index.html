@@ -10589,6 +10589,9 @@
     toast('Deleted "' + t.title + '".', { label: 'Undo', fn: () => { r11tTrashDrop(tr); return r10Restore(snap); } });
   }
   async function r10Restore(snap, quiet) { // round 11 T6: quiet = no reload and no message (the trash and Undo of many do those); true when it worked
+    // bug A: a task brought back once (from the trash, or by Undo / Ctrl+Z) is not made a second time by the other way
+    const back = R11T.back || (R11T.back = {}), bk = snap && snap.main ? snap.main.id + '|' + snap.main.title : '';
+    if (bk && back[bk]) { if (!quiet) toast('"' + snap.main.title + '" is already back.'); return true; }
     const make = async (s, parentId) => {
       const o = { title: s.title, projectId: s.projectId, timeEstimate: s.timeEstimate, isDone: s.isDone, dueDay: s.dueWithTime ? null : s.dueDay, isIgnoreShortSyntax: true };
       if (s.notes) o.notes = s.notes;
@@ -10606,6 +10609,7 @@
     try {
       const m = snap.main, map = {};
       map[m.id] = await make(m, m.parentId && S.idx[m.parentId] && !S.idx[m.parentId]._arch ? m.parentId : null);
+      if (bk) back[bk] = 1;
       for (const k of snap.kids) { try { map[k.id] = await make(k, map[m.id]); } catch (e) { /* keep going */ } }
       if (snap.pid && S.goals[snap.pid] && Object.keys(snap.ms).length) { const g = goal(snap.pid); Object.keys(snap.ms).forEach(k => { if (map[k]) { S.idx[map[k]] = S.idx[map[k]] || { id: map[k] }; g.taskMs[map[k]] = snap.ms[k]; } }); await saveGoal(snap.pid); }
       const ord = r7TodayOrder(), at = snap.ord ? snap.ord.indexOf(m.id) : -1; // back in its place in Today's own order
