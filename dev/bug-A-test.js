@@ -71,5 +71,15 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A3 the night shift (22–06) of the evening before keeps the next morning free until after 06:00', r2 && hm(r2.toAt) >= 6 * 60 + 10, p2.rows);
     E.w.close();
   }
+  // A4: a sub-task of a pinned task is locked (G4) everywhere, also for start times
+  {
+    const T1 = '2026-12-01';
+    const E = await boot({ today: '2026-11-30', set: { ap: { level: 'off', pin: { p: 1 } } },
+      tasks: [{ id: 'p', title: 'Project', projectId: 'gS', subTaskIds: ['k'], dueDay: T1 }, { id: 'k', title: 'Part 1', projectId: 'gS', parentId: 'p', dueDay: T1, timeEstimate: 30 * M }, { id: 'f', title: 'Free one', projectId: 'gS', dueDay: T1, created: 3 }], store: { goal_gS: GS } });
+    const R = E.G.r14, p = R.run('times', { day: T1, manual: true });
+    ok('A4 setup: the sub-task reads as pinned', R.lock('k') === 'pinned', R.lock('k'));
+    ok('A4 start times leave the sub-task of a pinned task alone', p.rows.some(r => r.id === 'f') && !p.rows.some(r => r.id === 'k'), p.rows);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
