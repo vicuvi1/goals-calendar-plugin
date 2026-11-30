@@ -1868,11 +1868,11 @@
   }
   async function loadData0(gen0) {
     // Any failure here must NOT fall through to defaults, or the next save would wipe real data (loadData turns saves off).
-    const rawSet = await API.loadSyncedData('settings');
+    const rawSet = await loadSynced('settings'); // safe saves: a waiting write shows over what was loaded
     const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
     const goals = {}, broken = {};
     await Promise.all(S.projects.map(async p => {
-      const r = await API.loadSyncedData(goalKey(p.id));
+      const r = await loadSynced(goalKey(p.id));
       if (!r) return;
       try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
     }));
@@ -1911,7 +1911,7 @@
   async function saveSettings() {
     if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
     saveGen++;
-    try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); publishToHost(); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    const r = await persistSynced('settings', JSON.stringify(S.set)); publishToHost(); return r;
   }
   async function saveGoal(pid) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
@@ -1919,8 +1919,224 @@
     if (g.ongoing && g.deadline) g.ongoing = false; // a deadline set anywhere ends "ongoing"
     if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
     saveGen++;
-    try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    return persistSynced(goalKey(pid), JSON.stringify(g));
   }
+  // ==================== safe saves: ONE durable write path for synced data ====================
+  // Every synced write goes through persistSynced(key, json). Before the app is called, the write is kept in localStorage
+  // 'gcOutbox' ({ key: { k, json, ts, gen, base, prev } }, newest value per key: each write is the whole value). A success
+  // removes it; a failure (timeout, offline, host busy, page cut off) keeps it and retries (2 s, 5 s, 15 s, 30 s, then every
+  // 60 s, and on online, focus and the next start). base = hash of the app's value the write was made on: a retry or a replay
+  // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
+  // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
+  // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.28.1';
+  const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
+  const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
+  function obHash(s) {
+    if (s == null) return 'n';
+    s = String(s); let x = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
+    return x.toString(36) + ':' + s.length;
+  }
+  function obOkEntry(e, k) { return !!e && typeof e === 'object' && e.k === k && typeof e.json === 'string' && typeof e.gen === 'number' && typeof e.base === 'string'; }
+  function obRead() {
+    if (OB.memo) return OB.memo;
+    let o = {}; try { o = JSON.parse(localStorage.getItem(OB_KEY) || '{}'); } catch (e) { o = {}; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    Object.keys(o).forEach(k => { if (!obOkEntry(o[k], k)) delete o[k]; else { if (!Array.isArray(o[k].prev)) o[k].prev = []; OB.seq = Math.max(OB.seq, o[k].gen); } });
+    OB.memo = o; return o;
+  }
+  // false = only in memory (storage full or blocked): still retried while this page is open
+  function obWrite(o) {
+    OB.memo = o;
+    try { if (Object.keys(o).length) localStorage.setItem(OB_KEY, JSON.stringify(o)); else localStorage.removeItem(OB_KEY); return true; } catch (e) { return false; }
+  }
+  function obCount() { return Object.keys(obRead()).length; }
+  function obConflicts() { try { const a = JSON.parse(localStorage.getItem(OB_CONF) || '[]'); return (Array.isArray(a) ? a : []).filter(x => x && typeof x.k === 'string' && typeof x.json === 'string'); } catch (e) { return []; } }
+  function obConflictsPut(a) { try { if (a.length) localStorage.setItem(OB_CONF, JSON.stringify(a.slice(-20))); else localStorage.removeItem(OB_CONF); } catch (e) { /* storage blocked */ } }
+  function obGuard(p, ms) { let t; return Promise.race([Promise.resolve(p).finally(() => clearTimeout(t)), new Promise((res, rej) => { t = setTimeout(() => rej(new Error('API call timeout (no answer from the app)')), ms || OB_CFG.guardMs); })]); }
+  // the one place that calls the app's persistDataSynced
+  function obCall(key, e) {
+    let late = false;
+    const p = API.persistDataSynced(e.json, key);
+    Promise.resolve(p).then(() => { if (late) obLate(key, e); }, () => {});
+    return obGuard(p).catch(x => { late = true; throw x; });
+  }
+  // a write we gave up waiting for arrived after all: if something newer was saved meanwhile, send the newest again
+  function obLate(key, e) {
+    const cur = obRead()[key], s = OB.sent[key];
+    if (cur && cur.gen > e.gen) obSend(key);
+    else if (s && s.gen > e.gen) persistSynced(key, s.json);
+  }
+  async function persistSynced(key, json, opt) {
+    if (typeof json !== 'string') json = JSON.stringify(json);
+    const ob = obRead(), prev = ob[key];
+    const base = prev ? prev.base : OB.last[key] !== undefined ? OB.last[key] : '?';
+    const prevs = prev ? prev.prev.concat(obHash(prev.json)).slice(-6) : [];
+    ob[key] = { k: key, json, ts: Date.now(), gen: ++OB.seq, base, prev: prevs };
+    const kept = obWrite(ob);
+    if (!kept) OB.lastErr = OB.lastErr || 'Storage on this device is full or blocked: changes are kept only while this page is open.';
+    if (opt && opt.verify) { obFail(new Error('The app could not be read, so this change waits for a check before it is saved.')); return true; }
+    const p = obSend(key);
+    if (OB.failSince) { obSchedule(); obStatus(); return true; } // already retrying: do not make the screen wait
+    await Promise.race([p, new Promise(r => setTimeout(r, OB_CFG.softMs))]);
+    return true; // saved, or kept in the outbox and retried
+  }
+  function obSend(key) {
+    const f0 = OB.flight[key]; if (f0) { f0.again = true; return f0.p; }
+    const e = obRead()[key]; if (!e) return Promise.resolve(true);
+    const f = { again: false }; OB.flight[key] = f;
+    f.p = (async () => {
+      let ok = false, err = null;
+      try { await obCall(key, e); ok = true; } catch (x) { err = x; }
+      delete OB.flight[key];
+      if (ok) obDone(key, e); else obFail(err);
+      const cur = obRead()[key];
+      if (cur && cur.gen > e.gen && ok) return obSend(key); // a newer value came while this one was on its way
+      return ok && !cur;
+    })();
+    return f.p;
+  }
+  function obDone(key, e) {
+    OB.last[key] = obHash(e.json); OB.sent[key] = { gen: e.gen, json: e.json };
+    const ob = obRead(), cur = ob[key];
+    if (cur && cur.gen <= e.gen) { delete ob[key]; obWrite(ob); } else if (cur) { cur.base = obHash(e.json); obWrite(ob); }
+    if (key === 'settings') publishToHost();
+    obMaybeClear();
+  }
+  function obMaybeClear() {
+    if (obCount() || OB.tasks.length) return;
+    clearTimeout(OB.timer); OB.timer = null; clearTimeout(OB.cutT); OB.cutT = null; OB.tries = 0;
+    if (OB.failSince) {
+      OB.failSince = 0; OB.lastErr = ''; OB.timeoutErr = false; OB.saved = true; obStatus();
+      clearTimeout(OB.savedT); OB.savedT = setTimeout(() => { OB.saved = false; obStatus(); }, OB_CFG.savedMs);
+    }
+  }
+  function obFail(err) {
+    OB.lastErr = errMsg(err); OB.timeoutErr = /time ?out/i.test(OB.lastErr);
+    if (!OB.failSince) { OB.failSince = Date.now(); clearTimeout(OB.cutT); OB.cutT = setTimeout(obStatus, OB_CFG.cutMs + 20); }
+    OB.saved = false; obSchedule(); obStatus();
+  }
+  function obSchedule() {
+    if (OB.timer) return;
+    const d = OB_CFG.delays[Math.min(OB.tries, OB_CFG.delays.length - 1)]; OB.tries++;
+    OB.timer = setTimeout(() => { OB.timer = null; obFlush(); }, d);
+  }
+  function obKick() { if (!obCount() && !OB.tasks.length) return; clearTimeout(OB.timer); OB.timer = null; obFlush(); }
+  // The app's value for a key just arrived (a load). Decides what happens to a waiting write for that key:
+  // 'send' (still based on what the app holds: show ours and send it), 'done' (it arrived) or 'conflict' (changed elsewhere).
+  function obReconcile(key, raw) {
+    const ob = obRead(), e = ob[key], r = raw == null ? null : String(raw);
+    OB.last[key] = obHash(r);
+    if (!e) return 'none';
+    if (r === e.json) { obDone(key, e); return 'done'; }
+    const hr = obHash(r);
+    if (e.base === hr || e.prev.indexOf(hr) >= 0 || (e.base === '?' && r == null)) return 'send'; // '?': made before any load (a new goal); nothing there to overwrite
+    if (OB.flight[key]) return 'send'; // our own write is on its way; the next load decides
+    delete ob[key]; obWrite(ob);
+    const c = obConflicts().filter(x => x.k !== key); c.push({ k: key, json: e.json, ts: e.ts, at: Date.now() }); obConflictsPut(c);
+    errLogAdd({ message: 'outbox: a change to "' + obKeyKind(key) + '" was not applied (changed on another device)' }, 'safe');
+    obMaybeClear(); obStatus();
+    return 'conflict';
+  }
+  function obKeyKind(key) { return /^goal_/.test(key) ? 'goal' : /^focusLog_/.test(key) ? 'focus log ' + key.slice(9) : key; }
+  // every synced read: the waiting write (if any) shows over the loaded value, so the screen keeps the latest change
+  async function loadSynced(key) {
+    const raw = await API.loadSyncedData(key);
+    if (key === 'settings' || /^goal_/.test(key)) OB.raws[key] = raw == null ? null : String(raw);
+    return obReconcile(key, raw) === 'send' ? obRead()[key].json : raw;
+  }
+  async function obFlush() {
+    if (OB.flushing) return; OB.flushing = true;
+    try {
+      for (const key of Object.keys(obRead())) {
+        if (OB.flight[key]) continue;
+        let raw; try { raw = await obGuard(API.loadSyncedData(key)); } catch (e) { obFail(e); break; }
+        if (obReconcile(key, raw) !== 'send') continue;
+        if (!(await obSend(key))) break;
+      }
+      await taskFlush();
+    } catch (e) { console.warn('goals-calendar: retry failed', e); }
+    finally { OB.flushing = false; }
+    if (obCount() || OB.tasks.length) obSchedule(); else obMaybeClear();
+    obStatus();
+  }
+  // ---------- task writes: a small in-memory retry queue (never persisted across reloads) ----------
+  const OB_RAW = {};
+  if (API) ['updateTask', 'addTask', 'deleteTask'].forEach(n => {
+    const raw = API[n]; if (typeof raw !== 'function') return;
+    OB_RAW[n] = raw;
+    try { API[n] = function () { return taskCall(n, Array.prototype.slice.call(arguments)); }; } catch (e) { delete OB_RAW[n]; }
+  });
+  async function taskCall(n, args) {
+    try { const r = await obGuard(OB_RAW[n].apply(API, args)); taskOk(n, args); return r; }
+    catch (e) { taskQueue(n, args, e); throw e; } // the caller sees the failure: never a false "done"
+  }
+  function taskOk(n, args) {
+    const id = args[0];
+    if (n === 'updateTask' && args[1] && typeof args[1] === 'object') {
+      OB.tasks = OB.tasks.filter(q => { if (q.n !== 'updateTask' || q.args[0] !== id) return true; Object.keys(args[1]).forEach(f => { delete q.args[1][f]; }); return Object.keys(q.args[1]).length > 0; });
+    } else if (n === 'deleteTask') OB.tasks = OB.tasks.filter(q => q.args[0] !== id);
+    obMaybeClear(); obStatus();
+  }
+  function taskQueue(n, args, e) {
+    let a; try { a = JSON.parse(JSON.stringify(args)); } catch (x) { a = args; }
+    OB.tasks.push({ n, args: a, at: Date.now() }); if (OB.tasks.length > 50) OB.tasks.shift();
+    obFail(e);
+  }
+  async function taskFlush() {
+    if (!OB.tasks.length) return;
+    let have = null; try { have = await obGuard(API.getTasks()); } catch (e) { obFail(e); return; }
+    const ids = {}; (have || []).forEach(t => { ids[t.id] = t; });
+    let did = false;
+    for (const q of OB.tasks.slice()) {
+      if (q.n !== 'addTask' && !ids[q.args[0]] && !(S.idx[q.args[0]] && S.idx[q.args[0]]._arch)) { OB.tasks.splice(OB.tasks.indexOf(q), 1); continue; } // the task is gone
+      if (q.n === 'addTask') { // a timed-out add may have arrived: do not make a copy
+        const o = q.args[0] || {};
+        if ((have || []).some(t => t.title === o.title && (t.projectId || null) === (o.projectId || null) && (t.parentId || null) === (o.parentId || null) && (+t.created || 0) >= q.at - 60000)) { OB.tasks.splice(OB.tasks.indexOf(q), 1); continue; }
+      }
+      try { await obGuard(OB_RAW[q.n].apply(API, q.args)); OB.tasks.splice(OB.tasks.indexOf(q), 1); did = true; }
+      catch (e) { obFail(e); break; }
+    }
+    if (did) { try { if (!busy()) await hardReload(); } catch (e) { /* the next refresh shows it */ } }
+  }
+  // ---------- the one calm status line ----------
+  function obStatus() {
+    let el = document.getElementById('gc-safe');
+    const pend = obCount() + OB.tasks.length > 0 && OB.failSince;
+    if (!pend && !OB.saved && !OB.oops && !OB.blocked) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'gc-safe'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    const cut = pend && OB.timeoutErr && Date.now() - OB.failSince >= OB_CFG.cutMs;
+    let text, btn = '', tip = '';
+    if (pend) {
+      text = cut ? 'The page lost its connection to the app. Your changes are kept — Reload to save them.' : 'Not saved yet — retrying…';
+      btn = cut ? '<button type="button" data-safe="reload">Reload</button>' : '<button type="button" data-safe="retry">Retry</button>';
+      tip = 'Last error: ' + (OB.lastErr || 'unknown');
+    } else if (OB.saved) text = 'Saved';
+    else if (OB.blocked) { text = OB.blocked; tip = 'See Settings → Check my data'; btn = '<button type="button" data-safe="x" aria-label="Hide">OK</button>'; }
+    else { text = 'Something went wrong — nothing was lost'; tip = OB.oops; btn = '<button type="button" data-safe="x" aria-label="Hide">OK</button>'; }
+    el.hidden = false; el.className = cut ? 'cut' : pend ? 'wait' : OB.saved ? 'ok' : 'oops';
+    el.title = tip;
+    el.innerHTML = '<span>' + h(text) + '</span>' + btn;
+    const b = el.querySelector('button');
+    if (b) b.onclick = () => { const a = b.dataset.safe; if (a === 'reload') safeReload(); else if (a === 'retry') obKick(); else { if (OB.oops) OB.oops = ''; else OB.blocked = ''; obStatus(); } };
+  }
+  function safeReload() { try { window.parent.location.reload(); } catch (e) { location.reload(); } }
+  function safeOops(e) {
+    errLogAdd(e, 'action');
+    OB.oops = errMsg(e).slice(0, 300); obStatus();
+    clearTimeout(OB.oopsT); OB.oopsT = setTimeout(() => { OB.oops = ''; obStatus(); }, 8000);
+  }
+  // ---------- error log on this device (messages and stacks only, never titles or notes) ----------
+  function errLogGet() { try { const a = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function errLogAdd(e, where) {
+    const x = { at: new Date().toISOString(), where: where || '', tab: String(S.tab || ''), ver: SAFE_VER, msg: errMsg(e).slice(0, 300), stack: e && e.stack ? String(e.stack).slice(0, 1500) : '' };
+    try { localStorage.setItem(ERR_KEY, JSON.stringify(errLogGet().concat(x).slice(-20))); } catch (err) { /* storage blocked */ }
+    return x;
+  }
+  window.addEventListener('online', () => obKick());
+  window.addEventListener('focus', () => obKick());
+  // ==================== end of safe saves (core) ====================
   function signature() {
     return JSON.stringify([S.today, S.archived.length,
       S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu, p.icon || '']),
@@ -2032,10 +2248,14 @@
   }
   async function focusMonthEdit(day, fn) {
     const k = 'focusLog_' + day.slice(0, 7);
-    let arr = []; try { arr = JSON.parse((await API.loadSyncedData(k)) || '[]'); } catch (e) { arr = []; }
+    // safe saves: a failed READ no longer writes a month holding only the new record (that wiped the month); the last copy
+    // this view loaded is used, and the write waits for a check against the app's copy (verify) before it goes out
+    let raw = null, readOk = true;
+    try { raw = await loadSynced(k); } catch (e) { readOk = false; raw = S.focusRaw ? S.focusRaw[k] : null; }
+    let arr = []; try { arr = JSON.parse(raw || '[]'); } catch (e) { arr = []; }
     if (!Array.isArray(arr)) arr = [];
     const json = JSON.stringify(fn(arr));
-    await API.persistDataSynced(json, k);
+    await persistSynced(k, json, { verify: !readOk });
     if (!S.focusRaw) S.focusRaw = {};
     S.focusRaw[k] = json; S.focusDays = null;
   }
@@ -2194,7 +2414,7 @@
     if (!S.focusRaw) S.focusRaw = {};
     let changed = false;
     for (const k of focusMonthKeys(onlyThisMonth ? 1 : 13)) {
-      let raw = null; try { raw = await API.loadSyncedData(k); } catch (e) { raw = null; }
+      let raw = null; try { raw = await loadSynced(k); } catch (e) { raw = S.focusRaw[k] || null; } // a failed read keeps what is shown
       if ((S.focusRaw[k] || null) !== (raw || null)) { S.focusRaw[k] = raw || null; changed = true; }
     }
     if (changed || !S.focusDays) {
@@ -3295,10 +3515,10 @@
     });
   }
   // Always read fresh (another device may have changed them). A read or parse error throws, so a broken list is never saved over.
-  async function loadTemplates() { const raw = await API.loadSyncedData('templates'); return normTemplates(raw ? JSON.parse(raw) : []); }
+  async function loadTemplates() { const raw = await loadSynced('templates'); return normTemplates(raw ? JSON.parse(raw) : []); }
   async function saveTemplates(arr) {
     if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
-    try { await API.persistDataSynced(JSON.stringify(arr), 'templates'); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    return persistSynced('templates', JSON.stringify(arr));
   }
   // Everything is relative to the start day: no dates, no values of the details, no comments, no tracked time.
   function templateFromGoal(pid, name) {
@@ -4286,7 +4506,7 @@
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       const again = focusStep => { closeModal(); if (S.unitById[id]) { moveDialog(id); if (focusStep) { const i = document.getElementById('st-title'); if (i) i.focus(); } } };
-      m.querySelectorAll('[data-st]').forEach(c => { c.onchange = async () => { try { await API.updateTask(c.dataset.st, { isDone: c.checked }); } catch (e) { toast('Could not save the step: ' + errMsg(e)); } await hardReload(); again(false); }; });
+      m.querySelectorAll('[data-st]').forEach(c => { c.onchange = async () => { try { await API.updateTask(c.dataset.st, { isDone: c.checked }); } catch (e) { /* safe saves: the status line says it is retried */ } await hardReload(); again(false); }; });
       const sa = m.querySelector('#st-add'); if (sa) sa.onsubmit = async e => {
         e.preventDefault(); const v = m.querySelector('#st-title').value.trim(); if (!v) return;
         try { await API.addTask({ title: v, parentId: t.id, projectId: t.projectId || null, isIgnoreShortSyntax: true }); } catch (err) { toast('Could not add the step: ' + errMsg(err)); }
@@ -5343,7 +5563,7 @@
         const upd = { theme: Object.assign({}, p.theme, { primary: color }) }; if (iconTouched) upd.icon = icon || null;
         const apply = async u => { await API.updateProject(pid, u); p.theme = u.theme; if ('icon' in u) p.icon = u.icon; S.sig = signature(); render(); };
         try { await apply(upd); toast('Colour and icon saved.', { label: 'Undo', fn: async () => { try { await apply(iconTouched ? old : { theme: old.theme }); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } }); }
-        catch (e) { toast('Could not save: ' + errMsg(e)); }
+        catch (e) { safeOops(e); } // safe saves: one status line (the error text is in its tooltip)
       };
     });
   }
@@ -6622,8 +6842,11 @@
       await loadActive(); await loadArchive(); buildIndex();
       await loadData(); await fxSweep(); await loadFocusLog(); buildIndex(); await r7Sweep(); buildIndex();
       S.sig = signature();
+      safeSelfCheck(); // safe saves (B): one quiet line in gcErrLog if the loaded data needed repairs
+      if (obCount()) setTimeout(() => obFlush(), 0); // safe saves: changes kept from last time go out now
     } catch (e) {
       S.error = 'Could not load your goals and tasks (' + errMsg(e) + '). Nothing has been changed.';
+      if (obCount()) { S.error += ' Changes you made before are kept on this device and are saved once the app answers.'; obFail(e); } // safe saves
     }
     S.loading = false; render();
     if (hooked) return; hooked = true;
@@ -10504,7 +10727,7 @@
   // ---------- Part 1: what the items do ----------
   async function r10Upd(id, ch) {
     try { await API.updateTask(id, ch); Object.assign(S.idx[id] || {}, ch); await hardReload(); return true; }
-    catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    catch (e) { return false; } // safe saves: the status line says it is retried
   }
   // Move to a day (or none). A task with a time keeps its time of day; its day changes with it.
   async function r10MoveTo(id, day) {
@@ -10568,7 +10791,7 @@
         if (!Object.keys(ch).length && !msChanged && !repCh) { closeModal(); return; }
         const s = snapTake({ pids });
         try { if (Object.keys(ch).length) await API.updateTask(id, ch); }
-        catch (x) { err.textContent = 'Could not save: ' + errMsg(x); return; }
+        catch (x) { err.textContent = 'Not saved yet — it is retried in the background (see the line at the bottom). You can close this.'; err.title = errMsg(x); return; }
         const repUndo = repCh ? await r11tRepApply(id, rep) : null;
         if (!Object.keys(ch).length && !msChanged) { closeModal(); await hardReload(); if (repUndo) toast(repUndo.msg, repUndo.noUndo ? undefined : { label: 'Undo', fn: async () => { try { await repUndo(); } catch (x) { /* keep going */ } await hardReload(); } }); return; }
         if (msChanged) {
@@ -12457,7 +12680,7 @@
     const t = S.idx[id]; if (!t) { closePop(); return; }
     const old = t.notes || '';
     if (v === old) { closePop(); return; }
-    try { await API.updateTask(id, { notes: v }); } catch (e) { toast('Could not save the notes: ' + errMsg(e)); return; }
+    try { await API.updateTask(id, { notes: v }); } catch (e) { return; } // safe saves: the status line says it is retried
     t.notes = v; closePop(); await hardReload();
     toast('Notes saved.', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { notes: old }); } catch (e) { /* keep going */ } await hardReload(); } });
   }
@@ -12561,13 +12784,13 @@
       .sort((a, b) => b.at - a.at).slice(0, R11T_MAX);
     return { v: 1, items };
   }
-  async function r11tTrashGet() { const raw = await API.loadSyncedData('trash'); return r11tTrashNorm(raw); }
+  async function r11tTrashGet() { const raw = await loadSynced('trash'); return r11tTrashNorm(raw); }
   // One write at a time, each on the newest copy (another device may have added to it). A failed read writes nothing.
   function r11tTrashEdit(fn) {
     const run = async () => {
       let tr; try { tr = await r11tTrashGet(); } catch (e) { toast('The trash could not be read, so it was not changed.'); return null; }
       const r = fn(tr); tr.items = r11tTrashNorm(tr).items;
-      try { await API.persistDataSynced(JSON.stringify(tr), 'trash'); } catch (e) { toast('Could not save the trash: ' + errMsg(e)); }
+      await persistSynced('trash', JSON.stringify(tr));
       return r;
     };
     const p = R11T.trashQ.then(run, run); R11T.trashQ = p.catch(() => {}); return p;
@@ -14621,6 +14844,126 @@
     '</style>');
   if (window.__gcTest) window.__gcTest.r17 = { fit: (a, w, ht, card, win, gap) => r17Fit(a, w, ht, card, win, gap), stageFit: (seg, w, zone, minW) => r17StageFit(seg, w, zone, minW) };
   // ==================== end of round 17 ====================
+
+  // ==================== safe saves (part 2): Changes not applied, render safety net, action guard, self-check ====================
+  function obKeyLabel(k) {
+    if (k === 'settings') return 'Settings';
+    if (k === 'templates') return 'Goal templates';
+    if (k === 'trash') return 'Trash';
+    if (/^focusLog_/.test(k)) return 'Time records, ' + k.slice(9);
+    if (/^goal_/.test(k)) { const p = (S.projects || []).find(x => goalKey(x.id) === k); return p ? 'Goal: ' + p.title : 'A goal'; }
+    return k;
+  }
+  function obSummary(json) {
+    let o = null; try { o = JSON.parse(json); } catch (e) { o = null; }
+    const kb = json.length < 1024 ? json.length + ' bytes' : r1(json.length / 1024) + ' KB';
+    if (Array.isArray(o)) return o.length + (o.length === 1 ? ' item' : ' items') + ' · ' + kb;
+    if (o && typeof o === 'object') { const n = Object.keys(o).length; return n + (n === 1 ? ' field' : ' fields') + ' · ' + kb; }
+    return kb;
+  }
+  function obConflictCard() {
+    const c = obConflicts(); if (!c.length || view.querySelector('#ob-conf')) return;
+    const pretty = j => { let s = j; try { s = JSON.stringify(JSON.parse(j), null, 2); } catch (e) { s = j; } return s.length > 4000 ? s.slice(0, 4000) + '\n…' : s; };
+    const html = '<div class="card" id="ob-conf"><h4>' + ic('list') + ' Changes not applied</h4><p class="small muted" style="margin:0 0 8px">These changes could not be saved at the time, and the same data was changed on another device meanwhile. Nothing was overwritten. Choose what to keep.</p>' +
+      c.map((x, i) => '<div class="ob-c"><div><b>' + h(obKeyLabel(x.k)) + '</b> <span class="small muted">' + h(new Date(+x.ts || 0).toLocaleString()) + ' · ' + h(obSummary(x.json)) + '</span></div>' +
+        '<details><summary class="small">View my version</summary><pre class="ob-json">' + h(pretty(x.json)) + '</pre></details>' +
+        '<div class="btns" style="margin-top:6px"><button type="button" class="btn-primary" data-ob="apply" data-i="' + i + '">Apply mine</button><button type="button" class="btn-text" data-ob="discard" data-i="' + i + '">Discard</button></div></div>').join('') + '</div>';
+    const pg = view.querySelector('.pg-h'); if (pg) pg.insertAdjacentHTML('afterend', html); else view.insertAdjacentHTML('afterbegin', html);
+    view.querySelectorAll('#ob-conf [data-ob]').forEach(b => { b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); obConflictAct(+b.dataset.i, b.dataset.ob); }; });
+  }
+  async function obConflictAct(i, kind) {
+    const list = obConflicts(), x = list[i]; if (!x) return;
+    list.splice(i, 1); obConflictsPut(list);
+    if (kind === 'apply') {
+      if (/^focusLog_/.test(x.k)) { if (!S.focusRaw) S.focusRaw = {}; S.focusRaw[x.k] = x.json; S.focusDays = null; }
+      await persistSynced(x.k, x.json); // on purpose over the newer copy: the owner chose it
+      scheduleRefresh({ data: true, full: true });
+      toast('Your version was saved.');
+    } else toast('Discarded.');
+    render();
+  }
+  function safeReportText(x) {
+    const log = errLogGet().slice(-10);
+    return ['Goals & Calendar problem report', 'Version: ' + SAFE_VER, 'Page: ' + (x.tab || S.tab), 'Time: ' + x.at, '', 'Error: ' + x.msg, 'Stack:', x.stack || '(none)', '',
+      'Recent problems on this device (' + log.length + '):'].concat(log.map(y => y.at + ' · ' + (y.where || '') + ' · ' + (y.tab || '') + ' · ' + y.msg)).join('\n') + '\n';
+  }
+  function safeCrash(e) {
+    const x = errLogAdd(e, 'render');
+    try { console.error('goals-calendar: page failed to draw', e); } catch (err) { /* ignore */ }
+    view.innerHTML = '<div class="card gc-crash" role="alert"><h3>This page hit a problem.</h3><p>Your data is safe.</p><div class="btns">' +
+      '<button type="button" class="btn-primary" data-crash="reload">Reload</button><button type="button" class="btn-text" data-crash="today">Go to Today</button>' +
+      '<button type="button" class="btn-text" data-crash="report">Save a problem report</button></div><p class="small muted gc-crash-s" aria-live="polite"></p></div>';
+    view.querySelectorAll('[data-crash]').forEach(b => { b.onclick = ev => {
+      ev.stopPropagation(); const a = b.dataset.crash;
+      if (a === 'reload') safeReload();
+      else if (a === 'today') { S.tab = 'today'; S.openGoalId = null; render(); }
+      else { const ok = downloadText('Goals problem report ' + (S.today || '') + '.txt', safeReportText(x)); const s = view.querySelector('.gc-crash-s'); if (s) s.textContent = ok ? 'Saved on this device.' : 'Could not save the file here.'; }
+    }; });
+    try { publishToHost(); } catch (err) { /* the page for the app stays as it was */ }
+  }
+  render = (orig => function () {
+    try { const r = orig.apply(null, arguments); if (S.tab === 'settings' && !S.loading && !S.error) obConflictCard(); return r; }
+    catch (e) { safeCrash(e); }
+  })(render);
+  // every button action: a failure shows the calm status line instead of nothing
+  Object.keys(acts).forEach(k => {
+    const fn = acts[k]; if (typeof fn !== 'function') return;
+    acts[k] = function () { try { const r = fn.apply(this, arguments); return r && typeof r.then === 'function' ? r.catch(safeOops) : r; } catch (e) { safeOops(e); } };
+  });
+  // other handlers (inputs, dialogs): anything that escapes is logged and shown the same way
+  window.addEventListener('error', ev => { if (ev && ev.error) safeOops(ev.error); });
+  window.addEventListener('unhandledrejection', ev => { if (ev && ev.reason) safeOops(ev.reason); });
+  // (B) after loading: a quick scan of what came in. Repairs are logged as one line (field names only, never content).
+  function safeSelfCheck() {
+    const bad = [], isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const rs = OB.raws.settings;
+    if (rs != null) {
+      let o; try { o = JSON.parse(rs); } catch (e) { o = undefined; bad.push('settings unreadable'); }
+      if (o !== undefined && !isObj(o)) bad.push('settings not an object');
+      else if (o !== undefined) {
+        const want = { dailyLimitMin: 'number', weekendLimitMin: 'number', weekStart: 'number', dayLimits: 'array', daysOff: 'array', reviewQs: 'array', reminders: 'object', cards: 'object', focus: 'object', reviewNotes: 'object', todayView: 'object', lastReviewDay: 'string', lastCloseDay: 'string', focusTimer: 'boolean' };
+        Object.keys(want).forEach(k => { if (o[k] == null) return; const ty = Array.isArray(o[k]) ? 'array' : typeof o[k]; if (ty !== want[k]) bad.push('settings.' + k); });
+        ['lastReviewDay', 'lastCloseDay'].forEach(k => { if (typeof o[k] === 'string' && o[k] && !validDay(o[k])) bad.push('settings.' + k + ' date'); });
+      }
+    }
+    let gBad = 0; const gf = {};
+    Object.keys(OB.raws).filter(k => /^goal_/.test(k)).forEach(k => {
+      const r = OB.raws[k]; if (r == null) return;
+      let g; try { g = JSON.parse(r); } catch (e) { gBad++; return; }
+      if (!isObj(g)) { gBad++; return; }
+      ['deadline', 'startDay'].forEach(f => { if (g[f] != null && g[f] !== '' && !(typeof g[f] === 'string' && validDay(g[f]))) gf[f] = (gf[f] || 0) + 1; });
+      if (g.milestones != null && !Array.isArray(g.milestones)) gf.milestones = (gf.milestones || 0) + 1;
+      ['measure', 'taskMs', 'log'].forEach(f => { if (g[f] != null && !isObj(g[f])) gf[f] = (gf[f] || 0) + 1; });
+    });
+    if (gBad) bad.push(gBad + ' goal(s) unreadable');
+    Object.keys(gf).forEach(f => bad.push(gf[f] + ' goal(s) with a bad ' + f));
+    try {
+      const o = JSON.parse(localStorage.getItem(OB_KEY) || '{}');
+      const n = isObj(o) ? Object.keys(o).filter(k => !obOkEntry(o[k], k)).length : 1;
+      if (n) { bad.push(n + ' broken outbox entr' + (n === 1 ? 'y' : 'ies') + ' dropped'); obWrite(obRead()); }
+    } catch (e) { bad.push('outbox unreadable'); obWrite(obRead()); }
+    Object.keys(S.focusRaw || {}).forEach(k => { const r = S.focusRaw[k]; if (r == null) return; let a; try { a = JSON.parse(r); } catch (e) { a = null; } if (!Array.isArray(a)) bad.push(k + ' unreadable'); });
+    if (bad.length) errLogAdd({ message: 'self-check: ' + bad.join('; ') }, 'self-check');
+    const nb = Object.keys(S.broken || {}).length;
+    OB.blocked = nb ? (nb === 1 ? 'One goal could not be read, so it is not saved over. Your data is safe.' : nb + ' goals could not be read, so they are not saved over. Your data is safe.') : '';
+    if (OB.blocked) obStatus();
+    return bad;
+  }
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '#gc-safe{position:fixed;left:12px;bottom:12px;z-index:62;display:flex;align-items:center;gap:8px;max-width:min(520px,calc(100vw - 24px));box-sizing:border-box;' +
+      'padding:6px 6px 6px 12px;border-radius:10px;background:var(--surface);color:var(--text-color);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.16);font-size:.82rem;line-height:1.3}' +
+    '#gc-safe[hidden]{display:none}#gc-safe span{min-width:0;overflow-wrap:anywhere}' +
+    '#gc-safe.wait span::before,#gc-safe.cut span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--palette-accent-500,#f0a020)}' +
+    '#gc-safe.cut{border-color:color-mix(in srgb,var(--danger,#c62828) 55%,var(--line))}#gc-safe.cut span::before{background:var(--danger,#c62828)}' +
+    '#gc-safe button{flex:none;font:inherit;font-weight:700;color:var(--palette-primary-500);background:none;border:0;border-radius:8px;padding:4px 8px;min-height:32px;cursor:pointer}' +
+    '#gc-safe button:hover{background:var(--hover)}' +
+    '.gc-crash{max-width:520px;margin:40px auto;text-align:center}.gc-crash .btns{justify-content:center}' +
+    '#ob-conf{margin-bottom:14px}#ob-conf .ob-c{padding:8px 0;border-top:1px solid var(--line)}#ob-conf .ob-c:first-of-type{border-top:0}' +
+    '#ob-conf .ob-json{max-height:220px;overflow:auto;font-size:.74rem;background:var(--hover);padding:8px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.safe = { cfg: OB_CFG, OB, outbox: () => obRead(), conflicts: () => obConflicts(), errLog: () => errLogGet(), selfCheck: () => safeSelfCheck(),
+    persist: (k, j) => persistSynced(k, j), flush: () => obFlush(), kick: () => obKick(), hash: s => obHash(s), reportText: x => safeReportText(x), conflictAct: (i, k) => obConflictAct(i, k) };
+  // ==================== end of safe saves ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
