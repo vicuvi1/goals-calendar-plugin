@@ -8461,15 +8461,67 @@
   function r7AddPop(anchor, day, ev) {
     const pid = S.openGoalId; if (!pid) return;
     openPop(anchor, '<form class="pop-f r7-card r17-card r17-sm" aria-label="Add on the line">' + r17Head('Add on the line') +
-      '<div class="r17-grid"><label class="f r17-full">Name<input type="text" data-k="t" maxlength="120" placeholder="e.g. Atestare AM or exam booked" required autocomplete="off" /></label>' +
+      // several names for the same date: "+" (or Enter) adds a row, pasting lines fills one row each
+      '<div class="r17-grid"><div class="f r17-full"><span id="r7-names-l">Name</span><div class="r7-names" role="group" aria-labelledby="r7-names-l">' + r7NameRow(true) + '</div></div>' +
       '<label class="f r17-full">Date<input type="date" data-k="d" value="' + h(day) + '" /></label></div>' +
-      '<div class="btns r17-btns"><button class="btn-primary" type="submit">' + ic('milestone') + ' Add sub-goal</button><button class="btn-text" type="button" data-x="note">Add as a note</button></div>' +
+      '<div class="btns r17-btns"><button class="btn-primary" type="submit" data-x="sub">' + ic('milestone') + ' <span>Add sub-goal</span></button><button class="btn-text" type="button" data-x="note">Add as a note</button></div>' +
       '<div class="small muted r17-hint">A note is only a marker on the line, for example "exam booked". It does not count for progress.</div></form>', p => {
       r17Mount(p, anchor, ev); // r17
-      const val = () => ({ t: p.querySelector('[data-k=t]').value.trim(), d: p.querySelector('[data-k=d]').value });
-      p.querySelector('form').onsubmit = e => { e.preventDefault(); const v = val(); if (!v.t) return; if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddSub(pid, v.t, v.d); };
-      p.querySelector('[data-x=note]').onclick = () => { const v = val(); if (!v.t) { p.querySelector('[data-k=t]').focus(); return; } if (!validDay(v.d)) { toast('Pick a date for it.'); return; } closePop(); r7AddNote(pid, v.t, v.d); };
+      const box = p.querySelector('.r7-names');
+      const names = () => [...box.querySelectorAll('[data-k=t]')].map(i => i.value.trim()).filter(Boolean);
+      const relabel = () => {
+        const n = Math.max(1, names().length), rows = box.querySelectorAll('.r7-name');
+        p.querySelector('[data-x=sub] span').textContent = n > 1 ? 'Add ' + n + ' sub-goals' : 'Add sub-goal';
+        p.querySelector('[data-x=note]').textContent = n > 1 ? 'Add ' + n + ' notes' : 'Add as a note';
+        rows.forEach((r, i) => { const x = r.querySelector('[data-x=rm]'); if (x) x.hidden = rows.length < 2; r.querySelector('[data-k=t]').setAttribute('aria-label', 'Name ' + (i + 1)); });
+      };
+      const addRow = (text, after) => {
+        const tmp = document.createElement('div'); tmp.innerHTML = r7NameRow(false); const row = tmp.firstElementChild;
+        if (after && after.nextSibling) box.insertBefore(row, after.nextSibling); else box.appendChild(row);
+        const inp = row.querySelector('[data-k=t]'); if (text) inp.value = text; relabel(); return inp;
+      };
+      box.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('button[data-x]'); if (!b) return; e.preventDefault();
+        const row = b.closest('.r7-name');
+        if (b.dataset.x === 'add') addRow('', row).focus();
+        else if (b.dataset.x === 'rm' && box.querySelectorAll('.r7-name').length > 1) { const prev = row.previousElementSibling || row.nextElementSibling; row.remove(); relabel(); if (prev) prev.querySelector('[data-k=t]').focus(); }
+      });
+      box.addEventListener('input', relabel);
+      box.addEventListener('keydown', e => {
+        const inp = e.target; if (!inp.matches || !inp.matches('[data-k=t]')) return;
+        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && inp.value.trim()) { e.preventDefault(); const row = inp.closest('.r7-name'), next = row.nextElementSibling; (next && !next.querySelector('[data-k=t]').value.trim() ? next.querySelector('[data-k=t]') : addRow('', row)).focus(); }
+        else if (e.key === 'Backspace' && !inp.value && box.querySelectorAll('.r7-name').length > 1) { e.preventDefault(); const row = inp.closest('.r7-name'), prev = row.previousElementSibling || row.nextElementSibling; row.remove(); relabel(); if (prev) prev.querySelector('[data-k=t]').focus(); }
+      });
+      box.addEventListener('paste', e => {
+        const inp = e.target; if (!inp.matches || !inp.matches('[data-k=t]')) return;
+        const txt = (e.clipboardData || window.clipboardData || { getData: () => '' }).getData('text') || '';
+        const lines = txt.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+        if (lines.length < 2) return; e.preventDefault();
+        inp.value = (inp.value ? inp.value + ' ' : '') + lines[0]; let at = inp.closest('.r7-name');
+        lines.slice(1, 20).forEach(l => { const i = addRow(l, at); at = i.closest('.r7-name'); }); relabel();
+      });
+      const go = asNote => {
+        const list = names(), d = p.querySelector('[data-k=d]').value;
+        if (!list.length) { box.querySelector('[data-k=t]').focus(); return; }
+        if (!validDay(d)) { toast('Pick a date for it.'); return; }
+        closePop(); if (list.length === 1) { if (asNote) r7AddNote(pid, list[0], d); else r7AddSub(pid, list[0], d); } else r7AddMany(pid, list, d, asNote);
+      };
+      p.querySelector('form').onsubmit = e => { e.preventDefault(); go(false); };
+      p.querySelector('[data-x=note]').onclick = () => go(true);
     });
+  }
+  function r7NameRow(first) {
+    return '<div class="r7-name"><input type="text" data-k="t" maxlength="120" placeholder="' + (first ? 'e.g. Atestare AM or exam booked' : 'Another one on the same date') + '" autocomplete="off" />' +
+      '<button type="button" class="btn-text ib" data-x="add" title="Add another for the same date" aria-label="Add another for the same date">' + ic('plus') + '</button>' +
+      '<button type="button" class="btn-text ib" data-x="rm" title="Remove this one" aria-label="Remove this one" hidden>' + ic('x') + '</button></div>';
+  }
+  // several sub-goals (or notes) on one date in one save, so one Undo takes them all back
+  function r7AddMany(pid, list, date, asNote) {
+    const g = goal(pid), late = !asNote && g.deadline && date > g.deadline;
+    return patchGoal(pid, gg => {
+      if (asNote) gg.tlNotes = r7Notes(gg).concat(list.map(t => ({ id: uid(), date, text: t.slice(0, 80) })));
+      else list.forEach(t => gg.milestones.push({ id: uid(), title: t.slice(0, 120), date }));
+    }, list.length + (asNote ? ' notes' : ' sub-goals') + ' added on ' + r7Fd(date) + '.' + (late ? ' Heads up: they are after the goal deadline.' : ''));
   }
   function r7AddSub(pid, title, date) {
     const g = goal(pid);
@@ -14824,6 +14876,7 @@
     '.r17-x{flex:none;width:30px;height:30px;min-height:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--text-color-muted);cursor:pointer}' +
     '.r17-x:hover{background:var(--hover);color:var(--text-color)}.r17-x .ic{width:16px;height:16px}' +
     '.r17-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 10px}.r17-grid .f{margin:0;min-width:0}.r17-full{grid-column:1/-1}' +
+    '.r7-names{display:flex;flex-direction:column;gap:6px;margin-top:4px}.r7-name{display:flex;gap:4px;align-items:center}.r7-name input{flex:1 1 auto;min-width:0}.r7-name .ib{flex:0 0 auto;min-height:32px;min-width:32px;padding:0 6px}' +
     '.r17-grid input{width:100%;min-width:0;box-sizing:border-box}' +
     '.r17-prog{margin-top:10px;line-height:1.35}' +
     '.r17-pop .r17-tl{list-style:none;margin:8px 0 0;padding:0;max-height:min(254px,42vh);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}' +
