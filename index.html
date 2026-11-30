@@ -6933,12 +6933,14 @@
       const t = S.idx[id]; if (!t || t._arch) continue; const ch = {};
       if ((t.dueDay || null) !== f.dueDay) ch.dueDay = f.dueDay;
       if ('dueWithTime' in f && (t.dueWithTime || null) !== f.dueWithTime) { ch.dueWithTime = f.dueWithTime; if (!f.dueWithTime) ch.dueDay = f.dueDay; } // round 14: a time the autopilot gave goes back
-      if (!!t.isDone !== f.isDone) ch.isDone = f.isDone;
-      if (f.projectId && (t.projectId || null) !== f.projectId) ch.projectId = f.projectId;
+      if (!s.dayOnly && !!t.isDone !== f.isDone) ch.isDone = f.isDone; // bug A: an autopilot undo only takes back days and times, not a tick made since
+      if (!s.dayOnly && f.projectId && (t.projectId || null) !== f.projectId) ch.projectId = f.projectId;
       if (Object.keys(ch).length) { try { await API.updateTask(id, ch); Object.assign(t, ch); } catch (e) { /* keep going */ } }
     }
     for (const [pid, json] of s.goals) { S.goals[pid] = normGoal(JSON.parse(json)); await saveGoal(pid); }
-    if (s.set.length) { s.set.forEach(([k, v]) => { if (v === undefined) delete S.set[k]; else S.set[k] = JSON.parse(v); }); await saveSettings(); }
+    if (s.set.length) { s.set.forEach(([k, v]) => { if (v === undefined) delete S.set[k]; else S.set[k] = JSON.parse(v); }); }
+    if (s.ap) { const a = apCfg(); Object.keys(s.ap).forEach(k => { if (s.ap[k] === undefined) delete a[k]; else a[k] = JSON.parse(s.ap[k]); }); Object.keys(s.apMv || {}).forEach(id => { if (s.apMv[id] == null) delete a.mv[id]; else a.mv[id] = s.apMv[id]; }); }
+    if (s.set.length || s.ap) await saveSettings();
     await hardReload();
   }
   function snapUndo(s, msg) { return { label: 'Undo', fn: async () => { await snapRestore(s); toast(msg || 'Undone.'); } }; }
@@ -13655,7 +13657,11 @@
     o = o || {};
     const ids = rows.filter(r => !r.newTask).map(r => r.id);
     if (o.timesDay) S.units.forEach(u => { if (u.day === o.timesDay || ids.indexOf(u.id) >= 0) ids.push(u.id); });
-    const snap = snapTake({ tasks: ids.filter((x, i, l) => l.indexOf(x) === i), set: ['ap'].concat(o.set || []) });
+    // bug A: the undo takes back only what a run changes (days, times, its own autopilot marks), so pins, ticks and moves made since stay
+    const snap = snapTake({ tasks: ids.filter((x, i, l) => l.indexOf(x) === i), set: o.set || [] }), a0 = apCfg();
+    snap.dayOnly = true; snap.ap = {}; snap.apMv = {};
+    ['touched', 'draft', 'seen', 'rolled', 'must'].forEach(k => { snap.ap[k] = a0[k] === undefined ? undefined : JSON.stringify(a0[k]); });
+    snap.tasks.forEach(([id]) => { snap.apMv[id] = a0.mv[id] == null ? null : a0.mv[id]; });
     const done = [];
     const setTime = async r => { const t = S.idx[r.id]; if (!t || t._arch) return false; const ts = r10At(r.to, r.toAt); if (!ts) return false; try { await API.updateTask(r.id, { dueWithTime: ts, dueDay: null }); t.dueWithTime = ts; t.dueDay = null; return true; } catch (e) { return false; } };
     R14.applying = true;

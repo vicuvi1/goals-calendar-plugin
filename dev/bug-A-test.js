@@ -1,0 +1,48 @@
+// Bug hunt A: regression tests for bugs found in Today, Calendar, task features and the autopilot.
+// usage: node bug-A-test.js <index.html>
+const { JSDOM } = require('jsdom'); const fs = require('fs');
+const HTML = process.argv[2];
+const M = 60000;
+const ld = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function boot(o = {}) {
+  const html = fs.readFileSync(o.html || HTML, 'utf8');
+  const T0 = o.today || ld(new Date());
+  const tasks = (o.tasks || []).map(t => Object.assign({ timeEstimate: 30 * M, timeSpent: 0, isDone: false, projectId: 'gM', tagIds: [], subTaskIds: [], created: 1 }, t));
+  const projects = o.projects || [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'gM', title: 'Matematica AM', theme: { primary: '#3f51b5' } }, { id: 'gS', title: 'Spaniolă B1', theme: { primary: '#e91e63' } }];
+  const store = Object.assign({ settings: JSON.stringify(o.set || {}) }, o.store || {}), updates = [], added = [], deleted = [];
+  let n = 0;
+  const api = Object.assign({
+    getTasks: async () => tasks.map(t => JSON.parse(JSON.stringify(t))), getArchivedTasks: async () => (o.archived || []), getAllProjects: async () => projects.map(p => ({ ...p })), getAllTags: async () => (o.tags || []),
+    getDayContext: async () => ({ todayStr: T0, startOfNextDayDiffMs: o.diff || 0 }),
+    loadSyncedData: async k => store[k] || null, persistDataSynced: async (s, k) => { store[k] = s; },
+    updateTask: async (id, u) => { updates.push([id, JSON.parse(JSON.stringify(u))]); const t = tasks.find(x => x.id === id); if (!t) throw new Error('no task'); Object.assign(t, JSON.parse(JSON.stringify(u))); },
+    addTask: async t => { const id = 'new' + (++n); added.push(t); tasks.push(Object.assign({ id, timeEstimate: 0, timeSpent: 0, isDone: false, tagIds: [], subTaskIds: [], created: Date.now() }, JSON.parse(JSON.stringify(t)))); return id; },
+    deleteTask: async id => { deleted.push(id); const i = tasks.findIndex(x => x.id === id); if (i >= 0) tasks.splice(i, 1); }, startTracking: async () => {}, notify: async () => {}, registerHook: () => Promise.resolve(), Hooks: {}, showSnack: () => {}, openDialog: async () => {},
+  }, o.api || {});
+  const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) { w.PluginAPI = api; w.scrollTo = () => {}; if (o.before) o.before(w); } });
+  const w = dom.window, errs = []; w.addEventListener('error', e => errs.push(e.message));
+  await wait(o.wait || 700);
+  const doc = w.document, q = s => doc.querySelector(s), qa = s => [...doc.querySelectorAll(s)], txt = s => (q(s) ? q(s).textContent : '').replace(/\s+/g, ' ').trim();
+  const tab = async t => { const b = q('.tab[data-tab=' + t + ']'); b.click(); await wait(80); };
+  return { w, doc, q, qa, txt, tab, tasks, store, updates, added, deleted, errs, G: w.__gcTest, T0, SET: () => JSON.parse(store.settings) };
+}
+let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra !== undefined && !c ? '  ' + JSON.stringify(extra) : '')); };
+const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { type: 'tasks', total: 0 } });
+
+(async () => {
+  // A1: undoing an autopilot run takes back only its moves: a tick and a pin made after the run stay
+  {
+    const E = await boot({ today: '2026-11-30', set: { ap: { level: 'off' } }, tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: '2026-11-28' }, { id: 'b', title: 'Other', projectId: 'gS', dueDay: '2026-12-02' }], store: { goal_gS: GS } });
+    const R = E.G.r14, p = R.run('repair'), res = await R.apply(p);
+    ok('A1 setup: the repair moved the missed task to today', res.n === 1 && E.tasks[0].dueDay === '2026-11-30', E.tasks[0]);
+    E.tasks[0].isDone = true; await E.G.reload();
+    E.w.document.querySelector('.tab[data-tab=today]').click(); await wait(50);
+    R.cfg().pin.b = 1; await R.undo(res.logId); await wait(50);
+    ok('A1 undo puts the day back', E.tasks[0].dueDay === '2026-11-28', E.tasks[0]);
+    ok('A1 undo keeps the task ticked done after the run', E.tasks[0].isDone === true, E.tasks[0]);
+    ok('A1 undo keeps a pin made after the run', !!(E.SET().ap.pin || {}).b, E.SET().ap);
+    E.w.close();
+  }
+  console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})();
