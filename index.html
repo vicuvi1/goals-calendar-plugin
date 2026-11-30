@@ -3806,7 +3806,7 @@
     if (x13.at && !day) day = S.today;
     let by = pid ? 'hash' : fx.pid ? 'own' : '';
     if (!by && !o13.noGoal && !o13.noWord) { const gp = r13Pick(s.trim(), 2.5, 1.5); if (gp) { pid = gp; by = 'word'; } }
-    return { title: s.trim(), pid: pid || (o13.noGoal ? null : fx.pid), day, min, unknown, tags: fx.tags, at: x13.at, by };
+    return { title: s.replace(/\s+/g, ' ').trim(), pid: pid || (o13.noGoal ? null : fx.pid), day, min, unknown, tags: fx.tags, at: x13.at, by };
   }
   async function planToday() {
     if (dayOff(S.today)) { toast('Today is a day off, so nothing was planned. You can remove the day off in the Calendar.'); return; }
@@ -6944,17 +6944,22 @@
       set: (o.set || []).map(k => [k, S.set[k] === undefined ? undefined : JSON.stringify(S.set[k])]), created: [] };
   }
   async function snapRestore(s) {
-    if (typeof API.deleteTask === 'function') for (const id of s.created) { try { await API.deleteTask(id); } catch (e) { /* keep going */ } }
+    if (typeof API.deleteTask === 'function') for (const id of s.created) {
+      const c = s.dayOnly && S.idx[id]; if (c && (c.isDone || tSpent(c) > 0)) continue; // bug A: an autopilot undo keeps a task made by the run once it has been worked on
+      try { await API.deleteTask(id); } catch (e) { /* keep going */ }
+    }
     for (const [id, f] of s.tasks) {
       const t = S.idx[id]; if (!t || t._arch) continue; const ch = {};
       if ((t.dueDay || null) !== f.dueDay) ch.dueDay = f.dueDay;
       if ('dueWithTime' in f && (t.dueWithTime || null) !== f.dueWithTime) { ch.dueWithTime = f.dueWithTime; if (!f.dueWithTime) ch.dueDay = f.dueDay; } // round 14: a time the autopilot gave goes back
-      if (!!t.isDone !== f.isDone) ch.isDone = f.isDone;
-      if (f.projectId && (t.projectId || null) !== f.projectId) ch.projectId = f.projectId;
+      if (!s.dayOnly && !!t.isDone !== f.isDone) ch.isDone = f.isDone; // bug A: an autopilot undo only takes back days and times, not a tick made since
+      if (!s.dayOnly && f.projectId && (t.projectId || null) !== f.projectId) ch.projectId = f.projectId;
       if (Object.keys(ch).length) { try { await API.updateTask(id, ch); Object.assign(t, ch); } catch (e) { /* keep going */ } }
     }
     for (const [pid, json] of s.goals) { S.goals[pid] = normGoal(JSON.parse(json)); await saveGoal(pid); }
-    if (s.set.length) { s.set.forEach(([k, v]) => { if (v === undefined) delete S.set[k]; else S.set[k] = JSON.parse(v); }); await saveSettings(); }
+    if (s.set.length) { s.set.forEach(([k, v]) => { if (v === undefined) delete S.set[k]; else S.set[k] = JSON.parse(v); }); }
+    if (s.ap) { const a = apCfg(); Object.keys(s.ap).forEach(k => { if (s.ap[k] === undefined) delete a[k]; else a[k] = JSON.parse(s.ap[k]); }); Object.keys(s.apMv || {}).forEach(id => { if (s.apMv[id] == null) delete a.mv[id]; else a.mv[id] = s.apMv[id]; }); }
+    if (s.set.length || s.ap) await saveSettings();
     await hardReload();
   }
   function snapUndo(s, msg) { return { label: 'Undo', fn: async () => { await snapRestore(s); toast(msg || 'Undone.'); } }; }
@@ -10603,6 +10608,9 @@
     toast('Deleted "' + t.title + '".', { label: 'Undo', fn: () => { r11tTrashDrop(tr); return r10Restore(snap); } });
   }
   async function r10Restore(snap, quiet) { // round 11 T6: quiet = no reload and no message (the trash and Undo of many do those); true when it worked
+    // bug A: a task brought back once (from the trash, or by Undo / Ctrl+Z) is not made a second time by the other way
+    const back = R11T.back || (R11T.back = {}), bk = snap && snap.main ? snap.main.id + '|' + snap.main.title : '';
+    if (bk && back[bk]) { if (!quiet) toast('"' + snap.main.title + '" is already back.'); return true; }
     const make = async (s, parentId) => {
       const o = { title: s.title, projectId: s.projectId, timeEstimate: s.timeEstimate, isDone: s.isDone, dueDay: s.dueWithTime ? null : s.dueDay, isIgnoreShortSyntax: true };
       if (s.notes) o.notes = s.notes;
@@ -10620,6 +10628,7 @@
     try {
       const m = snap.main, map = {};
       map[m.id] = await make(m, m.parentId && S.idx[m.parentId] && !S.idx[m.parentId]._arch ? m.parentId : null);
+      if (bk) back[bk] = 1;
       for (const k of snap.kids) { try { map[k.id] = await make(k, map[m.id]); } catch (e) { /* keep going */ } }
       if (snap.pid && S.goals[snap.pid] && Object.keys(snap.ms).length) { const g = goal(snap.pid); Object.keys(snap.ms).forEach(k => { if (map[k]) { S.idx[map[k]] = S.idx[map[k]] || { id: map[k] }; g.taskMs[map[k]] = snap.ms[k]; } }); await saveGoal(snap.pid); }
       const ord = r7TodayOrder(), at = snap.ord ? snap.ord.indexOf(m.id) : -1; // back in its place in Today's own order
@@ -11429,7 +11438,7 @@
       if (!t.isDone && !t.parentId && (!pid || pid === INBOX_ID)) out.nogoal.push(t);
       if (t.isDone && t.doneOn && logicalDay(t.doneOn) >= from30 && !(tSpent(t) > 0)) out.notime.push(t);
       if (!t.isDone && gs[pid] && !isRepeat(t) && !(+t.timeEstimate > 0)) out.noest.push(t);
-      if (gs[pid] && !isRepeat(t)) { const key = pid + '\u0001' + fold(t.title).trim().replace(/\s+/g, ' '); (seen[key] = seen[key] || []).push(t); }
+      if (gs[pid] && !isRepeat(t)) { const key = pid + '\u0001' + (t.parentId || '') + '\u0001' + fold(t.title).trim().replace(/\s+/g, ' '); (seen[key] = seen[key] || []).push(t); }
       const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= from30 && d <= S.today && +o[d] > 4 * 3600000) out.timers.push({ t, day: d, ms: +o[d] }); });
     });
     Object.keys(seen).forEach(key => { const l = seen[key]; if (l.length > 1) l.sort((a, b) => (a.created || 0) - (b.created || 0)).slice(1).forEach(t => out.dup.push({ t, first: l[0] })); });
@@ -11593,9 +11602,9 @@
     'r11a-run-keep': el => { const runs = r11aLs(R11A_RUNS, []); runs.forEach(r => { if (r && r11aRunKey(r) === el.dataset.k) r.kept = true; }); r11aLsPut(R11A_RUNS, runs); render(); },
     'r11a-run-cut': el => {
       const r = r11aRunFind(el.dataset.k), sel = el.closest('.r11a-run').querySelector('select[data-r11a-cut]'), v = sel ? +sel.value : 0; if (!r || !(v > 0)) return;
-      const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base + v)], 'The timer run on "' + t.title + '" now counts ' + fmtMin(v / 60000) + '.');
+      const t = S.idx[r.id], cur = +(t.timeSpentOnDay || {})[r.day] || 0; r11aDo([r11aSet(r.id, r.day, Math.max(r.base, cur - r.gain) + v)], 'The timer run on "' + t.title + '" now counts ' + fmtMin(v / 60000) + '.');
     },
-    'r11a-run-rm': el => { const r = r11aRunFind(el.dataset.k); if (!r) return; const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base)], fmtMin(r.gain / 60000) + ' taken off "' + t.title + '".'); },
+    'r11a-run-rm': el => { const r = r11aRunFind(el.dataset.k); if (!r) return; const t = S.idx[r.id], cur = +(t.timeSpentOnDay || {})[r.day] || 0; r11aDo([r11aSet(r.id, r.day, Math.max(r.base, cur - r.gain))], fmtMin( /* bug A: time tracked after the run stays */r.gain / 60000) + ' taken off "' + t.title + '".'); },
     'r11a-rec': el => r11aRecDialog(el.dataset.day || S.today),
     'r11a-check': () => r11aCheckDialog(),
     'r11a-wk': async el => {
@@ -12775,8 +12784,8 @@
     cut('(?:peste|in) (\\d{1,2}) (?:saptamani|weeks)', m => setDay(addDays(S.today, 7 * +m[1])));
     const mons = Object.keys(R13_MON).sort((a, b) => b.length - a.length).join('|');
     const mkDate = (dd, mon) => { const now = parseDay(S.today); let d = new Date(now.getFullYear(), mon, +dd); if (d.getMonth() !== mon) return ''; if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, mon, +dd); return localDay(d); };
-    cut('(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
-    cut('(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
+    cut('(?:pe |on )?(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
+    cut('(?:pe |on )?(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
     cut('(?:next|this|pe|in) (monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun|luni|marti|miercuri|joi|vineri|sambata|duminica)(?: viitoare| viitor)?', m => setDay(r13NextWd(R13_WD[m[1]])));
     cut('(lunea|martea|miercurea|joia|vinerea|luni viitoare|marti viitoare)', m => setDay(r13NextWd(R13_WD[m[1].split(' ')[0]])));
     if (out.at) cut('(?<!\\d )luni', () => setDay(r13NextWd(1))); // "luni la 18": the time says it is the day, not "months"
@@ -13605,12 +13614,17 @@
     opts = opts || {};
     const a = S.set.ap || {}, T = S.today, BR = 10, touched = opts.auto ? apTouched() : [];
     let st = apMinOf(a.dayFrom) != null ? apMinOf(a.dayFrom) : 9 * 60, end = apMinOf(a.endAt) != null ? apMinOf(a.endAt) : 21 * 60;
-    if (day === T) st = Math.max(st, Math.ceil((apMinNow() + 5) / 15) * 15);
+    if (day === T) { let nm = apMinNow(); if (nm < Math.round((S.dayDiff || 0) / 60000)) nm += 1440; st = Math.max(st, Math.ceil((nm + 5) / 15) * 15); } // bug A: after midnight the logical day is still on
     if (end <= st) end = Math.min(24 * 60 - 1, st + 60);
     const busy = [];
     S.units.forEach(u => { if (u.day !== day || !u.timed || u.arch) return; const s = new Date(u.t.dueWithTime); const m0 = s.getHours() * 60 + s.getMinutes(); busy.push([m0 - BR, m0 + Math.max(15, Math.round((u.t.timeEstimate || 0) / 60000) || 30) + BR]); });
+    // bug A: work shifts (round 16) are busy too; a night shift from the evening before holds the morning
+    try {
+      r16ShiftsOn(day).forEach(s => { const f = r16Hm(s.from), t = r16Hm(s.to); busy.push([f - BR, (t > f ? t : 1440) + BR]); });
+      r16ShiftsOn(addDays(day, -1)).forEach(s => { const f = r16Hm(s.from), t = r16Hm(s.to); if (t < f) busy.push([0, t + BR]); });
+    } catch (e) { /* no shifts */ }
     const extra = opts.extraIds || [];
-    const flex = S.units.filter(u => (u.day === day || extra.indexOf(u.id) >= 0) && u.open && !u.arch && !u.timed && !apPinned(u.id) && !apIsExam(u) && touched.indexOf(day) < 0)
+    const flex = S.units.filter(u => (u.day === day || extra.indexOf(u.id) >= 0) && u.open && !u.arch && !u.timed && !apLock(u) && touched.indexOf(day) < 0) // bug A: apLock, so a pinned parent's sub-tasks stay too
       .map(u => ({ u, m: Math.min(apMin(u), 240) }));
     const b = r13Best(), part = a.part === 'morning' || a.part === 'evening' ? a.part : '';
     const bestW = b && b.from >= 0 ? [b.from * 60, (b.to + 1) * 60] : part ? AP_PARTS[part] : null, bestWhy = b ? 'your best hours' : part ? 'you think best in the ' + part : '';
@@ -13672,7 +13686,11 @@
     o = o || {};
     const ids = rows.filter(r => !r.newTask).map(r => r.id);
     if (o.timesDay) S.units.forEach(u => { if (u.day === o.timesDay || ids.indexOf(u.id) >= 0) ids.push(u.id); });
-    const snap = snapTake({ tasks: ids.filter((x, i, l) => l.indexOf(x) === i), set: ['ap'].concat(o.set || []) });
+    // bug A: the undo takes back only what a run changes (days, times, its own autopilot marks), so pins, ticks and moves made since stay
+    const snap = snapTake({ tasks: ids.filter((x, i, l) => l.indexOf(x) === i), set: o.set || [] }), a0 = apCfg();
+    snap.dayOnly = true; snap.ap = {}; snap.apMv = {};
+    ['touched', 'draft', 'seen', 'rolled', 'must'].forEach(k => { snap.ap[k] = a0[k] === undefined ? undefined : JSON.stringify(a0[k]); });
+    snap.tasks.forEach(([id]) => { snap.apMv[id] = a0.mv[id] == null ? null : a0.mv[id]; });
     const done = [];
     const setTime = async r => { const t = S.idx[r.id]; if (!t || t._arch) return false; const ts = r10At(r.to, r.toAt); if (!ts) return false; try { await API.updateTask(r.id, { dueWithTime: ts, dueDay: null }); t.dueWithTime = ts; t.dueDay = null; return true; } catch (e) { return false; } };
     R14.applying = true;
@@ -13811,7 +13829,7 @@
   }
   function apDraftRows() {
     const d = (S.set.ap || {}).draft; if (!d || d.for !== S.today || !Array.isArray(d.rows)) return [];
-    return d.rows.map(r => { const u = S.unitById[r.id]; return u && !apLock(u) && u.day !== S.today ? { id: r.id, from: u.day || '', to: S.today, min: r.min, why: r.why } : null; }).filter(Boolean);
+    return d.rows.map(r => { const u = S.unitById[r.id]; return u && !apLock(u) && (!u.day || u.day < S.today) ? { id: r.id, /* bug A: a task given a later day since the draft stays there */ from: u.day || '', to: S.today, min: r.min, why: r.why } : null; }).filter(Boolean);
   }
   function apDraftProp() { return { id: uid(), kind: 'tomorrow', at: apNow(), auto: false, rows: apDraftRows(), note: '' }; }
   const apDraftPost = a => { a.draft = null; };
