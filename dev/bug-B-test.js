@@ -1,0 +1,62 @@
+// Bug hunt B: numbers and charts (Goals page, goal page, Progress, Year, Week review, History, report).
+// Each check computes the expected value by hand from a known dataset. usage: node bug-B-test.js <index.html>
+const { JSDOM } = require('jsdom'); const fs = require('fs');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const d = new Date(); const day = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const at = (n, hh) => { const x = new Date(d); x.setDate(x.getDate() + n); x.setHours(hh || 12, 0, 0, 0); return x.getTime(); };
+const H = 3600000;
+const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 0, timeSpent: 0, isDone: false, projectId: 'p1', tagIds: [], subTaskIds: [], created: 1 }, o);
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+const mkWorld = () => {
+  const tasks = [
+    // pT: a tasks goal with a daily repeating task done every day (repeat instances must not count as goal progress)
+    T('t1', 'Chapter 1', { projectId: 'pT', isDone: true, doneOn: at(-3) }),
+    T('t2', 'Chapter 2', { projectId: 'pT', isDone: true, doneOn: at(-10) }),
+    T('t3', 'Chapter 3', { projectId: 'pT' }),
+    T('t4', 'Chapter 4', { projectId: 'pT' }),
+  ];
+  for (let i = 0; i < 20; i++) tasks.push(T('r' + i, 'Daily flashcards', { projectId: 'pT', repeatCfgId: 'rc1', isDone: true, doneOn: at(-i) }));
+  const projects = [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'pT', title: 'Read the book', theme: { primary: '#2196f3' } }];
+  const store = {
+    settings: JSON.stringify({ dailyLimitMin: 120, weekendLimitMin: 120, weekStart: 1 }),
+    goal_pT: JSON.stringify({ deadline: day(30), startDay: day(-30), milestones: [], measure: { type: 'tasks', total: 0, weekly: 0 }, priority: 1 }),
+  };
+  return { tasks, projects, store };
+};
+const boot = async W => {
+  const api = {
+    getTasks: async () => W.tasks.map(t => ({ ...t })), getArchivedTasks: async () => (W.archived || []).map(t => ({ ...t })), getAllProjects: async () => W.projects.map(p => ({ ...p })),
+    getDayContext: async () => ({ todayStr: day(0), startOfNextDayDiffMs: 0 }),
+    loadSyncedData: async k => W.store[k] || null, persistDataSynced: async (s, k) => { W.store[k] = s; },
+    updateTask: async (id, ch) => { Object.assign(W.tasks.find(t => t.id === id), ch); }, notify: async () => {}, registerHook: () => Promise.resolve(), Hooks: {},
+    addTask: async () => 'x', updateProject: async () => {}, startTracking: async () => {},
+  };
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) { w.PluginAPI = api; w.scrollTo = () => {}; w.print = () => {}; } });
+  await new Promise(r => setTimeout(r, 300)); return dom;
+};
+(async () => {
+  let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra !== undefined && !c ? '  ' + extra : '')); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const near = (a, b, e) => Math.abs(a - b) < (e || 1e-6);
+
+  // ---------- 1. a tasks goal: repeating tasks are not progress, so they must not feed the pace numbers either ----------
+  {
+    const W = mkWorld(); const dom = await boot(W); const w = dom.window, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const st = t.r4.status('pT');
+    ok('tasks goal: value 2 of 4 (the 20 repeat instances do not count)', st.value === 2 && st.total === 4, JSON.stringify([st.value, st.total]));
+    // this week: only t1 (3 days ago) can be in this week; count by hand
+    const ws = (() => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0, 0, 0, 0); return x.getTime(); })();
+    const expWk = [at(-3), at(-10)].filter(x => x >= ws).length;
+    ok('tasks goal: "this week" counts goal tasks only, not repeat instances', st.weekVal === expWk, st.weekVal + ' vs ' + expWk);
+    const pl = t.planLineData('pT');
+    ok('tasks goal: the plan chart\'s real line ends at the goal value (2)', near(pl.real[pl.real.length - 1][1], 2), JSON.stringify(pl.real.slice(-1)));
+    // forecast rate over the last 28 days: 2 tasks done in 28 days -> 0.5 per week
+    ok('tasks goal: forecast pace = 2 tasks in 28 days (0.5 a week)', st.fc && near(st.fc.perWeek, 2 / 28 * 7), st.fc && st.fc.perWeek);
+    ok('no script errors (1)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
+  console.log(fail ? fail + ' FAILED' : 'ALL OK');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
