@@ -1474,6 +1474,7 @@
     // junk dates (a number, a broken string) would crash every date sum: they read as "no date"
     if (typeof g.deadline !== 'string' || (g.deadline && !validDay(g.deadline))) g.deadline = '';
     if (typeof g.startDay !== 'string' || (g.startDay && !validDay(g.startDay))) g.startDay = '';
+    if (g.completedOn != null && !(typeof g.completedOn === 'string' && validDay(g.completedOn))) delete g.completedOn; // optional
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
     if (!Array.isArray(g.milestones)) g.milestones = [];
     // sub-goals: keep every saved field; only fix types (note and comments are optional)

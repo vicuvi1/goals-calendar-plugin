@@ -62,11 +62,14 @@ const boot = async W => {
     const W = mkWorld();
     W.projects.push({ id: 'pJ', title: 'Junk dates', theme: {} });
     W.store.goal_pJ = JSON.stringify({ deadline: 'garbage', startDay: 42, milestones: [{ id: 'jm', title: 'Soon', date: 'soon' }], measure: { type: 'hours', total: 10 } });
+    W.projects.push({ id: 'pJ2', title: 'Junk finish day', theme: {} });
+    W.store.goal_pJ2 = JSON.stringify({ completed: true, completedOn: 5, measure: { type: 'tasks' } });
     W.store.settings = JSON.stringify({ weekStart: 1, progress: { pid: 'pJ', period: '4w' } });
     const dom = await boot(W); const w = dom.window, doc = w.document, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
     const q = s => doc.querySelector(s);
     const st = t.r4.status('pJ');
     ok('junk deadline / start read as "no date"', st.g.deadline === '' && st.g.startDay === '' && st.g.milestones[0].date === '', JSON.stringify([st.g.deadline, st.g.startDay, st.g.milestones[0].date]));
+    ok('a junk finish day (a number) is dropped', t.r4.status('pJ2').g.completedOn === undefined, t.r4.status('pJ2').g.completedOn);
     let crash = '';
     try { q('[data-tab=progress]').click(); await wait(60); } catch (e) { crash = e.message; }
     ok('Progress page with that goal renders', !crash && !!q('.pl-card') && !/NaN/.test(q('#view').innerHTML), crash);
