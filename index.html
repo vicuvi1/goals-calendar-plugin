@@ -2557,6 +2557,7 @@
     r13After(); // round 13: Inbox goal suggestions, best hours, real times, the week's one insight
     r14After(); // round 14: the autopilot (What now, Proposed plan, repaired day, Day menu items, pins, Planner card)
     r16After(); // round 16: shift marks, my line on Today, Settings cards, Save a report, button and field names
+    bd2After(); // brain dump v2: "Brain dump" in Today's Day menu
     publishToHost();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -14964,6 +14965,500 @@
   if (window.__gcTest) window.__gcTest.safe = { cfg: OB_CFG, OB, outbox: () => obRead(), conflicts: () => obConflicts(), errLog: () => errLogGet(), selfCheck: () => safeSelfCheck(),
     persist: (k, j) => persistSynced(k, j), flush: () => obFlush(), kick: () => obKick(), hash: s => obHash(s), reportText: x => safeReportText(x), conflictAct: (i, k) => obConflictAct(i, k) };
   // ==================== end of safe saves ====================
+
+  // ==================== brain dump v2 ====================
+  // One dialog to empty your head: every line becomes a task (or a note) and goes to the right goal. Opens with the key B on
+  // any page, "Brain dump" in Today's Day menu, the last step of Close the day, and the app's address …?tab=today&dump=1
+  // (opened once, then the address is cleaned with hostGo).
+  //  1 each row gets a goal: #goal, own words or the goal word score (parseQuick), else the Inbox matcher (r13Pick 1.5 / 1.3);
+  //    a select on the row changes it (goals, their open sub-goals, Inbox). The default "When" stays at the top.
+  //  2 parseQuick (round 13) reads Romanian and English days, times and durations: chips goal · day · time · duration.
+  //  3 Today / Tomorrow / This week / Someday on each row; "Let autopilot place them" lays the new tasks out within limits,
+  //    days off and shifts (makePlan with the autopilot's apCap and real times) in the round 14 preview rows; one Undo.
+  //  4 a row that matches an open task of the same goal (folded, accents ignored) stays out unless "add anyway" is ticked.
+  //  5 no time typed: r6Guess (similar finished tasks) gives "≈ 1h 10m", used unless cleared; a typed time shows the r13 hint.
+  //  6 Dictate: Web Speech API (ro-RO, EN toggle), every final result is a new line; hidden when missing or blocked.
+  //  7 pasted text is cleaned (bullets, numbers, [ ], emoji-only lines, empty lines, "Re:", chat timestamps); indents kept.
+  //  8 "?" = a note on the row's goal (goal.notes, shown on the Notes page); "!" = high priority (the app's task priority 3).
+  //  9 one toast "Added 7 tasks: 3 for today, 2 for Spanish, 2 in Inbox · Undo" (Undo deletes the tasks, removes the notes).
+  // Kept from the old Brain Dump: Tab / Shift+Tab, Enter keeps the indent, Ctrl+Enter adds, a live count, the draft on this device.
+  // Data: nothing new synced besides the tasks and notes it makes; localStorage gcBd2Draft { text, when, ov }, gcBd2Prefs { when, lang }.
+  Object.assign(ICONS, {
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+    dump: '<path d="M4 6h16M4 10h10M4 14h12M4 18h7"/><path d="M17 15l2 2 3-4"/>',
+  });
+  const BD2 = { ind: '    ', DRAFT: 'gcBd2Draft', PREFS: 'gcBd2Prefs', st: null, rec: null, micOff: false, pvT: 0, back: null, dumpSeen: false, qc: new Map(), gc: new Map(), open: null };
+  const BD2_WHEN = [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'This week'], ['someday', 'Someday']];
+  const BD2_SENT = '0000-00-00'; // "no day typed" marker for parseQuick
+  function bd2Guard(fn) { return function () { try { const r = fn.apply(this, arguments); return r && typeof r.then === 'function' ? r.catch(safeOops) : r; } catch (e) { safeOops(e); } }; }
+  function bd2Get(k) { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  function bd2Put(k, o) { try { if (o) localStorage.setItem(k, JSON.stringify(o)); else localStorage.removeItem(k); } catch (e) { /* storage blocked: nothing kept */ } }
+
+  // ---------- 7: clean lines (typed or pasted) ----------
+  const BD2_PIC = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{2610}-\u{2612}\u{2713}-\u{2718}]/u;
+  const BD2_PICS = /^(?:[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}\u{2610}-\u{2612}\u{2713}-\u{2718}]+\s*)+/u;
+  function bd2Level(ws) {
+    ws = String(ws || '').replace(/\xa0/g, ' ');
+    const tabs = (ws.match(/\t/g) || []).length, sp = ws.length - tabs;
+    return tabs + (sp >= 4 ? Math.floor(sp / 4) : Math.floor(sp / 2));
+  }
+  // one line → { lvl, text } or null (empty, only emojis or punctuation)
+  function bd2CleanLine(raw) {
+    const m = /^([ \t\xa0]*)(.*)$/.exec(String(raw == null ? '' : raw).replace(/\r/g, ''));
+    let s = m[2].replace(/\xa0/g, ' ').trim(); if (!s) return null;
+    // chat copies: "[12.03.2026, 10:42] Ana: …", "12/03/2026 10:42 - …", "10:42 AM - …"
+    const ts = [/^\[[^\]\n]{0,30}\d{1,2}[:.]\d{2}[^\]\n]{0,16}\]\s*/, /^\d{1,4}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?\s*[-–—:]\s+/i, /^\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?\s+[-–—]\s+/i];
+    for (const re of ts) { if (re.test(s)) { s = s.replace(re, ''); s = s.replace(/^[A-Za-zÀ-ɏ][\wÀ-ɏ.'-]*(?: [A-Za-zÀ-ɏ][\wÀ-ɏ.'-]*){0,2}:\s+/, m2 => m2.length <= 28 ? '' : m2); break; } }
+    for (let i = 0; i < 4; i++) {
+      const was = s;
+      s = s.replace(/^(?:(?:re|fwd?|tr|aw)\s*:\s*)+/i, '');
+      s = s.replace(/^(?:[-*+]\s*)?\[(?: |x|X)?\]\s*/, ''); // [ ] and - [x]
+      s = s.replace(/^(?:[-*+>–—]|[•·◦▪▫‣●○■□]|\d{1,3}[.)]|[a-z][)])\s+/, '').replace(/^[•·◦▪▫‣●○■□]/, '');
+      s = s.replace(BD2_PICS, '');
+      s = s.trim(); if (s === was) break;
+    }
+    s = s.replace(/\*\*|__/g, '').trim();
+    if (!s.replace(new RegExp(BD2_PIC.source, 'gu'), '').replace(/[\s\p{P}\p{S}]/gu, '')) return null; // nothing but emojis or punctuation
+    return { lvl: bd2Level(m[1]), text: s };
+  }
+  function bd2Lines(text) {
+    const out = []; String(text || '').split('\n').forEach(r => { const c = bd2CleanLine(r); if (c) out.push(c); });
+    const min = out.length ? Math.min.apply(null, out.map(x => x.lvl)) : 0; // a list pasted with one indent starts at the top
+    out.forEach(x => { x.lvl -= min; }); return out;
+  }
+  function bd2CleanText(text) { return bd2Lines(text).map(x => BD2.ind.repeat(Math.min(x.lvl, 2)) + x.text).join('\n'); }
+
+  // ---------- Tab / Shift+Tab, Enter keeps the indent (from the old Brain Dump) ----------
+  function bd2Indent(value, start, end, out) {
+    const ls = value.lastIndexOf('\n', start - 1) + 1, ee = end > start && value.charAt(end - 1) === '\n' ? end - 1 : end;
+    let le = value.indexOf('\n', ee); if (le === -1) le = value.length;
+    let first = 0, tot = 0;
+    const block = value.slice(ls, le).split('\n').map((line, i) => {
+      let d, nx;
+      if (out) { const mm = /^(\t| {1,4})/.exec(line); if (!mm) return line; nx = line.slice(mm[1].length); d = -mm[1].length; } else { nx = BD2.ind + line; d = BD2.ind.length; }
+      if (i === 0) first = d; tot += d; return nx;
+    }).join('\n');
+    const ns = Math.max(ls, start + first);
+    return { value: value.slice(0, ls) + block + value.slice(le), start: ns, end: start === end ? ns : Math.max(ns, end + tot) };
+  }
+  function bd2Smart(key, value, start, end) {
+    if (start !== end) return null;
+    const ls = value.lastIndexOf('\n', start - 1) + 1; let le = value.indexOf('\n', start); if (le === -1) le = value.length;
+    const line = value.slice(ls, le), ind = (/^[ \t]*/.exec(line) || [''])[0]; if (!ind) return null;
+    const before = value.slice(ls, start);
+    if (key === 'Backspace') { if (!/^[ \t]+$/.test(before)) return null; const cut = Math.min(before.slice(-1) === '\t' ? 1 : before.length % 4 || 4, before.length); return { from: start - cut, to: start, text: '', caret: start - cut }; }
+    if (key === 'Enter') {
+      if (before.length < ind.length) return null;
+      if (!line.trim()) { const sh = ind.replace(/(\t| {1,4})$/, ''); return { from: ls, to: le, text: sh, caret: ls + sh.length }; }
+      return { from: start, to: start, text: '\n' + ind, caret: start + 1 + ind.length };
+    }
+    return null;
+  }
+
+  // ---------- 1 2 4 5 8: from text to rows ----------
+  function bd2Items(text) {
+    const items = [], seen = {};
+    bd2Lines(text).forEach(l => {
+      const top = items[items.length - 1];
+      if (l.lvl > 0 && top) { if (top.note) top.text += '\n' + l.text; else top.subs.push(l.text); return; }
+      let s = l.text, note = false, hi = false;
+      if (/^\?/.test(s)) { note = true; s = s.replace(/^\?+\s*/, ''); }
+      else if (/^!/.test(s)) { hi = true; s = s.replace(/^!+\s*/, ''); }
+      if (!s.trim()) return;
+      const k0 = fold(l.text).replace(/\s+/g, ' ').trim(); seen[k0] = (seen[k0] || 0) + 1;
+      items.push({ key: k0 + (seen[k0] > 1 ? '#' + seen[k0] : ''), note, hi, text: s.trim(), subs: [] });
+    });
+    return items;
+  }
+  function bd2Q(text) { let q = BD2.qc.get(text); if (!q) { q = parseQuick(text, BD2_SENT); BD2.qc.set(text, q); } return q; }
+  function bd2Norm(t) { return fold(t).replace(/[^0-9a-z]+/g, ' ').trim(); }
+  function bd2OpenTitles() {
+    if (BD2.open) return BD2.open;
+    const o = {};
+    Object.keys(S.idx).forEach(k => { const t = S.idx[k]; if (!t || t._arch || t.isDone || !t.title) return; const p = projectOf(t); const g = !p || p === INBOX_ID ? '' : p; (o[g] = o[g] || {})[bd2Norm(t.title)] = 1; });
+    return (BD2.open = o);
+  }
+  function bd2Guess(title, pid) {
+    const k = title + '|' + pid; if (BD2.gc.has(k)) return BD2.gc.get(k);
+    let g = null; try { g = title.trim().length >= 4 ? r6Guess(title, pid) : null; } catch (e) { g = null; }
+    BD2.gc.set(k, g); return g;
+  }
+  function bd2GoalOk(pid) { return !!pid && pid !== INBOX_ID && !!projectById(pid) && !goal(pid).completed; }
+  function bd2NoteGoal(text) {
+    let pid = '', s = ' ' + text + ' ';
+    s = s.replace(/ #([^\s#]+)/g, (m, w) => { const p = !pid && findGoalByWord(w); if (p) { pid = p.id; return ' '; } return m; });
+    if (!pid) pid = r13Pick(s.trim(), 1.5, 1.3) || '';
+    return { pid, text: s.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').trim() };
+  }
+  // st: { text, when, ov: { key: { g: 'pid' | 'pid|ms' | '', w, dup, noEst } } } → rows ready to show and to add
+  function bd2Rows(st) {
+    const opens = bd2OpenTitles(), load = {}, wkEnd = addDays(wkStart(S.today), 6);
+    const L = d => (d in load ? load[d] : (load[d] = dayLoad(d)));
+    return bd2Items(st.text).map(it => {
+      const ov = st.ov[it.key] || {}, r = { key: it.key, note: it.note, hi: it.hi, subs: [], ov };
+      let auto = '';
+      if (it.note) { const n = bd2NoteGoal(it.text); r.title = n.text; auto = n.pid; r.by = n.pid ? 'word' : ''; }
+      else {
+        const q = bd2Q(it.text); r.title = q.title || it.text; r.at = q.at || ''; r.minTyped = q.min || 0; r.unknown = q.unknown || '';
+        auto = q.pid && bd2GoalOk(q.pid) ? q.pid : ''; r.by = auto ? q.by || 'hash' : '';
+        if (!auto) { auto = r13Pick(r.title, 1.5, 1.3) || ''; if (auto) r.by = 'inbox'; }
+        r.typed = q.day !== BD2_SENT ? q.day : undefined;
+        r.subs = it.subs.map(s => { const sq = parseQuick(s, null, { noGoal: true }); return { title: sq.title || s, min: sq.min || 0 }; });
+      }
+      let pid = auto, ms = '';
+      if (typeof ov.g === 'string') { const [p, m] = ov.g.split('|'); if (!p || bd2GoalOk(p)) { pid = p || ''; ms = m && p && goal(p).milestones.some(x => x.id === m && !x.done) ? m : ''; } }
+      r.pid = bd2GoalOk(pid) ? pid : ''; r.ms = r.note ? '' : ms; r.picked = typeof ov.g === 'string';
+      if (r.note) { r.on = !!r.pid; return r; }
+      // day: the row's own choice, else a day typed on the line, else the default at the top
+      r.w = ov.w || (r.typed !== undefined ? 'typed' : st.when);
+      r.fixed = !!ov.w || r.typed !== undefined || !!r.at;
+      if (r.w === 'typed') r.day = r.typed; else if (r.w === 'today') r.day = S.today; else if (r.w === 'tomorrow') r.day = addDays(S.today, 1); else if (r.w === 'someday') r.day = null; else r.day = undefined;
+      if (r.at && !r.day) r.day = S.today; // a time needs a day
+      r.guess = !r.minTyped ? bd2Guess(r.title, r.pid) : null;
+      r.min = r.minTyped || (r.guess && !ov.noEst ? r.guess.min : 0);
+      if (r.w === 'week') { // this week: the first day with room, else the least full one
+        let best = null; for (let d = S.today; d <= wkEnd; d = addDays(d, 1)) { const cap = limitFor(d); if (cap <= 0) continue; if (L(d) + (r.min || 30) <= cap) { best = d; break; } if (!best || L(d) - cap < L(best) - limitFor(best)) best = d; }
+        r.day = best || S.today;
+      }
+      if (r.day) load[r.day] = L(r.day) + (r.min || 0);
+      r.dup = !!(opens[r.pid] || {})[bd2Norm(r.title)];
+      r.on = !r.dup || !!ov.dup;
+      return r;
+    });
+  }
+  function bd2Count(rows) {
+    const on = rows.filter(r => r.on), t = on.filter(r => !r.note);
+    return { tasks: t.length, subs: t.reduce((a, r) => a + r.subs.length, 0), notes: on.length - t.length };
+  }
+  function bd2AddLabel(c) {
+    const n = c.tasks + c.subs, parts = [];
+    if (n) parts.push(n + ' task' + (n === 1 ? '' : 's')); if (c.notes) parts.push(c.notes + ' note' + (c.notes === 1 ? '' : 's'));
+    return parts.length ? 'Add ' + parts.join(', ') : 'Add tasks';
+  }
+  function bd2DayText(d) { if (!d) return 'Someday'; if (d === S.today) return 'Today'; if (d === addDays(S.today, 1)) return 'Tomorrow'; return fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function bd2GoalSelect(r) {
+    const gs = goalProjects().filter(p => !goal(p.id).completed), lab = r.note ? 'Goal for this note' : 'Goal for this task';
+    const cur = r.pid ? r.pid + (r.ms ? '|' + r.ms : '') : '';
+    let o = '<option value=""' + (cur === '' ? ' selected' : '') + '>' + (r.note ? 'Pick a goal' : 'Inbox') + '</option>';
+    gs.forEach(p => {
+      o += '<option value="' + h(p.id) + '"' + (cur === p.id ? ' selected' : '') + '>' + h(p.title.length > 40 ? p.title.slice(0, 39) + '…' : p.title) + '</option>';
+      if (!r.note) sgSorted(goal(p.id)).filter(m => !m.done).slice(0, 12).forEach(m => { const v = p.id + '|' + m.id; o += '<option value="' + h(v) + '"' + (cur === v ? ' selected' : '') + '>\xa0\xa0↳ ' + h(m.title.length > 36 ? m.title.slice(0, 35) + '…' : m.title) + '</option>'; });
+    });
+    const why = r.picked ? 'Goal you picked' : r.by === 'hash' ? 'Goal from #' : r.by === 'own' ? 'Goal from your own word' : r.by ? 'Suggested goal (from the words)' : r.note ? 'Notes need a goal' : 'No goal found: Inbox';
+    return '<span class="r13-c bd2-g' + (r.pid && !r.picked && r.by && r.by !== 'hash' ? ' bd2-sug' : '') + '" title="' + h(why) + '">' + (r.pid ? '<span class="dot" style="background:' + h(colorOf(r.pid)) + '"></span>' : ic('inbox')) +
+      '<select data-bd2g aria-label="' + h(lab + ': ' + r.title.slice(0, 60)) + '">' + o + '</select></span>';
+  }
+  function bd2RowHtml(r) {
+    const k = h(r.key), c = (inner, lab, cls) => '<span class="r13-c' + (cls ? ' ' + cls : '') + '" title="' + h(lab) + '">' + inner + '</span>', chips = [bd2GoalSelect(r)];
+    let extra = '';
+    if (r.note) chips.push(c(ic('note') + 'Note', 'Saved in the goal\'s notes'));
+    else {
+      chips.push(c(ic('calendar') + h(bd2DayText(r.day)), 'Day'));
+      if (r.at) chips.push(c(ic('clock') + h(r13AtText(r.at)), 'Time'));
+      if (r.minTyped) {
+        const f = r.pid && S.set.estFactor !== false ? r6Factor(r.pid) : null, adj = f ? Math.max(5, Math.round(r.minTyped * r13Clamp(f.ratio) / 5) * 5) : r.minTyped;
+        chips.push(c(h(fmtMin(r.minTyped)) + (f && Math.abs(adj - r.minTyped) >= Math.max(5, r.minTyped * 0.1) ? ' <span class="r13-for">≈ ' + h(fmtMin(adj)) + ' for you</span>' : ''), f ? 'Planned time. Tasks of this goal usually take ' + r6r(f.ratio) + '× your estimate' : 'Planned time'));
+      } else if (r.guess && !r.ov.noEst) {
+        chips.push('<span class="r13-c bd2-est" title="' + h('Guessed from ' + r.guess.n + ' similar finished task' + (r.guess.n === 1 ? '' : 's') + '. Used unless you clear it.') + '">≈ ' + h(fmtMin(r.guess.min)) +
+          '<button type="button" class="bd2-x" data-bd2="noest" aria-label="Clear the guessed time ' + h(fmtMin(r.guess.min)) + '">' + ic('x') + '</button></span>');
+      }
+      if (r.hi) chips.push(c('! High', 'High priority', 'bd2-hi'));
+      const wb = BD2_WHEN.map(([v, l]) => '<button type="button" data-bd2w="' + v + '" aria-pressed="' + (r.w === v) + '"' + (r.w === v ? ' class="on"' : '') + '>' + l + '</button>').join('');
+      extra += '<div class="bd2-when" role="group" aria-label="When: ' + h(r.title.slice(0, 60)) + '">' + wb + '</div>';
+      if (r.subs.length) extra += '<ul class="bd2-subs">' + r.subs.map(s => '<li>' + h(s.title) + (s.min ? ' <span class="muted">· ' + h(fmtMin(s.min)) + '</span>' : '') + '</li>').join('') + '</ul>';
+      if (r.dup) extra += '<label class="bd2-dup small"><input type="checkbox" data-bd2="dup"' + (r.ov.dup ? ' checked' : '') + ' /> <span>Already in ' + h(r.pid ? r9Name(r.pid, true) : 'Inbox') + ' — add anyway?</span></label>';
+    }
+    if (r.note && !r.pid) extra += '<div class="bd2-dup small">Pick a goal to keep this note.</div>';
+    return '<li class="bd2-r' + (r.on ? '' : ' off') + (r.note ? ' note' : '') + '" data-k="' + k + '"><div class="bd2-t">' + h(r.title) + '</div><div class="bd2-chips">' + chips.join('') + '</div>' + extra + '</li>';
+  }
+  function bd2PvHtml(rows) {
+    if (!rows.length) return '<p class="small muted bd2-empty">Each line becomes a task. Indent a line for a sub-task. Start with ? for a note, ! for important.</p>';
+    return '<ul class="bd2-list">' + rows.map(bd2RowHtml).join('') + '</ul>';
+  }
+
+  // ---------- the dialog ----------
+  function bd2Ready() { if (S.loading || S.error || !S.dataOk) { toast(S.error ? 'Your data did not load, so nothing can be added now.' : 'Still loading. Try again in a moment.'); return false; } return true; }
+  function bd2Save() { const st = BD2.st; if (!st) return; if (st.text.trim()) bd2Put(BD2.DRAFT, { text: st.text, when: st.when, ov: st.ov }); else bd2Put(BD2.DRAFT, null); }
+  function bd2Hint() {
+    let touch = false; try { touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { touch = false; }
+    return (touch ? '2 spaces at the start = sub-task' : 'Tab = sub-task') + ' · ? note · ! important' + (touch ? '' : ' · ' + (/mac|iphone|ipad/i.test(navigator.platform || '') ? '⌘' : 'Ctrl') + '+Enter adds');
+  }
+  function bd2Lang() { const p = bd2Get(BD2.PREFS); return p.lang === 'en-US' ? 'en-US' : 'ro-RO'; }
+  function bd2Open(o) {
+    o = o || {};
+    if (!bd2Ready()) return;
+    if (modalRoot.querySelector('.bd2-m')) { const ta = document.getElementById('bd2-text'); if (ta) { try { ta.focus(); } catch (e) { /* ignore */ } } return; }
+    if (o.back) BD2.back = o.back;
+    if (!BD2.st) {
+      const d = bd2Get(BD2.DRAFT), p = bd2Get(BD2.PREFS), okW = v => BD2_WHEN.some(x => x[0] === v);
+      BD2.st = { text: typeof d.text === 'string' ? d.text.slice(0, 20000) : '', when: okW(d.when) ? d.when : okW(p.when) ? p.when : 'today', ov: d.ov && typeof d.ov === 'object' && !Array.isArray(d.ov) ? d.ov : {} };
+    }
+    BD2.qc.clear(); BD2.gc.clear(); BD2.open = null;
+    const st = BD2.st, mic = bd2MicOk(), lang = bd2Lang();
+    const sel = '<select id="bd2-when" aria-label="When, for lines without a day">' + BD2_WHEN.map(([v, l]) => '<option value="' + v + '"' + (st.when === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>';
+    openModal('<div class="bd2-hd"><h3>' + ic('dump') + ' Brain dump</h3><span class="spacer"></span>' +
+      (mic ? '<span class="bd2-mic"><button type="button" class="btn-text" data-bd2="mic" aria-pressed="false" title="Dictate: each sentence becomes a line">' + ic('mic') + ' <span>Dictate</span></button>' +
+        '<button type="button" class="btn-text bd2-lang" data-bd2="lang" title="Dictation language" aria-label="Dictation language: ' + (lang === 'en-US' ? 'English' : 'Romanian') + '">' + (lang === 'en-US' ? 'EN' : 'RO') + '</button></span>' : '') + '</div>' +
+      '<div class="bd2-top"><label class="bd2-wl">When ' + sel + '</label><span class="small muted bd2-hint">' + h(bd2Hint()) + '</span></div>' +
+      '<div class="bd2-grid"><div class="bd2-in"><textarea id="bd2-text" rows="12" autofocus spellcheck="true" autocomplete="off" aria-label="Brain dump: one thing per line" placeholder="One thing per line\nGrammar unit 4 maine 45m\n    exercises 1–10\n? exam is open book\n! call the bank la 10"></textarea>' +
+      '<div class="small muted bd2-live" id="bd2-live" aria-live="polite"></div></div>' +
+      '<div class="bd2-pv" id="bd2-pv" aria-label="Preview" aria-live="polite"></div></div>' +
+      '<div class="btns bd2-btns"><button type="button" class="btn-primary" data-bd2="add" disabled>Add tasks</button><button type="button" class="btn-text" data-bd2="ap">' + ic('sparkles') + ' Let autopilot place them</button>' +
+      '<span class="spacer"></span><button type="button" class="btn-text" data-bd2="clear">Clear</button><button type="button" class="btn-text" data-bd2="x">Close</button></div>', m => {
+      m.classList.add('bd2-m');
+      const ta = m.querySelector('#bd2-text'); ta.value = st.text;
+      bd2Paint(m);
+      ta.addEventListener('input', bd2Guard(() => { st.text = ta.value; bd2Save(); clearTimeout(BD2.pvT); BD2.pvT = setTimeout(bd2Guard(() => bd2Paint(m)), 140); }));
+      ta.addEventListener('keydown', bd2Guard(e => bd2Key(e, m, ta)));
+      ta.addEventListener('paste', bd2Guard(e => bd2Paste(e, m, ta)));
+      m.querySelector('#bd2-when').addEventListener('change', bd2Guard(e => { st.when = e.target.value; const p = bd2Get(BD2.PREFS); p.when = st.when; bd2Put(BD2.PREFS, p); bd2Save(); bd2Paint(m); }));
+      m.addEventListener('click', bd2Guard(e => bd2Click(e, m)));
+      m.addEventListener('change', bd2Guard(e => bd2Change(e, m)));
+    }, () => { bd2MicStop(); bd2Save(); if (!BD2.swap) bd2Back(); });
+  }
+  function bd2Back() { const b = BD2.back; BD2.back = null; if (typeof b === 'function') setTimeout(bd2Guard(b), 0); }
+  // draws the preview and the count; the focused control in the preview keeps its focus
+  function bd2Paint(m) {
+    const pv = m.querySelector('#bd2-pv'); if (!pv) return [];
+    const rows = bd2Rows(BD2.st), a = document.activeElement, li = a && pv.contains(a) ? a.closest('.bd2-r') : null;
+    const sel = li ? (a.matches('[data-bd2g]') ? '[data-bd2g]' : a.dataset.bd2w ? '[data-bd2w="' + a.dataset.bd2w + '"]' : a.dataset.bd2 ? '[data-bd2="' + a.dataset.bd2 + '"]' : '') : '', key = li && li.dataset.k;
+    pv.innerHTML = bd2PvHtml(rows);
+    if (key && sel) { const nl = Array.prototype.find.call(pv.querySelectorAll('.bd2-r'), x => x.dataset.k === key); const f = nl && (nl.querySelector(sel) || nl.querySelector('[data-bd2g]')); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } }
+    const c = bd2Count(rows), add = m.querySelector('[data-bd2="add"]'), ap = m.querySelector('[data-bd2="ap"]');
+    add.textContent = bd2AddLabel(c); add.disabled = !(c.tasks + c.notes);
+    if (ap) ap.disabled = !rows.some(r => r.on && !r.note && !r.fixed);
+    const cl = m.querySelector('[data-bd2="clear"]'); if (cl) cl.hidden = !BD2.st.text.trim();
+    return rows;
+  }
+  function bd2Ov(key) { const o = BD2.st.ov; return o[key] || (o[key] = {}); }
+  function bd2Click(e, m) {
+    const b = e.target.closest('button'); if (!b || !m.contains(b)) return;
+    const li = b.closest('.bd2-r'), a = b.dataset.bd2;
+    if (b.dataset.bd2w && li) { const ov = bd2Ov(li.dataset.k); ov.w = ov.w === b.dataset.bd2w ? undefined : b.dataset.bd2w; if (!ov.w) delete ov.w; bd2Save(); bd2Paint(m); return; }
+    if (a === 'noest' && li) { bd2Ov(li.dataset.k).noEst = true; bd2Save(); bd2Paint(m); const n = Array.prototype.find.call(m.querySelectorAll('.bd2-r'), x => x.dataset.k === li.dataset.k); const s = n && n.querySelector('[data-bd2g]'); if (s) { try { s.focus(); } catch (err) { /* ignore */ } } return; }
+    if (a === 'add') return bd2Commit(bd2Rows(BD2.st).filter(r => r.on), null);
+    if (a === 'ap') { bd2ApPreview(); return; }
+    if (a === 'x') { closeModal(); return; }
+    if (a === 'clear') { BD2.st.text = ''; BD2.st.ov = {}; const ta = m.querySelector('#bd2-text'); ta.value = ''; bd2Save(); bd2Paint(m); try { ta.focus(); } catch (err) { /* ignore */ } return; }
+    if (a === 'mic') { if (BD2.rec) bd2MicStop(); else bd2MicStart(m); return; }
+    if (a === 'lang') { const p = bd2Get(BD2.PREFS); p.lang = bd2Lang() === 'en-US' ? 'ro-RO' : 'en-US'; bd2Put(BD2.PREFS, p); b.textContent = p.lang === 'en-US' ? 'EN' : 'RO'; b.setAttribute('aria-label', 'Dictation language: ' + (p.lang === 'en-US' ? 'English' : 'Romanian')); if (BD2.rec) { bd2MicStop(); bd2MicStart(m); } }
+  }
+  function bd2Change(e, m) {
+    const t = e.target, li = t.closest && t.closest('.bd2-r'); if (!li) return;
+    if (t.matches('[data-bd2g]')) { bd2Ov(li.dataset.k).g = t.value; bd2Save(); bd2Paint(m); }
+    else if (t.dataset.bd2 === 'dup') { bd2Ov(li.dataset.k).dup = t.checked; bd2Save(); bd2Paint(m); }
+  }
+  function bd2Set(m, ta, value, s0, s1) {
+    ta.value = value; try { ta.setSelectionRange(s0, s1 == null ? s0 : s1); } catch (e) { /* ignore */ }
+    BD2.st.text = value; bd2Save(); bd2Paint(m);
+  }
+  function bd2Key(e, m, ta) {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); BD2.st.text = ta.value; const rows = bd2Rows(BD2.st).filter(r => r.on); return rows.length ? bd2Commit(rows, null) : undefined; }
+    if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.shiftKey && !/(^|\n)[ \t]/.test(ta.value.slice(ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1, Math.max(ta.selectionEnd, ta.selectionStart + 1)))) return; // nothing to outdent: Shift+Tab leaves the box
+      e.preventDefault(); const r = bd2Indent(ta.value, ta.selectionStart, ta.selectionEnd, e.shiftKey); bd2Set(m, ta, r.value, r.start, r.end); return;
+    }
+    if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Backspace') {
+      const r = bd2Smart(e.key, ta.value, ta.selectionStart, ta.selectionEnd); if (!r) return;
+      e.preventDefault(); bd2Set(m, ta, ta.value.slice(0, r.from) + r.text + ta.value.slice(r.to), r.caret);
+    }
+  }
+  function bd2Paste(e, m, ta) {
+    const cd = e.clipboardData || window.clipboardData, raw = cd && cd.getData ? cd.getData('text') || cd.getData('text/plain') : '';
+    if (!raw) return;
+    const clean = bd2CleanText(raw); if (clean === raw.replace(/\r/g, '')) return; // nothing to clean: the browser pastes
+    e.preventDefault();
+    const s0 = ta.selectionStart, s1 = ta.selectionEnd, v = ta.value, pre = v.slice(0, s0), post = v.slice(s1);
+    const ins = (pre && !/\n$/.test(pre) && clean.indexOf('\n') >= 0 ? '\n' : '') + clean + (post && !/^\n/.test(post) && clean.indexOf('\n') >= 0 ? '\n' : '');
+    bd2Set(m, ta, pre + ins + post, s0 + ins.length);
+  }
+
+  // ---------- 6: dictate ----------
+  function bd2Speech() { try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; } catch (e) { return null; } }
+  function bd2MicOk() {
+    if (BD2.micOff || !bd2Speech()) return false;
+    try { const pp = document.permissionsPolicy || document.featurePolicy; if (pp && typeof pp.allowsFeature === 'function' && !pp.allowsFeature('microphone')) return false; } catch (e) { /* cannot tell: offer it */ }
+    return true;
+  }
+  function bd2MicUi(m, on) {
+    const b = m && m.querySelector('[data-bd2="mic"]'); if (!b) return;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); const s = b.querySelector('span'); if (s) s.textContent = on ? 'Stop' : 'Dictate';
+    const lv = m.querySelector('#bd2-live'); if (lv && !on) lv.textContent = '';
+  }
+  function bd2MicHide(m) { BD2.micOff = true; const w = m && m.querySelector('.bd2-mic'); if (w) w.remove(); }
+  function bd2AddLine(m, text) {
+    const ta = m.querySelector('#bd2-text'); text = String(text || '').trim(); if (!ta || !text) return;
+    const v = ta.value.replace(/[ \t]+$/, ''), nv = v + (v && !/\n$/.test(v) ? '\n' : '') + text.charAt(0).toUpperCase() + text.slice(1);
+    bd2Set(m, ta, nv, nv.length);
+  }
+  function bd2MicStart(m) {
+    const C = bd2Speech(); if (!C) { bd2MicHide(m); return; }
+    let r; try { r = new C(); } catch (e) { bd2MicHide(m); return; }
+    try { r.lang = bd2Lang(); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; } catch (e) { /* defaults */ }
+    r.onresult = ev => { try {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) bd2AddLine(m, x[0].transcript); else interim += x[0].transcript; }
+      const lv = m.querySelector('#bd2-live'); if (lv) lv.textContent = interim ? '… ' + interim : 'Listening…';
+    } catch (e) { /* a bad result: skip it */ } };
+    r.onerror = ev => { const er = ev && ev.error; if (/not-allowed|service-not-allowed|audio-capture|language-not-supported/.test(er || '')) bd2MicHide(m); };
+    r.onend = () => { if (BD2.rec === r) BD2.rec = null; bd2MicUi(m, false); };
+    try { r.start(); BD2.rec = r; bd2MicUi(m, true); const lv = m.querySelector('#bd2-live'); if (lv) lv.textContent = 'Listening…'; } catch (e) { BD2.rec = null; bd2MicHide(m); }
+  }
+  function bd2MicStop() { const r = BD2.rec; BD2.rec = null; if (r) { try { r.stop(); } catch (e) { /* already stopped */ } } const m = modalRoot.querySelector('.bd2-m'); if (m) bd2MicUi(m, false); }
+
+  // ---------- 3: let the autopilot place the new tasks (round 14 engine pieces and preview rows) ----------
+  function bd2ApProp(rows) {
+    const free = rows.filter(r => r.on && !r.note && !r.fixed);
+    const units = free.map(r => ({ id: 'bd2:' + r.key, t: { id: 'bd2:' + r.key, title: r.title }, pid: r.pid || null, min: r.min || 30, day: null, open: true, r }));
+    const bound = u => { const g = u.pid && S.goals[u.pid] ? goal(u.pid) : null; if (!g) return ''; const ms = u.r.ms && g.milestones.find(x => x.id === u.r.ms); return (ms && !ms.done && ms.date) || g.deadline || ''; };
+    const load = {}; rows.forEach(r => { if (r.on && !r.note && r.fixed && r.day) { if (!(r.day in load)) load[r.day] = dayLoad(r.day); load[r.day] += r.min || 0; } });
+    const plan = makePlan(units, S.today, bound, { cap: d => apCap(d, false), load, minOf: u => r13PlanMin(u) });
+    return { id: uid(), kind: 'braindump', at: apNow(), auto: false, note: '',
+      rows: plan.map(p => ({ id: 'new:' + p.u.id, key: p.u.r.key, newTask: { title: p.u.r.title, pid: p.u.pid || '', min: p.m }, from: '', to: p.day, min: p.m, over: !!p.over, why: apWhy('braindump', p.u, bound(p.u), p.m, p.day, p.over, []) })) };
+  }
+  function bd2ApPreview() {
+    const rows = bd2Rows(BD2.st).filter(r => r.on), prop = bd2ApProp(rows);
+    if (!prop.rows.length) { toast('Every line already has a day, so there is nothing to place.'); return; }
+    let done = false;
+    BD2.swap = true;
+    openModal('<h3>' + ic('sparkles') + ' Place the new tasks</h3><p class="small muted r14-intro">Each new task goes on a day with room, inside your limits, days off and shifts. Lines with a day you typed or picked keep it. Nothing is created until you add them.</p>' +
+      apRowsHtml(prop.rows, true) + '<div class="btns"><button class="btn-primary" data-ok>Add</button><button class="btn-text" data-x>Back</button><span class="spacer"></span><span class="small muted" id="r14-cnt" role="status"></span></div>', m => {
+      m.classList.add('r14-pm', 'bd2-ap');
+      const cnt = () => { const n = m.querySelectorAll('[data-r14r]:checked').length; m.querySelector('#r14-cnt').textContent = n + ' of ' + prop.rows.length + ' placed'; const c = bd2Count(rows); m.querySelector('[data-ok]').textContent = bd2AddLabel(c); };
+      m.querySelectorAll('[data-r14r]').forEach(c => { c.onchange = cnt; }); cnt();
+      m.querySelector('[data-x]').onclick = () => closeModal();
+      m.querySelector('[data-ok]').onclick = bd2Guard(() => {
+        const place = {}; prop.rows.forEach((r, i) => { const c = m.querySelector('[data-r14r="' + i + '"]'); if (c && c.checked) place[r.key] = r.to; });
+        done = true; closeModal(); return bd2Commit(rows, place);
+      });
+    }, () => { if (!done) setTimeout(bd2Guard(() => bd2Open()), 0); });
+    BD2.swap = false;
+  }
+
+  // ---------- adding, 9: the toast and one Undo ----------
+  async function bd2Commit(rows, place) {
+    if (BD2.busy || !rows.length) return;
+    if (!bd2Ready()) return;
+    BD2.busy = true;
+    const made = [], notes = [], msBy = {}, perDay = [];
+    let failed = 0;
+    BD2.swap = true; if (modalRoot.querySelector('.bd2-m')) closeModal(); BD2.swap = false;
+    bd2MicStop();
+    try {
+      for (const r of rows) {
+        if (r.note) { if (!r.pid) continue; const g = goal(r.pid); g.notes = ((g.notes || '').replace(/\s+$/, '') + (g.notes && g.notes.trim() ? '\n\n' : '') + r.title).slice(0, 20000); notes.push({ pid: r.pid, text: r.title }); continue; }
+        const day = place && place[r.key] !== undefined ? place[r.key] : r.day || null;
+        const id = await createTask({ title: r.title, projectId: r.pid || null, minutes: r.min, dueDay: day, at: r.at, quiet: true });
+        if (!id) { failed++; continue; }
+        perDay.push({ pid: r.pid, day });
+        if (typeof id !== 'string') continue; // added, but the app gave no id: it cannot be undone from here
+        made.push(id);
+        if (r.hi) { try { await API.updateTask(id, { priority: 3 }); } catch (e) { /* safe saves: retried by the queue */ } }
+        if (r.ms && r.pid) { goal(r.pid).taskMs[id] = r.ms; S.idx[id] = S.idx[id] || { id }; msBy[r.pid] = 1; }
+        for (const s of r.subs) { try { await API.addTask({ title: s.title, parentId: id, projectId: r.pid || null, timeEstimate: Math.round((s.min || 0) * 60000), isIgnoreShortSyntax: true }); } catch (e) { /* keep going */ } }
+      }
+      const pids = Object.keys(msBy); notes.forEach(n => { if (pids.indexOf(n.pid) < 0) pids.push(n.pid); });
+      for (const pid of pids) await saveGoal(pid);
+    } finally { BD2.busy = false; }
+    BD2.st = null; bd2Put(BD2.DRAFT, null);
+    await hardReload();
+    apMotion(made);
+    const msg = bd2Summary(perDay, notes.length, failed);
+    if (made.length || notes.length) toast(msg, { label: 'Undo', fn: () => bd2Undo(made, notes) }); else toast(msg);
+    bd2Back();
+    return { made, notes, failed };
+  }
+  function bd2Summary(perDay, nNotes, failed) {
+    const n = perDay.length, parts = [], by = {}, order = [], pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
+    const today = perDay.filter(x => x.day === S.today).length; if (today) parts.push(today + ' for today');
+    perDay.filter(x => x.day !== S.today).forEach(x => { const k = x.pid || ''; if (!(k in by)) { by[k] = 0; order.push(k); } by[k]++; });
+    order.filter(k => k).forEach(k => parts.push(by[k] + ' for ' + r9Name(k, true)));
+    if (by['']) parts.push(by[''] + ' in Inbox');
+    let msg = n ? 'Added ' + pl(n, 'task') + (parts.length === 1 ? ' ' + parts[0].replace(/^\d+ /, '') : parts.length ? ': ' + parts.join(', ') : '') : '';
+    if (nNotes) msg += (n ? ' and ' : 'Added ') + pl(nNotes, 'note');
+    if (!msg) msg = 'Nothing was added';
+    if (failed) msg += '. ' + failed + ' could not be added';
+    return msg + '.';
+  }
+  async function bd2Undo(made, notes) {
+    for (const id of made) { const t = S.idx[id]; if (t && (t.isDone || tSpent(t) > 0)) continue; try { await API.deleteTask(id); } catch (e) { /* keep going */ } } // worked on since: kept
+    const pids = [];
+    notes.forEach(n => { const g = goal(n.pid), s = g.notes || '', i = s.lastIndexOf(n.text); if (i < 0) return; g.notes = (s.slice(0, i).replace(/\s+$/, '') + s.slice(i + n.text.length)).replace(/^\s+/, '').replace(/\n{3,}/g, '\n\n'); if (pids.indexOf(n.pid) < 0) pids.push(n.pid); });
+    for (const pid of pids) await saveGoal(pid);
+    await hardReload();
+    toast('Undone. The brain dump is taken back.');
+  }
+
+  // ---------- 10: open from anywhere ----------
+  acts['bd2-open'] = bd2Guard(() => bd2Open());
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat || String(e.key).toLowerCase() !== 'b') return;
+    if (S.loading || S.error || modalRoot.innerHTML || popEl) return;
+    const t = e.target; if (t && t.closest && t.closest('input,textarea,select,[contenteditable=""],[contenteditable="true"]')) return;
+    e.preventDefault(); bd2Guard(() => bd2Open())();
+  });
+  // the app's sidebar entry and its key open …?tab=today&dump=1: once per visit, then the address is cleaned
+  function bd2DumpCheck() {
+    if (S.loading || !S.dataOk) return;
+    const hh = hostHash(); if (!/[?&]dump=1(?:&|$)/.test(hh)) { BD2.dumpSeen = false; return; }
+    if (BD2.dumpSeen) return; BD2.dumpSeen = true;
+    const t = hostTab() || S.tab, g = t === 'goals' ? hostGoal() : '';
+    hostGo('/plugins/goals-calendar/index?tab=' + t + (g ? '&goal=' + encodeURIComponent(g) : ''));
+    setTimeout(bd2Guard(() => bd2Open()), 60);
+  }
+  setInterval(() => { try { bd2DumpCheck(); } catch (e) { /* not hosted */ } }, 250);
+  // Today's Day menu (round 9) gets "Brain dump" at the top; called from render() after the other rounds
+  function bd2After() {
+    if (S.loading || S.error || S.tab !== 'today') return;
+    const mn = view.querySelector('.hero-close .r9-day .r9-menu');
+    if (mn && !mn.querySelector('[data-act="bd2-open"]')) mn.insertAdjacentHTML('afterbegin', '<button class="btn-text r9-mi" data-act="bd2-open" title="Brain dump (B)">' + ic('dump') + ' Brain dump</button>');
+  }
+  // Close the day: a last step "Empty your head before sleep"; the dialog comes back after the dump
+  const bd2Close0 = closeDayDialog;
+  closeDayDialog = function () {
+    bd2Close0.apply(this, arguments);
+    try {
+      const m = modalRoot.querySelector('.modal'); if (!m || m.querySelector('.bd2-cd')) return;
+      const n = m.querySelectorAll('h4').length + 1, btns = m.querySelector(':scope > .btns');
+      const html = '<div class="bd2-cd"><h4 style="margin:16px 0 6px">' + n + '. Empty your head before sleep</h4><div class="bd2-cdr"><span class="small muted">Everything still in your head, one line each. It waits in the right goals.</span><button type="button" class="btn-text" data-bd2cd>' + ic('dump') + ' Brain dump</button></div></div>';
+      if (btns) btns.insertAdjacentHTML('beforebegin', html);
+      const b = m.querySelector('[data-bd2cd]'); if (b) b.onclick = bd2Guard(() => bd2Open({ back: () => { if (!modalRoot.innerHTML) closeDayDialog(); } }));
+    } catch (e) { console.warn('goals-calendar: brain dump step failed', errMsg(e)); }
+  };
+  // the keyboard list names the new key
+  const bd2Kb0 = kbHelp;
+  kbHelp = function () {
+    bd2Kb0.apply(this, arguments);
+    try { const m = modalRoot.querySelector('.modal'), rows = m && m.querySelectorAll('.kb-row'), last = rows && rows[rows.length - 1]; if (last && !m.querySelector('.bd2-kb')) last.insertAdjacentHTML('beforebegin', '<div class="kb-row bd2-kb"><span class="kb-keys"><kbd>b</kbd></span><span>Brain dump: many tasks at once (on every page)</span></div>'); } catch (e) { /* the list stays as it was */ }
+  };
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.modal.bd2-m{max-width:980px;padding:18px 20px}.bd2-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bd2-hd h3{margin:0;display:flex;align-items:center;gap:8px}.bd2-hd h3 .ic{color:var(--pri)}' +
+    '.bd2-mic{display:inline-flex;gap:2px}.bd2-mic .btn-text.on{color:var(--danger,#c62828)}.bd2-lang{min-width:40px;font-weight:700;font-size:.78rem}' +
+    '.bd2-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-bottom:10px}.bd2-wl{display:inline-flex;align-items:center;gap:8px;font-size:.86rem;font-weight:600}.bd2-wl select{min-height:34px}.bd2-hint{flex:1 1 220px;text-align:right}' +
+    '.bd2-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}' +
+    '#bd2-text{width:100%;box-sizing:border-box;min-height:300px;resize:vertical;font:inherit;font-size:.95rem;line-height:1.55;tab-size:4;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text-color)}' +
+    '#bd2-text:focus{outline:2px solid color-mix(in srgb,var(--pri) 60%,transparent);outline-offset:1px}.bd2-live{min-height:1.3em;margin-top:4px}' +
+    '.bd2-pv{max-height:min(58vh,520px);overflow:auto;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--hover) 55%,var(--surface))}' +
+    '.bd2-empty{margin:0;padding:14px}.bd2-list{list-style:none;margin:0;padding:0}' +
+    '.bd2-r{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:6px}.bd2-r:first-child{border-top:0}.bd2-r.off .bd2-t,.bd2-r.off .bd2-chips{opacity:.55}' +
+    '.bd2-t{font-weight:600;line-height:1.35;overflow-wrap:anywhere}.bd2-r.note .bd2-t{font-weight:400;font-style:italic;white-space:pre-line}' +
+    '.bd2-chips{display:flex;flex-wrap:wrap;gap:6px;font-size:.8rem}.bd2-chips .r13-c{min-height:26px;box-sizing:border-box}' +
+    '.bd2-g{padding-right:4px}.bd2-g select{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;padding:0 2px;min-height:22px;max-width:220px;cursor:pointer}.bd2-g select:focus-visible{outline:2px solid var(--pri);border-radius:6px}' +
+    '.bd2-sug{border-style:dashed}.bd2-est{color:var(--text-color-muted);border-style:dashed}.bd2-x{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:inherit;padding:0;margin:0 -3px 0 2px;min-height:0;width:20px;height:20px;border-radius:50%;cursor:pointer}.bd2-x:hover{background:var(--hover)}.bd2-x .ic{width:12px;height:12px}' +
+    '.bd2-hi{font-weight:700;color:var(--danger,#c62828);border-color:color-mix(in srgb,var(--danger,#c62828) 45%,var(--line))}' +
+    '.bd2-when{display:flex;flex-wrap:wrap;gap:4px}.bd2-when button{font:inherit;font-size:.76rem;min-height:28px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text-color-muted);cursor:pointer}' +
+    '.bd2-when button:hover{background:var(--hover);color:var(--text-color)}.bd2-when button.on{background:color-mix(in srgb,var(--pri) 16%,var(--surface));border-color:color-mix(in srgb,var(--pri) 55%,var(--line));color:var(--text-color);font-weight:700}' +
+    '.bd2-when button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}' +
+    '.bd2-subs{margin:0;padding-left:18px;font-size:.84rem;color:var(--text-color)}.bd2-subs li{margin:1px 0}' +
+    '.bd2-dup{display:flex;align-items:center;gap:6px;color:var(--late-ink,var(--text-color));font-size:.8rem}.bd2-dup input{margin:0}' +
+    '.bd2-btns{flex-wrap:wrap;margin-top:12px}.bd2-btns [hidden]{display:none}' +
+    '.bd2-cdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bd2-cdr .small{flex:1 1 200px}' +
+    '@media (max-width:720px){.bd2-grid{grid-template-columns:1fr}.bd2-pv{max-height:none}#bd2-text{min-height:170px}.bd2-hint{text-align:left;flex-basis:100%}.modal.bd2-m{padding:14px}.bd2-btns .btn-primary{flex:1 1 100%}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.bd2 = { clean: s => bd2CleanText(s), line: s => bd2CleanLine(s), items: s => bd2Items(s), rows: st => bd2Rows(Object.assign({ when: 'today', ov: {} }, st)), open: o => bd2Open(o), state: () => BD2.st,
+    prop: st => bd2ApProp(bd2Rows(Object.assign({ when: 'today', ov: {} }, st))), summary: (p, n, f) => bd2Summary(p, n, f), indent: (v, a, b, o) => bd2Indent(v, a, b, o), smart: (k, v, a, b) => bd2Smart(k, v, a, b), BD2, dumpCheck: () => bd2DumpCheck() };
+  // ==================== end of brain dump v2 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
