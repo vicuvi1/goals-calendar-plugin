@@ -90,5 +90,23 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A5 no start time before now', p.rows.every(() => ts >= new Date(2026, 11, 1, 1, 0).getTime()), [p.rows, p.note]);
     E.w.close();
   }
+  // A6: "Remove the extra" / "Cut to" on a timer left running keep the time tracked on that task later the same day
+  {
+    const H = 3600000, run = { id: 'a', day: '2026-11-30', base: 30 * M, gain: 3 * H, from: 1 };
+    const E = await boot({ today: '2026-11-30', before: w => { w.localStorage.setItem('gc_r11a_runs', JSON.stringify([run])); },
+      tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: '2026-11-30', timeSpentOnDay: { '2026-11-30': 30 * M + 3 * H + H }, timeSpent: 30 * M + 4 * H }], store: { goal_gS: GS } });
+    await E.tab('today'); await wait(50);
+    const rm = E.q('[data-act=r11a-run-rm]');
+    ok('A6 setup: the timer line shows', !!rm);
+    if (rm) { rm.click(); await wait(80); }
+    ok('A6 "Remove the extra" takes off only the 3 h run, the 30 m before and the 1 h after stay', E.tasks[0].timeSpentOnDay['2026-11-30'] === 30 * M + H, E.tasks[0].timeSpentOnDay);
+    E.w.close();
+    const E2 = await boot({ today: '2026-11-30', before: w => { w.localStorage.setItem('gc_r11a_runs', JSON.stringify([run])); },
+      tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: '2026-11-30', timeSpentOnDay: { '2026-11-30': 30 * M + 3 * H + H }, timeSpent: 30 * M + 4 * H }], store: { goal_gS: GS } });
+    await E2.tab('today'); await wait(50);
+    const sel = E2.q('select[data-r11a-cut]'); if (sel) { sel.value = String(H); E2.q('[data-act=r11a-run-cut]').click(); await wait(80); }
+    ok('A6 "Cut to 1h" makes the run 1 h and keeps the rest', E2.tasks[0].timeSpentOnDay['2026-11-30'] === 30 * M + H + H, E2.tasks[0].timeSpentOnDay);
+    E2.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

@@ -11582,9 +11582,9 @@
     'r11a-run-keep': el => { const runs = r11aLs(R11A_RUNS, []); runs.forEach(r => { if (r && r11aRunKey(r) === el.dataset.k) r.kept = true; }); r11aLsPut(R11A_RUNS, runs); render(); },
     'r11a-run-cut': el => {
       const r = r11aRunFind(el.dataset.k), sel = el.closest('.r11a-run').querySelector('select[data-r11a-cut]'), v = sel ? +sel.value : 0; if (!r || !(v > 0)) return;
-      const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base + v)], 'The timer run on "' + t.title + '" now counts ' + fmtMin(v / 60000) + '.');
+      const t = S.idx[r.id], cur = +(t.timeSpentOnDay || {})[r.day] || 0; r11aDo([r11aSet(r.id, r.day, Math.max(r.base, cur - r.gain) + v)], 'The timer run on "' + t.title + '" now counts ' + fmtMin(v / 60000) + '.');
     },
-    'r11a-run-rm': el => { const r = r11aRunFind(el.dataset.k); if (!r) return; const t = S.idx[r.id]; r11aDo([r11aSet(r.id, r.day, r.base)], fmtMin(r.gain / 60000) + ' taken off "' + t.title + '".'); },
+    'r11a-run-rm': el => { const r = r11aRunFind(el.dataset.k); if (!r) return; const t = S.idx[r.id], cur = +(t.timeSpentOnDay || {})[r.day] || 0; r11aDo([r11aSet(r.id, r.day, Math.max(r.base, cur - r.gain))], fmtMin( /* bug A: time tracked after the run stays */r.gain / 60000) + ' taken off "' + t.title + '".'); },
     'r11a-rec': el => r11aRecDialog(el.dataset.day || S.today),
     'r11a-check': () => r11aCheckDialog(),
     'r11a-wk': async el => {
