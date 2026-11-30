@@ -13594,7 +13594,7 @@
     opts = opts || {};
     const a = S.set.ap || {}, T = S.today, BR = 10, touched = opts.auto ? apTouched() : [];
     let st = apMinOf(a.dayFrom) != null ? apMinOf(a.dayFrom) : 9 * 60, end = apMinOf(a.endAt) != null ? apMinOf(a.endAt) : 21 * 60;
-    if (day === T) st = Math.max(st, Math.ceil((apMinNow() + 5) / 15) * 15);
+    if (day === T) { let nm = apMinNow(); if (nm < Math.round((S.dayDiff || 0) / 60000)) nm += 1440; st = Math.max(st, Math.ceil((nm + 5) / 15) * 15); } // bug A: after midnight the logical day is still on
     if (end <= st) end = Math.min(24 * 60 - 1, st + 60);
     const busy = [];
     S.units.forEach(u => { if (u.day !== day || !u.timed || u.arch) return; const s = new Date(u.t.dueWithTime); const m0 = s.getHours() * 60 + s.getMinutes(); busy.push([m0 - BR, m0 + Math.max(15, Math.round((u.t.timeEstimate || 0) / 60000) || 30) + BR]); });

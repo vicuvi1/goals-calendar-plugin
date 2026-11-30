@@ -81,5 +81,14 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A4 start times leave the sub-task of a pinned task alone', p.rows.some(r => r.id === 'f') && !p.rows.some(r => r.id === 'k'), p.rows);
     E.w.close();
   }
+  // A5: with a later day start (startOfNextDayDiffMs 4 h), at 01:00 the logical day is still yesterday: start times are not put in its past morning
+  {
+    const E = await boot({ today: '2026-11-30', diff: 4 * 3600000, set: { ap: { level: 'off', dayFrom: '09:00', endAt: '23:00' } },
+      tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: '2026-11-30', timeEstimate: 30 * M }], store: { goal_gS: GS } });
+    const R = E.G.r14; R.setNow(new Date(2026, 11, 1, 1, 0).getTime());
+    const p = R.run('times', { day: '2026-11-30', manual: true }), ts = p.rows[0] ? E.G.r10.at('2026-11-30', p.rows[0].toAt) : 0;
+    ok('A5 no start time before now', p.rows.every(() => ts >= new Date(2026, 11, 1, 1, 0).getTime()), [p.rows, p.note]);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
