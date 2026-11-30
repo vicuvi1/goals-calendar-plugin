@@ -1881,6 +1881,7 @@
     set.cards = { size: CARD_PRESET[cd.size] ? cd.size : 'normal', show: cd.show && typeof cd.show === 'object' ? Object.assign({}, cd.show) : {}, order: Array.isArray(cd.order) ? cd.order.filter(x => typeof x === 'string') : [], sort: CARD_SORTS.indexOf(cd.sort) >= 0 ? cd.sort : 'attention' };
     set.focus = set.focus && typeof set.focus === 'object' && typeof set.focus.pid === 'string' ? { pid: set.focus.pid, day: String(set.focus.day || '') } : { pid: '', day: '' };
     set.focusTimer = set.focusTimer !== false;
+    ['lastReviewDay', 'lastCloseDay'].forEach(k => { if (typeof set[k] !== 'string' || (set[k] && !validDay(set[k]))) set[k] = ''; }); // a junk value crashed the Week review
     normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set); r8NormSet(set);
     set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
     if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)

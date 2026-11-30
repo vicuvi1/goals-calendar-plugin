@@ -140,6 +140,19 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 6. a junk "last review" day in old settings must not blank the Week review ----------
+  {
+    const W = mkWorld();
+    W.store.settings = JSON.stringify({ weekStart: 1, lastReviewDay: 5, lastCloseDay: { x: 1 } });
+    const dom = await boot(W); const w = dom.window, doc = w.document; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const q = s => doc.querySelector(s);
+    let crash = '';
+    try { q('[data-tab=review]').click(); await wait(80); } catch (e) { crash = e.message; }
+    ok('Week review renders with a junk lastReviewDay', !crash && !!q('#view .wr') && !/NaN|Invalid Date/.test(q('#view').textContent), crash);
+    ok('no script errors (6)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
