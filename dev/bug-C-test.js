@@ -74,6 +74,33 @@ async function boot(o) {
     ok('deleted goal: no goal_gone key is written', !('goal_gone' in B.store), Object.keys(B.store).join());
   }
 
+  // ---------- 4. quick edits: the app fires persistedDataChanged after every save, so a full reload runs 0.5 s later;
+  //            an edit made while it reads was refused ("Not saved ...") and lost ----------
+  {
+    const hooks = {}; let slow = 0;
+    const B = await boot({
+      projects: [{ id: 'p1', title: 'G', theme: {} }],
+      store: { settings: JSON.stringify({ weekStart: 1 }), goal_p1: JSON.stringify({ deadline: day(60), milestones: [{ id: 'm1', title: 'One', date: day(5) }, { id: 'm2', title: 'Two', date: day(9) }, { id: 'm3', title: 'Three', date: day(19) }] }) },
+      before(w) {
+        const api = w.PluginAPI, ld = api.loadSyncedData, ps = api.persistDataSynced;
+        api.registerHook = (n, f) => { (hooks[n] = hooks[n] || []).push(f); return Promise.resolve(); };
+        api.loadSyncedData = async k => { if (slow) await wait(slow); return ld(k); };
+        api.persistDataSynced = async (s, k) => { await ps(s, k); setTimeout(() => (hooks.persistedDataChanged || []).forEach(f => f()), 5); };
+      },
+    });
+    await B.tab('goals'); B.q('[data-act=open-goal][data-id=p1]').click(); await wait(60);
+    slow = 80; const toasts = [];
+    const mark = async id => { B.q('[data-act=ms-done][data-id=' + id + ']').click(); await wait(10); toasts.push(B.q('#toast-root').textContent); };
+    await mark('m1'); await wait(620); await mark('m2'); await wait(400); await mark('m3'); await wait(1500);
+    const g = JSON.parse(B.store.goal_p1);
+    ok('quick edits during the reload after a save: all three sub-goals saved as done', g.milestones.every(m => m.done), g.milestones.map(m => m.id + ':' + !!m.done).join());
+    ok('quick edits: no "Not saved" message', !toasts.some(t => /Not saved/.test(t)), toasts.join(' | '));
+    // a broken copy from sync still turns saves off, so nothing is written over it
+    B.store.settings = '{"broken'; (hooks.persistedDataChanged || []).forEach(f => f()); await wait(900);
+    B.saves.length = 0; await mark('m1'); await wait(100);
+    ok('a broken synced copy still stops saving (no write over it)', !B.saves.length && B.store.settings === '{"broken', B.saves.join());
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

@@ -1852,9 +1852,16 @@
     catch (e) { S.archOk = false; console.warn('goals-calendar: archive not loaded', e); }
     S.archAt = Date.now();
   }
+  // bug C: every save makes the app fire persistedDataChanged, so a refresh reads everything again 0.5 s later. Saves stay
+  // allowed while it reads (an edit made then was refused and lost), and a copy read while something was saved is
+  // dropped (it can be older than what is on screen) and read again.
+  let saveGen = 0;
   async function loadData() {
-    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
-    S.dataOk = false;
+    const gen0 = saveGen;
+    try { return await loadData0(gen0); } catch (e) { S.dataOk = false; throw e; }
+  }
+  async function loadData0(gen0) {
+    // Any failure here must NOT fall through to defaults, or the next save would wipe real data (loadData turns saves off).
     const rawSet = await API.loadSyncedData('settings');
     const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
     const goals = {}, broken = {};
@@ -1880,6 +1887,7 @@
     normLimits(set); set.daysOff = normDaysOff(set.daysOff); set.reviewQs = normReviewQs(set.reviewQs); fxNormSet(set); r7NormSet(set); r8NormSet(set);
     set.roadZoom = ['fit', '6m', '3m'].indexOf(set.roadZoom) >= 0 ? set.roadZoom : 'year';
     if (set.roadPick !== true) delete set.roadPick; // optional: true once the roadmap zoom was picked by hand (since 'Fit' exists)
+    if (saveGen !== gen0 && S.dataOk) { dataPending = true; scheduleRefresh(); return; } // saved meanwhile: read again
     S.goalSort = set.cards.sort;
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
@@ -1895,6 +1903,7 @@
   }
   async function saveSettings() {
     if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
+    saveGen++;
     try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); publishToHost(); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   async function saveGoal(pid) {
@@ -1902,6 +1911,7 @@
     const g = goal(pid);
     if (g.ongoing && g.deadline) g.ongoing = false; // a deadline set anywhere ends "ongoing"
     if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+    saveGen++;
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   function signature() {
