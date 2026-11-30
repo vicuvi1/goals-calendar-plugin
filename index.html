@@ -13598,6 +13598,11 @@
     if (end <= st) end = Math.min(24 * 60 - 1, st + 60);
     const busy = [];
     S.units.forEach(u => { if (u.day !== day || !u.timed || u.arch) return; const s = new Date(u.t.dueWithTime); const m0 = s.getHours() * 60 + s.getMinutes(); busy.push([m0 - BR, m0 + Math.max(15, Math.round((u.t.timeEstimate || 0) / 60000) || 30) + BR]); });
+    // bug A: work shifts (round 16) are busy too; a night shift from the evening before holds the morning
+    try {
+      r16ShiftsOn(day).forEach(s => { const f = r16Hm(s.from), t = r16Hm(s.to); busy.push([f - BR, (t > f ? t : 1440) + BR]); });
+      r16ShiftsOn(addDays(day, -1)).forEach(s => { const f = r16Hm(s.from), t = r16Hm(s.to); if (t < f) busy.push([0, t + BR]); });
+    } catch (e) { /* no shifts */ }
     const extra = opts.extraIds || [];
     const flex = S.units.filter(u => (u.day === day || extra.indexOf(u.id) >= 0) && u.open && !u.arch && !u.timed && !apPinned(u.id) && !apIsExam(u) && touched.indexOf(day) < 0)
       .map(u => ({ u, m: Math.min(apMin(u), 240) }));

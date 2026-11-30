@@ -59,5 +59,17 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A2 Undo of a select-many delete still brings the task back', E.tasks.filter(t => t.title === 'Other').length === 1, E.tasks.map(t => t.title));
     E.w.close();
   }
+  // A3: autopilot start times (D3) keep out of a work shift (round 16), also one that began the evening before
+  {
+    const T1 = '2026-12-01', T2 = '2026-12-02', hm = s => +s.slice(0, 2) * 60 + +s.slice(3);
+    const E = await boot({ today: '2026-11-30', set: { ap: { level: 'off', dayFrom: '05:00', endAt: '23:00' }, shifts: { weekly: [], once: [{ day: T1, from: '05:00', to: '17:00' }, { day: T1, from: '22:00', to: '06:00' }] } },
+      tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS', dueDay: T1, timeEstimate: 60 * M }, { id: 'b', title: 'Read', projectId: 'gS', dueDay: T2, timeEstimate: 30 * M, created: 2 }], store: { goal_gS: GS } });
+    const R = E.G.r14;
+    const p1 = R.run('times', { day: T1, manual: true }), r1 = p1.rows.find(r => r.id === 'a');
+    ok('A3 a task on a day with a 5–17 shift starts after the shift and its break', r1 && hm(r1.toAt) >= 17 * 60 + 10 && hm(r1.toAt) + 60 <= 22 * 60 - 10, p1.rows);
+    const p2 = R.run('times', { day: T2, manual: true }), r2 = p2.rows.find(r => r.id === 'b');
+    ok('A3 the night shift (22–06) of the evening before keeps the next morning free until after 06:00', r2 && hm(r2.toAt) >= 6 * 60 + 10, p2.rows);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
