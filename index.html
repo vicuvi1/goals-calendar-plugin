@@ -5361,7 +5361,10 @@
   async function copyGoal(pid, title, shift, withTasks) {
     const src = goal(pid), p = projectById(pid); if (!p) return null;
     const off = shift && src.startDay ? Math.max(0, diffDays(src.startDay, S.today)) : 0, sh = d => d && off ? addDays(d, off) : (d || '');
-    const msMap = {}, milestones = src.milestones.map(x => { const id = uid(); msMap[x.id] = id; const o = { id, title: x.title, date: sh(x.date) }; if (x.note) o.note = x.note; return o; }); // comments are not copied
+    const cp = v => JSON.parse(JSON.stringify(v));
+    // comments and logged numbers are not copied; targets, weights and "times a week" are settings, so they are
+    const msMap = {}, milestones = src.milestones.map(x => { const id = uid(); msMap[x.id] = id; const o = { id, title: x.title, date: sh(x.date) }; if (x.note) o.note = x.note;
+      if (x.hours) o.hours = x.hours; if (x.weight) o.weight = x.weight; if (x.count) o.count = { total: x.count.total, unit: x.count.unit || '', log: {} }; if (x.weekTimes) o.weekTimes = cp(x.weekTimes); return o; });
     const tasks = withTasks ? openTopTasks(pid) : [];
     try {
       const npid = await API.addProject({ title });
@@ -5373,7 +5376,8 @@
       }
       S.goals[npid] = normGoal({ deadline: sh(src.deadline), why: src.why, startDay: shift || !src.startDay ? S.today : src.startDay, measure: Object.assign({}, src.measure),
         milestones, category: src.category, priority: src.priority, notes: src.notes || '', links: (src.links || []).map(l => ({ id: uid(), title: l.title, url: l.url })),
-        details: (src.details || []).map(d => Object.assign({}, d, { id: uid() })) });
+        details: (src.details || []).map(d => Object.assign({}, d, { id: uid() })),
+        ongoing: !!src.ongoing && !src.deadline, measure2: src.measure2 ? cp(src.measure2) : null, weekTimes: src.weekTimes ? cp(src.weekTimes) : null, area: src.area });
       if (!(await saveGoal(npid))) return null;
       let made = 0;
       for (const t of tasks) {

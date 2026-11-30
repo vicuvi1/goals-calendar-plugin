@@ -115,6 +115,28 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 5. Copy goal keeps the goal's settings: ongoing, second measure, times a week, sub-goal targets and weights ----------
+  {
+    const W = mkWorld(); let np = 0;
+    W.projects.push({ id: 'pK', title: 'Habit with parts', theme: { primary: '#9c27b0' } });
+    W.store.goal_pK = JSON.stringify({ ongoing: true, startDay: day(-10), measure: { type: 'count', total: 0, unit: 'pages', weekly: 50 }, measure2: { type: 'hours', total: 30, weekly: 3 }, log2: { [day(-1)]: 2 },
+      weekTimes: { n: 3, title: 'Read', minutes: 30 }, area: 'Home',
+      milestones: [{ id: 'k1', title: 'Part one', date: day(5), hours: 4, weight: 2 }, { id: 'k2', title: 'Part two', date: day(9), count: { total: 10, unit: 'pages', log: { [day(-1)]: 3 } }, weekTimes: { n: 2, title: 'Review' } }] });
+    const dom = await boot(W); const w = dom.window, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const api = w.PluginAPI; api.addProject = async o => { np++; const id = 'new' + np; W.projects.push({ id, title: o.title, theme: {} }); return id; };
+    const nid = await t.copyGoal('pK', 'Copy', false, false); await wait(80);
+    const c = nid && JSON.parse(W.store['goal_' + nid] || '{}');
+    ok('copy: the copy exists', !!c && !!c.measure, nid);
+    ok('copy: an ongoing goal stays ongoing', c.ongoing === true, c.ongoing);
+    ok('copy: the second measure (target, not its log) is copied', c.measure2 && c.measure2.type === 'hours' && c.measure2.total === 30 && c.measure2.weekly === 3 && !(c.log2 && Object.keys(c.log2).length), JSON.stringify([c.measure2, c.log2]));
+    ok('copy: "times a week" is copied', c.weekTimes && c.weekTimes.n === 3 && c.weekTimes.title === 'Read', JSON.stringify(c.weekTimes));
+    const k1 = (c.milestones || [])[0] || {}, k2 = (c.milestones || [])[1] || {};
+    ok('copy: sub-goal hours target and weight are copied', k1.hours === 4 && k1.weight === 2, JSON.stringify(k1));
+    ok('copy: sub-goal count target is copied without its log, and its times a week', k2.count && k2.count.total === 10 && k2.count.unit === 'pages' && !Object.keys(k2.count.log || {}).length && k2.weekTimes && k2.weekTimes.n === 2, JSON.stringify(k2));
+    ok('no script errors (5)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
