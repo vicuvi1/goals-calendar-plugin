@@ -4383,7 +4383,7 @@
     const hd = m.querySelector('h3'); if (hd) { hd.id = 'modal-title'; m.setAttribute('aria-labelledby', 'modal-title'); }
     bg.addEventListener('mousedown', e => { if (e.target === bg) closeModal(); });
     if (onMount) onMount(m);
-    setTimeout(() => { const f = m.querySelector('[autofocus]') || m.querySelector('input:not([type=hidden]),select,textarea,button'); try { (f || m).focus(); } catch (e) { /* ignore */ } }, 30);
+    setTimeout(() => { const f = m.querySelector('[autofocus],[data-autofocus]') || m.querySelector('input:not([type=hidden]),select,textarea,button'); try { (f || m).focus(); } catch (e) { /* ignore */ } }, 30);
   }
   // ---------- small popovers on goal cards (priority, deadline, category) ----------
   function closePop() {
@@ -15257,7 +15257,7 @@
       (mic ? '<span class="bd2-mic"><button type="button" class="btn-text" data-bd2="mic" aria-pressed="false" title="Dictate: each sentence becomes a line">' + ic('mic') + ' <span>Dictate</span></button>' +
         '<button type="button" class="btn-text bd2-lang" data-bd2="lang" title="Dictation language" aria-label="Dictation language: ' + (lang === 'en-US' ? 'English' : 'Romanian') + '">' + (lang === 'en-US' ? 'EN' : 'RO') + '</button></span>' : '') + '</div>' +
       '<div class="bd2-top"><label class="bd2-wl">When ' + sel + '</label><span class="small muted bd2-hint">' + h(bd2Hint()) + '</span></div>' +
-      '<div class="bd2-grid"><div class="bd2-in"><textarea id="bd2-text" rows="12" autofocus spellcheck="true" autocomplete="off" aria-label="Brain dump: one thing per line" placeholder="One thing per line\nGrammar unit 4 maine 45m\n    exercises 1–10\n? exam is open book\n! call the bank la 10"></textarea>' +
+      '<div class="bd2-grid"><div class="bd2-in"><textarea id="bd2-text" rows="12" data-autofocus spellcheck="true" autocomplete="off" aria-label="Brain dump: one thing per line" placeholder="One thing per line\nGrammar unit 4 maine 45m\n    exercises 1–10\n? exam is open book\n! call the bank la 10"></textarea>' +
       '<div class="small muted bd2-live" id="bd2-live" aria-live="polite"></div></div>' +
       '<div class="bd2-pv" id="bd2-pv" aria-label="Preview" aria-live="polite"></div></div>' +
       '<div class="btns bd2-btns"><button type="button" class="btn-primary" data-bd2="add" disabled>Add tasks</button><button type="button" class="btn-text" data-bd2="ap">' + ic('sparkles') + ' Let autopilot place them</button>' +
