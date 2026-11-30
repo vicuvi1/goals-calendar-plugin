@@ -170,7 +170,7 @@ const api = {
   ok('Q3 Escape closes and focus goes back', !q('.modal'));
 
   // ---------- Q1 ----------
-  ok('Q1 one day\'s total = the range way', R.workMs(T0, T0) === R.workMs(day(-1), T0) - R.workMs(day(-1), day(-1)) && R.workMs(T0, T0) === (60 + 45 + 20) * M, R.workMs(T0, T0));
+  ok('Q1 one day\'s total = the range way', R.workMs(T0, T0) === R.workMs(day(-1), T0) - R.workMs(day(-1), day(-1)) && R.workMs(T0, T0) === (60 + 45 + 20 + (wkA === T0 ? 150 : 0)) * M, R.workMs(T0, T0)); // on a Monday m2's day (wkA) is today too
   const mr1 = R.manualRecs('gM'), mr2 = R.manualRecs('gM');
   ok('Q1 time added by hand: same records, copies', mr1.length === 1 && mr1[0].id === 'man1' && mr1[0] !== mr2[0] && R.manualRecs().length === 1);
 
