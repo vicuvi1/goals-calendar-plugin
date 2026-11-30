@@ -6928,7 +6928,10 @@
       set: (o.set || []).map(k => [k, S.set[k] === undefined ? undefined : JSON.stringify(S.set[k])]), created: [] };
   }
   async function snapRestore(s) {
-    if (typeof API.deleteTask === 'function') for (const id of s.created) { try { await API.deleteTask(id); } catch (e) { /* keep going */ } }
+    if (typeof API.deleteTask === 'function') for (const id of s.created) {
+      const c = s.dayOnly && S.idx[id]; if (c && (c.isDone || tSpent(c) > 0)) continue; // bug A: an autopilot undo keeps a task made by the run once it has been worked on
+      try { await API.deleteTask(id); } catch (e) { /* keep going */ }
+    }
     for (const [id, f] of s.tasks) {
       const t = S.idx[id]; if (!t || t._arch) continue; const ch = {};
       if ((t.dueDay || null) !== f.dueDay) ch.dueDay = f.dueDay;

@@ -117,5 +117,18 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A7 "#goal" with Romanian date and time words', c.title === 'Tema' && c.pid === 'gS' && c.day === '2026-12-03' && c.at === '18:00', c);
     E.w.close();
   }
+  // A8: undoing a week draft that made a "kept alive" task does not delete it once you worked on it (time on it)
+  {
+    const E = await boot({ today: '2026-11-30', set: { ap: { level: 'off' } }, tasks: [{ id: 'm', title: 'Old', projectId: 'gM', isDone: true, doneOn: Date.now() - 40 * 86400000 }],
+      store: { goal_gS: GS, goal_gM: JSON.stringify({ startDay: '2026-09-01', milestones: [], measure: { type: 'tasks', total: 0 } }) } });
+    const R = E.G.r14, p = R.run('week'), mk = p.rows.filter(r => r.newTask);
+    ok('A8 setup: the week draft makes a small new task for a quiet goal', mk.length >= 1, p.rows);
+    const res = await R.apply(p), nid = res.done.filter(r => r.newTask).map(r => r.id)[0], nt = E.tasks.find(t => t.id === nid);
+    ok('A8 setup: the new task exists', !!nt, res.done);
+    if (nt) { nt.timeSpentOnDay = { '2026-11-30': 20 * M }; nt.timeSpent = 20 * M; }
+    await E.G.reload(); await R.undo(res.logId); await wait(50);
+    ok('A8 the task with time on it is kept by the undo', !!E.tasks.find(t => t.id === nid), E.deleted);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
