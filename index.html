@@ -4375,6 +4375,9 @@
     prevFocus = null;
     if (dataPending) scheduleRefresh();
   }
+  // A dialog opened without a click or key in this page (e.g. from the app's sidebar link) must not move
+  // the focus: the app's frame blocks that and logs a console error. The user clicks into it instead.
+  function canFocus() { const ua = navigator.userActivation; return !ua || ua.isActive || document.hasFocus(); }
   function openModal(html, onMount, onClose) {
     if (modalRoot.innerHTML) { const cb = modalClose; modalClose = null; if (cb) cb(); } else prevFocus = document.activeElement;
     modalRoot.innerHTML = '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div></div>';
@@ -4383,7 +4386,7 @@
     const hd = m.querySelector('h3'); if (hd) { hd.id = 'modal-title'; m.setAttribute('aria-labelledby', 'modal-title'); }
     bg.addEventListener('mousedown', e => { if (e.target === bg) closeModal(); });
     if (onMount) onMount(m);
-    setTimeout(() => { const f = m.querySelector('[autofocus],[data-autofocus]') || m.querySelector('input:not([type=hidden]),select,textarea,button'); try { (f || m).focus(); } catch (e) { /* ignore */ } }, 30);
+    setTimeout(() => { if (!canFocus()) return; const f = m.querySelector('[autofocus],[data-autofocus]') || m.querySelector('input:not([type=hidden]),select,textarea,button'); try { (f || m).focus(); } catch (e) { /* ignore */ } }, 30);
   }
   // ---------- small popovers on goal cards (priority, deadline, category) ----------
   function closePop() {
@@ -15244,7 +15247,7 @@
   function bd2Open(o) {
     o = o || {};
     if (!bd2Ready()) return;
-    if (modalRoot.querySelector('.bd2-m')) { const ta = document.getElementById('bd2-text'); if (ta) { try { ta.focus(); } catch (e) { /* ignore */ } } return; }
+    if (modalRoot.querySelector('.bd2-m')) { const ta = document.getElementById('bd2-text'); if (ta && canFocus()) { try { ta.focus(); } catch (e) { /* ignore */ } } return; }
     if (o.back) BD2.back = o.back;
     if (!BD2.st) {
       const d = bd2Get(BD2.DRAFT), p = bd2Get(BD2.PREFS), okW = v => BD2_WHEN.some(x => x[0] === v);
