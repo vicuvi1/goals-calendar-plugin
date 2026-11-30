@@ -141,5 +141,13 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A9 only the real copy (Essay) is listed, not the two "Read" steps', rows.join() === 'x2', rows);
     E.w.close();
   }
+  // A10: the "Proposed" plan for today leaves out a task you gave a later day after the draft was made
+  {
+    const E = await boot({ today: '2026-11-30', set: { ap: { level: 'suggest', draft: { for: '2026-11-30', at: 1, rows: [{ id: 'a', min: 30, why: 'x' }, { id: 'b', min: 30, why: 'y' }] } } }, store: { goal_gS: GS },
+      tasks: [{ id: 'a', title: 'Vocab', projectId: 'gS' }, { id: 'b', title: 'Grammar', projectId: 'gS', dueDay: '2026-12-04' }] });
+    const rows = E.G.r14.draftRows().map(r => r.id);
+    ok('A10 the draft still offers the task with no day, not the one moved to Friday', rows.join() === 'a', rows);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

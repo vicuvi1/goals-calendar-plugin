@@ -13812,7 +13812,7 @@
   }
   function apDraftRows() {
     const d = (S.set.ap || {}).draft; if (!d || d.for !== S.today || !Array.isArray(d.rows)) return [];
-    return d.rows.map(r => { const u = S.unitById[r.id]; return u && !apLock(u) && u.day !== S.today ? { id: r.id, from: u.day || '', to: S.today, min: r.min, why: r.why } : null; }).filter(Boolean);
+    return d.rows.map(r => { const u = S.unitById[r.id]; return u && !apLock(u) && (!u.day || u.day < S.today) ? { id: r.id, /* bug A: a task given a later day since the draft stays there */ from: u.day || '', to: S.today, min: r.min, why: r.why } : null; }).filter(Boolean);
   }
   function apDraftProp() { return { id: uid(), kind: 'tomorrow', at: apNow(), auto: false, rows: apDraftRows(), note: '' }; }
   const apDraftPost = a => { a.draft = null; };
