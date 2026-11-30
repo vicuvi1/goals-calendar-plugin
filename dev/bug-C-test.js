@@ -59,6 +59,21 @@ async function boot(o) {
     ok('junk deadline: the goal page opens (no deadline)', !!B.q('#view .v-goals, #view') && /No deadline|No final deadline/i.test(B.q('#view').textContent));
   }
 
+  // ---------- 3. Planner: a draft (or link) for a goal that was deleted since does not write a goal_<deleted id> key ----------
+  {
+    const B = await boot({
+      tasks: [T('a', 'A', { dueDay: day(0) })],
+      projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Spanish', theme: {} }],
+      store: { settings: JSON.stringify({ weekStart: 1 }), goal_p1: JSON.stringify({ deadline: day(60), milestones: [{ id: 'm1', title: 'Chapters 1-5 read', date: day(20) }] }) },
+    });
+    B.api.deleteTask = async () => {};
+    const R8 = B.w.__gcTest.r8;
+    R8.dialog({ kind: 'next-2-weeks', pid: 'gone', text: R8.example('next-2-weeks') }); await wait(60);
+    ok('deleted goal: the dialog asks where the plan goes', /Where should it go/.test(B.q('#modal-root').textContent));
+    const add = B.q('#modal-root [data-r8=add]'); if (add && !add.disabled) { add.click(); await wait(400); }
+    ok('deleted goal: no goal_gone key is written', !('goal_gone' in B.store), Object.keys(B.store).join());
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

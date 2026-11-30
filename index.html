@@ -9335,6 +9335,7 @@
   }
   function r8Dialog(o) {
     o = o || {};
+    if (o.pid && !projectById(o.pid)) o = Object.assign({}, o, { pid: '', mid: '', exPid: '' }); // bug C: a draft whose goal was deleted since
     if (o.kind === 'new-goal' || o.kind === 'exam') { /* fine without a goal */ } else if (R8_NEEDS_GOAL[o.kind] && !o.pid) o.kind = '';
     const D = { step: o.text != null || o.step === 4 ? 4 : o.kind ? 2 : 1, from: o.from || (o.pid ? 'goal' : ''), kind: o.kind || '', pid: o.pid || '', mid: o.mid || '', mode: o.mode || S.set.aiMode || 'quick', exName: o.exName || '', exDate: o.exDate || '', topics: o.topics || '',
       exPid: o.exPid || (o.kind === 'exam' && o.pid ? o.pid : ''), stageInto: o.stageInto === 'new' ? 'new' : 'extend', rvFrom: o.rvFrom || '', rvTo: o.rvTo || '', text: o.text || '', res: null, plan: null, target: { mode: 'new', pid: '' }, moves: null, probs: [], draftId: o.draftId || '' };
