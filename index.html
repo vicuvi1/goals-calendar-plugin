@@ -1471,13 +1471,16 @@
   function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {}, notes: '', links: [], comments: [], details: [], results: [], ongoing: false, lookBack: null }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
+    // junk dates (a number, a broken string) would crash every date sum: they read as "no date"
+    if (typeof g.deadline !== 'string' || (g.deadline && !validDay(g.deadline))) g.deadline = '';
+    if (typeof g.startDay !== 'string' || (g.startDay && !validDay(g.startDay))) g.startDay = '';
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
     if (!Array.isArray(g.milestones)) g.milestones = [];
     // sub-goals: keep every saved field; only fix types (note and comments are optional)
     g.milestones = g.milestones.filter(m => m && typeof m === 'object').map(m => {
       if (typeof m.id !== 'string' || !m.id) m.id = uid();
       if (typeof m.title !== 'string') m.title = m.title == null ? 'Sub-goal' : String(m.title);
-      if (typeof m.date !== 'string') m.date = '';
+      if (typeof m.date !== 'string' || (m.date && !validDay(m.date))) m.date = '';
       if (m.note != null && typeof m.note !== 'string') delete m.note;
       if (m.comments != null) m.comments = normComments(m.comments);
       return m;

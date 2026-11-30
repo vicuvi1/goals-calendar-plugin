@@ -57,6 +57,27 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 2. junk dates in old saved data must not crash the Progress page or show NaN ----------
+  {
+    const W = mkWorld();
+    W.projects.push({ id: 'pJ', title: 'Junk dates', theme: {} });
+    W.store.goal_pJ = JSON.stringify({ deadline: 'garbage', startDay: 42, milestones: [{ id: 'jm', title: 'Soon', date: 'soon' }], measure: { type: 'hours', total: 10 } });
+    W.store.settings = JSON.stringify({ weekStart: 1, progress: { pid: 'pJ', period: '4w' } });
+    const dom = await boot(W); const w = dom.window, doc = w.document, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const q = s => doc.querySelector(s);
+    const st = t.r4.status('pJ');
+    ok('junk deadline / start read as "no date"', st.g.deadline === '' && st.g.startDay === '' && st.g.milestones[0].date === '', JSON.stringify([st.g.deadline, st.g.startDay, st.g.milestones[0].date]));
+    let crash = '';
+    try { q('[data-tab=progress]').click(); await wait(60); } catch (e) { crash = e.message; }
+    ok('Progress page with that goal renders', !crash && !!q('.pl-card') && !/NaN/.test(q('#view').innerHTML), crash);
+    q('[data-tab=goals]').click(); await wait(60);
+    ok('Goals page shows no NaN for it', !/NaN|Invalid Date/.test(q('#view').textContent));
+    q('[data-act=open-goal][data-id=pJ]').click(); await wait(80);
+    ok('its goal page shows no NaN', !/NaN|Invalid Date/.test(q('#view').innerHTML));
+    ok('no script errors (2)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
