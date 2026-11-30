@@ -2403,7 +2403,9 @@
   // ---------- goal cards (Goals page) ----------
   function sortGoalRows(rows) {
     const rank = { behind: 0, none: 1, ok: 2, paused: 3, done: 4 }, dl = x => x.st.g.deadline || '9999';
-    const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
+    // the badge (r9Status) leads: Off course, then Behind (also a forecast at risk, an ongoing goal under its week), then the rest
+    const bRank = { off: 0, behind: 1, notstarted: 2, ok: 2, paused: 3, done: 4 }, br = x => { const k = r9Status(x.st).k; return k in bRank ? bRank[k] : 2; };
+    const byAtt = (a, b) => br(a) - br(b) || rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
     const ord = cview().order, oi = x => { const i = ord.indexOf(x.p.id); return i < 0 ? 1e6 : i; };
     return rows.sort(S.goalSort === 'priority' ? (a, b) => (a.st.g.completed - b.st.g.completed) || a.st.g.priority - b.st.g.priority || byAtt(a, b)
       : S.goalSort === 'deadline' ? (a, b) => (a.st.g.completed - b.st.g.completed) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0)

@@ -96,6 +96,25 @@ const boot = async W => {
     dom.window.close();
   }
 
+  // ---------- 4. "Needs attention first" puts a goal whose badge says Behind before goals that say On track ----------
+  {
+    const W = { tasks: [], projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'pA', title: 'Calm count', theme: {} }, { id: 'pB', title: 'Risky hours', theme: {} }], store: {} };
+    const tsd = {}; for (let i = 0; i < 28; i++) tsd[day(-i)] = H; // 1 h a day for the last 28 days = 28 h
+    W.tasks.push(T('b1', 'Study', { projectId: 'pB', timeSpentOnDay: tsd, timeSpent: 28 * H }));
+    W.store.settings = JSON.stringify({ weekStart: 1, cards: { sort: 'attention' } });
+    W.store.goal_pA = JSON.stringify({ measure: { type: 'count', total: 5 }, log: { [day(-1)]: 1 }, priority: 2 });
+    // 72 h left in 60 days = 8.4 h a week needed; the real pace is 7 h a week: forecast "risk" (badge Behind), no pace reason
+    W.store.goal_pB = JSON.stringify({ deadline: day(59), startDay: day(-28), measure: { type: 'hours', total: 100 }, priority: 2 });
+    const dom = await boot(W); const w = dom.window, doc = w.document, t = w.__gcTest; const errs = []; w.addEventListener('error', e => errs.push(e.message));
+    const q = s => doc.querySelector(s);
+    ok('setup: B is Behind (forecast risk), A is On track', t.r9.status('pB').k === 'behind' && t.r9.status('pA').k === 'ok', t.r9.status('pB').k + ' ' + t.r9.status('pA').k);
+    q('[data-tab=goals]').click(); await wait(60);
+    const ids = [...doc.querySelectorAll('.goals-grid .goal-card')].map(c => c.dataset.id);
+    ok('attention sort: the Behind goal comes first', ids[0] === 'pB', ids.join());
+    ok('no script errors (4)', !errs.length, errs.join(' | '));
+    dom.window.close();
+  }
+
   console.log(fail ? fail + ' FAILED' : 'ALL OK');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('TEST FAIL', e); process.exit(1); });
