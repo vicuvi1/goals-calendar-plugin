@@ -11421,7 +11421,7 @@
       if (!t.isDone && !t.parentId && (!pid || pid === INBOX_ID)) out.nogoal.push(t);
       if (t.isDone && t.doneOn && logicalDay(t.doneOn) >= from30 && !(tSpent(t) > 0)) out.notime.push(t);
       if (!t.isDone && gs[pid] && !isRepeat(t) && !(+t.timeEstimate > 0)) out.noest.push(t);
-      if (gs[pid] && !isRepeat(t)) { const key = pid + '\u0001' + fold(t.title).trim().replace(/\s+/g, ' '); (seen[key] = seen[key] || []).push(t); }
+      if (gs[pid] && !isRepeat(t)) { const key = pid + '\u0001' + (t.parentId || '') + '\u0001' + fold(t.title).trim().replace(/\s+/g, ' '); (seen[key] = seen[key] || []).push(t); }
       const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= from30 && d <= S.today && +o[d] > 4 * 3600000) out.timers.push({ t, day: d, ms: +o[d] }); });
     });
     Object.keys(seen).forEach(key => { const l = seen[key]; if (l.length > 1) l.sort((a, b) => (a.created || 0) - (b.created || 0)).slice(1).forEach(t => out.dup.push({ t, first: l[0] })); });

@@ -130,5 +130,16 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A8 the task with time on it is kept by the undo', !!E.tasks.find(t => t.id === nid), E.deleted);
     E.w.close();
   }
+  // A9: Check my data: steps with the same name under two different tasks ("Read" in lesson 1 and lesson 2) are not "the same title twice"
+  {
+    const E = await boot({ today: '2026-11-30', store: { goal_gS: GS }, tasks: [
+      { id: 'l1', title: 'Lesson 1', projectId: 'gS', subTaskIds: ['s1'] }, { id: 's1', title: 'Read', projectId: 'gS', parentId: 'l1' },
+      { id: 'l2', title: 'Lesson 2', projectId: 'gS', subTaskIds: ['s2'] }, { id: 's2', title: 'Read', projectId: 'gS', parentId: 'l2' },
+      { id: 'x1', title: 'Essay', projectId: 'gS', created: 1 }, { id: 'x2', title: 'essay ', projectId: 'gS', created: 2 }] });
+    E.G.r11a.check(); await wait(30);
+    const secs = E.qa('.r11a-cs-sec').filter(s => /Same title twice/.test(s.textContent)), rows = secs.length ? [...secs[0].querySelectorAll('.r11a-row')].map(r => r.dataset.rid) : [];
+    ok('A9 only the real copy (Essay) is listed, not the two "Read" steps', rows.join() === 'x2', rows);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
