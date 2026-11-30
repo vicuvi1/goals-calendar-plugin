@@ -108,5 +108,14 @@ const GS = JSON.stringify({ startDay: '2026-10-01', milestones: [], measure: { t
     ok('A6 "Cut to 1h" makes the run 1 h and keeps the rest', E2.tasks[0].timeSpentOnDay['2026-11-30'] === 30 * M + H + H, E2.tasks[0].timeSpentOnDay);
     E2.w.close();
   }
+  // A7: one-line add: "pe 5 ianuarie" / "on Dec 5" read the whole date words, the "pe" / "on" does not stay in the title
+  {
+    const E = await boot({ today: '2026-11-30', store: { goal_gS: GS } });
+    const a = E.G.parseQuick('Proiect pe 5 ianuarie'), b = E.G.parseQuick('Call mom on Dec 5'), c = E.G.parseQuick('Tema #spaniola pe 3 decembrie la 18');
+    ok('A7 "Proiect pe 5 ianuarie" → title "Proiect", Jan 5', a.title === 'Proiect' && a.day === '2027-01-05', a);
+    ok('A7 "Call mom on Dec 5" → title "Call mom", Dec 5', b.title === 'Call mom' && b.day === '2026-12-05', b);
+    ok('A7 "#goal" with Romanian date and time words', c.title === 'Tema' && c.pid === 'gS' && c.day === '2026-12-03' && c.at === '18:00', c);
+    E.w.close();
+  }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })();

@@ -3794,7 +3794,7 @@
     if (x13.at && !day) day = S.today;
     let by = pid ? 'hash' : fx.pid ? 'own' : '';
     if (!by && !o13.noGoal && !o13.noWord) { const gp = r13Pick(s.trim(), 2.5, 1.5); if (gp) { pid = gp; by = 'word'; } }
-    return { title: s.trim(), pid: pid || (o13.noGoal ? null : fx.pid), day, min, unknown, tags: fx.tags, at: x13.at, by };
+    return { title: s.replace(/\s+/g, ' ').trim(), pid: pid || (o13.noGoal ? null : fx.pid), day, min, unknown, tags: fx.tags, at: x13.at, by };
   }
   async function planToday() {
     if (dayOff(S.today)) { toast('Today is a day off, so nothing was planned. You can remove the day off in the Calendar.'); return; }
@@ -12764,8 +12764,8 @@
     cut('(?:peste|in) (\\d{1,2}) (?:saptamani|weeks)', m => setDay(addDays(S.today, 7 * +m[1])));
     const mons = Object.keys(R13_MON).sort((a, b) => b.length - a.length).join('|');
     const mkDate = (dd, mon) => { const now = parseDay(S.today); let d = new Date(now.getFullYear(), mon, +dd); if (d.getMonth() !== mon) return ''; if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, mon, +dd); return localDay(d); };
-    cut('(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
-    cut('(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
+    cut('(?:pe |on )?(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
+    cut('(?:pe |on )?(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
     cut('(?:next|this|pe|in) (monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun|luni|marti|miercuri|joi|vineri|sambata|duminica)(?: viitoare| viitor)?', m => setDay(r13NextWd(R13_WD[m[1]])));
     cut('(lunea|martea|miercurea|joia|vinerea|luni viitoare|marti viitoare)', m => setDay(r13NextWd(R13_WD[m[1].split(' ')[0]])));
     if (out.at) cut('(?<!\\d )luni', () => setDay(r13NextWd(1))); // "luni la 18": the time says it is the day, not "months"
