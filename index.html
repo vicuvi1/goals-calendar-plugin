@@ -14967,8 +14967,8 @@
   // ==================== end of safe saves ====================
 
   // ==================== brain dump v2 ====================
-  // One dialog to empty your head: every line becomes a task (or a note) and goes to the right goal. Opens with the key B on
-  // any page, "Brain dump" in Today's Day menu, the last step of Close the day, and the app's address …?tab=today&dump=1
+  // One dialog to empty your head: every line becomes a task (or a note) and goes to the right goal. Opens with Shift+B (or B) on
+  // any page (the app's own key is Shift+B; keys in this frame never reach the app), "Brain dump" in Today's Day menu, the last step of Close the day, and the app's address …?tab=today&dump=1
   // (opened once, then the address is cleaned with hostGo).
   //  1 each row gets a goal: #goal, own words or the goal word score (parseQuick), else the Inbox matcher (r13Pick 1.5 / 1.3);
   //    a select on the row changes it (goals, their open sub-goals, Inbox). The default "When" stays at the top.
@@ -14977,7 +14977,8 @@
   //    days off and shifts (makePlan with the autopilot's apCap and real times) in the round 14 preview rows; one Undo.
   //  4 a row that matches an open task of the same goal (folded, accents ignored) stays out unless "add anyway" is ticked.
   //  5 no time typed: r6Guess (similar finished tasks) gives "≈ 1h 10m", used unless cleared; a typed time shows the r13 hint.
-  //  6 Dictate: Web Speech API (ro-RO, EN toggle), every final result is a new line; hidden when missing or blocked.
+  //  6 Dictate: Web Speech API (ro-RO, EN toggle), every final result is a new line; hidden when missing (Firefox) or blocked;
+  //    the first tap says once that the browser's speech service (Google / Microsoft) hears it: Start / Cancel (gcBd2Prefs.micOk).
   //  7 pasted text is cleaned (bullets, numbers, [ ], emoji-only lines, empty lines, "Re:", chat timestamps); indents kept.
   //  8 "?" = a note on the row's goal (goal.notes, shown on the Notes page); "!" = high priority (the app's task priority 3).
   //  9 one toast "Added 7 tasks: 3 for today, 2 for Spanish, 2 in Inbox · Undo" (Undo deletes the tasks, removes the notes).
@@ -15145,8 +15146,11 @@
       if (!r.note) sgSorted(goal(p.id)).filter(m => !m.done).slice(0, 12).forEach(m => { const v = p.id + '|' + m.id; o += '<option value="' + h(v) + '"' + (cur === v ? ' selected' : '') + '>\xa0\xa0↳ ' + h(m.title.length > 36 ? m.title.slice(0, 35) + '…' : m.title) + '</option>'; });
     });
     const why = r.picked ? 'Goal you picked' : r.by === 'hash' ? 'Goal from #' : r.by === 'own' ? 'Goal from your own word' : r.by ? 'Suggested goal (from the words)' : r.note ? 'Notes need a goal' : 'No goal found: Inbox';
+    // the chip shows the chosen name; the select lies over it (a native select would be as wide as its longest option)
+    const p = r.pid && projectById(r.pid), msT = r.ms && p ? (goal(r.pid).milestones.find(x => x.id === r.ms) || {}).title : '', cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+    const name = p ? cut(p.title, 30) + (msT ? ' › ' + cut(msT, 24) : '') : r.note ? 'Pick a goal' : 'Inbox';
     return '<span class="r13-c bd2-g' + (r.pid && !r.picked && r.by && r.by !== 'hash' ? ' bd2-sug' : '') + '" title="' + h(why) + '">' + (r.pid ? '<span class="dot" style="background:' + h(colorOf(r.pid)) + '"></span>' : ic('inbox')) +
-      '<select data-bd2g aria-label="' + h(lab + ': ' + r.title.slice(0, 60)) + '">' + o + '</select></span>';
+      '<span class="bd2-gl">' + h(name) + '</span><span class="bd2-gc" aria-hidden="true">▾</span><select data-bd2g aria-label="' + h(lab + ': ' + r.title.slice(0, 60)) + '">' + o + '</select></span>';
   }
   function bd2RowHtml(r) {
     const k = h(r.key), c = (inner, lab, cls) => '<span class="r13-c' + (cls ? ' ' + cls : '') + '" title="' + h(lab) + '">' + inner + '</span>', chips = [bd2GoalSelect(r)];
@@ -15240,7 +15244,9 @@
     if (a === 'ap') { bd2ApPreview(); return; }
     if (a === 'x') { closeModal(); return; }
     if (a === 'clear') { BD2.st.text = ''; BD2.st.ov = {}; const ta = m.querySelector('#bd2-text'); ta.value = ''; bd2Save(); bd2Paint(m); try { ta.focus(); } catch (err) { /* ignore */ } return; }
-    if (a === 'mic') { if (BD2.rec) bd2MicStop(); else bd2MicStart(m); return; }
+    if (a === 'mic') { if (BD2.rec) bd2MicStop(); else if (bd2Get(BD2.PREFS).micOk) bd2MicStart(m); else bd2MicAsk(m); return; }
+    if (a === 'mic-ok') { const p = bd2Get(BD2.PREFS); p.micOk = true; bd2Put(BD2.PREFS, p); const c = m.querySelector('.bd2-consent'); if (c) c.remove(); bd2MicStart(m); return; }
+    if (a === 'mic-no') { const c = m.querySelector('.bd2-consent'); if (c) c.remove(); const mb = m.querySelector('[data-bd2="mic"]'); if (mb) { try { mb.focus(); } catch (err) { /* ignore */ } } return; }
     if (a === 'lang') { const p = bd2Get(BD2.PREFS); p.lang = bd2Lang() === 'en-US' ? 'ro-RO' : 'en-US'; bd2Put(BD2.PREFS, p); b.textContent = p.lang === 'en-US' ? 'EN' : 'RO'; b.setAttribute('aria-label', 'Dictation language: ' + (p.lang === 'en-US' ? 'English' : 'Romanian')); if (BD2.rec) { bd2MicStop(); bd2MicStart(m); } }
   }
   function bd2Change(e, m) {
@@ -15285,6 +15291,14 @@
     const b = m && m.querySelector('[data-bd2="mic"]'); if (!b) return;
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); const s = b.querySelector('span'); if (s) s.textContent = on ? 'Stop' : 'Dictate';
     const lv = m.querySelector('#bd2-live'); if (lv && !on) lv.textContent = '';
+  }
+  // privacy: the browser's speech service hears what is said; ask once before the first start (the OK is kept on this device)
+  function bd2MicAsk(m) {
+    if (m.querySelector('.bd2-consent')) return;
+    const hd = m.querySelector('.bd2-hd'); if (!hd) return;
+    hd.insertAdjacentHTML('afterend', '<div class="bd2-consent small" role="alertdialog" aria-label="Dictation"><span>Dictation uses your browser\'s speech service (Google in Chrome, Microsoft in Edge): what you say is sent to it to turn into text.</span>' +
+      '<span class="bd2-cb"><button type="button" class="btn-primary" data-bd2="mic-ok">Start</button><button type="button" class="btn-text" data-bd2="mic-no">Cancel</button></span></div>');
+    const s = m.querySelector('[data-bd2="mic-ok"]'); if (s) { try { s.focus(); } catch (e) { /* ignore */ } }
   }
   function bd2MicHide(m) { BD2.micOff = true; const w = m && m.querySelector('.bd2-mic'); if (w) w.remove(); }
   function bd2AddLine(m, text) {
@@ -15373,7 +15387,7 @@
     const n = perDay.length, parts = [], by = {}, order = [], pl = (k, w) => k + ' ' + w + (k === 1 ? '' : 's');
     const today = perDay.filter(x => x.day === S.today).length; if (today) parts.push(today + ' for today');
     perDay.filter(x => x.day !== S.today).forEach(x => { const k = x.pid || ''; if (!(k in by)) { by[k] = 0; order.push(k); } by[k]++; });
-    order.filter(k => k).forEach(k => parts.push(by[k] + ' for ' + r9Name(k, true)));
+    order.filter(k => k).forEach(k => { const nm = r9Name(k, true); parts.push(by[k] + ' for ' + (nm.length > 24 ? nm.slice(0, 23) + '…' : nm)); });
     if (by['']) parts.push(by[''] + ' in Inbox');
     let msg = n ? 'Added ' + pl(n, 'task') + (parts.length === 1 ? ' ' + parts[0].replace(/^\d+ /, '') : parts.length ? ': ' + parts.join(', ') : '') : '';
     if (nNotes) msg += (n ? ' and ' : 'Added ') + pl(nNotes, 'note');
@@ -15412,7 +15426,7 @@
   function bd2After() {
     if (S.loading || S.error || S.tab !== 'today') return;
     const mn = view.querySelector('.hero-close .r9-day .r9-menu');
-    if (mn && !mn.querySelector('[data-act="bd2-open"]')) mn.insertAdjacentHTML('afterbegin', '<button class="btn-text r9-mi" data-act="bd2-open" title="Brain dump (B)">' + ic('dump') + ' Brain dump</button>');
+    if (mn && !mn.querySelector('[data-act="bd2-open"]')) mn.insertAdjacentHTML('afterbegin', '<button class="btn-text r9-mi" data-act="bd2-open" title="Brain dump (Shift+B)">' + ic('dump') + ' Brain dump</button>');
   }
   // Close the day: a last step "Empty your head before sleep"; the dialog comes back after the dump
   const bd2Close0 = closeDayDialog;
@@ -15430,7 +15444,7 @@
   const bd2Kb0 = kbHelp;
   kbHelp = function () {
     bd2Kb0.apply(this, arguments);
-    try { const m = modalRoot.querySelector('.modal'), rows = m && m.querySelectorAll('.kb-row'), last = rows && rows[rows.length - 1]; if (last && !m.querySelector('.bd2-kb')) last.insertAdjacentHTML('beforebegin', '<div class="kb-row bd2-kb"><span class="kb-keys"><kbd>b</kbd></span><span>Brain dump: many tasks at once (on every page)</span></div>'); } catch (e) { /* the list stays as it was */ }
+    try { const m = modalRoot.querySelector('.modal'), rows = m && m.querySelectorAll('.kb-row'), last = rows && rows[rows.length - 1]; if (last && !m.querySelector('.bd2-kb')) last.insertAdjacentHTML('beforebegin', '<div class="kb-row bd2-kb"><span class="kb-keys"><kbd>Shift</kbd> <kbd>B</kbd></span><span>Brain dump: many tasks at once (on every page; <kbd>b</kbd> works too)</span></div>'); } catch (e) { /* the list stays as it was */ }
   };
   document.head.insertAdjacentHTML('beforeend', '<style>' +
     '.modal.bd2-m{max-width:980px;padding:18px 20px}.bd2-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bd2-hd h3{margin:0;display:flex;align-items:center;gap:8px}.bd2-hd h3 .ic{color:var(--pri)}' +
@@ -15444,7 +15458,8 @@
     '.bd2-r{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:6px}.bd2-r:first-child{border-top:0}.bd2-r.off .bd2-t,.bd2-r.off .bd2-chips{opacity:.55}' +
     '.bd2-t{font-weight:600;line-height:1.35;overflow-wrap:anywhere}.bd2-r.note .bd2-t{font-weight:400;font-style:italic;white-space:pre-line}' +
     '.bd2-chips{display:flex;flex-wrap:wrap;gap:6px;font-size:.8rem}.bd2-chips .r13-c{min-height:26px;box-sizing:border-box}' +
-    '.bd2-g{padding-right:4px}.bd2-g select{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;padding:0 2px;min-height:22px;max-width:220px;cursor:pointer}.bd2-g select:focus-visible{outline:2px solid var(--pri);border-radius:6px}' +
+    '.bd2-g{position:relative;cursor:pointer;min-width:0}.bd2-gl{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.bd2-gc{color:var(--text-color-muted);font-size:.7rem}.bd2-g:hover{background:var(--hover)}' +
+    '.bd2-g select{position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0!important;margin:0;padding:0;opacity:0;cursor:pointer;font:inherit;border:0}.bd2-g:focus-within{outline:2px solid var(--pri);outline-offset:1px}' +
     '.bd2-sug{border-style:dashed}.bd2-est{color:var(--text-color-muted);border-style:dashed}.bd2-x{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:inherit;padding:0;margin:0 -3px 0 2px;min-height:0;width:20px;height:20px;border-radius:50%;cursor:pointer}.bd2-x:hover{background:var(--hover)}.bd2-x .ic{width:12px;height:12px}' +
     '.bd2-hi{font-weight:700;color:var(--danger,#c62828);border-color:color-mix(in srgb,var(--danger,#c62828) 45%,var(--line))}' +
     '.bd2-when{display:flex;flex-wrap:wrap;gap:4px}.bd2-when button{font:inherit;font-size:.76rem;min-height:28px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text-color-muted);cursor:pointer}' +
@@ -15453,8 +15468,9 @@
     '.bd2-subs{margin:0;padding-left:18px;font-size:.84rem;color:var(--text-color)}.bd2-subs li{margin:1px 0}' +
     '.bd2-dup{display:flex;align-items:center;gap:6px;color:var(--late-ink,var(--text-color));font-size:.8rem}.bd2-dup input{margin:0}' +
     '.bd2-btns{flex-wrap:wrap;margin-top:12px}.bd2-btns [hidden]{display:none}' +
+    '.bd2-consent{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--hover);line-height:1.4}.bd2-consent>span:first-child{flex:1 1 260px}.bd2-cb{display:flex;gap:6px}' +
     '.bd2-cdr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bd2-cdr .small{flex:1 1 200px}' +
-    '@media (max-width:720px){.bd2-grid{grid-template-columns:1fr}.bd2-pv{max-height:none}#bd2-text{min-height:170px}.bd2-hint{text-align:left;flex-basis:100%}.modal.bd2-m{padding:14px}.bd2-btns .btn-primary{flex:1 1 100%}}' +
+    '@media (max-width:720px){.bd2-grid{grid-template-columns:1fr}.bd2-pv{max-height:none}#bd2-text{min-height:150px;height:200px}.bd2-hint{text-align:left;flex-basis:100%}.modal.bd2-m{padding:14px}.bd2-btns .btn-primary,.bd2-btns [data-bd2="ap"]{flex:1 1 100%;justify-content:center}.bd2-btns .spacer{display:none}.bd2-btns [data-bd2="clear"],.bd2-btns [data-bd2="clear"][hidden]+[data-bd2="x"]{margin-left:auto}}' +
     '</style>');
   if (window.__gcTest) window.__gcTest.bd2 = { clean: s => bd2CleanText(s), line: s => bd2CleanLine(s), items: s => bd2Items(s), rows: st => bd2Rows(Object.assign({ when: 'today', ov: {} }, st)), open: o => bd2Open(o), state: () => BD2.st,
     prop: st => bd2ApProp(bd2Rows(Object.assign({ when: 'today', ov: {} }, st))), summary: (p, n, f) => bd2Summary(p, n, f), indent: (v, a, b, o) => bd2Indent(v, a, b, o), smart: (k, v, a, b) => bd2Smart(k, v, a, b), BD2, dumpCheck: () => bd2DumpCheck() };

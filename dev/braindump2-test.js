@@ -127,8 +127,8 @@ async function boot(o = {}) {
     // close by accident and come back
     key(q('#bd2-text'), 'Escape'); await wait(30);
     ok('Escape closes; the draft stays', !q('.bd2-m') && !!w.localStorage.getItem('gcBd2Draft'));
-    key(doc.body, 'B'); await wait(80);
-    ok('reopening brings the text and the row choices back', /Call the plumber/.test(q('#bd2-text').value) && qa('.bd2-r').find(r => /Pay rent/.test(txt(r))).querySelector('[data-bd2g]').value === 'job');
+    key(doc.body, 'B', { shiftKey: true }); await wait(80);
+    ok('reopening (Shift+B, the app\'s key) brings the text and the row choices back', /Call the plumber/.test(q('#bd2-text').value) && qa('.bd2-r').find(r => /Pay rent/.test(txt(r))).querySelector('[data-bd2g]').value === 'job');
     // Tab indents in the box
     const ta = q('#bd2-text'); const pos = ta.value.indexOf('Pay rent'); ta.setSelectionRange(pos, pos);
     key(ta, 'Tab'); await wait(30);
@@ -205,7 +205,7 @@ async function boot(o = {}) {
     ok('10 closing the dump goes back to Close the day', !!q('.modal .bd2-cd'));
     q('.modal [data-x]').click(); await wait(30);
     key2(doc.body, '?', w); await wait(40);
-    ok('the keyboard list names B', /Brain dump/.test(txt('.modal')));
+    ok('the keyboard list names Shift+B', /Shift ?B ?Brain dump/.test(txt('.modal')), txt('.modal'));
     q('.modal [data-x]').click(); await wait(20);
     ok('B does nothing while typing in a box', (() => { const i = q('#ql-text'); if (!i) return true; i.focus(); key2(i, 'b', w); return !q('.bd2-m'); })());
     ok('no errors', !X.errs.length, X.errs);
@@ -221,7 +221,12 @@ async function boot(o = {}) {
     ok('6 a speech API: the mic button and the RO/EN toggle show', !!q('[data-bd2="mic"]') && txt('[data-bd2="lang"]') === 'RO');
     q('[data-bd2="lang"]').click();
     ok('6 the toggle switches to English (kept)', txt('[data-bd2="lang"]') === 'EN' && JSON.parse(X.w.localStorage.getItem('gcBd2Prefs')).lang === 'en-US');
-    q('[data-bd2="mic"]').click();
+    q('[data-bd2="mic"]').click(); await X.w.Promise.resolve();
+    ok('6 privacy: the first tap explains the browser speech service and waits for Start', /Google in Chrome, Microsoft in Edge/.test(txt('.bd2-consent')) && !inst);
+    q('[data-bd2="mic-no"]').click();
+    ok('6 Cancel: nothing starts', !q('.bd2-consent') && !inst);
+    q('[data-bd2="mic"]').click(); q('[data-bd2="mic-ok"]').click();
+    ok('6 Start is remembered on this device', JSON.parse(X.w.localStorage.getItem('gcBd2Prefs')).micOk === true && !q('.bd2-consent'));
     ok('6 start listens in the chosen language', inst && inst.started && inst.lang === 'en-US' && q('[data-bd2="mic"]').getAttribute('aria-pressed') === 'true');
     inst.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'buy milk tomorrow' }], { isFinal: true }), Object.assign([{ transcript: 'call an' }], { isFinal: false })] }); await wait(40);
     ok('6 each final result becomes a new line', q('#bd2-text').value === 'Buy milk tomorrow' && /call an/.test(txt('#bd2-live')));
