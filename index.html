@@ -1470,8 +1470,11 @@
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
   function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {}, notes: '', links: [], comments: [], details: [], results: [], ongoing: false, lookBack: null }; }
   function normGoal(g) {
-    const d = defGoal(); g = Object.assign(d, g || {});
-    g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
+    const d = defGoal(); g = Object.assign(d, g && typeof g === 'object' && !Array.isArray(g) ? g : {});
+    // bug C: a junk deadline / start (a number, a word) crashed every page (parseDay); a bad one is dropped
+    ['deadline', 'startDay'].forEach(k => { if (!(typeof g[k] === 'string' && validDay(g[k]))) g[k] = ''; });
+    if (typeof g.why !== 'string') g.why = g.why == null ? '' : String(g.why);
+    g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure && typeof g.measure === 'object' ? g.measure : {});
     if (!Array.isArray(g.milestones)) g.milestones = [];
     // sub-goals: keep every saved field; only fix types (note and comments are optional)
     g.milestones = g.milestones.filter(m => m && typeof m === 'object').map(m => {
@@ -1866,6 +1869,7 @@
       if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
     }
     if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
+    ['lastReviewDay', 'lastCloseDay'].forEach(k => { if (!(typeof set[k] === 'string' && validDay(set[k]))) set[k] = ''; }); // bug C: a junk day crashed the Week page
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -5391,7 +5395,7 @@
       doneAll += done; if (wt) { withT++; if (wv >= wt) hit++; }
       return { p, g, st, wv, wt, ms, done };
     });
-    const ul = g => unitLabel(g), amt = (g, v) => Math.round(v * 10) / 10 + ' ' + (g.measure.type === 'hours' ? 'h' : ul(g));
+    const ul = g => unitLabel(g), amt = (g, v) => Math.round(v * 10) / 10 + ' ' + (g.measure.type === 'hours' ? 'h' : h(ul(g)));
     const pill = st => badge(st); // round 9 A1: the one status everywhere
     // one suggestion: the goal furthest behind its weekly target, or its pace if it has no target
     let sug;

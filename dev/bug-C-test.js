@@ -1,0 +1,64 @@
+// Bug hunt C: regression tests (planner / AI planning, settings, data safety, render hot paths). usage: node bug-C-test.js <index.html>
+const { JSDOM } = require('jsdom'); const fs = require('fs');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const d = new Date(); const day = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const H = 3600000;
+const XS = s => s + ' "\'><img src=x onerror=alert(1)><b class=xssb>' + s + '</b>';
+const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 60 * 60000, timeSpent: 0, isDone: false, projectId: 'p1', tagIds: [], subTaskIds: [], created: 1 }, o);
+let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra && !c ? '  ' + extra : '')); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+process.on('uncaughtException', e => { fail++; console.log('FAIL uncaught error: ' + e.message); });
+
+// boots the plugin with the given data; returns helpers
+async function boot(o) {
+  const tasks = o.tasks || [], projects = o.projects || [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }], store = o.store || {};
+  const saves = [];
+  const api = {
+    getTasks: async () => tasks.map(t => ({ ...t })), getArchivedTasks: async () => [], getAllProjects: async () => projects.map(p => ({ ...p })), getDayContext: async () => ({ todayStr: day(0), startOfNextDayDiffMs: 0 }),
+    loadSyncedData: async k => store[k] == null ? null : store[k], persistDataSynced: async (s, k) => { if (o.slowSave) await wait(o.slowSave); saves.push(k); store[k] = s; },
+    updateTask: async (id, u) => { const t = tasks.find(t => t.id === id); if (t) Object.assign(t, u); },
+    addTask: async x => { const id = 'n' + tasks.length; tasks.push(T(id, x.title, { projectId: x.projectId, parentId: x.parentId, dueDay: x.dueDay || null, timeEstimate: x.timeEstimate || 0 })); return id; },
+    addProject: async x => { const id = 'np' + projects.length; projects.push({ id, title: x.title, theme: {} }); return id; }, updateProject: async () => {},
+    startTracking: async () => {}, notify: async () => {}, registerHook: () => Promise.resolve(), Hooks: {},
+  };
+  const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) { w.PluginAPI = api; w.scrollTo = () => {}; if (o.before) o.before(w); } });
+  const w = dom.window, doc = w.document, errs = [];
+  w.addEventListener('error', e => errs.push(e.message)); w.addEventListener('unhandledrejection', e => errs.push(String(e.reason && e.reason.message || e.reason)));
+  await wait(o.waitMs || 350);
+  const q = s => doc.querySelector(s), qa = s => [...doc.querySelectorAll(s)];
+  const tab = async t => { (q('.tabs [data-tab=' + t + ']') || q('[data-tab=' + t + ']')).click(); await wait(30); };
+  const xss = () => doc.querySelector('[onerror],.xssb,img[src="x"]');
+  return { w, doc, q, qa, tab, xss, errs, store, saves, tasks, projects, api };
+}
+
+(async () => {
+  // ---------- 1. Week page: the unit of a counted goal is escaped in the "furthest behind" suggestion ----------
+  {
+    const B = await boot({
+      tasks: [T('a', 'x', { projectId: 'p2', dueDay: day(0) })],
+      projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p2', title: 'Reading', theme: {} }],
+      store: { settings: JSON.stringify({ weekStart: 1 }), goal_p2: JSON.stringify({ ongoing: true, startDay: day(-10), milestones: [], measure: { type: 'count', total: 0, weekly: 3, unit: XS('pages') } }) },
+    });
+    await B.tab('review');
+    const bad = B.xss();
+    ok('week page: a goal unit with HTML is shown as text, not as markup', !bad, bad && bad.parentElement.outerHTML.slice(0, 160));
+    ok('week page: the unit text is still there', /pages "'><img/.test(B.q('#view').textContent));
+  }
+
+  // ---------- 2. junk saved values: a goal deadline / start that is not a day, a settings "last review" that is not a day ----------
+  {
+    const B = await boot({
+      tasks: [T('a', 'A', { projectId: 'p2', dueDay: day(0) })],
+      projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p2', title: 'Junk goal', theme: {} }, { id: 'p3', title: 'Array goal', theme: {} }],
+      store: { settings: JSON.stringify({ weekStart: 1, lastReviewDay: 5, lastCloseDay: { x: 1 } }), goal_p2: JSON.stringify({ deadline: 20251231, startDay: 'soon', why: 7, measure: 'hours', milestones: [] }), goal_p3: '[1,2]' },
+    });
+    const pages = [];
+    for (const t of ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'planner', 'settings']) { await B.tab(t); if (!B.q('#view').innerHTML.trim() || /state error/.test(B.q('#view').innerHTML)) pages.push(t); }
+    B.q('[data-tab=goals]').click(); await wait(30); const c = B.q('[data-act=open-goal][data-id=p2]'); if (c) { c.click(); await wait(60); }
+    ok('junk deadline / start / last review: no errors on any page', !B.errs.length && !pages.length, B.errs.slice(0, 2).join(' | ') + ' ' + pages.join());
+    ok('junk deadline: the goal page opens (no deadline)', !!B.q('#view .v-goals, #view') && /No deadline|No final deadline/i.test(B.q('#view').textContent));
+  }
+
+  console.log(fail ? fail + ' FAILED' : 'all passed');
+  process.exit(fail ? 1 : 0);
+})();
