@@ -101,6 +101,21 @@ async function boot(o) {
     ok('a broken synced copy still stops saving (no write over it)', !B.saves.length && B.store.settings === '{"broken', B.saves.join());
   }
 
+  // ---------- 5. "pick one way back" (a goal behind): the unit of a counted goal is escaped in "Give it more time" ----------
+  {
+    const log = {}; for (let i = 1; i <= 20; i++) log[day(-i)] = 1;
+    const B = await boot({
+      projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p2', title: 'Reading', theme: {} }],
+      store: { settings: JSON.stringify({ weekStart: 1 }), goal_p2: JSON.stringify({ deadline: day(10), startDay: day(-30), milestones: [], measure: { type: 'count', total: 200, weekly: 0, unit: XS('pages') }, log }) },
+    });
+    const opts = B.w.__gcTest.recoverOptions('p2');
+    await B.tab('goals'); B.q('[data-act=open-goal][data-id=p2]').click(); await wait(80);
+    const shown = !!B.q('.r6-behind');
+    const bad = B.xss();
+    ok('way back: the "more time" option is offered and shown', opts.some(o => o.k === 'deadline') && shown, JSON.stringify(opts.map(o => o.k)) + ' shown=' + shown);
+    ok('way back: the unit with HTML is text, not markup', !bad, bad && bad.parentElement.outerHTML.slice(0, 200));
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

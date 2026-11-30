@@ -4718,7 +4718,7 @@
     if (rate > 0 && remaining > 0) {
       const d = addDays(S.today, Math.min(3650, Math.ceil(remaining / rate)));
       if (!g.deadline || d > g.deadline) out.push({ k: 'deadline', title: 'Give it more time', value: d,
-        text: 'Keep working as you do now (' + r(perWeek) + ' ' + ul + ' per week) and move the deadline to <b>' + h(fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b>' + (g.deadline && daysLeft >= 0 ? ', ' + diffDays(g.deadline, d) + ' days later than now' : '') + '.', btn: 'Move the deadline' });
+        text: 'Keep working as you do now (' + r(perWeek) + ' ' + h(ul) + ' per week) and move the deadline to <b>' + h(fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b>' + (g.deadline && daysLeft >= 0 ? ', ' + diffDays(g.deadline, d) + ' days later than now' : '') + '.', btn: 'Move the deadline' });
     } else if (remaining > 0) {
       out.push({ k: 'none', title: 'Give it more time', text: 'There is no pace to calculate from: nothing was recorded in the last ' + win + ' days. A later deadline alone would not help; the work has to start first.' });
     }
