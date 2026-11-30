@@ -8333,7 +8333,7 @@
     if (b <= a) b = addDays(a, 1);
     return { a, b, span: diffDays(a, b) };
   }
-  function r7Pos(R, d) { return clamp(diffDays(R.a, d) / R.span, 0, 1) * 100; }
+  function r7Pos(R, d) { return R.k ? r18PosK(R.k, diffDays(R.a, d)) * 100 : clamp(diffDays(R.a, d) / R.span, 0, 1) * 100; } // round 18: R.k = a non-linear scale
   function r7When(n) { return n < 0 ? (-n) + ' day' + (n === -1 ? '' : 's') + ' late' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
   function r7Min(ms) { const m = Math.round(ms / 60000), hh = Math.floor(m / 60), r = m % 60; return hh ? hh + ' h' + (r ? ' ' + r + ' min' : '') : m + ' min'; }
   // what one sub-goal still needs per week if it were due on day (hours target, number, or the estimates of its open tasks)
@@ -8350,24 +8350,32 @@
   function r7NeedTxt(nd) { return nd ? (nd.need > 0 ? r4r(nd.perWeek) + ' ' + nd.unit + ' a week' : 'its target is reached') : ''; }
 
   function r7TimelineHtml(pid, st) {
-    const g = st.g, R = r7Range(g); if (!R) return '';
+    const g = st.g, R = r18Range(pid, g); if (!R) return ''; // round 18: the range with its scale (Whole goal / Next 2 weeks)
     const P = d => r7Pos(R, d).toFixed(2) + '%', pidH = h(pid);
     const ms = sgSorted(g).filter(m => m.date), notes = r7Notes(g).slice().sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
     const nx = g.completed ? null : ms.find(m => !m.done && m.date >= S.today), nDone = g.milestones.filter(m => m.done).length;
-    let o = '<div class="mt-box" role="group" aria-label="Timeline of the goal, from the start to the deadline" data-pid="' + pidH + '" data-a="' + R.a + '" data-b="' + R.b + '">' +
+    const dense = r18Dense(g), pref = r18Pref(pid, g); // round 18: a goal with many sub-goals gets the Line · List and scale switches
+    let o = '<div class="mt-box' + (pref.v === 'list' ? ' r18-lv' : '') + '" role="group" aria-label="Timeline of the goal, from the start to the deadline" data-pid="' + pidH + '" data-a="' + R.a + '" data-b="' + R.b + '"' +
+      (R.k ? ' data-k="' + r18KStr(R.k) + '"' : '') + ' data-w="' + R.w + '">' +
       '<div class="mt-hd"><span class="mt-cnt">Sub-goals ' + (g.milestones.length ? '<b>' + nDone + ' of ' + g.milestones.length + ' done</b>' : '<b>none yet</b>') + '</span><span class="spacer"></span>' +
+      (dense ? r18SwitchHtml(pid, R, pref) : '') +
       (g.completed ? '' : '<button type="button" class="btn-text" data-act="r7-add" title="Add a sub-goal or a note on a date. You can also click the line.">' + ic('plus') + ' Add to the line</button>') + '</div>';
+    if (pref.v === 'list') return o + r18ListHtml(pid, g, nx) + '</div>';
     o += '<div class="mt"><div class="mt-nt' + (notes.length ? ' on' : '') + '">' + notes.map(n => '<button type="button" class="mt-ndl" data-act="r7-note" data-id="' + h(n.id) + '" data-p="' + r7Pos(R, n.date).toFixed(2) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '">' + h(n.text) + '</button>').join('') + '</div><div class="mt-in">' + r10BandsHtml(g, R);
     // stages: the stretch up to each sub-goal, then the last one up to the deadline
+    // round 18: every stage only for 5 sub-goals or fewer; with more, only the stages the owner named (no "STAGE 9" stubs)
     if (ms.length) {
-      const bounds = [R.a].concat(ms.map(m => m.date), [R.b]), keys = ms.map(m => m.id).concat(['end']);
+      const bounds = [R.a].concat(ms.map(m => m.date), [R.b]), keys = ms.map(m => m.id).concat(['end']), auto = ms.length <= 5;
+      if (!auto) o += '<div class="mt-sg first last" style="left:0;width:100%"></div>';
       keys.forEach((k, i) => {
+        const named = !!(g.tlStages && g.tlStages[k]); if (!auto && !named) return;
         const from = r7Pos(R, bounds[i]), to = r7Pos(R, bounds[i + 1]); if (to - from <= 0) return;
         const name = r7StageName(g, k, i);
-        o += '<div class="mt-sg' + (i % 2 ? ' alt' : '') + (i === 0 ? ' first' : '') + (i === keys.length - 1 ? ' last' : '') + '" style="left:' + from.toFixed(2) + '%;width:' + (to - from).toFixed(2) + '%">' +
-          '<button type="button" class="mt-sgn" data-act="r7-stage" data-key="' + h(k) + '" data-i="' + i + '" title="' + h(name) + '. Click to rename" aria-label="' + h(name) + ', click to rename">' + h(name) + '</button></div>';
+        o += '<div class="mt-sg' + (!auto ? ' alt first last' : (i % 2 ? ' alt' : '') + (i === 0 ? ' first' : '') + (i === keys.length - 1 ? ' last' : '')) + '" style="left:' + from.toFixed(2) + '%;width:' + (to - from).toFixed(2) + '%">' +
+          '<button type="button" class="mt-sgn" data-act="r7-stage" data-key="' + h(k) + '" data-i="' + i + '"' + (named ? '' : ' data-def="1"') + ' title="' + h(name) + '. Click to rename" aria-label="' + h(name) + ', click to rename">' + h(name) + '</button></div>';
       });
     } else o += '<div class="mt-sg first last" style="left:0;width:100%"></div>';
+    o += r18ZonesHtml(R);
     const dl = g.deadline ? diffDays(S.today, g.deadline) : null;
     o += '<span class="mt-end">' + (g.startDay ? 'Start <b>' + h(r7Fd(g.startDay)) + '</b>' : '<b>' + h(r7Fd(R.a)) + '</b>') + '</span>' +
       '<span class="mt-end r">' + (g.deadline ? 'Deadline <b>' + h(r7Fd(g.deadline)) + '</b>' + (g.completed ? '' : ' · ' + (dl < 0 ? (-dl) + ' day' + (dl === -1 ? '' : 's') + ' ago' : dl === 0 ? 'today' : dl + ' day' + (dl === 1 ? '' : 's'))) : 'No deadline yet') + '</span>';
@@ -8375,51 +8383,37 @@
     const mos = []; let y = +R.a.slice(0, 4), mo = +R.a.slice(5, 7);
     for (let i = 0; i < 400; i++) { mo++; if (mo > 12) { mo = 1; y++; } const d = y + '-' + String(mo).padStart(2, '0') + '-01'; if (d > R.b) break; mos.push(d); }
     const step = Math.max(1, Math.ceil(mos.length / 8)), tp = S.today >= R.a && S.today <= R.b ? r7Pos(R, S.today) : null;
+    let lastTk = -9; // round 18: in a squeezed stretch the month ticks would pile up: one per 1% at most
     mos.forEach((d, i) => {
-      const p = r7Pos(R, d);
+      const p = r7Pos(R, d); if (p - lastTk < 1) return; lastTk = p;
       o += '<span class="mt-tk" style="left:' + p.toFixed(2) + '%"></span>';
       if (i % step === 0 && p > 9 && p < 88 && (tp == null || Math.abs(p - tp) > 6)) o += '<span class="mt-mo" style="left:' + p.toFixed(2) + '%">' + h(fmtDay(d, mo === 1 && mos.length > 12 ? { month: 'short', year: '2-digit' } : { month: 'short' })) + '</span>';
     });
+    o += r18WeekTicks(R); // round 18: Next 2 weeks shows the week starts
     o += '<span class="mt-track"></span>' + (tp != null ? '<span class="mt-done" style="width:' + tp.toFixed(2) + '%"></span>' : '') +
       '<span class="mt-cap" style="left:0" title="Start"></span>' + (g.deadline ? '<span class="mt-cap end" style="left:100%" title="Deadline"></span>' : '');
     if (tp != null) o += '<span class="mt-today" style="left:' + tp.toFixed(2) + '%" title="Today"></span><span class="mt-today-l" style="left:clamp(26px, ' + tp.toFixed(2) + '%, calc(100% - 26px))">Today</span>';
     if (!g.completed) o += '<div class="mt-hit" data-act="r7-hit" aria-hidden="true" title="Click to add a sub-goal or a note here"></div><span class="mt-plus" hidden>+</span>';
     o += '<span class="mt-tip" hidden></span>';
     notes.forEach(n => { o += '<button type="button" class="mt-nd" data-act="r7-note" data-id="' + h(n.id) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '" aria-label="' + h('Note: ' + n.text + ', ' + r7Fd(n.date)) + '"></button>'; });
-    ms.forEach(m => {
-      const inf = sgInfo(pid, g, m), f = m.done ? 100 : Math.round(inf.frac * 100), n = diffDays(S.today, m.date), id = h(m.id);
-      const cls = m.done ? 'done' : m.date < S.today ? 'late' : nx && m.id === nx.id ? 'next' : 'up';
-      const when = m.done ? 'done' : r7When(n);
-      const prog = +m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : m.count && m.count.total > 0 ? sgCountVal(m) + ' of ' + m.count.total + ' ' + (m.count.unit || 'done') : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : '';
-      const tip = m.title + ' · ' + r7Fd(m.date) + ' · ' + when + (prog ? ' · ' + prog : '') + (m.done ? '' : ' · ' + f + '% done');
-      o += '<button type="button" class="mt-m ' + cls + '" data-act="r7-ms" data-id="' + id + '" data-date="' + m.date + '" style="left:' + P(m.date) + ';--f:' + f + '%" title="' + h(tip + (g.completed ? '' : '. Drag it, or use the arrow keys, to change the date')) + '" aria-label="' + h(tip + '. Opens the sub-goal' + (g.completed ? '' : '; arrow keys change the date')) + '">' + (m.done ? ic('check') : '') + '</button>' +
-        '<span class="mt-stem" data-id="' + id + '" style="left:' + P(m.date) + '"></span>' +
-        '<div class="mt-l ' + cls + '" data-id="' + id + '" data-p="' + r7Pos(R, m.date).toFixed(2) + '" style="--p:' + P(m.date) + '"><button type="button" class="mt-lt" data-act="r7-ms" data-id="' + id + '" title="' + h(tip) + '"><b>' + h(m.title) + '</b><span>' + h(r7Fd(m.date)) + ' · <em>' + h(when) + '</em></span></button>' +
-        '<button class="dl-ok" data-act="ms-done" data-pid="' + pidH + '" data-id="' + id + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button></div>';
-    });
-    return o + '</div></div></div>';
+    // round 18: sub-goals closer than a diamond become one marker with a count; at most 2 rows of labels (r18MarksHtml)
+    return o + r18MarksHtml(pid, g, R, ms, nx) + '</div></div></div>';
   }
-  // After drawing: labels go as close to their date as they can, a second row only where two would overlap;
-  // in the row above the line Today wins over the ends, and the ends over month names.
+  // After drawing: the labels' rows and spots were planned when drawing (round 18, at most 2 rows); here the real width
+  // can ask for a new plan, and the real heights set the second row and the stems.
+  // In the row above the line Today wins over the ends, and the ends over month names.
   function r7Layout() {
     view.querySelectorAll('.mt').forEach(mt => {
       const inn = mt.querySelector('.mt-in'), W = inn ? inn.clientWidth : 0; if (!W) return;
-      const lanes = [], items = [];
-      inn.querySelectorAll('.mt-l').forEach(el => {
-        el.style.left = '0px'; el.style.top = '66px';
-        const w = el.offsetWidth, left = clamp(+el.dataset.p / 100 * W - w / 2, 0, Math.max(0, W - w));
-        let lane = lanes.findIndex(r => left >= r + 6); if (lane < 0) { lane = lanes.length; lanes.push(0); }
-        lanes[lane] = left + w; items.push({ el, left, lane, ht: el.offsetHeight });
-      });
-      items.forEach(it => { it.el.style.left = it.left + 'px'; it.ht = it.el.offsetHeight; }); // heights where they really sit
-      const tops = []; let y = 66;
-      lanes.forEach((_, i) => { tops[i] = y; y += items.filter(it => it.lane === i).reduce((a, it) => Math.max(a, it.ht), 0) + 8; });
+      if (r18Replan(mt, inn, W)) return; // drawn again for this width (that call laid it out)
+      const items = Array.prototype.slice.call(inn.querySelectorAll('.mt-l')).map(el => ({ el, row: +el.dataset.row || 0, ht: el.offsetHeight }));
+      const h0 = items.reduce((a, it) => it.row ? a : Math.max(a, it.ht), 0), h1 = items.reduce((a, it) => it.row ? Math.max(a, it.ht) : a, 0), top1 = 66 + h0 + 8;
       const stems = Array.prototype.slice.call(inn.querySelectorAll('.mt-stem'));
       items.forEach(it => {
-        it.el.style.top = tops[it.lane] + 'px';
-        const s = stems.find(x => x.dataset.id === it.el.dataset.id); if (s) s.style.height = (tops[it.lane] - 56) + 'px';
+        const top = it.row ? top1 : 66; it.el.style.top = top + 'px'; it.el.style.left = (+it.el.dataset.l || 0) + 'px';
+        const s = stems.find(x => x.dataset.key === it.el.dataset.key); if (s) s.style.height = (top - 56) + 'px';
       });
-      inn.style.height = (items.length ? y - 2 : 64) + 'px';
+      inn.style.height = (!items.length ? 64 : h1 ? top1 + h1 + 6 : 66 + h0 + 6) + 'px';
       const taken = [];
       [inn.querySelector('.mt-today-l'), inn.querySelector('.mt-end.r'), inn.querySelector('.mt-end:not(.r)')].concat(Array.prototype.slice.call(inn.querySelectorAll('.mt-mo'))).filter(Boolean).forEach(el => {
         el.style.visibility = ''; const r = el.getBoundingClientRect();
@@ -8447,14 +8441,15 @@
   function r7DayAt(box, clientX) {
     const inn = box.querySelector('.mt-in'), r = inn.getBoundingClientRect(); if (!r.width) return null;
     const a = box.dataset.a, span = diffDays(a, box.dataset.b);
-    return addDays(a, Math.round(clamp((clientX - r.left) / r.width, 0, 1) * span));
+    const f = clamp((clientX - r.left) / r.width, 0, 1), k = r18BoxR(box).k; // round 18: back through the same scale
+    return addDays(a, Math.round(k ? r18DayK(k, f) : f * span));
   }
   function r7Tip(box, day, text) {
     const tip = box.querySelector('.mt-tip'); if (!tip) return;
     if (!day) { tip.hidden = true; return; }
     tip.hidden = false; tip.textContent = text;
-    tip.style.left = 'clamp(40px, ' + r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day).toFixed(2) + '%, calc(100% - 40px))';
-    r17TipFit(tip, r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day)); // r17: a wide tip ("Dec 22 · 3.5 h a week") stays inside the box
+    tip.style.left = 'clamp(40px, ' + r7Pos(r18BoxR(box), day).toFixed(2) + '%, calc(100% - 40px))';
+    r17TipFit(tip, r7Pos(r18BoxR(box), day)); // r17: a wide tip ("Dec 22 · 3.5 h a week") stays inside the box
   }
   function r7HidePlus(except) {
     view.querySelectorAll('.mt-box').forEach(b => { if (b === except) return; const p = b.querySelector('.mt-plus'); if (p && !p.hidden) { p.hidden = true; r7Tip(b, null); } });
@@ -8560,8 +8555,9 @@
   }
 
   // ----- click a sub-goal (diamond or label): a small card to rename, re-date, set hours, see tasks, finish or delete it -----
-  function r7Card(el) {
+  function r7Card(el, anchor) { // round 18: anchor = where the card points when el is not on the page (a row of a group's list)
     const pid = S.openGoalId, g = goal(pid), m = sgFind(pid, el.dataset.id); if (!m) return;
+    if (anchor) el = anchor;
     const inf = sgInfo(pid, g, m), k = t => (t.isDone ? '1' : '0') + (ownDay(t) || '9999');
     const ls = inf.ls.slice().sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : (a.created || 0) - (b.created || 0));
     const nd = r7NeedPerWeek(pid, m.id, m.date), ro = g.completed;
@@ -8602,7 +8598,7 @@
     return ok;
   }
   function r7Move(box, el, day) {
-    el.style.left = r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, day).toFixed(2) + '%';
+    el.style.left = r7Pos(r18BoxR(box), day).toFixed(2) + '%';
     const nd = r7NeedPerWeek(box.dataset.pid, el.dataset.id, day);
     r7Tip(box, day, r7Fd(day) + (nd && nd.need > 0 ? ' · ' + r7NeedTxt(nd) : ''));
   }
@@ -8627,7 +8623,7 @@
     if (!hit || !box) return;
     const d = r7DayAt(box, e.clientX); if (!d) return;
     const plus = box.querySelector('.mt-plus'); if (!plus) return;
-    plus.hidden = false; plus.style.left = r7Pos({ a: box.dataset.a, span: diffDays(box.dataset.a, box.dataset.b) }, d).toFixed(2) + '%';
+    plus.hidden = false; plus.style.left = r7Pos(r18BoxR(box), d).toFixed(2) + '%';
     r7Tip(box, d, '+ ' + r7Fd(d));
   });
   view.addEventListener('pointerout', e => { if (r7Drag) return; const hit = e.target.closest && e.target.closest('.mt-hit'); if (hit && !(e.relatedTarget && hit.contains(e.relatedTarget))) r7HidePlus(); });
@@ -14808,7 +14804,7 @@
     const el = p._r17.el, pt = p._r17.pt;
     if (el.classList && el.classList.contains('mt-hit') && pt) { const tr = el.closest('.mt-in').querySelector('.mt-track'), r = r17Rect(tr || el); return { left: pt, right: pt, top: r.top - 8, bottom: r.bottom + 8 }; }
     const lab = el.closest && el.closest('.mt-l');
-    if (lab) { const dm = Array.prototype.slice.call(view.querySelectorAll('.mt-m[data-id]')).find(x => x.dataset.id === lab.dataset.id); if (dm) return r17Rect(dm); }
+    if (lab) { const dm = Array.prototype.slice.call(view.querySelectorAll('.mt-m')).find(x => lab.dataset.id ? x.dataset.id === lab.dataset.id : lab.dataset.g != null && x.dataset.g === lab.dataset.g); if (dm) return r17Rect(dm); } // r18: a group label points at its marker
     return r17Rect(el);
   }
   function r17Place(p) {
@@ -14860,7 +14856,7 @@
       el.classList.remove('nofit', 'r17-cut'); el.style.left = ''; el.style.transform = ''; el.style.maxWidth = ''; el.style.width = '';
       const sg = el.parentNode, sl = sg.offsetLeft, seg = { l: sl, r: sl + sg.offsetWidth }, w = el.scrollWidth + 1;
       const F = r17StageFit(seg, w, zone);
-      if (F.hide) { el.classList.add('nofit'); return; }
+      if (F.hide || (F.cut && (el.dataset.def || F.w < 60))) { el.classList.add('nofit'); return; } // round 18: never a "STA…" stub
       el.style.left = (F.l - sl) + 'px'; el.style.transform = 'none'; el.style.width = F.w + 'px'; el.style.maxWidth = 'none';
       if (F.cut) el.classList.add('r17-cut');
     });
@@ -14898,6 +14894,319 @@
     '</style>');
   if (window.__gcTest) window.__gcTest.r17 = { fit: (a, w, ht, card, win, gap) => r17Fit(a, w, ht, card, win, gap), stageFit: (seg, w, zone, minW) => r17StageFit(seg, w, zone, minW) };
   // ==================== end of round 17 ====================
+
+  // ==================== round 18: the goal timeline with many sub-goals ====================
+  // For goals like the owner's "Trec restul examenelor" (12 sub-goals, 8 of them in one week):
+  //  1. sub-goals on the same day, or closer than a diamond needs at this width, are one marker with a count; it opens a
+  //     small list (round 17 card): name, date, days left, a tick; a name opens its own sub-goal card;
+  //  2. at most 2 rows of labels; a label that does not fit is not drawn, the nearest drawn label shows "+N" and lists it;
+  //  3. more than 5 dated sub-goals: a "Next 2 weeks · Whole goal" switch. Whole goal gives the next 14 days about 40% of
+  //     the width when the goal is long; Next 2 weeks gives 3 days back and 14 ahead almost all of it, the rest of the goal
+  //     squeezed (hatched) at the ends. Ticks, notes, drag, arrow keys and the "+ date" hover use the same scale (R.k);
+  //  4. stages: all of them for 5 sub-goals or fewer, else only the ones the owner named; a default name is never cut;
+  //  5. more than 5 dated sub-goals: a "Line · List" switch (List by default on a phone): This week / Later / Done;
+  //  6. Today: its line and label on top of diamonds; month names give way to it (round 7);
+  //  7. connectors: a short stem to the first row; a second-row label only where its stem has a clear way up.
+  // No new synced data: the two switches are per goal on this device (localStorage gc_r18_tl).
+  const R18 = { w: {}, lastW: 0, lw: {}, tried: {}, mem: {}, KEY: 'gc_r18_tl', MIN: 26, NEAR: 14, SHARE: 0.4 };
+  function r18Guard(fn) { return function () { try { const r = fn.apply(this, arguments); return r && typeof r.then === 'function' ? r.catch(safeOops) : r; } catch (e) { safeOops(e); } }; }
+  function r18Dense(g) { return g.milestones.filter(m => m.date).length > 5; }
+  function r18Prefs() {
+    let o = {}; try { o = JSON.parse(localStorage.getItem(R18.KEY) || '{}'); } catch (e) { o = {}; }
+    if (!o || typeof o !== 'object' || Array.isArray(o)) o = {};
+    Object.keys(R18.mem).forEach(k => { o[k] = Object.assign({}, o[k] && typeof o[k] === 'object' ? o[k] : {}, R18.mem[k]); });
+    return o;
+  }
+  function r18Pref(pid, g) {
+    const o = r18Prefs()[pid], x = o && typeof o === 'object' ? o : {}, dense = !g || r18Dense(g), narrow = (window.innerWidth || 1000) <= 560;
+    return { v: dense && (x.v === 'list' || (x.v !== 'line' && narrow)) ? 'list' : 'line', s: x.s === 'win' ? 'win' : 'all' };
+  }
+  function r18PrefSet(pid, patch) {
+    R18.mem[pid] = Object.assign({}, R18.mem[pid] || {}, patch); // works for this visit even when storage is off
+    try { const o = r18Prefs(); localStorage.setItem(R18.KEY, JSON.stringify(o)); } catch (e) { /* storage off */ }
+  }
+  // ----- the scale: knots [[days from the start, fraction of the width], ...], both increasing -----
+  function r18PosK(k, x) {
+    if (x <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) if (x <= k[i][0]) { const a = k[i - 1], b = k[i]; return b[0] === a[0] ? b[1] : a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]); }
+    return k[k.length - 1][1];
+  }
+  function r18DayK(k, f) {
+    if (f <= k[0][1]) return k[0][0];
+    for (let i = 1; i < k.length; i++) if (f <= k[i][1]) { const a = k[i - 1], b = k[i]; return b[1] === a[1] ? a[0] : a[0] + (f - a[1]) / (b[1] - a[1]) * (b[0] - a[0]); }
+    return k[k.length - 1][0];
+  }
+  function r18KStr(k) { return k.map(p => p[0] + ':' + (+p[1].toFixed(5))).join(','); }
+  function r18BoxR(box) {
+    const a = box.dataset.a, R = { a, b: box.dataset.b, span: diffDays(a, box.dataset.b) }, s = box.dataset.k;
+    if (s) { const k = s.split(',').map(p => p.split(':').map(Number)); if (k.length > 1 && k.every(p => p.length === 2 && isFinite(p[0]) && isFinite(p[1]))) R.k = k; }
+    return R;
+  }
+  // span: days start → end; t: today in days from the start (inside); W: the line's width in px
+  function r18Knots(span, t, mode, W) {
+    let pts, zl = 0, zr = 0, wa = 0, wb = span;
+    if (mode === 'win') {
+      if (span <= 21) return null;
+      wa = Math.max(0, t - 3); wb = Math.min(span, t + R18.NEAR);
+      const z = clamp(84 / (W || 1000), 0.05, 0.12); zl = wa > 0 ? z : 0; zr = wb < span ? z : 0;
+      pts = [[0, 0], [wa, zl], [wb, 1 - zr], [span, 1]];
+    } else {
+      if (span <= 35) return null;
+      const near = Math.min(R18.NEAR, span - t); if (near < 3) return null;
+      const lin = near / span, share = Math.max(lin, R18.SHARE * near / R18.NEAR); if (share < lin + 0.03) return null;
+      const f1 = t / (span - near) * (1 - share);
+      pts = [[0, 0], [t, f1], [t + near, f1 + share], [span, 1]];
+    }
+    const k = pts.filter((p, i) => i === 0 || p[0] > pts[i - 1][0]);
+    k.zl = zl; k.zr = zr; k.wa = wa; k.wb = wb; return k;
+  }
+  function r18Range(pid, g) {
+    const R = r7Range(g); if (!R) return null;
+    R.w = Math.round(R18.w[pid] || R18.lastW || 1000);
+    const t = diffDays(R.a, S.today), dense = r18Dense(g), inside = t >= 0 && t <= R.span;
+    R.canWin = dense && inside && R.span > 21;
+    if (!dense || !inside) return R;
+    const mode = r18Pref(pid, g).s, k = r18Knots(R.span, t, mode, R.w);
+    if (k) { R.k = k; R.mode = mode; }
+    return R;
+  }
+  function r18ZonesHtml(R) {
+    if (R.mode !== 'win' || !R.k) return '';
+    return (R.k.zl ? '<span class="r18-zone l" style="left:0;width:' + (R.k.zl * 100).toFixed(2) + '%"></span>' : '') +
+      (R.k.zr ? '<span class="r18-zone r" style="left:' + ((1 - R.k.zr) * 100).toFixed(2) + '%;width:' + (R.k.zr * 100).toFixed(2) + '%"></span>' : '');
+  }
+  function r18WeekTicks(R) {
+    if (R.mode !== 'win' || !R.k) return '';
+    const a = addDays(R.a, R.k.wa), b = addDays(R.a, R.k.wb); let o = '';
+    for (let d = addDays(wkStart(a), 7), i = 0; d <= b && i < 6; d = addDays(d, 7), i++) {
+      if (d.slice(8) === '01') continue; // the month tick is there already
+      const p = r7Pos(R, d).toFixed(2);
+      o += '<span class="mt-tk r18-wt" style="left:' + p + '%"></span><span class="mt-mo r18-wk" style="left:' + p + '%">' + h(fmtDay(d, R7MD)) + '</span>';
+    }
+    return o;
+  }
+  function r18SwitchHtml(pid, R, pref) {
+    const seg = (act, label, opts, cur) => '<div class="seg sz-seg r18-sw" role="group" aria-label="' + label + '">' + opts.map(x => // the Card size switch's look
+      '<button type="button" class="' + (x[0] === cur ? 'btn-primary' : 'btn-text') + '" data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (x[0] === cur) + '" title="' + h(x[2]) + '">' + x[1] + '</button>').join('') + '</div>';
+    return (pref.v === 'line' && R.canWin ? seg('r18-scale', 'Time scale', [['win', 'Next 2 weeks', 'The next 2 weeks wide, the rest of the goal squeezed at the ends'], ['all', 'Whole goal', 'The whole goal, the next 2 weeks a bit wider']], pref.s) : '') +
+      seg('r18-view', 'Show the sub-goals as', [['line', 'Line', 'On the timeline'], ['list', 'List', 'As a list by date']], pref.v);
+  }
+  // ----- one sub-goal, as the line and the lists show it -----
+  function r18Item(pid, g, m, nx, R) {
+    const inf = sgInfo(pid, g, m), f = m.done ? 100 : Math.round(inf.frac * 100), n = m.date ? diffDays(S.today, m.date) : null;
+    const cls = m.done ? 'done' : m.date && m.date < S.today ? 'late' : nx && m.id === nx.id ? 'next' : 'up';
+    const when = m.done ? 'done' : m.date ? r7When(n) : 'no date';
+    const prog = +m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : m.count && m.count.total > 0 ? sgCountVal(m) + ' of ' + m.count.total + ' ' + (m.count.unit || 'done') : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : '';
+    const tip = m.title + (m.date ? ' · ' + r7Fd(m.date) : '') + ' · ' + when + (prog ? ' · ' + prog : '') + (m.done ? '' : ' · ' + f + '% done');
+    return { m, f, cls, when, prog, tip, x: R && m.date ? r7Pos(R, m.date) / 100 * R.w : 0, pri: cls === 'next' ? 0 : cls === 'late' ? 1 : cls === 'up' ? 2 : 3 };
+  }
+  // "Dec 3", "Dec 3 – 4", "Jan 14 – 22, 2027", "Dec 30 – Jan 2, 2027"
+  function r18Span(a, b) {
+    if (a === b) return r7Fd(a);
+    const yr = b.slice(0, 4) !== S.today.slice(0, 4) ? ', ' + b.slice(0, 4) : '', md = d => fmtDay(d, R7MD);
+    if (a.slice(0, 4) !== b.slice(0, 4)) return r7Fd(a) + ' – ' + r7Fd(b);
+    return md(a) + ' – ' + (a.slice(0, 7) === b.slice(0, 7) ? String(+b.slice(8)) : md(b)) + yr;
+  }
+  function r18Next(g) { return g.completed ? null : sgSorted(g).find(m => m.date && !m.done && m.date >= S.today) || null; }
+  // items sorted by x → groups: closer than minPx to the one before (and not wider than 2 diamonds), or the same day
+  function r18Group(items, minPx) {
+    const out = [];
+    items.forEach(it => {
+      const gr = out[out.length - 1], last = gr && gr[gr.length - 1];
+      if (gr && (it.day === last.day || (it.x - last.x < minPx && it.x - gr[0].x < minPx * 2))) gr.push(it); else out.push([it]);
+    });
+    return out;
+  }
+  function r18Cap(W) { return Math.round(Math.min((window.innerWidth || 1000) <= 560 ? 150 : 168, W * 0.48)); }
+  // a label's width without its "+N": measured last time, else a guess from the text (bold name, date line, tick)
+  function r18EstW(key, name, sub, single, W) {
+    const cap = r18Cap(W), tick = single ? 26 : 0;
+    if (R18.lw[key]) return Math.min(cap, R18.lw[key]);
+    return Math.round(Math.min(cap, Math.max(Math.min(name.length * 6.9, cap), sub.length * 6) + 16 + tick));
+  }
+  // labels in at most `rows` rows, most important first (next, late, upcoming by date, done newest first). A label stays over its
+  // marker; a second-row label gets a stem only through a clear column of the first row (then kept clear), else a short tick.
+  // mk: [{ key, x, w, pri, o }] in px → { key: { row, l } } (left in px) for the ones that fit
+  function r18Plan(mk, W, rows) {
+    rows = rows || 2;
+    const occ = [], stems = [], out = {};
+    for (let r = 0; r < rows; r++) occ.push([]);
+    const free = (r, l, w) => occ[r].every(s => l + w + 6 <= s[0] || l >= s[1] + 6) && (r !== 0 || stems.every(x => x < l - 4 || x > l + w + 4));
+    mk.slice().sort((a, b) => a.pri - b.pri || a.o - b.o).forEach(m => {
+      const w = Math.min(m.w, W), want = clamp(m.x - w / 2, 0, Math.max(0, W - w));
+      let lo = Math.max(0, m.x - w + 12), hi = Math.min(W - w, m.x - 12); if (lo > hi) { lo = want; hi = want; }
+      for (let r = 0; r < rows; r++) {
+        const c = [want]; occ[r].forEach(s => c.push(s[1] + 6, s[0] - 6 - w)); if (r === 0) stems.forEach(x => c.push(x + 5, x - 5 - w));
+        const l = c.filter(v => v >= lo - 0.01 && v <= hi + 0.01).sort((p, q) => Math.abs(p - want) - Math.abs(q - want)).find(v => free(r, v, w));
+        if (l == null) continue;
+        // a stem up to the line only through a clear column (kept clear from now on), else just a short tick on the label's top
+        const stem = r === 0 || !occ[0].some(s => m.x >= s[0] - 4 && m.x <= s[1] + 4);
+        occ[r].push([l, l + w]); if (r > 0 && stem) stems.push(m.x); out[m.key] = { row: r, l: Math.round(l), stem }; return;
+      }
+    });
+    return out;
+  }
+  // markers without a label join the list of the nearest marker with one
+  function r18Absorb(mk, P) {
+    const placed = mk.filter(k => P[k.key]), out = {}; if (!placed.length) return out;
+    mk.forEach(k => {
+      if (P[k.key]) return; let best = placed[0];
+      placed.forEach(p => { if (Math.abs(p.x - k.x) < Math.abs(best.x - k.x)) best = p; });
+      out[best.key] = (out[best.key] || []).concat(k.gr);
+    });
+    return out;
+  }
+  const r18ByDate = (a, b) => a.m.date < b.m.date ? -1 : a.m.date > b.m.date ? 1 : 0;
+  function r18MarksHtml(pid, g, R, ms, nx) {
+    const W = R.w, pidH = h(pid), ro = g.completed;
+    const items = ms.map(m => { const it = r18Item(pid, g, m, nx, R); it.day = m.date; return it; }).sort((a, b) => a.x - b.x || r18ByDate(a, b));
+    const mk = r18Group(items, R18.MIN).map((gr, gi) => {
+      const rep = gr.slice().sort((a, b) => a.pri - b.pri || (a.pri === 3 ? b.x - a.x : a.x - b.x))[0], one = gr.length === 1;
+      const d0 = gr[0].m.date, d1 = gr[gr.length - 1].m.date, dates = r18Span(d0, d1);
+      const cls = gr.every(i => i.cls === 'done') ? 'done' : gr.some(i => i.cls === 'late') ? 'late' : gr.some(i => i.cls === 'next') ? 'next' : 'up';
+      const key = one ? rep.m.id : 'g~' + gr.map(i => i.m.id).join('~'), x = gr.reduce((s, i) => s + i.x, 0) / gr.length;
+      return { gi, gr, rep, one, cls, key, dates, x, pri: rep.pri, o: rep.pri === 3 ? -x : x, base: r18EstW(key, rep.m.title, dates + ' · ' + rep.when, one, W) };
+    });
+    // a "+N" makes a label wider, so plan again until the labels with a "+N" stay the same
+    let plan = {}, extra = {};
+    const sig = e => Object.keys(e).sort().map(k => k + ':' + e[k].length).join('|');
+    for (let pass = 0; pass < 4; pass++) {
+      const P = r18Plan(mk.map(k => ({ key: k.key, x: k.x, pri: k.pri, o: k.o, w: (k.gr.length > 1 || extra[k.key]) ? Math.min(r18Cap(W) + 30, k.base + 30) : Math.min(r18Cap(W), k.base) })), W);
+      const ex = r18Absorb(mk, P), same = sig(ex) === sig(extra); plan = P; extra = ex; if (same) break;
+    }
+    let o = '';
+    mk.forEach(k => {
+      const pos = (k.x / W * 100).toFixed(2) + '%', it = k.rep, m = it.m;
+      if (k.one) {
+        o += '<button type="button" class="mt-m ' + it.cls + '" data-act="r7-ms" data-id="' + h(m.id) + '" data-g="' + k.gi + '" data-date="' + m.date + '" style="left:' + pos + ';--f:' + it.f + '%" title="' + h(it.tip + (ro ? '' : '. Drag it, or use the arrow keys, to change the date')) + '" aria-label="' + h(it.tip + '. Opens the sub-goal' + (ro ? '' : '; arrow keys change the date')) + '">' + (m.done ? ic('check') : '') + '</button>';
+      } else {
+        const tip = k.gr.length + ' sub-goals: ' + k.gr.map(i => i.m.title + ' (' + r7Fd(i.m.date) + ', ' + i.when + ')').join('; ');
+        o += '<button type="button" class="mt-m r18-gm ' + k.cls + '" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + h(k.gr.map(i => i.m.id).join(',')) + '" style="left:' + pos + '" title="' + h(tip) + '" aria-label="' + h(tip + '. Opens the list') + '"><span class="r18-n">' + k.gr.length + '</span></button>';
+      }
+      const L = plan[k.key]; if (!L) return;
+      const list = k.gr.concat(extra[k.key] || []).sort(r18ByDate), n = list.length - 1, ids = h(list.map(i => i.m.id).join(','));
+      const lt = list.length + ' sub-goals near here: ' + list.map(i => i.m.title + ' (' + r7Fd(i.m.date) + ')').join('; ');
+      const top = L.row ? 124 : 66;
+      if (L.stem) o += '<span class="mt-stem' + (L.row ? ' r18-s1' : '') + '" data-key="' + h(k.key) + '"' + (k.one ? ' data-id="' + h(m.id) + '"' : '') + ' style="left:' + pos + ';height:' + (top - 56) + 'px"></span>';
+      o += '<div class="mt-l ' + k.cls + (k.one ? '' : ' r18-gl') + (L.stem ? '' : ' r18-tk') + (n > 0 ? ' r18-c' : '') + '" data-key="' + h(k.key) + '"' + (k.one ? ' data-id="' + h(m.id) + '"' : ' data-g="' + k.gi + '"') + ' data-p="' + (k.x / W * 100).toFixed(2) + '" data-row="' + L.row + '" data-l="' + L.l + '" data-w="' + k.base + '" style="left:' + L.l + 'px;top:' + top + 'px' + (L.stem ? '' : ';--tx:' + Math.round(clamp(k.x - L.l, 8, 160)) + 'px') + '">' +
+        (k.one ? '<button type="button" class="mt-lt" data-act="r7-ms" data-id="' + h(m.id) + '" title="' + h(it.tip) + '">' : '<button type="button" class="mt-lt" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + ids + '" title="' + h(lt + '. Opens the list') + '">') +
+        '<b>' + h(m.title) + '</b><span>' + h(k.dates) + ' · <em>' + h(it.when) + '</em></span></button>' +
+        (n > 0 ? '<button type="button" class="r18-more" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + ids + '" title="' + h(lt) + '" aria-label="' + h(n + ' more: ' + lt) + '">+' + n + '</button>' : '') +
+        (k.one ? '<button class="dl-ok" data-act="ms-done" data-pid="' + pidH + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button>' : '') + '</div>';
+    });
+    return o;
+  }
+  // the real width (or the real label widths) differ from what the plan used: draw this goal's timeline again (a few times at most)
+  function r18Replan(mt, inn, W) {
+    const box = mt.closest('.mt-box'); if (!box) return false;
+    const pid = box.dataset.pid; R18.w[pid] = W; R18.lastW = W;
+    let off = Math.abs(W - (+box.dataset.w || 0)) > 2;
+    inn.querySelectorAll('.mt-l').forEach(el => {
+      const chip = el.querySelector('.r18-more'), w = el.offsetWidth - (chip ? chip.offsetWidth + 4 : 0); if (!(w > 0)) return;
+      R18.lw[el.dataset.key] = w; if (Math.abs(w - (+el.dataset.w || 0)) > 2) off = true;
+    });
+    if (!off) return false;
+    const now = Date.now(), t = R18.tried[pid];
+    const T = R18.tried[pid] = t && t.W === W && now - t.at < 1500 ? t : { W, n: 0, at: now };
+    if (++T.n > 3) return false;
+    return r18Redraw(pid);
+  }
+  function r18FKey(el) { return el && el.getAttribute ? (el.getAttribute('data-act') || '') + '|' + (el.getAttribute('data-v') || el.getAttribute('data-id') || el.getAttribute('data-g') || '') + '|' + (el.parentNode && el.parentNode.className || '').replace(/\s*r18-tk/, '') : ''; }
+  function r18BoxOf(pid) { return Array.prototype.slice.call(view.querySelectorAll('.mt-box')).find(b => b.dataset.pid === pid) || null; }
+  // draws one goal's timeline again in place (no full render), keeping the focus on the same control
+  function r18Redraw(pid, fkey) {
+    const box = r18BoxOf(pid); if (!box || !goal(pid)) return false;
+    const a = document.activeElement; if (fkey == null && a && box.contains(a)) fkey = r18FKey(a);
+    const tmp = document.createElement('div'); tmp.innerHTML = msTimelineHtml(pid, status(pid)); const nb = tmp.firstElementChild; if (!nb) return false;
+    box.replaceWith(nb); r7Layout();
+    const cur = r18BoxOf(pid);
+    if (fkey && cur) { const f = Array.prototype.slice.call(cur.querySelectorAll('button')).find(x => r18FKey(x) === fkey); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } }
+    return true;
+  }
+  // ----- the list of a group marker (or of a label's "+N") -----
+  function r18AnchorFor(id, el) {
+    const ds = Array.prototype.slice.call(view.querySelectorAll('.mt-m'));
+    return ds.find(x => x.dataset.id === id) || (el && el.isConnected && (el.classList.contains('mt-m') ? el : ds.find(x => x.dataset.g === el.dataset.g))) || (el && el.isConnected ? el : null) || r18BoxOf(S.openGoalId) || view;
+  }
+  function r18GroupPop(el) {
+    const pid = S.openGoalId, g = pid && goal(pid); if (!g) return;
+    const nx = r18Next(g), list = (el.dataset.ids || '').split(',').map(id => sgFind(pid, id)).filter(m => m && m.date).map(m => r18Item(pid, g, m, nx)).sort(r18ByDate);
+    if (!list.length) return;
+    const same = list.every(i => i.m.date === list[0].m.date), head = list.length + ' sub-goal' + (list.length === 1 ? '' : 's') + (same ? ' · ' + r7Fd(list[0].m.date) : '');
+    const rows = list.map((it, i) => '<li class="r18-gr ' + it.cls + '"><button type="button" class="dl-ok" data-x="tick" data-id="' + h(it.m.id) + '"' + (g.completed ? ' disabled' : '') + ' title="' + (it.m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (it.m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(it.m.title) + '">' + ic('check') + '</button>' +
+      '<button type="button" class="r18-gn" data-x="open" data-id="' + h(it.m.id) + '"' + (i ? '' : ' data-autofocus') + ' title="' + h(it.tip + '. Opens the sub-goal') + '"><b>' + h(it.m.title) + '</b><span>' + h(r7Fd(it.m.date)) + ' · <em>' + h(it.when) + '</em>' + (it.prog ? ' · ' + h(it.prog) : '') + '</span></button></li>').join('');
+    openPop(el, '<div class="pop-f r7-card r17-card r17-sm r18-gp" role="group" aria-label="' + h(head) + '">' + r17Head(head) + '<ul class="r18-gls">' + rows + '</ul></div>', p => {
+      r17Mount(p, el);
+      p.addEventListener('click', r18Guard(e => {
+        const b = e.target.closest && e.target.closest('button[data-x][data-id]'); if (!b || b.disabled) return;
+        e.preventDefault(); const id = b.dataset.id, kind = b.dataset.x; closePop();
+        if (kind === 'tick') return sgMark(pid, id);
+        r7Card({ dataset: { id } }, r18AnchorFor(id, el));
+      }));
+    });
+  }
+  // ----- List: This week (with late ones) / Later / Done; each row opens the sub-goal card -----
+  function r18ListHtml(pid, g, nx) {
+    const all = sgSorted(g), we = addDays(wkStart(S.today), 6), pidH = h(pid);
+    const now = all.filter(m => !m.done && m.date && m.date <= we), later = all.filter(m => !m.done && !(m.date && m.date <= we)), done = all.filter(m => m.done).reverse();
+    const row = m => {
+      const it = r18Item(pid, g, m, nx);
+      return '<li class="r18-r ' + it.cls + '"><button class="dl-ok" data-act="ms-done" data-pid="' + pidH + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button>' +
+        '<button type="button" class="r18-rn" data-act="r7-ms" data-id="' + h(m.id) + '" title="' + h(it.tip + '. Opens the sub-goal') + '"><b>' + h(m.title) + '</b><span>' + (m.date ? h(r7Fd(m.date)) + ' · ' : '') + '<em>' + h(it.when) + '</em></span></button>' +
+        '<span class="r18-rp">' + (it.prog ? '<span>' + h(it.prog) + '</span>' : '') + (m.done || !it.prog ? '' : '<span class="r18-bar" role="img" aria-label="' + it.f + '% done"><i style="width:' + it.f + '%"></i></span>') + '</span></li>';
+    };
+    const sec = (t, l) => l.length ? '<h5 class="r18-lh">' + t + '</h5><ul class="r18-ls">' + l.map(row).join('') + '</ul>' : '';
+    return '<div class="r18-list">' + (all.length ? '' : '<p class="small muted">No sub-goals yet.</p>') + sec('This week', now) + sec('Later', later) +
+      (done.length ? '<details class="r18-dn"><summary class="r18-lh">Done · ' + done.length + '</summary><ul class="r18-ls">' + done.map(row).join('') + '</ul></details>' : '') + '</div>';
+  }
+  function r18Switch(el, patch) {
+    const box = r7Box(el), pid = box ? box.dataset.pid : S.openGoalId; if (!pid || !goal(pid)) return;
+    r18PrefSet(pid, patch); r18Redraw(pid, r18FKey(el));
+    const nb = r18BoxOf(pid), part = nb && (nb.querySelector('.mt') || nb.querySelector('.r18-list'));
+    if (part && r15On()) r15Play(part, { kind: 'r18', key: pid }, [{ opacity: 0.35 }, { opacity: 1 }], { duration: 180 }); // round 15: a short fade
+  }
+  Object.assign(acts, {
+    'r18-grp': el => r18GroupPop(el),
+    'r18-view': el => r18Switch(el, { v: el.dataset.v === 'list' ? 'list' : 'line' }),
+    'r18-scale': el => r18Switch(el, { s: el.dataset.v === 'win' ? 'win' : 'all' }),
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.mt-today{z-index:6;top:16px;height:44px;box-shadow:0 0 0 1.5px var(--surface)}.mt-today-l{z-index:6;box-shadow:0 0 0 2px var(--surface)}.mt-tip{z-index:7}' +
+    '.mt-lt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.mt-m.r18-gm{width:22px;height:22px;top:35px;margin-left:-11px;--f:0%;cursor:pointer;touch-action:manipulation}' +
+    '.mt-m.r18-gm.next{width:24px;height:24px;top:34px;margin-left:-12px}' +
+    '.r18-n{transform:rotate(-45deg);font-size:.68rem;font-weight:800;line-height:1;color:var(--text-color);font-variant-numeric:tabular-nums}' +
+    '.mt-m.r18-gm.done .r18-n,.mt-m.r18-gm.late .r18-n{color:#fff}' +
+    '.r18-more{flex:none;align-self:center;min-height:0;height:22px;padding:0 7px;border:0;border-radius:99px;font-size:.72rem;font-weight:800;line-height:22px;background:color-mix(in srgb,var(--gc,var(--pri)) 15%,transparent);color:var(--text-color);cursor:pointer}' +
+    '.r18-more:hover{background:color-mix(in srgb,var(--gc,var(--pri)) 26%,transparent)}' +
+    '.mt-stem.r18-s1{width:0;background:none;border-left:1px dashed color-mix(in srgb,var(--text-color) 28%,transparent)}' +
+    '.mt-l.r18-tk::before{content:"";position:absolute;top:-7px;left:var(--tx,50%);width:7px;height:7px;margin-left:-4px;background:inherit;border:1px solid var(--line);border-right:0;border-bottom:0;transform:rotate(45deg) translate(2px,2px);border-radius:1px 0 0 0}' +
+    '.r18-zone{position:absolute;top:20px;height:36px;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--text-color) 10%,transparent) 0 2px,transparent 2px 6px)}' +
+    '.r18-zone.l{border-radius:9px 0 0 9px}.r18-zone.r{border-radius:0 9px 9px 0}' +
+    '.mt-tk.r18-wt{top:42px;height:8px;opacity:.6}.mt-mo.r18-wk{font-size:.66rem}' +
+    '.mt-hd .r18-sw{padding:2px}.mt-hd .r18-sw button{min-height:26px;padding:0 10px;font-size:.76rem;white-space:nowrap}' +
+    '.r18-gls{list-style:none;margin:0;padding:0;max-height:min(320px,50vh);overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--line)}' +
+    '.r18-gr,.r18-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}' +
+    '.r18-r{grid-template-columns:auto minmax(0,1fr) auto;border-bottom:0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}.r18-gr:last-child{border-bottom:0}' +
+    '.r18-gr .dl-ok,.r18-r .dl-ok{position:static;width:22px;height:22px;flex:none}' +
+    '.r18-gr.done .dl-ok,.r18-r.done .dl-ok{border-color:var(--ok);background:var(--ok);color:#fff}' +
+    '.r18-gn,.r18-rn{display:block;min-width:0;min-height:0;width:100%;padding:2px 4px;margin:0;border:0;background:none;box-shadow:none;text-align:left;border-radius:6px;color:inherit;cursor:pointer;font:inherit}' +
+    '.r18-gn:hover,.r18-rn:hover{background:var(--hover)}' +
+    '.r18-gn b,.r18-rn b{display:block;font-size:.86rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}' +
+    '.r18-gn span,.r18-rn span{display:block;font-size:.76rem;line-height:1.35;color:var(--text-color-muted)}.r18-gn em,.r18-rn em{font-style:normal}' +
+    '.r18-gr.next em,.r18-r.next em{font-weight:800;color:var(--text-color);background:color-mix(in srgb,var(--gc,var(--pri)) 16%,transparent);padding:0 5px;border-radius:99px}' +
+    '.r18-gr.late em,.r18-r.late em{color:var(--late-ink);font-weight:700}.r18-gr.done b,.r18-r.done b{color:var(--text-color-muted);font-weight:500}' +
+    '.r18-list{margin:2px 0 8px}.r18-lh{margin:12px 0 2px;font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-color-muted)}' +
+    '.r18-list>.r18-lh:first-child{margin-top:4px}.r18-ls{list-style:none;margin:0;padding:0}' +
+    '.r18-rp{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:.74rem;color:var(--text-color-muted);white-space:nowrap;font-variant-numeric:tabular-nums}' +
+    '.r18-bar{display:block;width:72px;height:4px;border-radius:9px;background:color-mix(in srgb,var(--text-color) 12%,transparent);overflow:hidden}' +
+    '.r18-bar i{display:block;height:100%;border-radius:inherit;background:color-mix(in srgb,var(--gc,var(--pri)) 70%,transparent)}' +
+    '.r18-dn>summary{cursor:pointer;list-style:none}.r18-dn>summary::-webkit-details-marker{display:none}.r18-dn>summary::before{content:"\\25B8  "}.r18-dn[open]>summary::before{content:"\\25BE  "}' +
+    '.mt-l.r18-c{max-width:min(198px,52%)}' +
+    '@media (max-width:560px){.r18-rp{font-size:.7rem}.r18-bar{width:48px}.mt-hd .r18-sw button{padding:0 8px}.mt-l.r18-c{max-width:min(180px,52%)}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r18 = { posK: (k, x) => r18PosK(k, x), dayK: (k, f) => r18DayK(k, f), knots: (span, t, mode, W) => r18Knots(span, t, mode, W), plan: (mk, W, rows) => r18Plan(mk, W, rows), group: (items, minPx) => r18Group(items, minPx), boxR: box => r18BoxR(box), dayAt: (box, x) => r7DayAt(box, x), pos: (R, d) => r7Pos(R, d), state: R18 };
+  // ==================== end of round 18 ====================
 
   // ==================== safe saves (part 2): Changes not applied, render safety net, action guard, self-check ====================
   function obKeyLabel(k) {
