@@ -16385,7 +16385,7 @@
   function r20WFields(w) {
     return '<div class="r20-wfs"><label class="f">Who or what<input type="text" data-r20w="who" maxlength="120" autocomplete="off" placeholder="Ana: the notes from Monday" value="' + h(w.who || '') + '" /></label>' +
       '<div class="r20-row"><label class="f">Asked on<input type="date" data-r20w="asked" value="' + h(w.asked || S.today) + '" /></label>' +
-      '<label class="f">Follow up <span class="muted">(optional)</span><input type="date" data-r20w="follow" value="' + h(w.follow || '') + '" /></label></div></div>';
+      '<label class="f"><span>Follow up <span class="muted">(optional)</span></span><input type="date" data-r20w="follow" value="' + h(w.follow || '') + '" /></label></div></div>';
   }
   // { v } (v null = not waiting) or { err }
   function r20WRead(root) {
