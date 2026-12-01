@@ -1674,7 +1674,7 @@
     const g = goal(pid), ls = S.leaves[pid] || [], mt = (M || g.measure).type, lg = log || g.log;
     if (mt === 'hours') {
       let ms = 0;
-      ls.forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= a && d <= b && typeof o[d] === 'number') ms += o[d]; }); });
+      ls.forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= a && d <= b && typeof o[d] === 'number' && o[d] > 0) ms += o[d]; }); });
       return ms / 3600000;
     }
     if (mt === 'count') return Object.keys(lg).reduce((s, d) => s + (d >= a && d <= b ? (+lg[d] || 0) : 0), 0);
@@ -1687,7 +1687,8 @@
   }
   function spentMs(pid, a, b) {
     let ms = 0;
-    (S.leaves[pid] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if ((!a || d >= a) && (!b || d <= b) && typeof o[d] === 'number') ms += o[d]; }); });
+    // time history: the same rule as r11aMap (numbers > 0 on real days), so a goal's time matches Time records and totals
+    (S.leaves[pid] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if ((!a || d >= a) && (!b || d <= b) && typeof o[d] === 'number' && o[d] > 0 && validDay(d)) ms += o[d]; }); });
     return ms;
   }
   // Over finished tasks that had an estimate and tracked time: how much longer they really took.
@@ -10381,7 +10382,7 @@
     const c = R9P.m.idx || (R9P.m.idx = {}); if (c[pid]) return c[pid];
     const ms = {}, done = [];
     (S.leaves[pid] || []).forEach(t => {
-      const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (typeof o[d] === 'number') ms[d] = (ms[d] || 0) + o[d]; });
+      const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (typeof o[d] === 'number' && o[d] > 0 && validDay(d)) ms[d] = (ms[d] || 0) + o[d]; }); // the r11aMap rule
       if (t.isDone && t.doneOn) done.push(logicalDay(t.doneOn));
     });
     return (c[pid] = { ms, days: Object.keys(ms), done });
