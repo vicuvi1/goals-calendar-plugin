@@ -230,6 +230,16 @@ const api = {
   await tab('calendar');
   ok('calendar chips use the goal colour', qa('.chip[data-task]').some(c => /--gc:#3f51b5/.test(c.getAttribute('style') || '')));
 
+  // ----- old and junk data -----
+  const gJ = JSON.parse(store.goal_gJ); gJ.waiting = 'x'; gJ.easy = [1]; gJ.after = 5; gJ.afterShift = {}; store.goal_gJ = JSON.stringify(gJ);
+  const gM2 = JSON.parse(store.goal_gM); gM2.waiting = { a: 'junk', b: { who: 7 }, zz: { who: 'Nobody', asked: 'soon' } }; store.goal_gM = JSON.stringify(gM2);
+  const st0 = SET(); st0.r20Next = { week: 'bad', h: 3 }; st0.r20WhyOff = 'x'; st0.waiting = []; store.settings = JSON.stringify(st0);
+  await R.reloadData();
+  for (const t of ['today', 'goals', 'planner', 'review', 'progress', 'settings']) await tab(t);
+  ok('junk round 20 fields load and every page draws', !q('.gc-crash') && R.blocked('gJ') === '' && R.wait('a') === null, [!!q('.gc-crash'), R.blocked('gJ'), JSON.stringify(R.wait('a'))].join());
+  await tab('today'); ok('...a junk mark does not hide a task', !!todayRow('a'));
+  await tab('goals'); q('[data-act=open-goal][data-id=gJ]').click(); await wait(80);
+  ok('...the goal page too', !q('.gc-crash') && !!q('#r20-after'));
   ok('no errors', !errs.length && !w.__gcTest.safe.errLog().some(x => /r20/.test(x.where)), errs.join(' | ') + JSON.stringify(w.__gcTest.safe.errLog().slice(-3)));
   console.log(fail ? fail + ' failed' : 'all passed'); process.exit(fail ? 1 : 0);
 })();
