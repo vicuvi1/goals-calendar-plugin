@@ -2920,7 +2920,7 @@
     const inf = sgInfo(pid, g, m), state = sgState(m, inf, nextId), id = h(m.id), pidH = h(pid), open = !!sgOpenMap()[m.id], cOpen = !!sgOpenMap()['c' + m.id];
     const nc = (m.comments || []).length;
     return '<div class="sg sg-' + state + '" data-sg="' + id + '">' +
-      '<div class="sg-top"><button type="button" class="sg-title" data-act="sg-rename" data-id="' + id + '" title="Click to rename">' + h(m.title) + '</button>' +
+      '<div class="sg-top">' + r19HandleHtml(pid, g, m) + '<button type="button" class="sg-title" data-act="sg-rename" data-id="' + id + '" title="Click to rename">' + h(m.title) + '</button>' +
         '<span class="sg-pill ' + state + (m.done ? ' ms-done-on' : '') + '">' + SG_LABEL[state] + '</span></div>' +
       '<button type="button" class="sg-date small" data-act="sg-date" data-id="' + id + '" title="Click to change the date">' + ic('calendar') + ' ' +
         (m.date ? h(fmtDay(m.date, { weekday: 'short', month: 'short', day: 'numeric' })) + ' · <span class="' + (state === 'late' ? 'lt' : 'muted') + '">' + (m.done ? 'done ' + h(fmtDay(m.done, { month: 'short', day: 'numeric' })) : sgWhen(m.date)) + '</span>' : '<span class="muted">No date yet</span>') +
@@ -2945,8 +2945,8 @@
     if (openMs.length) s += '<div class="sg-grid">' + openMs.map(m => sgCardHtml(pid, g, m, nextId)).join('') + '</div>';
     if (doneMs.length) s += '<div class="sg-donerow"><button type="button" class="btn-text sg-dbtn" data-act="sg-done-open" data-id="' + h(pid) + '" aria-expanded="' + dOpen + '">' + ic(dOpen ? 'down' : 'right') + ' Done (' + doneMs.length + ')</button>' +
       (dOpen ? '' : doneMs.map(m => '<span class="sg-dchip ms-done-on">' + ic('check') + h(m.title) + '</span>').join('')) + '</div>' + (dOpen ? '<div class="sg-grid">' + doneMs.map(m => sgCardHtml(pid, g, m, nextId)).join('') + '</div>' : '');
-    s += '<form class="sg-add" id="ms-add"><input type="text" id="ms-new-title" placeholder="New sub-goal, for example: Atestare AM" aria-label="New sub-goal name" maxlength="120" required /><input type="date" id="ms-new-date" aria-label="Date of the new sub-goal" /><button class="btn-primary" type="submit">' + ic('plus') + ' Add sub-goal</button></form>';
-    return s + '</div>';
+    s += '<form class="sg-add" id="ms-add"><input type="text" id="ms-new-title" placeholder="New sub-goal, for example: Atestare AM" aria-label="New sub-goal name" maxlength="120"' + (r19ManyOn(pid) ? '' : ' required') + ' /><input type="date" id="ms-new-date" aria-label="Date of the new sub-goal" /><button class="btn-primary" type="submit">' + ic('plus') + ' Add sub-goal</button></form>';
+    return s + r19ManyHtml(pid) + '</div>'; // round 19: a pasted list, one sub-goal per line
   }
   // the small "2 / 4 sub-goals" bar on goal cards (Goals page and Today)
   function sgBarHtml(pid, g, calm) { // calm (U2): another problem is the card's warning, so a late date stays grey
@@ -6067,6 +6067,7 @@
     e.preventDefault();
     const f = e.target, pid = S.openGoalId;
     if (f.id === 'ms-add') {
+      if (r19ManyOn(pid)) { r19ManyGo(pid); return; } // round 19: a pasted list adds all of them in one save
       const g = goal(pid), title = document.getElementById('ms-new-title').value.trim(), date = document.getElementById('ms-new-date').value;
       if (!title) return;
       if (date && !validDay(date)) { toast('That sub-goal date is not valid.'); return; }
@@ -8364,6 +8365,7 @@
       (dense ? r18SwitchHtml(pid, R, pref) : '') +
       (g.completed ? '' : '<button type="button" class="btn-text" data-act="r7-add" title="Add a sub-goal or a note on a date. You can also click the line.">' + ic('plus') + ' Add to the line</button>') + '</div>';
     if (pref.v === 'list') return o + r18ListHtml(pid, g, nx) + '</div>';
+    o += r19TrayHtml(pid, g); // round 19: sub-goals with no date, to drag onto the line
     o += '<div class="mt"><div class="mt-nt' + (notes.length ? ' on' : '') + '">' + notes.map(n => '<button type="button" class="mt-ndl" data-act="r7-note" data-id="' + h(n.id) + '" data-p="' + r7Pos(R, n.date).toFixed(2) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '">' + h(n.text) + '</button>').join('') + '</div><div class="mt-in">' + r10BandsHtml(g, R);
     // stages: the stretch up to each sub-goal, then the last one up to the deadline
     // round 18: every stage only for 5 sub-goals or fewer; with more, only the stages the owner named (no "STAGE 9" stubs)
@@ -8507,6 +8509,7 @@
       };
       p.querySelector('form').onsubmit = e => { e.preventDefault(); go(false); };
       p.querySelector('[data-x=note]').onclick = () => go(true);
+      r19AddPopMore(p, pid); // round 19: pick an existing sub-goal instead of typing a new one
     });
   }
   function r7NameRow(first) {
@@ -8610,14 +8613,15 @@
   view.addEventListener('pointerdown', e => {
     const m = e.target.closest && e.target.closest('.mt-m[data-id]'); if (!m || (e.button != null && e.button > 0)) return;
     const box = r7Box(m); if (!box || goal(box.dataset.pid).completed) return;
-    r7Drag = { el: m, box, pid: box.dataset.pid, id: m.dataset.id, from: m.dataset.date, day: m.dataset.date, x: e.clientX, moved: false };
+    r7Drag = { el: m, box, pid: box.dataset.pid, id: m.dataset.id, from: m.dataset.date, day: m.dataset.date, x: e.clientX, y: e.clientY, moved: false };
     try { m.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
   view.addEventListener('pointermove', e => {
     const D = r7Drag;
     if (D) {
-      if (!D.moved && Math.abs(e.clientX - D.x) < 4) return;
+      if (!D.moved && Math.abs(e.clientX - D.x) < 4 && !(Math.abs(e.clientY - D.y) >= 4)) return; // round 19: up into the tray counts too
       D.moved = true; D.el.classList.add('drag'); r7HidePlus();
+      if (r19DiaMove(D, e)) return; // round 19: over the "No date yet" tray: drop removes the date
       const d = r7DayAt(D.box, e.clientX); if (!d) return;
       D.day = d; r7Move(D.box, D.el, d); return;
     }
@@ -8633,6 +8637,7 @@
   const r7DragEnd = e => {
     const D = r7Drag; if (!D) return; r7Drag = null;
     D.el.classList.remove('drag'); r7Tip(D.box, null);
+    if (r19DiaEnd(D, e)) return; // round 19: dropped on the tray
     if (!D.moved) return; // a plain click: the click handler opens the card
     r7Swallow = true; setTimeout(() => { r7Swallow = false; }, 400);
     if (e.type === 'pointercancel' || D.day === D.from) { r7Move(D.box, D.el, D.from); r7Tip(D.box, null); return; }
@@ -15151,7 +15156,7 @@
   // ----- List: This week (with late ones) / Later / Done; each row opens the sub-goal card -----
   function r18ListHtml(pid, g, nx) {
     const all = sgSorted(g), we = addDays(wkStart(S.today), 6), pidH = h(pid);
-    const now = all.filter(m => !m.done && m.date && m.date <= we), later = all.filter(m => !m.done && !(m.date && m.date <= we)), done = all.filter(m => m.done).reverse();
+    const now = all.filter(m => !m.done && m.date && m.date <= we), later = all.filter(m => !m.done && m.date && m.date > we), done = all.filter(m => m.done).reverse(); // round 19: no date → its own group
     const row = m => {
       const it = r18Item(pid, g, m, nx);
       return '<li class="r18-r ' + it.cls + '"><button class="dl-ok" data-act="ms-done" data-pid="' + pidH + '" data-id="' + h(m.id) + '" title="' + (m.done ? 'Done. Click to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '">' + ic('check') + '</button>' +
@@ -15159,7 +15164,7 @@
         '<span class="r18-rp">' + (it.prog ? '<span>' + h(it.prog) + '</span>' : '') + (m.done || !it.prog ? '' : '<span class="r18-bar" role="img" aria-label="' + it.f + '% done"><i style="width:' + it.f + '%"></i></span>') + '</span></li>';
     };
     const sec = (t, l) => l.length ? '<h5 class="r18-lh">' + t + '</h5><ul class="r18-ls">' + l.map(row).join('') + '</ul>' : '';
-    return '<div class="r18-list">' + (all.length ? '' : '<p class="small muted">No sub-goals yet.</p>') + sec('This week', now) + sec('Later', later) +
+    return '<div class="r18-list">' + (all.length ? '' : '<p class="small muted">No sub-goals yet.</p>') + sec('This week', now) + sec('Later', later) + r19ListNoDate(pid, g, nx) +
       (done.length ? '<details class="r18-dn"><summary class="r18-lh">Done · ' + done.length + '</summary><ul class="r18-ls">' + done.map(row).join('') + '</ul></details>' : '') + '</div>';
   }
   function r18Switch(el, patch) {
@@ -15840,6 +15845,473 @@
   if (window.__gcTest) window.__gcTest.bd2 = { clean: s => bd2CleanText(s), line: s => bd2CleanLine(s), items: s => bd2Items(s), rows: st => bd2Rows(Object.assign({ when: 'today', ov: {} }, st)), open: o => bd2Open(o), state: () => BD2.st,
     prop: st => bd2ApProp(bd2Rows(Object.assign({ when: 'today', ov: {} }, st))), summary: (p, n, f) => bd2Summary(p, n, f), indent: (v, a, b, o) => bd2Indent(v, a, b, o), smart: (k, v, a, b) => bd2Smart(k, v, a, b), BD2, dumpCheck: () => bd2DumpCheck() };
   // ==================== end of brain dump v2 ====================
+
+  // ==================== round 19: plan sub-goals by dragging them onto the timeline ====================
+  // The owner makes sub-goals quickly, then puts them on the line:
+  //  1. a "No date yet" tray above the line (inside the timeline card): one chip per open sub-goal without a date, in their
+  //     order (name + hours target or task count). Drag a chip onto the line: it gets the day under the pointer, through the
+  //     same scale as everything else (r7DayAt → r18DayK); while dragging, the round 7 tip says the date and what it would
+  //     then need per week. Keyboard: Enter on a chip = placing (a dashed diamond on the line), ←/→ a day, Shift a week,
+  //     Enter places, Escape cancels. Touch: long-press, then drag. No tray when every sub-goal has a date;
+  //  2. "Add on the line": typing a name lists existing sub-goals that match (accents ignored), undated first; a pick turns
+  //     the row into a chip "Name · will get Jan 1" (× undoes it); Add moves the picked ones and creates the typed ones in one
+  //     save (one Undo). With nothing typed, the box offers the undated ones as quick picks;
+  //  3. drag a diamond (or a row of a group's list) up into the tray: the date is removed (one Undo, nothing deleted); while
+  //     a diamond is dragged the tray shows "Drop here to remove the date", also when it is empty (over the header);
+  //  4. sub-goal cards get a small handle (⋮⋮): drag it onto the line (the same code as the chips), or Enter + arrows;
+  //  5. "Spread them for me": the undated ones evenly from today (or the start) to the deadline, in their order, skipping
+  //     days off and the autopilot's buffer day, never on a day another sub-goal has if avoidable; a preview first, one Undo.
+  //     No deadline: over the next 8 weeks (it says so);
+  //  6. the "New sub-goal" field takes a pasted list (one per line, bullets and numbers cleaned): "Add N sub-goals", one save.
+  //  List view (round 18): a "No date yet" group with a date field per row and the Spread button.
+  // A goal with undated sub-goals and neither a deadline nor a dated sub-goal gets a line for the next 8 weeks, so there is
+  // somewhere to drop them. No new saved fields: a sub-goal without a date has date ''.
+  const R19 = { drag: null, kp: null, swallow: 0, many: {}, LP: 320 };
+  function r19Open(g) { return g && Array.isArray(g.milestones) ? g.milestones.filter(m => m && !m.done && !m.date) : []; }
+  r7Range = (orig => function (g) {
+    const R = orig(g); if (R || !g || g.completed || !r19Open(g).length) return R;
+    const a = g.startDay && validDay(g.startDay) && g.startDay < S.today ? g.startDay : S.today, b = addDays(S.today, 56);
+    return { a, b, span: diffDays(a, b) };
+  })(r7Range);
+  function r19Meta(pid, g, m) {
+    if (+m.hours > 0) return r4r(+m.hours) + ' h';
+    const n = sgLeaves(pid, g, m.id).length; return n ? n + ' task' + (n === 1 ? '' : 's') : '';
+  }
+  function r19Say(t) {
+    let el = document.getElementById('r19-live');
+    if (!el) { el = document.createElement('div'); el.id = 'r19-live'; el.className = 'r19-sr'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+    el.textContent = t;
+  }
+  function r19ChipHtml(pid, g, m) {
+    const meta = r19Meta(pid, g, m);
+    return '<button type="button" class="r19-chip" data-act="r19-chip" data-r19drag data-id="' + h(m.id) + '" title="' + h(m.title + (meta ? ' · ' + meta : '') + '. Drag it onto the line to give it a date, or press Enter and use the arrow keys') + '"' +
+      ' aria-label="' + h(m.title + ', no date yet' + (meta ? ', ' + meta : '') + '. Enter: place it on the line with the arrow keys') + '"><span class="r19-ct">' + h(m.title) + '</span>' + (meta ? '<span class="r19-cm">' + h(meta) + '</span>' : '') + '</button>';
+  }
+  // the tray (line view only); with no undated sub-goal it is a hidden drop zone over the header, shown while a diamond is dragged
+  function r19TrayHtml(pid, g) {
+    try {
+      if (!g || g.completed) return '';
+      const list = r19Open(g), dz = '<span class="r19-dzt" aria-hidden="true">' + ic('x') + ' Drop here to remove the date</span>';
+      if (!list.length) return '<div class="r19-tray r19-none" hidden>' + dz + '</div>';
+      return '<div class="r19-tray" role="group" aria-label="Sub-goals with no date yet"><span class="r19-th">No date yet</span>' + list.map(m => r19ChipHtml(pid, g, m)).join('') +
+        '<button type="button" class="btn-text r19-sp" data-act="r19-spread" title="Give them dates spread evenly up to the deadline. You see the dates first.">' + ic('sparkles') + ' ' + (list.length > 1 ? 'Spread them for me' : 'Pick a date for me') + '</button>' + dz + '</div>';
+    } catch (e) { errLogAdd(e, 'r19 tray'); return ''; }
+  }
+  function r19HandleHtml(pid, g, m) {
+    try {
+      if (!g || g.completed || m.done || r18Pref(pid, g).v !== 'line' || !r7Range(g)) return '';
+      return '<button type="button" class="r19-hd" data-r19drag data-id="' + h(m.id) + '" title="Drag onto the timeline to set the date (or press Enter, then ← → and Enter)" aria-label="' + h('Place on the timeline: ' + m.title) + '">⋮⋮</button>';
+    } catch (e) { return ''; }
+  }
+  function r19ListNoDate(pid, g, nx) {
+    try {
+      const list = r19Open(g); if (!list.length) return '';
+      return '<div class="r19-lhw"><h5 class="r18-lh">No date yet</h5>' + (g.completed ? '' : '<button type="button" class="btn-text r19-sp" data-act="r19-spread">' + ic('sparkles') + ' ' + (list.length > 1 ? 'Spread them for me' : 'Pick a date for me') + '</button>') + '</div><ul class="r18-ls r19-nl">' +
+        list.map(m => {
+          const it = r18Item(pid, g, m, nx);
+          return '<li class="r18-r up r19-nr"><button class="dl-ok" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '" title="Mark this sub-goal done" aria-label="Mark sub-goal done: ' + h(m.title) + '">' + ic('check') + '</button>' +
+            '<button type="button" class="r18-rn" data-act="r7-ms" data-id="' + h(m.id) + '" title="' + h(it.tip + '. Opens the sub-goal') + '"><b>' + h(m.title) + '</b><span><em>no date</em>' + (it.prog ? ' · ' + h(it.prog) : '') + '</span></button>' +
+            '<span class="r18-rp"><input type="date" class="r19-dp" data-r19date="' + h(m.id) + '"' + (g.completed ? ' disabled' : '') + ' aria-label="' + h('Date for: ' + m.title) + '" /></span></li>';
+        }).join('') + '</ul>';
+    } catch (e) { errLogAdd(e, 'r19 list'); return ''; }
+  }
+  // ----- saving: every change is one patchGoal (a synced save through persistSynced, one Undo) -----
+  function r19Motion(ids) {
+    try { if (window.__gcMotion && typeof window.__gcMotion.mark === 'function') window.__gcMotion.mark(ids); } catch (e) { /* motion is a nicety */ }
+    if (!r15On()) return;
+    Array.prototype.slice.call(view.querySelectorAll('.mt-m[data-id]')).filter(d => ids.indexOf(d.dataset.id) >= 0).forEach(d =>
+      r15Play(d, { kind: 'r19', key: d.dataset.id }, [{ opacity: 0, transform: 'rotate(45deg) scale(.4)' }, { opacity: 1, transform: 'rotate(45deg) scale(1)' }], { duration: 260 }));
+  }
+  async function r19SetDates(pid, list, msg) {
+    const g = goal(pid); if (!g) return false;
+    list = list.filter(x => x && validDay(x.day) && sgFind(pid, x.id) && sgFind(pid, x.id).date !== x.day); if (!list.length) return false;
+    if (!msg) {
+      if (list.length === 1) { const m = sgFind(pid, list[0].id), nd = r7NeedPerWeek(pid, m.id, list[0].day); msg = '"' + m.title + '" ' + (m.date ? 'moved to ' : 'placed on ') + r7Fd(list[0].day) + '.' + (nd && nd.need > 0 ? ' It needs ' + r7NeedTxt(nd) + '.' : ''); }
+      else msg = list.length + ' sub-goals placed on the line.';
+    }
+    if (g.deadline && list.some(x => x.day > g.deadline)) msg += ' Heads up: ' + (list.length === 1 ? 'it is' : 'some are') + ' after the goal deadline.';
+    const ok = await patchGoal(pid, gg => { list.forEach(x => { const y = gg.milestones.find(z => z.id === x.id); if (y) y.date = x.day; }); }, msg);
+    if (ok) { r7Layout(); r19Motion(list.map(x => x.id)); }
+    return ok;
+  }
+  async function r19Undate(pid, ids) {
+    const ms = ids.map(id => sgFind(pid, id)).filter(m => m && m.date); if (!ms.length) return false;
+    const ok = await patchGoal(pid, gg => { ms.forEach(m => { const y = gg.milestones.find(z => z.id === m.id); if (y) y.date = ''; }); },
+      (ms.length === 1 ? '"' + ms[0].title + '" has no date now.' : ms.length + ' sub-goals have no date now.') + ' It waits in "No date yet".');
+    if (ok) r7Layout();
+    return ok;
+  }
+  // ----- where the pointer is: the line (a day, through the same scale) or the tray -----
+  function r19Box(pid) { const b = r18BoxOf(pid); return b && b.querySelector('.mt-in') ? b : null; }
+  function r19In(r, x, y, sx, sy) { return !!r && r.width > 0 && x >= r.left - sx && x <= r.right + sx && y >= r.top - sy && y <= r.bottom + sy; }
+  function r19OverTray(box, x, y) { const t = box && box.querySelector('.r19-tray'); return !!t && r19In(t.getBoundingClientRect(), x, y, 6, 8); }
+  function r19OverLine(box, x, y) { const inn = box && box.querySelector('.mt-in'); return !!inn && r19In(inn.getBoundingClientRect(), x, y, 0, 24); }
+  function r19TipText(pid, id, day) { const nd = r7NeedPerWeek(pid, id, day); return r7Fd(day) + (nd && nd.need > 0 ? ' · ' + r7NeedTxt(nd) : ''); }
+  // a dashed diamond on the line where the sub-goal would land, with the round 7 tip
+  function r19Ghost(box, day, text) {
+    if (!box) return; const inn = box.querySelector('.mt-in'); if (!inn) return; let gh = inn.querySelector('.r19-gh');
+    if (!day) { if (gh) gh.remove(); r7Tip(box, null); return; }
+    if (!gh) { gh = document.createElement('span'); gh.className = 'r19-gh'; gh.setAttribute('aria-hidden', 'true'); inn.appendChild(gh); }
+    gh.style.left = r7Pos(r18BoxR(box), day).toFixed(2) + '%'; r7Tip(box, day, text);
+  }
+  // ----- drag a chip, a card's handle or a row of a group's list (pointer events: mouse, pen, touch after a long-press) -----
+  function r19Start(D) {
+    D.on = true; clearTimeout(D.t);
+    if (D.row) closePop();
+    const f = D.fly = document.createElement('div'); f.className = 'r19-fly'; f.setAttribute('aria-hidden', 'true'); f.textContent = D.title; document.body.appendChild(f);
+    document.body.classList.add('r19-dragging'); if (D.el.isConnected) D.el.classList.add('r19-src');
+    const box = r19Box(D.pid); if (box && D.from) box.classList.add('r19-dz');
+    r7HidePlus();
+  }
+  function r19Over(D, x, y) {
+    if (D.fly) { D.fly.style.left = Math.round(x + 14) + 'px'; D.fly.style.top = Math.round(y + 12) + 'px'; }
+    const box = r19Box(D.pid); let tgt = null, day = null;
+    if (box) {
+      if (D.from && r19OverTray(box, x, y)) tgt = 'tray';
+      else if (r19OverLine(box, x, y)) { day = r7DayAt(box, x); if (day) tgt = 'line'; }
+      box.classList.toggle('r19-over', tgt === 'tray');
+      const plus = box.querySelector('.mt-plus'); if (plus) plus.hidden = true;
+      r19Ghost(box, tgt === 'line' ? day : null, tgt === 'line' ? r19TipText(D.pid, D.id, day) : '');
+    }
+    D.tgt = tgt; D.day = day; if (D.fly) D.fly.classList.toggle('ok', !!tgt);
+    const vh = window.innerHeight || 800; // near the window's edge: scroll a bit (a card far below the line)
+    if (y < 36 || y > vh - 36) { try { window.scrollBy(0, y < 36 ? -14 : 14); } catch (e) { /* ignore */ } }
+  }
+  function r19Stop() {
+    const D = R19.drag; if (!D) return; R19.drag = null; clearTimeout(D.t);
+    if (D.fly) D.fly.remove(); document.body.classList.remove('r19-dragging'); D.el.classList.remove('r19-src');
+    const box = r19Box(D.pid); if (box) { box.classList.remove('r19-dz', 'r19-over'); r19Ghost(box, null); }
+  }
+  document.addEventListener('pointerdown', r18Guard(e => {
+    if (e.button != null && e.button > 0) return;
+    const el = e.target.closest && e.target.closest('[data-r19drag], .r18-gp .r18-gn'); if (!el) return;
+    const pid = S.openGoalId, g = pid && goal(pid), m = g && sgFind(pid, el.dataset.id);
+    if (!m || g.completed || m.done) return;
+    r19KpEnd(false); r19Stop();
+    const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    const D = R19.drag = { pid, id: m.id, from: m.date || '', title: m.title, el, x: e.clientX, y: e.clientY, on: false, touch, row: !!el.closest('.r18-gp') };
+    if (touch) D.t = setTimeout(() => { if (R19.drag === D) { r19Start(D); r19Over(D, D.x, D.y); try { if (navigator.vibrate) navigator.vibrate(12); } catch (err) { /* ignore */ } } }, R19.LP);
+  }));
+  document.addEventListener('pointermove', r18Guard(e => {
+    const D = R19.drag; if (!D) return;
+    if (!D.on) {
+      const far = Math.max(Math.abs(e.clientX - D.x), Math.abs(e.clientY - D.y));
+      if (D.touch) { if (far > 8) r19Stop(); return; } // moved before the long-press: a scroll, not a drag
+      if (far < 5) return;
+      r19Start(D);
+    }
+    if (e.cancelable) e.preventDefault();
+    r19Over(D, e.clientX, e.clientY);
+  }));
+  document.addEventListener('pointerup', r18Guard(e => {
+    const D = R19.drag; if (!D) return;
+    if (!D.on) { r19Stop(); return; }
+    r19Over(D, e.clientX, e.clientY);
+    const tgt = D.tgt, day = D.day; r19Stop(); R19.swallow = Date.now();
+    if (tgt === 'line' && day && day !== D.from) return r19SetDates(D.pid, [{ id: D.id, day }]);
+    if (tgt === 'tray' && D.from) return r19Undate(D.pid, [D.id]);
+  }));
+  document.addEventListener('pointercancel', () => r19Stop());
+  // after a long-press the page must not scroll or open the context menu
+  document.addEventListener('touchmove', e => { if (R19.drag && R19.drag.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (R19.drag) e.preventDefault(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && R19.drag) { e.preventDefault(); e.stopPropagation(); r19Stop(); } }, true);
+  // ----- a diamond dragged up into the tray (hooks in round 7's drag) -----
+  function r19DiaMove(D, e) {
+    const box = D.box; if (!box || !box.isConnected) return false;
+    box.classList.add('r19-dz');
+    const over = r19OverTray(box, e.clientX, e.clientY); box.classList.toggle('r19-over', over); D.off = over;
+    if (!over) return false;
+    D.day = D.from; D.el.style.left = r7Pos(r18BoxR(box), D.from).toFixed(2) + '%'; r7Tip(box, D.from, 'Remove the date');
+    return true;
+  }
+  function r19DiaEnd(D, e) {
+    if (D.box) D.box.classList.remove('r19-dz', 'r19-over');
+    if (!(D.moved && D.off && e && e.type === 'pointerup')) return false;
+    r7Swallow = true; setTimeout(() => { r7Swallow = false; }, 400);
+    r19Undate(D.pid, [D.id]).catch(safeOops);
+    return true;
+  }
+  // ----- keyboard: Enter on a chip (or a card's handle) = placing; ←/→ a day, Shift a week; Enter places, Escape cancels -----
+  function r19KpShow() {
+    const K = R19.kp; if (!K) return; const box = r19Box(K.pid); if (!box) return;
+    const t = r19TipText(K.pid, K.id, K.day); r19Ghost(box, K.day, t);
+    r19Say('"' + K.title + '": ' + t + '.');
+  }
+  function r19KpStart(el) {
+    const pid = S.openGoalId, g = pid && goal(pid), m = g && sgFind(pid, el.dataset.id); if (!m || g.completed || m.done) return;
+    const box = r19Box(pid); if (!box) { toast('Switch the timeline to Line to place it there.'); return; }
+    r19KpEnd(false);
+    const a = box.dataset.a, b = box.dataset.b, d0 = m.date || S.today;
+    R19.kp = { pid, id: m.id, title: m.title, from: m.date || '', day: d0 < a ? a : d0 > b ? b : d0, el, a, b };
+    el.classList.add('r19-placing');
+    if (!el.closest('.mt-box') && typeof box.scrollIntoView === 'function') { try { box.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    r19KpShow();
+    r19Say('Placing "' + m.title + '" on ' + r19TipText(pid, m.id, R19.kp.day) + '. Left and right arrows move it a day, with Shift a week. Enter places it, Escape cancels.');
+  }
+  function r19KpEnd(place) {
+    const K = R19.kp; if (!K) return; R19.kp = null;
+    K.el.classList.remove('r19-placing'); r19Ghost(r19Box(K.pid), null);
+    if (place && K.day !== K.from) return r19SetDates(K.pid, [{ id: K.id, day: K.day }]);
+    if (!place) r19Say('Cancelled.');
+  }
+  view.addEventListener('keydown', r18Guard(e => {
+    const K = R19.kp;
+    if (K) {
+      if (e.target !== K.el) { r19KpEnd(false); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault(); e.stopPropagation();
+        const d = addDays(K.day, (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 7 : 1)); K.day = d < K.a ? K.a : d > K.b ? K.b : d; r19KpShow(); return;
+      }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); return r19KpEnd(true); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); r19KpEnd(false); return; }
+      if (e.key === 'Tab') r19KpEnd(false);
+      return;
+    }
+    if (e.key !== 'Enter' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const el = e.target.closest && e.target.closest('[data-r19drag]'); if (!el) return;
+    e.preventDefault(); r19KpStart(el);
+  }));
+  view.addEventListener('focusout', e => { const K = R19.kp; if (K && e.target === K.el) setTimeout(() => { if (R19.kp === K && document.activeElement !== K.el) r19KpEnd(false); }, 0); });
+  // ----- 5: spread the undated ones evenly -----
+  function r19SpreadPlan(pid) {
+    const g = goal(pid), list = r19Open(g); if (!list.length) return null;
+    const from = g.startDay && validDay(g.startDay) && g.startDay > S.today ? g.startDay : S.today;
+    let to = g.deadline && validDay(g.deadline) && g.deadline > from ? g.deadline : '', note = '';
+    if (!to) { to = addDays(from, 56); note = g.deadline ? 'The deadline has passed, so they are spread over the next 8 weeks.' : 'This goal has no deadline, so they are spread over the next 8 weeks.'; }
+    const taken = new Set(g.milestones.filter(m => m.date).map(m => m.date)), buf = apBufWd();
+    const okDay = d => !dayOff(d) && !(buf >= 0 && parseDay(d).getDay() === buf);
+    const span = diffDays(from, to), n = list.length, out = []; let prev = addDays(from, -1);
+    list.forEach((m, i) => {
+      const ideal = addDays(from, Math.round(span * (i + 1) / (n + 1))), lo = addDays(prev, 1);
+      const near = test => { for (let k = 0; k <= span; k++) { for (const s of (k ? [1, -1] : [1])) { const d = addDays(ideal, s * k); if (d >= lo && d <= to && test(d)) return d; } } return null; };
+      const d = near(x => okDay(x) && !taken.has(x)) || near(okDay) || near(() => true) || (ideal < lo ? lo : ideal);
+      taken.add(d); prev = d; out.push({ id: m.id, title: m.title, day: d });
+    });
+    return { list: out, from, to, note, buf: buf >= 0 };
+  }
+  function r19SpreadPop(el) {
+    const pid = S.openGoalId, P = pid && goal(pid) && r19SpreadPlan(pid); if (!P) return;
+    const n = P.list.length, how = P.note || ('Evenly from ' + (P.from === S.today ? 'today' : r7Fd(P.from)) + ' to the deadline (' + r7Fd(P.to) + ').');
+    openPop(el, '<div class="pop-f r7-card r17-card r17-sm r19-spp" role="group" aria-label="Spread the sub-goals">' + r17Head(n === 1 ? 'A date for 1 sub-goal' : 'Spread ' + n + ' sub-goals') +
+      '<p class="small muted r19-spn">' + h(how) + ' Days off' + (P.buf ? ' and the buffer day' : '') + ' are skipped.</p>' +
+      '<ol class="r19-spl">' + P.list.map(x => '<li><b>' + h(x.title) + '</b><span>→ ' + h(r7Fd(x.day)) + '</span></li>').join('') + '</ol>' +
+      '<div class="btns r17-btns"><button type="button" class="btn-primary" data-x="apply" data-autofocus>Apply</button><button type="button" class="btn-text" data-x="cancel">Cancel</button></div></div>', p => {
+      r17Mount(p, el);
+      p.querySelector('[data-x=cancel]').onclick = () => closePop();
+      p.querySelector('[data-x=apply]').onclick = r18Guard(() => {
+        closePop();
+        return r19SetDates(pid, P.list, n === 1 ? '"' + P.list[0].title + '" placed on ' + r7Fd(P.list[0].day) + '.' : n + ' sub-goals spread from ' + r7Fd(P.list[0].day) + ' to ' + r7Fd(P.list[n - 1].day) + '.');
+      });
+    });
+  }
+  // ----- 2: "Add on the line" suggests existing sub-goals -----
+  function r19AddPopMore(p, pid) {
+    const g0 = goal(pid); if (!g0 || g0.completed) return;
+    const box = p.querySelector('.r7-names'), form = p.querySelector('form'), dateIn = p.querySelector('[data-k=d]'), sub = p.querySelector('[data-x=sub] span'), note = p.querySelector('[data-x=note]');
+    if (!box || !form || !dateIn || !sub || !note) return;
+    const qp = document.createElement('div'); qp.className = 'r19-qp'; box.parentNode.appendChild(qp);
+    let sug = null, sugRow = null, act = -1;
+    const rows = () => Array.prototype.slice.call(box.querySelectorAll('.r7-name'));
+    const picked = () => rows().filter(r => r.dataset.r19pick).map(r => r.dataset.r19pick);
+    const typed = () => rows().filter(r => !r.dataset.r19pick).map(r => r.querySelector('[data-k=t]').value.trim()).filter(Boolean);
+    const whenTxt = from => validDay(dateIn.value) ? (from ? r7Fd(from) + ' → ' + r7Fd(dateIn.value) : 'will get ' + r7Fd(dateIn.value)) : 'pick a date';
+    const quick = () => {
+      const g = goal(pid), taken = new Set(picked()), list = r19Open(g).filter(m => !taken.has(m.id)), show = list.length > 0 && !typed().length;
+      qp.hidden = !show;
+      qp.innerHTML = show ? '<span class="r19-qh">No date yet:</span>' + list.slice(0, 12).map(m => '<button type="button" class="r19-chip r19-qc" data-id="' + h(m.id) + '" title="' + h('Put "' + m.title + '" on this date') + '"><span class="r19-ct">' + h(m.title) + '</span></button>').join('') : '';
+    };
+    const label = () => {
+      const k = picked().length, n = typed().length + k;
+      sub.textContent = n > 1 ? 'Add ' + n + ' sub-goals' : 'Add sub-goal';
+      note.disabled = k > 0; note.title = k ? 'A sub-goal you picked cannot become a note' : '';
+      box.querySelectorAll('.r19-pkw').forEach(s => { s.textContent = whenTxt(s.dataset.from || ''); });
+      quick();
+    };
+    const closeSug = () => {
+      if (sug) { sug.remove(); sug = null; }
+      if (sugRow) { sugRow.classList.remove('r19-has'); const i = sugRow.querySelector('[data-k=t]'); i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); }
+      sugRow = null; act = -1;
+    };
+    const matches = q => {
+      const f = fold(q.trim()); if (!f) return [];
+      const g = goal(pid), taken = new Set(picked()); if (!g) return [];
+      const all = g.milestones.filter(m => m && !m.done && !taken.has(m.id) && fold(m.title).indexOf(f) >= 0);
+      return all.filter(m => !m.date).concat(all.filter(m => m.date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 6);
+    };
+    const showSug = inp => {
+      const row = inp.closest('.r7-name'), list = matches(inp.value); closeSug(); if (!list.length || !row) return;
+      sugRow = row; row.classList.add('r19-has');
+      sug = document.createElement('ul'); sug.className = 'r19-sug'; sug.id = 'r19-sug'; sug.setAttribute('role', 'listbox'); sug.setAttribute('aria-label', 'Sub-goals you already have');
+      sug.innerHTML = list.map((m, i) => '<li role="option" class="r19-o" id="r19-o' + i + '" data-id="' + h(m.id) + '" aria-selected="false"><b>' + h(m.title) + '</b><span>' + (m.date ? h(r7Fd(m.date)) + ' → move here' : 'No date') + '</span></li>').join('');
+      row.appendChild(sug);
+      inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-controls', 'r19-sug'); inp.setAttribute('aria-expanded', 'true');
+    };
+    const pick = (row, id) => {
+      const g = goal(pid), m = g && g.milestones.find(x => x.id === id); if (!m || !row || row.dataset.r19pick) return;
+      const inp = row.querySelector('[data-k=t]'); closeSug();
+      row.dataset.r19pick = id; row.dataset.r19q = inp.value; inp.value = ''; inp.hidden = true;
+      row.insertAdjacentHTML('afterbegin', '<span class="r19-pk"><span class="r19-pkt"><b>' + h(m.title) + '</b> · <span class="r19-pkw" data-from="' + h(m.date || '') + '"></span></span>' +
+        '<button type="button" class="r19-pkx" data-r19x title="Undo the pick" aria-label="' + h('Undo the pick: ' + m.title) + '">' + ic('x') + '</button></span>');
+      label();
+      const next = rows().find(r => !r.dataset.r19pick && !r.querySelector('[data-k=t]').value.trim()), f = next ? next.querySelector('[data-k=t]') : form.querySelector('[data-x=sub]');
+      try { f.focus(); } catch (e) { /* ignore */ }
+      r17Place(p);
+    };
+    const unpick = row => {
+      const pk = row.querySelector('.r19-pk'); if (pk) pk.remove();
+      const inp = row.querySelector('[data-k=t]'); inp.hidden = false; inp.value = row.dataset.r19q || ''; delete row.dataset.r19pick; delete row.dataset.r19q;
+      label(); try { inp.focus(); } catch (e) { /* ignore */ } r17Place(p);
+    };
+    box.addEventListener('keydown', e => {
+      const inp = e.target; if (!inp.matches || !inp.matches('[data-k=t]') || !sug || sugRow !== inp.closest('.r7-name')) return;
+      const os = Array.prototype.slice.call(sug.querySelectorAll('.r19-o')); if (!os.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        act = e.key === 'ArrowDown' ? (act + 1 >= os.length ? 0 : act + 1) : (act - 1 < 0 ? os.length - 1 : act - 1);
+        os.forEach((o, i) => o.setAttribute('aria-selected', String(i === act))); inp.setAttribute('aria-activedescendant', os[act].id);
+      } else if (e.key === 'Enter' && act >= 0) { e.preventDefault(); e.stopPropagation(); pick(sugRow, os[act].dataset.id); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSug(); }
+    }, true); // before round 7's own Enter (a new row) and the popover's Escape
+    box.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-k=t]')) showSug(e.target); label(); });
+    box.addEventListener('focusin', e => { if (sugRow && !sugRow.contains(e.target)) closeSug(); });
+    box.addEventListener('focusout', () => { setTimeout(() => { if (!p.contains(document.activeElement) || (sugRow && !sugRow.contains(document.activeElement))) closeSug(); }, 150); });
+    box.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.r19-o')) e.preventDefault(); }); // keep the focus in the field
+    box.addEventListener('click', e => {
+      const o = e.target.closest && e.target.closest('.r19-o'); if (o) { e.preventDefault(); pick(o.closest('.r7-name'), o.dataset.id); return; }
+      const x = e.target.closest && e.target.closest('[data-r19x]'); if (x) { e.preventDefault(); unpick(x.closest('.r7-name')); }
+    });
+    qp.addEventListener('click', e => {
+      const c = e.target.closest && e.target.closest('[data-id]'); if (!c) return; e.preventDefault();
+      let row = rows().find(r => !r.dataset.r19pick && !r.querySelector('[data-k=t]').value.trim());
+      if (!row) { const rs = rows(), add = rs[rs.length - 1].querySelector('[data-x=add]'); if (add) add.click(); row = rows().find(r => !r.dataset.r19pick && !r.querySelector('[data-k=t]').value.trim()); }
+      pick(row, c.dataset.id);
+    });
+    dateIn.addEventListener('input', label); dateIn.addEventListener('change', label);
+    try { new MutationObserver(label).observe(box, { childList: true }); } catch (e) { /* rows still work; the button text may lag */ }
+    const orig = form.onsubmit;
+    form.onsubmit = e => {
+      const ids = picked(); if (!ids.length) return orig ? orig.call(form, e) : undefined;
+      e.preventDefault(); const d = dateIn.value;
+      if (!validDay(d)) { toast('Pick a date for it.'); return; }
+      const names = typed(); closePop(); r19AddMix(pid, ids, names, d).catch(safeOops);
+    };
+    label(); r17Place(p);
+  }
+  // picked existing sub-goals get the date, typed names become new ones: one save, one Undo
+  async function r19AddMix(pid, ids, names, d) {
+    const g = goal(pid), ms = ids.map(id => sgFind(pid, id)).filter(Boolean), nn = names.map(t => ({ id: uid(), title: t.slice(0, 120) }));
+    if (!ms.length && !nn.length) return false;
+    const n = ms.length + nn.length, moved = ms.filter(m => m.date).length;
+    let msg = n === 1 && ms.length ? '"' + ms[0].title + '" ' + (ms[0].date ? 'moved to ' : 'placed on ') + r7Fd(d) + '.'
+      : n + ' sub-goals on ' + r7Fd(d) + ': ' + [ms.length - moved ? (ms.length - moved) + ' from "No date yet"' : '', moved ? moved + ' moved here' : '', nn.length ? nn.length + ' new' : ''].filter(Boolean).join(', ') + '.';
+    if (g.deadline && d > g.deadline) msg += ' Heads up: after the goal deadline.';
+    const ok = await patchGoal(pid, gg => {
+      ms.forEach(m => { const y = gg.milestones.find(z => z.id === m.id); if (y) y.date = d; });
+      nn.forEach(x => gg.milestones.push({ id: x.id, title: x.title, date: d }));
+    }, msg);
+    if (ok) { r7Layout(); r19Motion(ms.map(m => m.id).concat(nn.map(x => x.id))); }
+    return ok;
+  }
+  // ----- 6: a pasted list in the "New sub-goal" field -----
+  function r19ManyOn(pid) { return !!(pid && R19.many[pid] && R19.many[pid].length); }
+  function r19Lines(txt) { return String(txt || '').split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, '').replace(/^\s*\[[ xX]?\]\s*/, '').trim()).filter(Boolean); }
+  function r19ManyHtml(pid) {
+    const L = R19.many[pid]; if (!L || !L.length) return '';
+    const s = L.length === 1 ? '' : 's';
+    return '<div class="r19-many" role="group" aria-label="Sub-goals to add"><div class="r19-mh"><b>' + L.length + ' sub-goal' + s + ' to add</b> <span class="small muted">one per line of what you pasted</span></div>' +
+      '<ol class="r19-ml">' + L.map((t, i) => '<li><input type="text" data-r19m="' + i + '" maxlength="120" value="' + h(t) + '" aria-label="Sub-goal ' + (i + 1) + '" autocomplete="off" />' +
+        '<button type="button" class="btn-text ib" data-act="r19-mrm" data-i="' + i + '" title="Remove this one" aria-label="' + h('Remove: ' + t) + '">' + ic('x') + '</button></li>').join('') + '</ol>' +
+      '<div class="btns"><button type="button" class="btn-primary" data-act="r19-madd" title="With the date above, or none: then they wait in &quot;No date yet&quot; on the timeline">' + ic('plus') + ' Add ' + L.length + ' sub-goal' + s + '</button>' +
+      '<button type="button" class="btn-text" data-act="r19-mclear">Clear</button></div></div>';
+  }
+  function r19ManyRefresh(pid, focusI) {
+    const sec = view.querySelector('.sg-sec'), f = document.getElementById('ms-add'); if (!sec || !f) return;
+    const old = sec.querySelector('.r19-many'); if (old) old.remove();
+    f.insertAdjacentHTML('afterend', r19ManyHtml(pid));
+    const ti = document.getElementById('ms-new-title'); if (ti) ti.required = !r19ManyOn(pid);
+    if (focusI != null) { const ins = sec.querySelectorAll('[data-r19m]'), x = ins[Math.min(focusI, ins.length - 1)] || ti; if (x) { try { x.focus(); } catch (e) { /* ignore */ } } }
+  }
+  async function r19ManyGo(pid) {
+    if (!pid || !goal(pid)) return false;
+    const ti = document.getElementById('ms-new-title'), di = document.getElementById('ms-new-date'), date = di ? di.value : '';
+    const list = (R19.many[pid] || []).map(t => String(t).trim()).filter(Boolean).concat(ti && ti.value.trim() ? [ti.value.trim()] : []);
+    if (date && !validDay(date)) { toast('That sub-goal date is not valid.'); return false; }
+    if (!list.length) { delete R19.many[pid]; r19ManyRefresh(pid, 0); return false; }
+    const g = goal(pid), items = list.map(t => ({ id: uid(), title: t.slice(0, 120) })), keep = R19.many[pid];
+    delete R19.many[pid];
+    const ok = await patchGoal(pid, gg => { items.forEach(x => gg.milestones.push({ id: x.id, title: x.title, date })); },
+      items.length + ' sub-goal' + (items.length === 1 ? '' : 's') + ' added' + (date ? ' on ' + r7Fd(date) + '.' + (g.deadline && date > g.deadline ? ' Heads up: after the goal deadline.' : '') : '. They wait in "No date yet" above the timeline.'));
+    if (!ok) { R19.many[pid] = keep; r19ManyRefresh(pid); return false; }
+    r19Motion(items.map(x => x.id));
+    const i = document.getElementById('ms-new-title'); if (i) { try { i.focus(); } catch (e) { /* ignore */ } }
+    return true;
+  }
+  view.addEventListener('paste', r18Guard(e => {
+    const t = e.target; if (!t || t.id !== 'ms-new-title') return;
+    const pid = S.openGoalId; if (!pid || !goal(pid)) return;
+    const lines = r19Lines((e.clipboardData || window.clipboardData || { getData: () => '' }).getData('text'));
+    if (lines.length < 2) return;
+    e.preventDefault();
+    R19.many[pid] = (R19.many[pid] || []).concat(lines).slice(0, 50); r19ManyRefresh(pid);
+  }));
+  view.addEventListener('input', e => {
+    const t = e.target; if (!t || !t.dataset || t.dataset.r19m == null) return;
+    const L = R19.many[S.openGoalId], i = +t.dataset.r19m; if (L && i >= 0 && i < L.length) L[i] = t.value;
+  });
+  // List view: a date field per undated row
+  view.addEventListener('change', r18Guard(e => {
+    const t = e.target; if (!t || !t.dataset || !t.dataset.r19date) return;
+    const pid = S.openGoalId; if (!pid || !goal(pid) || !validDay(t.value)) return;
+    return r19SetDates(pid, [{ id: t.dataset.r19date, day: t.value }]);
+  }));
+  Object.assign(acts, { // added after the safe-saves loop, so each one has its own guard (r18Guard → safeOops)
+    'r19-chip': r18Guard(el => { if (Date.now() - R19.swallow < 450) return; r7Card(el); }),
+    'r19-spread': r18Guard(el => r19SpreadPop(el)),
+    'r19-madd': r18Guard(() => r19ManyGo(S.openGoalId)),
+    'r19-mclear': r18Guard(() => { delete R19.many[S.openGoalId]; r19ManyRefresh(S.openGoalId, 0); }),
+    'r19-mrm': r18Guard(el => { const pid = S.openGoalId, L = R19.many[pid], i = +el.dataset.i; if (!L) return; L.splice(i, 1); if (!L.length) delete R19.many[pid]; r19ManyRefresh(pid, i); }),
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.mt-box{position:relative}' +
+    '.r19-tray{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 8px;padding:6px 8px;border:1px dashed color-mix(in srgb,var(--text-color) 22%,transparent);border-radius:10px;background:color-mix(in srgb,var(--surface) 75%,transparent)}' +
+    '.r19-th{font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-color-muted);margin-right:2px}' +
+    '.r19-chip{display:inline-flex;align-items:center;gap:6px;max-width:min(260px,100%);min-height:30px;margin:0;padding:3px 10px 3px 9px;border:1px solid color-mix(in srgb,var(--gc,var(--pri)) 38%,var(--line));border-radius:99px;background:var(--surface);color:var(--text-color);font:inherit;font-size:.8rem;line-height:1.2;cursor:grab;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 1px 2px rgba(0,0,0,.06)}' +
+    '.r19-chip::before{content:"";flex:none;width:7px;height:7px;transform:rotate(45deg);border:1.5px solid var(--gc,var(--pri));border-radius:2px}' +
+    '.r19-chip:hover{background:var(--hover)}.r19-chip:active{cursor:grabbing}' +
+    '.r19-ct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}' +
+    '.r19-cm{flex:none;font-size:.72rem;color:var(--text-color-muted);font-variant-numeric:tabular-nums}' +
+    '.r19-chip.r19-placing{outline:2px solid var(--gc,var(--pri));outline-offset:2px}.r19-chip.r19-src,.r19-hd.r19-src{opacity:.45}' +
+    '.r19-sp{margin-left:auto;min-height:28px!important;padding:0 10px!important;font-size:.78rem!important}' +
+    '.r19-dzt{display:none;position:absolute;inset:0;z-index:2;align-items:center;justify-content:center;gap:6px;border-radius:10px;border:2px dashed var(--gc,var(--pri));background:color-mix(in srgb,var(--gc,var(--pri)) 9%,var(--surface));font-size:.8rem;font-weight:700;color:var(--text-color);pointer-events:none}' +
+    '.r19-dzt .ic{width:14px;height:14px}' +
+    '.mt-box.r19-dz .r19-dzt{display:flex}.mt-box.r19-over .r19-dzt{background:color-mix(in srgb,var(--gc,var(--pri)) 22%,var(--surface))}' +
+    '.r19-tray.r19-none{position:absolute;left:10px;right:10px;top:6px;height:38px;margin:0;padding:0;border:0;background:none;z-index:8}.mt-box.r19-dz .r19-tray.r19-none[hidden]{display:block}' +
+    '.r19-gh{position:absolute;top:36px;width:20px;height:20px;margin-left:-10px;transform:rotate(45deg);border:2px dashed var(--gc,var(--pri));border-radius:4px;background:color-mix(in srgb,var(--gc,var(--pri)) 20%,var(--surface));z-index:5;pointer-events:none;box-sizing:border-box}' +
+    '.r19-fly{position:fixed;z-index:200;pointer-events:none;max-width:220px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--text-color);box-shadow:0 8px 22px rgba(0,0,0,.22);font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}' +
+    '.r19-fly.ok{opacity:.95;border-color:var(--gc,var(--pri))}body.r19-dragging,body.r19-dragging *{cursor:grabbing!important;user-select:none!important}' +
+    '.r19-hd{flex:none;align-self:flex-start;min-height:0;min-width:0;width:18px;height:22px;margin:1px 2px 0 -6px;padding:0;border:0;border-radius:5px;background:none;color:var(--text-color-muted);font-size:.8rem;letter-spacing:-2px;line-height:22px;cursor:grab;touch-action:manipulation;user-select:none;-webkit-touch-callout:none;opacity:.55}' +
+    '.r19-hd:hover,.r19-hd:focus-visible{opacity:1;background:var(--hover)}.r19-hd.r19-placing{opacity:1;outline:2px solid var(--gc,var(--pri))}' +
+    '.r19-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}' +
+    '.r7-name.r19-has{flex-wrap:wrap}' +
+    '.r19-sug{flex:1 0 100%;list-style:none;margin:2px 0 0;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 6px 16px rgba(0,0,0,.12);max-height:210px;overflow-y:auto}' +
+    '.r19-o{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:.82rem}' +
+    '.r19-o b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.r19-o span{flex:none;font-size:.74rem;color:var(--text-color-muted)}' +
+    '.r19-o:hover,.r19-o[aria-selected=true]{background:var(--hover)}.r19-o[aria-selected=true]{box-shadow:inset 2px 0 0 var(--pri)}' +
+    '.r19-pk{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 3px 2px 12px;border-radius:99px;border:1px solid color-mix(in srgb,var(--pri) 40%,var(--line));background:color-mix(in srgb,var(--pri) 10%,var(--surface));font-size:.82rem}' +
+    '.r19-pkt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r19-pkw{color:var(--text-color-muted)}' +
+    '.r19-pkx{flex:none;width:26px;height:26px;min-height:0;min-width:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--text-color-muted);cursor:pointer}.r19-pkx:hover{background:var(--hover);color:var(--text-color)}.r19-pkx .ic{width:14px;height:14px}' +
+    '.r19-qp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.r19-qp[hidden]{display:none}.r19-qh{font-size:.74rem;color:var(--text-color-muted)}.r19-qp .r19-chip{cursor:pointer;min-height:28px;font-size:.78rem}' +
+    '.r19-spn{margin:0 0 6px}.r19-spl{list-style:none;margin:0 0 4px;padding:0;max-height:min(260px,45vh);overflow-y:auto;border-top:1px solid var(--line)}' +
+    '.r19-spl li{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:.84rem}' +
+    '.r19-spl b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.r19-spl span{flex:none;font-variant-numeric:tabular-nums;font-weight:700}' +
+    '.r19-lhw{display:flex;align-items:center;gap:8px;margin-top:12px}.r19-lhw .r18-lh{margin:0}.r19-dp{width:150px;min-height:30px;font-size:.8rem}' +
+    '.r19-many{margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px}.r19-mh b{font-size:.86rem}' +
+    '.r19-ml{margin:6px 0 8px;padding-left:24px;display:grid;gap:4px}.r19-ml li{display:flex;gap:4px;align-items:center}.r19-ml input{flex:1;min-width:0}.r19-ml .ib{min-height:32px;min-width:32px;padding:0 6px}' +
+    '@media (max-width:560px){.r19-chip{max-width:100%}.r19-sp{margin-left:0}.r19-dp{width:132px}.r19-hd{opacity:.8}}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r19 = { state: R19, spread: pid => r19SpreadPlan(pid), lines: t => r19Lines(t), setDates: (pid, l) => r19SetDates(pid, l), undate: (pid, ids) => r19Undate(pid, ids) };
+  // ==================== end of round 19 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
