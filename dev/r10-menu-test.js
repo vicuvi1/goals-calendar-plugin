@@ -64,7 +64,7 @@ const api = {
   const r1 = rowT('b'); ok('m0 a Today row is there', !!r1);
   const ev = ctx(r1.querySelector('.t'), 120, 140); await wait(20);
   ok('m1 right-click on a Today row opens one menu (the browser menu does not)', !!menu() && ev.defaultPrevented && qa('.r10-menu').length === 1);
-  ok('m1 the items: Edit, Mark done, Start focus, Move to, Duplicate, Move to another goal, Delete', items().join() === 'edit,done,focus,move,pin,dup,goal,del' /* round 14 G4: Pin to its day */, items().join());
+  ok('m1 the items: Edit, Mark done, Start focus, Move to, Duplicate, Move to another goal, Delete', items().join() === 'edit,done,focus,move,pin,r20-wait,r20-easy,dup,goal,del' /* round 14 G4: Pin to its day; round 20: Waiting for…, Mark as easy */, items().join());
   ok('m1 menu role and items keyboard focusable', menu().getAttribute('role') === 'menu' && qa('.r10-menu .r10-mi').every(b => b.getAttribute('role') === 'menuitem' && b.tagName === 'BUTTON'));
   ok('m1 the first item has focus', doc.activeElement === item('edit'));
   key(doc.activeElement, 'ArrowDown'); ok('m2 arrow down moves to the next item', doc.activeElement === item('done'));

@@ -3972,7 +3972,7 @@
     if (!S.dataOk) return;
     try {
       const prog = {};
-      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; r9HostProg(prog[p.id], st); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
+      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; if (typeof p.icon === 'string' && p.icon) prog[p.id].icon = p.icon; /* round 20 C1: the goal's icon id for the app's sidebar */ r9HostProg(prog[p.id], st); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
       const r = S.set.reminders || {};
       const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
         reminders: { on: r.on !== false, morning: r.morning || '09:00', evening: r.evening || '20:00' }, summary: hostSummary(),
@@ -16312,6 +16312,616 @@
     '</style>');
   if (window.__gcTest) window.__gcTest.r19 = { state: R19, spread: pid => r19SpreadPlan(pid), lines: t => r19Lines(t), setDates: (pid, l) => r19SetDates(pid, l), undate: (pid, ids) => r19Undate(pid, ids) };
   // ==================== end of round 19 ====================
+
+  // ==================== round 20 ====================
+  // D2 "Waiting for": a task can wait for someone or something (who/what, the day asked, an optional follow-up day). Kept on
+  //    the plugin side: goal data `waiting` { taskId: { who, asked, follow? } }, settings `waiting` for Inbox tasks. Waiting
+  //    tasks leave Today's plan and the autopilot; a "Waiting for" card on Today (only when any) and on the goal page, with
+  //    "Got it" (clears) and a quiet follow-up line from the follow-up day. Task menu item + a field in Edit task.
+  // D3 Low energy: Today's Day menu → "Low energy": short (≤ 25 min, or no estimate and marked easy), not hard (a hard goal's
+  //    task only when tiny, ≤ 10 min), closest deadline first, one tap starts focus. "Mark as easy" in the task menu:
+  //    goal data / settings `easy` { taskId: 1 }.
+  // G1 "Starts after <goal>" in Goal settings (goal data `after`, a goal id; cycles cannot be picked). Until that goal is
+  //    completed the goal says "Starts after X", and stays out of Today, the autopilot, What needs planning and the coach's
+  //    counts. When X finished late, the goal offers once to move its dates by the delay (preview, one Undo; `afterShift`).
+  // G2 Hours for next week: a board (Planner, Week review) with one row per active goal: last week's real hours, next week's
+  //    hours (slider + number), the total against the time you have (limits, shifts, days off, real hours, buffer day).
+  //    Saved as settings `r20Next` { week, h: { pid: hours } }; the autopilot's fair share uses it for that week.
+  // G3 A goal that turns Behind / Off course shows its "why" once, quoted, on its card and goal page; hidden for the week
+  //    with × (settings `r20WhyOff` { pid: week start }).
+  // I2 Progress → Compare months · I3 History → Your year (Save as a file) · X1 Settings → Export to a spreadsheet (four CSV
+  //    files, UTF-8 with BOM) · C2 Settings → Goals look → Compact (this device, localStorage gcCompact) · C1 the goal icon
+  //    goes to the app (gcHostData.progress[pid].icon).
+  // All new saved fields are optional; old data loads unchanged.
+  const R20 = { scope: 0, low: false, apKind: '', CK: 'gcCompact' };
+  const r20G = fn => r18Guard(fn);
+  const r20Md = d => fmtDay(d, { month: 'short', day: 'numeric' });
+  const r20Pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  // ---------- per-task marks (waiting, easy) ----------
+  function r20NormW(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+    const who = typeof x.who === 'string' ? x.who.trim().slice(0, 120) : '';
+    if (!who) return null;
+    const o = { who, asked: validDay(String(x.asked || '')) ? x.asked : '' };
+    if (validDay(String(x.follow || ''))) o.follow = x.follow;
+    return o;
+  }
+  function r20MapOf(obj, kind) { const m = obj && obj[kind]; return m && typeof m === 'object' && !Array.isArray(m) ? m : null; }
+  // every mark of a kind: { taskId: { pid ('' = settings), v } }; a goal's own copy wins over settings
+  function r20Marks(kind) {
+    const c = R9P.depth && !R9P.off && R9P.m; if (c && c['r20' + kind]) return c['r20' + kind];
+    const o = {};
+    const add = (m, pid) => { if (!m) return; Object.keys(m).forEach(id => { const v = kind === 'waiting' ? r20NormW(m[id]) : (m[id] ? 1 : null); if (v && !o[id]) o[id] = { pid, v }; }); };
+    Object.keys(S.goals || {}).forEach(pid => add(r20MapOf(S.goals[pid], kind), pid));
+    add(r20MapOf(S.set, kind), '');
+    if (c) c['r20' + kind] = o;
+    return o;
+  }
+  function r20Wait(id) { const t = S.idx[id]; if (!t || t.isDone || t._arch) return null; const x = r20Marks('waiting')[id]; return x ? x.v : null; }
+  function r20Easy(id) { return !!r20Marks('easy')[id]; }
+  function r20UnitWaits(u, W) {
+    if (!u || !u.open) return false; W = W || r20Marks('waiting');
+    return !!(W[u.id] || (u.t && u.t.parentId && W[u.t.parentId] && !(S.idx[u.t.parentId] || {}).isDone));
+  }
+  function r20Prune(m) { if (!S.archOk) return; Object.keys(m).forEach(k => { const t = S.idx[k]; if (!t || t.isDone) delete m[k]; }); }
+  // one synced write: the task's goal (patchGoal) or settings (saveSettings), one Undo; a copy left elsewhere is removed
+  async function r20Put(kind, id, v, msg) {
+    const t = S.idx[id]; if (!t) return false;
+    const pid = projectOf(t), home = pid && pid !== INBOX_ID && projectById(pid) && !S.broken[pid] ? pid : '';
+    const strip = m => { if (m && Object.prototype.hasOwnProperty.call(m, id)) { delete m[id]; return true; } return false; };
+    for (const p of Object.keys(S.goals)) { if (p !== home && strip(r20MapOf(S.goals[p], kind))) await saveGoal(p); }
+    if (home && strip(r20MapOf(S.set, kind))) await saveSettings();
+    const put = m => { if (v) m[id] = v; else delete m[id]; r20Prune(m); };
+    if (home) return patchGoal(home, gg => { const m = r20MapOf(gg, kind) || (gg[kind] = {}); put(m); if (!Object.keys(m).length) delete gg[kind]; }, msg);
+    const prev = JSON.stringify(r20MapOf(S.set, kind) || null);
+    const back = () => { const p = JSON.parse(prev); if (p) S.set[kind] = p; else delete S.set[kind]; };
+    const m = r20MapOf(S.set, kind) || (S.set[kind] = {}); put(m); if (!Object.keys(m).length) delete S.set[kind];
+    if (!(await saveSettings())) { back(); render(); return false; }
+    buildIndex(); render();
+    toast(msg, { label: 'Undo', fn: async () => { back(); if (await saveSettings()) { buildIndex(); render(); } } });
+    return true;
+  }
+  // ---------- D2: the fields, the dialog, the cards ----------
+  function r20WFields(w) {
+    return '<div class="r20-wfs"><label class="f">Who or what<input type="text" data-r20w="who" maxlength="120" autocomplete="off" placeholder="Ana: the notes from Monday" value="' + h(w.who || '') + '" /></label>' +
+      '<div class="r20-row"><label class="f">Asked on<input type="date" data-r20w="asked" value="' + h(w.asked || S.today) + '" /></label>' +
+      '<label class="f">Follow up on <span class="muted">(optional)</span><input type="date" data-r20w="follow" value="' + h(w.follow || '') + '" /></label></div></div>';
+  }
+  // { v } (v null = not waiting) or { err }
+  function r20WRead(root) {
+    const g = k => { const e = root.querySelector('[data-r20w=' + k + ']'); return e ? String(e.value || '').trim() : ''; };
+    const who = g('who').slice(0, 120), asked = g('asked'), follow = g('follow');
+    if (!who) return { v: null };
+    if (asked && !validDay(asked)) return { err: 'The day you asked does not look right.' };
+    if (follow && !validDay(follow)) return { err: 'The follow-up day does not look right.' };
+    const v = { who, asked: asked || S.today }; if (follow) v.follow = follow;
+    return { v };
+  }
+  function r20WaitDialog(id) {
+    const t = S.idx[id]; if (!t) return;
+    if (t._arch || t.isDone) { toast(t.isDone ? 'This task is done.' : 'This task is archived and can no longer be changed.'); return; }
+    const w = r20Wait(id);
+    openModal('<h3>Waiting for…</h3><p class="small muted r20-dt">' + h(t.title) + '</p><form id="r20-wf" novalidate>' + r20WFields(w || {}) +
+      '<p class="small muted" style="margin:6px 0 0">It leaves Today\'s plan until you get it.</p><p class="danger small" id="r20-werr" role="alert"></p>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save</button>' + (w ? '<button class="btn-text" type="button" data-got>' + ic('check') + ' Got it</button>' : '') + '<button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.classList.add('r20-wm');
+      m.querySelector('[data-x]').onclick = closeModal;
+      const got = m.querySelector('[data-got]'); if (got) got.onclick = r20G(() => { closeModal(); return r20Got(id); });
+      m.querySelector('#r20-wf').onsubmit = r20G(e => {
+        e.preventDefault(); const r = r20WRead(m);
+        if (r.err) { m.querySelector('#r20-werr').textContent = r.err; return; }
+        if (!r.v) { m.querySelector('#r20-werr').textContent = 'Write who or what you are waiting for.'; return; }
+        closeModal();
+        if (JSON.stringify(r.v) === JSON.stringify(w)) return;
+        return r20Put('waiting', id, r.v, 'Waiting for ' + r.v.who + '.');
+      });
+    });
+  }
+  function r20Got(id) { const t = S.idx[id], w = r20Wait(id); if (!t || !w) return false; return r20Put('waiting', id, null, 'Got it: "' + t.title + '" is back in your plan.'); }
+  function r20FollowTxt(w) {
+    if (!w.follow || w.follow > S.today) return '';
+    return w.follow === S.today ? 'Follow up today' : 'Follow up · since ' + r20Md(w.follow);
+  }
+  function r20WaitRows(list) {
+    return list.map(x => {
+      const t = S.idx[x.id], w = x.v, fu = r20FollowTxt(w), p = projectOf(t) && projectOf(t) !== INBOX_ID ? projectById(projectOf(t)) : null;
+      return '<li class="r20-wr" style="--gc:' + h(p ? colorOf(p.id) : '#9e9e9e') + '"><button type="button" class="r20-wt" data-act="r20-wedit" data-id="' + h(x.id) + '" title="Change what you wait for">' + h(t.title) + '</button>' +
+        '<span class="r20-wm2 small muted">' + h(w.who) + (w.asked ? ' · asked ' + h(w.asked === S.today ? 'today' : r20Md(w.asked)) : '') + (x.goal && p ? ' · ' + h(r9Name(p.id, true)) : '') + '</span>' +
+        (fu ? '<span class="r20-fu small">' + ic('clock') + ' ' + h(fu) + '</span>' : '') +
+        '<button type="button" class="btn-text r20-got" data-act="r20-got" data-id="' + h(x.id) + '" aria-label="' + h('Got it: ' + t.title) + '">' + ic('check') + ' Got it</button></li>';
+    }).join('');
+  }
+  function r20WaitList(pid) {
+    const M = r20Marks('waiting'), out = [];
+    Object.keys(M).forEach(id => { const t = S.idx[id]; if (!t || t.isDone || t._arch) return; if (pid && projectOf(t) !== pid) return; out.push({ id, v: M[id].v }); });
+    return out.sort((a, b) => ((a.v.follow || '9999') < (b.v.follow || '9999') ? -1 : (a.v.follow || '9999') > (b.v.follow || '9999') ? 1 : (a.v.asked < b.v.asked ? -1 : 1)));
+  }
+  function r20WaitCard(pid) {
+    const l = r20WaitList(pid); if (!l.length) return '';
+    l.forEach(x => { x.goal = !pid; });
+    return '<section class="card r20-wait" aria-label="Waiting for"><h4>' + ic('clock') + ' Waiting for <span class="muted r20-n">' + l.length + '</span></h4><ul class="r20-wl">' + r20WaitRows(l) + '</ul></section>';
+  }
+  // the task menu: "Waiting for…" and "Mark as easy"
+  r10MenuHtml = (orig => function (id, page) {
+    const s = orig.apply(null, arguments);
+    try {
+      const t = S.idx[id]; if ((page && page !== 'main') || !t || t._arch || t.isDone) return s;
+      const it = (k, label, icon) => '<button type="button" role="menuitem" class="r10-mi" data-k="' + k + '">' + ic(icon) + '<span>' + h(label) + '</span></button>';
+      const add = it('r20-wait', r20Wait(id) ? 'Waiting: change or got it…' : 'Waiting for…', 'clock') + it('r20-easy', r20Easy(id) ? 'Not easy' : 'Mark as easy', 'sun');
+      const at = s.indexOf('<button type="button" role="menuitem" class="r10-mi" data-k="dup"');
+      return at >= 0 ? s.slice(0, at) + add + s.slice(at) : s + add;
+    } catch (e) { return s; }
+  })(r10MenuHtml);
+  r10Pick = (orig => function (k) {
+    const c = R10.cur;
+    if (c && (k === 'r20-wait' || k === 'r20-easy')) {
+      const id = c.id; closePop();
+      if (k === 'r20-wait') r20G(() => r20WaitDialog(id))();
+      else r20G(() => r20Put('easy', id, r20Easy(id) ? null : 1, r20Easy(id) ? 'Not marked easy any more.' : 'Marked as easy. It shows in Low energy.'))();
+      return;
+    }
+    return orig.apply(this, arguments);
+  })(r10Pick);
+  // Edit task: a "Waiting for…" part; saved after the task itself (one more Undo)
+  r10EditDialog = (orig => function (id) {
+    orig.apply(null, arguments);
+    try {
+      const m = modalRoot.querySelector('.r10-em'), f = m && m.querySelector('#r10-ef'), t = S.idx[id]; if (!f || !t) return;
+      const w = r20Wait(id), w0 = JSON.stringify(w || null), nt = f.querySelector('#r10-notes'), at = (nt && nt.closest('label')) || f.querySelector('#r10-err');
+      at.insertAdjacentHTML('beforebegin', '<details class="r20-wd"' + (w ? ' open' : '') + '><summary>' + ic('clock') + ' Waiting for…' + (w ? ' <span class="muted">' + h(w.who) + '</span>' : '') + '</summary>' + r20WFields(w || {}) +
+        '<p class="small muted" style="margin:4px 0 0">Empty "Who or what": not waiting.</p></details>');
+      const os = f.onsubmit;
+      f.onsubmit = async e => {
+        const r = r20WRead(f), err = f.querySelector('#r10-err');
+        if (r.err) { e.preventDefault(); err.textContent = r.err; return; }
+        if (err) err.textContent = '';
+        await os.call(f, e);
+        if (f.isConnected) return; // the task was not saved (a field to fix): nothing more
+        if (JSON.stringify(r.v) !== w0) await r20G(() => r20Put('waiting', id, r.v, r.v ? 'Saved. Waiting for ' + r.v.who + '.' : 'Saved. Not waiting any more.'))();
+      };
+    } catch (e) { errLogAdd(e, 'r20 edit'); }
+  })(r10EditDialog);
+  // ---------- G1: goals that wait for another goal ----------
+  function r20AfterOf(pid) { const g = S.goals[pid], a = g && typeof g.after === 'string' ? g.after : ''; return a && a !== pid && projectById(a) ? a : ''; }
+  // the goal this one still waits for ('' = free): until that goal is completed (or archived)
+  function r20Blocked(pid) {
+    const g = S.goals[pid]; if (!g || g.completed) return '';
+    const a = r20AfterOf(pid); if (!a) return '';
+    const x = S.goals[a]; return x && (x.completed || x.archived) ? '' : a;
+  }
+  function r20Chain(pid) { const seen = {}; let p = pid; while (p && !seen[p]) { seen[p] = 1; p = r20AfterOf(p); } return seen; }
+  // goals this one may start after: not itself, and none that (through others) waits for this one
+  function r20AfterChoices(pid) { return allGoalProjects().filter(p => p.id !== pid && !(S.goals[p.id] && S.goals[p.id].archived) && !r20Chain(p.id)[pid]); }
+  function r20Title(pid) { const p = projectById(pid); return p ? p.title : ''; }
+  goalProjects = (orig => function () { const a = orig.apply(null, arguments); return R20.scope ? a.filter(p => !r20Blocked(p.id)) : a; })(goalProjects);
+  // inside these, waiting tasks and goals that wait for another goal are out of sight
+  function r20Scoped(fn) {
+    return function () {
+      R20.scope++; const keep = S.units, W = r20Marks('waiting');
+      S.units = keep.filter(u => !r20UnitWaits(u, W) && !(u.pid && r20Blocked(u.pid)));
+      try { return fn.apply(this, arguments); } finally { S.units = keep; R20.scope--; }
+    };
+  }
+  renderToday = r20Scoped(renderToday);
+  apRun = (orig => function (kind) { const k0 = R20.apKind; R20.apKind = kind; try { return orig.apply(this, arguments); } finally { R20.apKind = k0; } })(r20Scoped(apRun));
+  apNowList = r20Scoped(apNowList);
+  apFairGoals = r20Scoped(apFairGoals);
+  coachNumbers = r20Scoped(coachNumbers);
+  r8Needs = (orig => function () { return orig.apply(this, arguments).filter(n => !n.pid || !r20Blocked(n.pid)); })(r20Scoped(r8Needs));
+  apLock = (orig => function (u) { return orig.apply(this, arguments) || (r20UnitWaits(u) ? 'waiting' : ''); })(apLock);
+  status = (orig => function (pid) { const st = orig.apply(null, arguments); if (st && r20Blocked(pid)) { st.stalled = false; st.r20wait = r20Blocked(pid); } return st; })(status);
+  r9Status = (orig => function (st) { const w = st && st.pid && r20Blocked(st.pid); return w ? { k: 'notstarted', label: 'Waiting', cls: 'none' } : orig.apply(null, arguments); })(r9Status);
+  r9Num = (orig => function (st) { const w = st && st.pid && r20Blocked(st.pid); return w ? 'Starts after "' + r20Title(w) + '".' : orig.apply(null, arguments); })(r9Num);
+  // the offer once the goal before finished late: { a, n, key } or null
+  function r20ShiftInfo(pid) {
+    const g = S.goals[pid], a = r20AfterOf(pid); if (!g || !a || g.completed) return null;
+    const x = S.goals[a]; if (!x || !x.completed || !validDay(String(x.completedOn || '')) || !x.deadline || x.completedOn <= x.deadline) return null;
+    const key = a + ':' + x.completedOn; if (g.afterShift === key) return null;
+    const n = diffDays(x.deadline, x.completedOn), list = r20ShiftList(pid, n);
+    return list.length ? { a, n, key, list } : null;
+  }
+  function r20ShiftList(pid, n) {
+    const g = goal(pid), out = [];
+    if (g.startDay) out.push({ k: 'start', label: 'Start', from: g.startDay, to: addDays(g.startDay, n) });
+    sgSorted(g).forEach(m => { if (m.date && !m.done) out.push({ k: 'ms', id: m.id, label: m.title, from: m.date, to: addDays(m.date, n) }); });
+    if (g.deadline) out.push({ k: 'dl', label: 'Deadline', from: g.deadline, to: addDays(g.deadline, n) });
+    return out;
+  }
+  function r20ShiftLine(pid) {
+    const s = r20ShiftInfo(pid); if (!s) return '';
+    return '<div class="r20-shift small" role="status">' + ic('calendar') + '<span class="spacer">"' + h(r20Title(s.a)) + '" finished ' + r20Pl(s.n, 'day') + ' late. Move this goal\'s dates by ' + r20Pl(s.n, 'day') + '?</span>' +
+      '<button type="button" class="btn-text" data-act="r20-shift" data-id="' + h(pid) + '">See the dates</button><button type="button" class="btn-text" data-act="r20-shift-no" data-id="' + h(pid) + '">No</button></div>';
+  }
+  function r20ShiftDialog(pid) {
+    const s = r20ShiftInfo(pid); if (!s) return;
+    const fd = d => fmtDay(d, { month: 'short', day: 'numeric', year: d.slice(0, 4) === S.today.slice(0, 4) ? undefined : 'numeric' });
+    openModal('<h3>Move the dates by ' + r20Pl(s.n, 'day') + '</h3><p class="small muted" style="margin-top:0">"' + h(r20Title(s.a)) + '" finished on ' + h(fd(goal(s.a).completedOn)) + ', ' + r20Pl(s.n, 'day') + ' after its deadline. Done sub-goals stay as they are.</p>' +
+      '<ul class="r20-sl">' + s.list.map(x => '<li><b>' + h(x.label) + '</b><span>' + h(fd(x.from)) + ' → ' + h(fd(x.to)) + '</span></li>').join('') + '</ul>' +
+      '<div class="btns"><button class="btn-primary" data-ok>Move them</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-ok]').onclick = r20G(() => {
+        closeModal();
+        return patchGoal(pid, gg => {
+          s.list.forEach(x => { if (x.k === 'start') gg.startDay = x.to; else if (x.k === 'dl') gg.deadline = x.to; else { const y = gg.milestones.find(z => z.id === x.id); if (y) y.date = x.to; } });
+          gg.afterShift = s.key;
+        }, 'Dates moved by ' + r20Pl(s.n, 'day') + '.');
+      });
+    });
+  }
+  function r20AfterField(pid) {
+    const cur = r20AfterOf(pid), list = r20AfterChoices(pid);
+    if (!list.length && !cur) return '';
+    return '<label class="f r20-af">Starts after<select id="r20-after" data-id="' + h(pid) + '"><option value="">No other goal (starts now)</option>' +
+      list.map(p => '<option value="' + h(p.id) + '"' + (p.id === cur ? ' selected' : '') + '>' + h(p.title) + (S.goals[p.id] && S.goals[p.id].completed ? ' (done)' : '') + '</option>').join('') + '</select></label>';
+  }
+  view.addEventListener('change', r20G(e => {
+    const t = e.target; if (!t || t.id !== 'r20-after') return;
+    const pid = t.dataset.id, v = t.value; if (!pid || (v && (!projectById(v) || r20Chain(v)[pid]))) return;
+    if ((r20AfterOf(pid) || '') === v) return;
+    return patchGoal(pid, gg => { if (v) gg.after = v; else delete gg.after; delete gg.afterShift; }, v ? 'Starts after "' + r20Title(v) + '". Until then it stays out of Today and the autopilot.' : 'It does not wait for another goal now.');
+  }));
+  function r20AfterLine(pid) { const w = r20Blocked(pid); return w ? '<div class="r20-aft small">' + ic('clock') + ' Starts after <b>' + h(r20Title(w)) + '</b></div>' : ''; }
+  // ---------- D3: low energy ----------
+  function r20LowList() {
+    const T = S.today, end = addDays(T, 7), W = r20Marks('waiting'), E = r20Marks('easy');
+    const out = S.units.filter(u => u.open && !u.arch && u.kind !== 'parent' && !u.timed && (!u.day || u.day <= end) && !r20UnitWaits(u, W) && !(u.pid && r20Blocked(u.pid))).filter(u => {
+      const m = Math.round(u.min || 0), easy = !!E[u.id], hard = !!(u.pid && u.pid !== INBOX_ID && r13Hard(u.pid));
+      const short = m > 0 ? m <= 25 : easy;
+      if (!short) return false;
+      return !hard || easy || (m > 0 && m <= 10);
+    });
+    const due = u => { const b = apBound(u), d = u.day && (!b || u.day < b) ? u.day : b; return d || '9999'; };
+    return out.map(u => ({ u, due: due(u) })).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : (a.u.min || 0) - (b.u.min || 0)));
+  }
+  function r20LowCard() {
+    const l = r20LowList(), more = l.length > 8;
+    const row = x => {
+      const u = x.u, p = u.pid && u.pid !== INBOX_ID ? projectById(u.pid) : null, bits = [];
+      if (p) bits.push(r9Name(p.id, true)); bits.push(u.min ? fmtMin(u.min) : 'easy');
+      if (x.due !== '9999') bits.push(x.due < S.today ? 'late' : 'due ' + apWdName(x.due));
+      return '<li class="r20-lr" style="--gc:' + h(p ? colorOf(p.id) : '#9e9e9e') + '">' + (API.startTracking ? '<button type="button" class="btn-primary ib r20-go" data-act="track" data-id="' + h(trackIdOf(u)) + '" aria-label="' + h('Start focus: ' + u.t.title) + '" title="Start focus">' + ic('play') + '</button>' : '') +
+        '<span class="r20-lt"><b>' + h(u.t.title) + '</b><span class="small muted">' + h(bits.join(' · ')) + '</span></span></li>';
+    };
+    return '<section class="card r20-low" aria-label="Low energy"><div class="r20-ch"><h4>' + ic('sun') + ' Low energy</h4><span class="small muted spacer">Short and easy, closest deadline first</span>' +
+      '<button type="button" class="btn-text ib" data-act="r20-low" aria-label="Close Low energy" title="Close">' + ic('x') + '</button></div>' +
+      (l.length ? '<ul class="r20-ll">' + l.slice(0, 8).map(row).join('') + '</ul>' + (more ? '<div class="small muted">' + (l.length - 8) + ' more</div>' : '')
+        : '<p class="small muted" style="margin:4px 0 0">Nothing short and easy right now. Right-click a task (or long-press) and choose "Mark as easy".</p>') + '</section>';
+  }
+  // ---------- G2: hours for next week ----------
+  function r20NextCfg() { const n = S.set.r20Next; return n && typeof n === 'object' && validDay(String(n.week || '')) && n.h && typeof n.h === 'object' && !Array.isArray(n.h) ? n : null; }
+  function r20HoursFor(week) { const n = r20NextCfg(); return n && n.week === week ? n.h : null; }
+  function r20CapMin(week) { let c = 0; for (let i = 0; i < 7; i++) c += apCap(addDays(week, i), false); return c; }
+  function r20BoardRows(week) {
+    const lw = addDays(wkStart(S.today), -7), saved = r20HoursFor(week) || {}; // last week = the full week before this one
+    return apFairGoals().map(p => {
+      const g = goal(p.id), last = spentMs(p.id, lw, addDays(lw, 6)) / 3600000;
+      const def = saved[p.id] != null && isFinite(+saved[p.id]) ? +saved[p.id] : g.measure.type === 'hours' && +g.measure.weekly > 0 ? +g.measure.weekly : Math.round(last * 2) / 2;
+      return { pid: p.id, last, val: clamp(Math.round(def * 2) / 2, 0, 99) };
+    });
+  }
+  function r20BoardHtml(where) {
+    const week = addDays(wkStart(S.today), 7), rows = r20BoardRows(week);
+    if (!rows.length) return '';
+    const cap = r20CapMin(week) / 60, tot = rows.reduce((s, r) => s + r.val, 0), saved = !!r20HoursFor(week);
+    return '<section class="card r20-board" data-w="' + week + '" data-from="' + where + '"><h4>' + ic('chart') + ' Hours for next week <span class="small muted">' + h(r20Md(week) + ' – ' + r20Md(addDays(week, 6))) + '</span>' +
+      r9Help('The time you have comes from your limits per day, work shifts, days off, your real hours and the buffer day. The autopilot shares next week out this way.') + '</h4>' +
+      '<div class="r20-bh small muted" aria-hidden="true"><span>Goal</span><span>Last week</span><span>Next week</span></div>' +
+      rows.map(r => '<div class="r20-br" style="--gc:' + h(colorOf(r.pid)) + '"><span class="r20-bn"><span class="dot" style="background:' + h(colorOf(r.pid)) + '"></span><span class="r20-bt" title="' + h(r20Title(r.pid)) + '">' + h(r9Name(r.pid, true) || r20Title(r.pid)) + '</span></span>' +
+        '<span class="r20-bl small muted" title="Real hours last week">' + h(r.last > 0 ? fmtMin(r.last * 60) : '–') + '</span>' +
+        '<span class="r20-bv"><input type="range" min="0" max="' + Math.max(20, Math.ceil(r.val + 5)) + '" step="0.5" value="' + r.val + '" data-r20h="' + h(r.pid) + '" aria-label="' + h('Hours next week: ' + r20Title(r.pid)) + '" />' +
+        '<input type="number" min="0" max="99" step="0.5" inputmode="decimal" value="' + r.val + '" data-r20n="' + h(r.pid) + '" aria-label="' + h('Hours next week, number: ' + r20Title(r.pid)) + '" /><span class="muted">h</span></span></div>').join('') +
+      '<div class="r20-bf"><span class="r20-btot" aria-live="polite">' + r20TotTxt(tot, cap) + '</span><span class="spacer"></span><button type="button" class="btn-primary" data-act="r20-bsave">' + ic('check') + (saved ? ' Save again' : ' Save for next week') + '</button></div></section>';
+  }
+  function r20TotTxt(tot, cap) {
+    const r = x => Math.round(x * 10) / 10, over = tot - cap;
+    return '<b>' + r(tot) + ' h</b> of <b>' + r(cap) + ' h</b> you have' + (over > 0.05 ? ' <span class="r20-over">· ' + r(over) + ' h too much</span>' : cap - tot > 0.05 ? ' <span class="muted">· ' + r(cap - tot) + ' h free</span>' : '');
+  }
+  view.addEventListener('input', e => {
+    const t = e.target; if (!t || !t.dataset || (t.dataset.r20h == null && t.dataset.r20n == null)) return;
+    const b = t.closest('.r20-board'); if (!b) return;
+    const pid = t.dataset.r20h || t.dataset.r20n, other = b.querySelector(t.dataset.r20h != null ? '[data-r20n="' + pid + '"]' : '[data-r20h="' + pid + '"]');
+    const v = clamp(Math.round((+t.value || 0) * 2) / 2, 0, 99);
+    if (other) { if (other.type === 'range' && v > +other.max) other.max = String(Math.ceil(v)); other.value = String(v); }
+    let tot = 0; b.querySelectorAll('[data-r20n]').forEach(x => { tot += clamp(+x.value || 0, 0, 99); });
+    const el = b.querySelector('.r20-btot'); if (el) el.innerHTML = r20TotTxt(tot, r20CapMin(b.dataset.w) / 60);
+  });
+  async function r20BoardSave(el) {
+    const b = el.closest('.r20-board'); if (!b) return false;
+    const week = b.dataset.w, hh = {}; b.querySelectorAll('[data-r20n]').forEach(x => { hh[x.dataset.r20n] = clamp(Math.round((+x.value || 0) * 2) / 2, 0, 99); });
+    const prev = JSON.stringify(S.set.r20Next || null), back = () => { const p = JSON.parse(prev); if (p) S.set.r20Next = p; else delete S.set.r20Next; };
+    S.set.r20Next = { week, h: hh };
+    if (!(await saveSettings())) { back(); return false; }
+    render();
+    const tot = Object.keys(hh).reduce((s, k) => s + hh[k], 0);
+    toast('Next week: ' + (Math.round(tot * 10) / 10) + ' h shared out. The autopilot follows it.', { label: 'Undo', fn: async () => { back(); if (await saveSettings()) render(); } });
+    return true;
+  }
+  // the autopilot's fair share (round 14 W2): the board's hours for the week being planned
+  apFairShares = (orig => function () {
+    const wk = wkStart(S.today), hh = R20.apKind === 'week' ? r20HoursFor(addDays(wk, 7)) : r20HoursFor(wk);
+    if (!hh) return orig.apply(this, arguments);
+    const gs = apFairGoals(); if (gs.length < 2) return {};
+    const w = {}; let tot = 0; gs.forEach(p => { const v = Math.max(0, +hh[p.id] || 0); w[p.id] = v; tot += v; });
+    if (!(tot > 0)) return orig.apply(this, arguments);
+    Object.keys(w).forEach(k => { w[k] = w[k] / tot; }); return w;
+  })(apFairShares);
+  // ---------- G3: the "why" when it matters ----------
+  function r20WhyShow(pid) {
+    const g = S.goals[pid]; if (!g || g.completed || g.paused || !String(g.why || '').trim()) return false;
+    const k = r9Status(status(pid)).k; if (k !== 'behind' && k !== 'off') return false;
+    const off = S.set.r20WhyOff; return !(off && typeof off === 'object' && off[pid] === wkStart(S.today));
+  }
+  function r20WhyHtml(pid) {
+    return '<figure class="r20-why"><blockquote>“' + h(String(goal(pid).why).trim()) + '”</blockquote><button type="button" class="r20-x" data-act="r20-why-x" data-id="' + h(pid) + '" aria-label="Hide your why for this week" title="Hide for this week">' + ic('x') + '</button></figure>';
+  }
+  async function r20WhyHide(pid) {
+    const prev = JSON.stringify(S.set.r20WhyOff || null), o = S.set.r20WhyOff && typeof S.set.r20WhyOff === 'object' ? S.set.r20WhyOff : (S.set.r20WhyOff = {});
+    const wk = wkStart(S.today); Object.keys(o).forEach(k => { if (o[k] !== wk) delete o[k]; }); o[pid] = wk;
+    if (!(await saveSettings())) { const p = JSON.parse(prev); if (p) S.set.r20WhyOff = p; else delete S.set.r20WhyOff; return false; }
+    render(); return true;
+  }
+  // ---------- I2: compare two months ----------
+  function r20Mon(k) { const y = +k.slice(0, 4), m = +k.slice(5, 7); return [k + '-01', localDay(new Date(y, m, 0))]; }
+  function r20MonKey(d, back) { const x = parseDay(d); x.setDate(1); x.setMonth(x.getMonth() - (back || 0)); return localDay(x).slice(0, 7); }
+  function r20MonName(k, short) { return fmtDay(k + '-01', short ? { month: 'short', year: '2-digit' } : { month: 'long', year: 'numeric' }); }
+  function r20MonthData(k) {
+    const [a, b] = r20Mon(k), m = r11aMap(), gs = {}, per = {}, goalIds = {};
+    allGoalProjects().forEach(p => { goalIds[p.id] = 1; });
+    Object.keys(m).forEach(d => { if (d < a || d > b) return; Object.keys(m[d]).forEach(pid => { const key = goalIds[pid] ? pid : R11A.OTHER; gs[key] = (gs[key] || 0) + m[d][pid]; per[d] = (per[d] || 0) + m[d][pid]; }); });
+    let tasks = 0; Object.keys(S.idx).forEach(id => { const t = S.idx[id]; if (t.isDone && t.doneOn && r11aLeaf(t)) { const d = logicalDay(t.doneOn); if (d >= a && d <= b) tasks++; } });
+    let focus = 0; Object.keys(S.focusRaw || {}).forEach(fk => { let arr = []; try { arr = JSON.parse(S.focusRaw[fk] || '[]'); } catch (e) { arr = []; } (Array.isArray(arr) ? arr : []).forEach(r => { if (!r || typeof r.start !== 'number' || r.mode === 'manual' || !((+r.durationMs || 0) >= 5 * 60000)) return; const d = recDay(r); if (d >= a && d <= b) focus++; }); });
+    const best = Object.keys(per).sort((x, y) => per[y] - per[x] || (x < y ? -1 : 1))[0] || '';
+    return { k, a, b, gs, tot: Object.keys(gs).reduce((s, x) => s + gs[x], 0), tasks, focus, best, bestMs: best ? per[best] : 0 };
+  }
+  function r20CmpState() {
+    const c = S.r20Cmp; if (!c) return null;
+    if (!/^\d{4}-\d{2}$/.test(c.a || '')) c.a = r20MonKey(S.today, 1);
+    if (!/^\d{4}-\d{2}$/.test(c.b || '')) c.b = r20MonKey(S.today, 0);
+    return c;
+  }
+  function r20CmpChart(A, B, ids) {
+    const W = 640, H = 170, top = 12, bot = 28, n = Math.max(ids.length, 1), gw = W / n, max = Math.max(0.5, ...ids.map(id => Math.max(A.gs[id] || 0, B.gs[id] || 0) / 3600000));
+    const step = niceStep(max), ymax = Math.ceil(max / step) * step, y = v => top + (H - top - bot) * (1 - v / ymax);
+    let s = '';
+    for (let v = 0; v <= ymax + 1e-9; v += step) s += '<line x1="0" x2="' + W + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="r20-gl"/><text x="2" y="' + (y(v) - 2).toFixed(1) + '" class="r20-gt">' + r1(v) + 'h</text>';
+    ids.forEach((id, i) => {
+      const c = colorOf(id), va = (A.gs[id] || 0) / 3600000, vb = (B.gs[id] || 0) / 3600000, bw = Math.min(26, gw * 0.3), x0 = i * gw + gw / 2 - bw - 1;
+      const nm = id === R11A.OTHER ? 'Other' : r9Name(id, true) || r20Title(id);
+      s += '<rect x="' + x0.toFixed(1) + '" y="' + y(va).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, y(0) - y(va)).toFixed(1) + '" rx="3" fill="' + h(c) + '" fill-opacity=".38"><title>' + h(nm + ', ' + r20MonName(A.k) + ': ' + fmtMin(va * 60)) + '</title></rect>' +
+        '<rect x="' + (x0 + bw + 2).toFixed(1) + '" y="' + y(vb).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, y(0) - y(vb)).toFixed(1) + '" rx="3" fill="' + h(c) + '"><title>' + h(nm + ', ' + r20MonName(B.k) + ': ' + fmtMin(vb * 60)) + '</title></rect>' +
+        '<text x="' + (i * gw + gw / 2).toFixed(1) + '" y="' + (H - 9) + '" class="r20-gx" text-anchor="middle">' + h(nm.length > 14 ? nm.slice(0, 13) + '…' : nm) + '</text>';
+    });
+    const alt = 'Hours per goal: ' + ids.map(id => (id === R11A.OTHER ? 'Other' : r20Title(id)) + ' ' + fmtMin((A.gs[id] || 0) / 60000) + ' then ' + fmtMin((B.gs[id] || 0) / 60000)).join(', ');
+    return '<svg class="r20-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + h(alt) + '">' + s + '</svg>';
+  }
+  function r20CmpCard() {
+    const c = r20CmpState(); if (!c) return '';
+    const A = r20MonthData(c.a), B = r20MonthData(c.b), opts = sel => { let o = ''; for (let i = 0; i < 24; i++) { const k = r20MonKey(S.today, i); o += '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + h(r20MonName(k)) + '</option>'; } return o; };
+    const ids = Object.keys(Object.assign({}, A.gs, B.gs)).sort((x, y) => (x === R11A.OTHER) - (y === R11A.OTHER) || ((B.gs[y] || 0) + (A.gs[y] || 0)) - ((B.gs[x] || 0) + (A.gs[x] || 0)));
+    const hm = ms => ms > 0 ? fmtMin(ms / 60000) : '–', diff = (a, b) => { if (!(a > 0) && !(b > 0)) return ''; const d = Math.round((b - a) / 360000) / 10; return d === 0 ? '<span class="muted">same</span>' : '<span class="muted">' + (d > 0 ? '+' : '−') + Math.abs(d) + ' h</span>'; };
+    const row = (label, a, b, extra) => '<tr><th scope="row">' + label + '</th><td>' + a + '</td><td>' + b + '</td><td class="r20-d">' + (extra || '') + '</td></tr>';
+    return '<section class="card r20-cmp" aria-label="Compare months"><div class="r20-ch"><h4>' + ic('chart') + ' Compare months</h4><span class="spacer"></span>' +
+      '<label class="r20-ms"><span class="r20-sw r20-swa" aria-hidden="true"></span><select id="r20-ma" aria-label="First month">' + opts(c.a) + '</select></label><span class="muted">and</span>' +
+      '<label class="r20-ms"><span class="r20-sw" aria-hidden="true"></span><select id="r20-mb" aria-label="Second month">' + opts(c.b) + '</select></label>' +
+      '<button type="button" class="btn-text ib" data-act="r20-cmp" aria-label="Close Compare months" title="Close">' + ic('x') + '</button></div>' +
+      (ids.length ? r20CmpChart(A, B, ids) : '<p class="small muted">No time recorded in these months.</p>') +
+      '<div class="r20-tw"><table class="r20-tb"><thead><tr><th></th><th scope="col">' + h(r20MonName(A.k)) + '</th><th scope="col">' + h(r20MonName(B.k)) + '</th><th></th></tr></thead><tbody>' +
+      ids.map(id => row('<span class="dot" style="background:' + h(colorOf(id)) + '"></span>' + h(id === R11A.OTHER ? 'Other (no goal)' : r20Title(id)), hm(A.gs[id]), hm(B.gs[id]), diff(A.gs[id], B.gs[id]))).join('') +
+      row('<b>Total</b>', '<b>' + hm(A.tot) + '</b>', '<b>' + hm(B.tot) + '</b>', diff(A.tot, B.tot)) +
+      row('Tasks done', A.tasks, B.tasks) + row('Focus sessions', A.focus, B.focus) +
+      row('Best day', A.best ? h(r20Md(A.best)) + ' <span class="muted">' + h(fmtMin(A.bestMs / 60000)) + '</span>' : '–', B.best ? h(r20Md(B.best)) + ' <span class="muted">' + h(fmtMin(B.bestMs / 60000)) + '</span>' : '–') +
+      '</tbody></table></div></section>';
+  }
+  view.addEventListener('change', e => {
+    const t = e.target; if (!t || (t.id !== 'r20-ma' && t.id !== 'r20-mb') || !S.r20Cmp) return;
+    if (/^\d{4}-\d{2}$/.test(t.value)) S.r20Cmp[t.id === 'r20-ma' ? 'a' : 'b'] = t.value;
+    render(); const f = view.querySelector('#' + t.id); if (f) { try { f.focus(); } catch (x) { /* ignore */ } }
+  });
+  // ---------- I3: your year in goals ----------
+  function r20YearData(y) {
+    const a = y + '-01-01', b = y + '-12-31', m = r11aMap(), per = {}, mon = {}, gs = {};
+    Object.keys(m).forEach(d => { if (d < a || d > b) return; Object.keys(m[d]).forEach(pid => { const v = m[d][pid], key = pid && pid !== INBOX_ID && projectById(pid) ? pid : R11A.OTHER; gs[key] = (gs[key] || 0) + v; per[d] = (per[d] || 0) + v; mon[d.slice(0, 7)] = (mon[d.slice(0, 7)] || 0) + v; }); });
+    const fin = allGoalProjects().filter(p => { const g = S.goals[p.id]; return g && g.completed && String(g.completedOn || (g.lookBack && g.lookBack.finishedOn) || '').slice(0, 4) === String(y); }).map(p => {
+      const g = S.goals[p.id], lb = g.lookBack || {}, on = g.completedOn || lb.finishedOn;
+      const res = lb.result || (lb.total > 0 ? r1(lb.value) + ' of ' + r1(lb.total) + (lb.unit ? ' ' + lb.unit : '') : '');
+      return { pid: p.id, title: p.title, on, res, hours: +lb.hours || 0 };
+    }).sort((x, z) => (x.on < z.on ? -1 : 1));
+    const stages = [];
+    allGoalProjects().forEach(p => { const g = S.goals[p.id]; ((g && g.stages) || []).forEach(s => { if (String(s.closedAt || s.to).slice(0, 4) === String(y)) stages.push({ pid: p.id, title: p.title, s }); }); });
+    let tasks = 0; Object.keys(S.idx).forEach(id => { const t = S.idx[id]; if (t.isDone && t.doneOn && r11aLeaf(t) && logicalDay(t.doneOn).slice(0, 4) === String(y)) tasks++; });
+    let notes = 0; const inY = at => +at > 0 && localDay(new Date(+at)).slice(0, 4) === String(y);
+    Object.keys(S.goals || {}).forEach(pid => { const g = S.goals[pid]; (g.comments || []).forEach(c => { if (inY(c.at)) notes++; }); (g.milestones || []).forEach(ms => (ms.comments || []).forEach(c => { if (inY(c.at)) notes++; })); });
+    Object.keys(S.set.reviewNotes || {}).forEach(k => { const o = S.set.reviewNotes[k]; if (k.slice(0, 4) === String(y) && o && (o.good || o.bad || o.next)) notes++; });
+    const bestM = Object.keys(mon).sort((x, z) => mon[z] - mon[x])[0] || '';
+    return { y, a, b, gs, mon, fin, stages, tasks, notes, bestM, tot: Object.keys(gs).reduce((s, k) => s + gs[k], 0) };
+  }
+  function r20YearBody(Y, forFile) {
+    const nm = id => id === R11A.OTHER ? 'Other (no goal)' : r20Title(id), fd = d => fmtDay(d, { month: 'short', day: 'numeric' });
+    const ids = Object.keys(Y.gs).sort((x, z) => (x === R11A.OTHER) - (z === R11A.OTHER) || Y.gs[z] - Y.gs[x]), maxG = Math.max(1, ...ids.map(id => Y.gs[id]));
+    const maxM = Math.max(1, ...Object.keys(Y.mon).map(k => Y.mon[k]));
+    const num = (v, l) => '<div class="r20-yn"><b>' + v + '</b><span>' + l + '</span></div>';
+    let s = '<div class="r20-ynums">' + num(Y.fin.length, Y.fin.length === 1 ? 'goal finished' : 'goals finished') + num(h(fmtMin(Y.tot / 60000)), 'recorded') + num(Y.tasks, 'tasks done') +
+      num(Y.bestM ? h(fmtDay(Y.bestM + '-01', { month: 'long' })) : '–', Y.bestM ? 'best month, ' + h(fmtMin(Y.mon[Y.bestM] / 60000)) : 'no time recorded') + num(Y.notes, Y.notes === 1 ? 'note written' : 'notes written') + '</div>';
+    s += '<h2 class="r20-yh">Month by month</h2><div class="r20-mon" role="img" aria-label="' + h('Hours per month: ' + Object.keys(Y.mon).sort().map(k => fmtDay(k + '-01', { month: 'short' }) + ' ' + fmtMin(Y.mon[k] / 60000)).join(', ')) + '">' +
+      Array.from({ length: 12 }, (_, i) => { const k = Y.y + '-' + pad(i + 1), v = Y.mon[k] || 0; return '<span class="r20-mb' + (k === Y.bestM ? ' best' : '') + '" title="' + h(fmtDay(k + '-01', { month: 'long' }) + ': ' + fmtMin(v / 60000)) + '"><i style="height:' + (v ? Math.max(4, Math.round(v / maxM * 100)) : 0) + '%"></i><em>' + h(fmtDay(k + '-01', { month: 'narrow' })) + '</em></span>'; }).join('') + '</div>';
+    s += '<h2 class="r20-yh">Goals finished</h2>' + (Y.fin.length ? '<ul class="r20-yf">' + Y.fin.map(f => '<li><b>' + h(f.title) + '</b> <span class="muted">· ' + h(fd(f.on)) + (f.hours ? ' · ' + h(fmtMin(f.hours * 60)) : '') + '</span>' + (f.res ? '<div class="r20-yr">' + h(f.res) + '</div>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">None finished this year' + (Y.y === +S.today.slice(0, 4) ? ' yet' : '') + '.</p>');
+    s += '<h2 class="r20-yh">Hours per goal</h2>' + (ids.length ? '<div class="r20-yg">' + ids.map(id => '<div class="r20-ygr"><span class="r20-ygn">' + (forFile ? '' : '<span class="dot" style="background:' + h(colorOf(id)) + '"></span>') + h(nm(id)) + '</span><span class="r20-ygb"><i style="width:' + Math.max(2, Math.round(Y.gs[id] / maxG * 100)) + '%;' + (forFile ? '' : 'background:' + h(colorOf(id))) + '"></i></span><b>' + h(fmtMin(Y.gs[id] / 60000)) + '</b></div>').join('') + '</div>' : '<p class="muted">No time recorded.</p>');
+    if (Y.stages.length) s += '<h2 class="r20-yh">Stages</h2><ul class="r20-yf">' + Y.stages.map(x => '<li><b>' + h(x.title) + '</b> <span class="muted">· ' + h(fd(x.s.from) + ' – ' + fd(x.s.to)) + (x.s.target ? ' · ' + r1(x.s.done) + ' of ' + r1(x.s.target) : '') + '</span></li>').join('') + '</ul>';
+    return s;
+  }
+  function r20YearYears() { const ys = {}; ys[S.today.slice(0, 4)] = 1; try { Object.keys(r9YearsWithWork()).forEach(y => { ys[y] = 1; }); } catch (e) { /* ignore */ } return Object.keys(ys).map(Number).filter(y => y >= 2000 && y <= 2100).sort((a, b) => b - a); }
+  function r20YearPage() {
+    const y = S.r20Year, Y = r20YearData(y), ys = r20YearYears();
+    return '<div class="pg-head"><button class="btn-text" data-act="r20-year" data-y="">' + ic('back') + ' History</button><h1 class="r9-t">Your year</h1><span class="spacer"></span>' +
+      '<select id="r20-ysel" aria-label="Year">' + ys.map(v => '<option value="' + v + '"' + (v === y ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +
+      '<button class="btn-text" data-act="r20-ysave">' + ic('note') + ' Save as a file</button></div><div class="card r20-year">' + r20YearBody(Y, false) + '</div>';
+  }
+  function r20YearFile(y) {
+    const Y = r20YearData(y);
+    const css = '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:24px auto;max-width:760px;padding:0 16px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111;background:#fff}' +
+      'h1{font-size:21px;margin:0 0 2px}.r20-yh{font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 6px;padding-bottom:3px;border-bottom:1px solid #bbb}.muted,.m{color:#555}' +
+      '.r20-ynums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.r20-yn{border:1px solid #ccc;border-radius:6px;padding:8px 10px}.r20-yn b{display:block;font-size:17px}.r20-yn span{color:#444;font-size:11px}' +
+      '.r20-mon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:110px;align-items:end}.r20-mb{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}.r20-mb i{display:block;background:#333;border-radius:3px 3px 0 0}.r20-mb em{font-style:normal;font-size:10px;color:#444}' +
+      '.r20-yf{margin:2px 0 6px;padding-left:18px}.r20-yf li{margin:3px 0}.r20-yr{color:#333}.r20-ygr{display:grid;grid-template-columns:170px 1fr 70px;gap:8px;align-items:center;margin:3px 0}.r20-ygb{background:#eee;height:10px;border-radius:5px;overflow:hidden}.r20-ygb i{display:block;height:100%;background:#333}.r20-ygr b{text-align:right}' +
+      '@media print{body{margin:0;max-width:none;padding:0}}@media (max-width:560px){.r20-ynums{grid-template-columns:repeat(2,1fr)}.r20-ygr{grid-template-columns:110px 1fr 56px}}';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>My year in goals ' + y + '</title><style>' + css + '</style></head><body><header><h1>My year in goals · ' + y + '</h1><p class="m">Made ' + h(r16Fd(S.today, true)) + '</p></header>' + r20YearBody(Y, true) + '</body></html>';
+  }
+  renderHistory = (orig => function () {
+    if (S.r20Year) { view.innerHTML = r20YearPage(); return; }
+    return orig.apply(null, arguments);
+  })(renderHistory);
+  view.addEventListener('change', e => { const t = e.target; if (!t || t.id !== 'r20-ysel') return; S.r20Year = +t.value || S.r20Year; render(); const f = view.querySelector('#r20-ysel'); if (f) { try { f.focus(); } catch (x) { /* ignore */ } } });
+  // ---------- X1: export to a spreadsheet (CSV, UTF-8 with BOM) ----------
+  function r20Csv(head, rows) {
+    const sep = defaultSep(), cell = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = '\'' + s; return s.indexOf(sep) >= 0 || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return '﻿' + [head].concat(rows).map(r => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  }
+  function r20Num(v) { const s = String(Math.round(v * 100) / 100); return defaultSep() === ';' ? s.replace('.', ',') : s; }
+  function r20GoalName(pid) { const p = pid && pid !== INBOX_ID ? projectById(pid) : null; return p ? p.title : ''; }
+  function r20CsvData(kind) {
+    const dd = d => d || '', yes = b => b ? 'yes' : 'no';
+    if (kind === 'tasks') {
+      const rows = Object.keys(S.idx).map(id => S.idx[id]).filter(t => t && t.title != null).map(t => {
+        const pid = projectOf(t), g = pid && S.goals[pid], ms = g ? msOf(g, t) : '', m = ms && g.milestones.find(x => x.id === ms);
+        return [(t.parentId && S.idx[t.parentId] ? S.idx[t.parentId].title + ' › ' : '') + t.title, r20GoalName(pid), m ? m.title : '', Math.round((+t.timeEstimate || 0) / 60000), Math.round(tSpent(t) / 60000), yes(t.isDone), dd(ownDay(t)), t.isDone && t.doneOn ? logicalDay(t.doneOn) : '', t._arch ? 'yes' : ''];
+      }).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1));
+      return r20Csv(['title', 'goal', 'sub-goal', 'estimate (min)', 'time spent (min)', 'done', 'due day', 'done day', 'archived'], rows);
+    }
+    if (kind === 'time') return r20Csv(['date', 'task', 'goal', 'minutes'], timeRows('', '').map(r => [r.date, r.task, r.goal, r.minutes]));
+    const ps = allGoalProjects().filter(p => S.goals[p.id]);
+    if (kind === 'goals') return r20Csv(['goal', 'status', 'start', 'deadline', 'measure', 'target', 'weekly target', 'hours recorded', 'tasks done', 'sub-goals done', 'sub-goals', 'category', 'priority', 'completed on', 'starts after', 'why'], ps.map(p => {
+      const g = goal(p.id), st = status(p.id), leaves = S.leaves[p.id] || [];
+      return [p.title, g.archived ? 'Archived' : r9Status(st).label, dd(g.startDay), dd(g.deadline), g.measure.type, g.measure.total || '', g.measure.weekly || '', r20Num(spentMs(p.id) / 3600000), leaves.filter(t => t.isDone).length, g.milestones.filter(m => m.done).length, g.milestones.length, g.category, g.priority, dd(g.completedOn), r20Title(r20AfterOf(p.id)), g.why];
+    }));
+    const rows = []; ps.forEach(p => { const g = goal(p.id); sgSorted(g).forEach(m => { const inf = sgInfo(p.id, g, m); rows.push([p.title, m.title, dd(m.date), typeof m.done === 'string' ? m.done : m.done ? 'yes' : '', +m.hours > 0 ? m.hours : '', inf.total, inf.done, r20Num(inf.ms / 3600000)]); }); });
+    return r20Csv(['goal', 'sub-goal', 'date', 'done', 'hours target', 'tasks', 'tasks done', 'hours recorded'], rows);
+  }
+  function r20CsvCard() {
+    const b = (k, label) => '<button type="button" class="btn-text" data-act="r20-csv" data-k="' + k + '">' + ic('list') + ' ' + label + '</button>';
+    return '<div class="card r20-csv"><h4>' + ic('list') + ' Export to a spreadsheet</h4><p class="small muted" style="margin:0 0 8px">One file per kind, for Excel or Google Sheets. Diacritics (ă, î, ș, ț) stay right.</p>' +
+      '<div class="btns r20-cb">' + b('tasks', 'Tasks') + b('time', 'Time') + b('goals', 'Goals') + b('subgoals', 'Sub-goals') + '</div>' +
+      '<p class="small muted set-note">The separator follows "Made for" in Download my time (now: ' + (defaultSep() === ';' ? 'semicolon, Romanian or European Excel' : 'comma, English Excel or Google Sheets') + ').</p></div>';
+  }
+  // ---------- C2: compact pages (this device) ----------
+  function r20CompactOn() { try { return localStorage.getItem(R20.CK) === '1'; } catch (e) { return false; } }
+  function r20CompactApply() { document.body.classList.toggle('r20-compact', r20CompactOn()); }
+  function r20LookCard() {
+    return '<div class="card r20-look"><h4>' + ic('sliders') + ' Goals look</h4><label class="ck"><input type="checkbox" id="r20-compact"' + (r20CompactOn() ? ' checked' : '') + ' /> Compact: less space, smaller text on every page</label>' +
+      '<p class="small muted set-note">Only on this device. It is saved right away.</p></div>';
+  }
+  view.addEventListener('change', e => {
+    const t = e.target; if (!t || t.id !== 'r20-compact') return;
+    try { if (t.checked) localStorage.setItem(R20.CK, '1'); else localStorage.removeItem(R20.CK); } catch (x) { /* storage blocked: this visit only */ }
+    document.body.classList.toggle('r20-compact', !!t.checked);
+  });
+  r20CompactApply();
+  // ---------- after each render: put the round 20 parts on the page ----------
+  function r20AfterRender() {
+    if (S.loading || S.error || !S.dataOk || view.querySelector('.gc-crash')) return;
+    if (S.tab === 'today') {
+      const ql = view.querySelector('#ql'), pc = ql && ql.closest('.card');
+      if (pc && !view.querySelector('.r20-wait')) { const wc = r20WaitCard(''); if (wc) pc.insertAdjacentHTML('afterend', wc); }
+      if (R20.low && pc && !view.querySelector('.r20-low')) pc.insertAdjacentHTML('beforebegin', r20LowCard());
+      const mn = view.querySelector('.r9-day .r9-menu');
+      if (mn && !mn.querySelector('[data-act=r20-low]')) {
+        const first = mn.querySelector('.r14-msep');
+        const b = '<button class="btn-text r9-mi" data-act="r20-low" aria-pressed="' + R20.low + '">' + ic('sun') + (R20.low ? ' Hide low energy' : ' Low energy') + '</button>';
+        if (first) first.insertAdjacentHTML('beforebegin', b); else mn.insertAdjacentHTML('beforeend', b);
+      }
+    } else if (S.tab === 'goals' && !S.openGoalId) {
+      view.querySelectorAll('.goal-card[data-id]').forEach(c => {
+        const pid = c.dataset.id, hd = c.querySelector('.gc-head'); if (!hd || c.querySelector('.r20-c')) return;
+        let add = r20AfterLine(pid) + r20ShiftLine(pid);
+        if (!c.querySelector('.gc-why') && r20WhyShow(pid)) add += r20WhyHtml(pid);
+        if (add) hd.insertAdjacentHTML('afterend', '<div class="r20-c">' + add + '</div>');
+      });
+    } else if (S.tab === 'goals' && S.openGoalId && projectById(S.openGoalId)) {
+      const pid = S.openGoalId, hero = view.querySelector('.g-hero .gh-main');
+      if (hero && !hero.querySelector('.r20-c')) {
+        const why = hero.querySelector(':scope > .why'), show = r20WhyShow(pid);
+        if (why && show) why.remove();
+        const add = r20AfterLine(pid) + r20ShiftLine(pid) + (show ? r20WhyHtml(pid) : '');
+        const h2 = hero.querySelector('h2'); if (add && h2) h2.insertAdjacentHTML('afterend', '<div class="r20-c">' + add + '</div>');
+      }
+      const fs = view.querySelector('.g-set .fields'); if (fs && !fs.querySelector('#r20-after')) fs.insertAdjacentHTML('beforeend', r20AfterField(pid));
+      const plan = view.querySelector('.pl-plan'); if (plan && !view.querySelector('.r20-wait')) { const wc = r20WaitCard(pid); if (wc) plan.insertAdjacentHTML('beforebegin', wc); }
+      const W = r20Marks('waiting');
+      view.querySelectorAll('.pl-plan input[data-done]').forEach(ck => { if (!W[ck.dataset.done] || ck.checked) return; const tt = ck.closest('.task'), sp = tt && tt.querySelector('.t'); if (sp && !sp.querySelector('.r20-wtag')) sp.insertAdjacentHTML('beforeend', ' <span class="r20-wtag" title="' + h('Waiting for ' + W[ck.dataset.done].v.who) + '">waiting</span>'); });
+    } else if (S.tab === 'planner') {
+      const side = view.querySelector('.r8p-side'); if (side && !view.querySelector('.r20-board')) { const b = r20BoardHtml('planner'); const ap = side.querySelector('.r14-ap'); if (b) { if (ap) ap.insertAdjacentHTML('afterend', b); else side.insertAdjacentHTML('afterbegin', b); } }
+    } else if (S.tab === 'review') {
+      const wr = weekRange(S.reviewAnchor || S.today), nx = view.querySelector('textarea[data-rn=next]'), card = nx && nx.closest('.card');
+      if (card && S.today >= wr[0] && S.today <= wr[1] && !view.querySelector('.r20-board')) { const b = r20BoardHtml('review'); if (b) card.insertAdjacentHTML('afterend', '<div class="r20-rvb"><div class="sec-h">' + ic('calendar') + ' Plan next week</div>' + b + '</div>'); }
+    } else if (S.tab === 'progress') {
+      const hd = view.querySelector('.pg-head');
+      if (hd && !hd.querySelector('[data-act=r20-cmp]')) hd.insertAdjacentHTML('beforeend', '<button type="button" class="btn-text" data-act="r20-cmp" aria-pressed="' + !!S.r20Cmp + '">' + ic('chart') + ' Compare months</button>');
+      if (hd && S.r20Cmp && !view.querySelector('.r20-cmp')) hd.insertAdjacentHTML('afterend', r20CmpCard());
+    } else if (S.tab === 'history' && !S.r20Year) {
+      const hd = view.querySelector('.pg-head');
+      if (hd && !hd.querySelector('[data-act=r20-year]')) hd.insertAdjacentHTML('beforeend', '<button type="button" class="btn-text" data-act="r20-year" data-y="' + h(S.today.slice(0, 4)) + '">' + ic('trophy') + ' Your year</button>');
+    } else if (S.tab === 'settings') {
+      const gr = view.querySelector('#set-goalrules'); if (gr && !view.querySelector('.r20-look')) gr.parentNode.insertAdjacentHTML('beforeend', r20LookCard());
+      const ss = view.querySelector('.set-save'); if (ss && !view.querySelector('.r20-csv')) ss.insertAdjacentHTML('beforebegin', '<div class="set-grid r20-sg">' + r20CsvCard() + '</div>');
+    }
+  }
+  render = (orig => function () {
+    R9P.depth++; if (R9P.depth === 1) { R9P.m = {}; if (R9B.tipFor) r9TipHide(); }
+    try { const r = orig.apply(null, arguments); try { r20AfterRender(); } catch (e) { errLogAdd(e, 'r20 after'); } return r; }
+    finally { R9P.depth--; if (!R9P.depth) R9P.m = null; }
+  })(render);
+  Object.assign(acts, { // added after the safe-saves loop: each one has its own guard
+    'r20-got': r20G(el => r20Got(el.dataset.id)),
+    'r20-wedit': r20G(el => r20WaitDialog(el.dataset.id)),
+    'r20-low': r20G(() => { R20.low = !R20.low; const d = view.querySelector('.r9-day[open]'); if (d) d.open = false; render(); if (R20.low) { const c = view.querySelector('.r20-low'); if (c) { try { c.scrollIntoView({ block: 'nearest' }); const f = c.querySelector('.r20-go') || c.querySelector('button'); if (f) f.focus(); } catch (e) { /* ignore */ } } } }),
+    'r20-shift': r20G(el => r20ShiftDialog(el.dataset.id)),
+    'r20-shift-no': r20G(el => { const s = r20ShiftInfo(el.dataset.id); if (!s) return; return patchGoal(el.dataset.id, gg => { gg.afterShift = s.key; }, 'The dates stay as they are.'); }),
+    'r20-bsave': r20G(el => r20BoardSave(el)),
+    'r20-why-x': r20G(el => r20WhyHide(el.dataset.id)),
+    'r20-cmp': r20G(() => { S.r20Cmp = S.r20Cmp ? null : { a: r20MonKey(S.today, 1), b: r20MonKey(S.today, 0) }; render(); }),
+    'r20-year': r20G(el => { S.r20Year = el.dataset.y ? +el.dataset.y : null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }),
+    'r20-ysave': r20G(() => { const y = S.r20Year; if (!y) return; const name = 'My year in goals ' + y + '.html'; if (downloadText(name, r20YearFile(y))) toast('Saved "' + name + '". It stays on this device.'); else toast('The file could not be saved here.'); }),
+    'r20-csv': r20G(el => { const k = el.dataset.k, name = k + '.csv'; if (downloadText(name, r20CsvData(k))) toast('Saved "' + name + '".'); else toast('The file could not be saved here.'); }),
+  });
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '.r20-wait,.r20-low{margin-top:12px}.r20-low{margin:0 0 12px}.r20-wait h4,.r20-low h4{margin:0}.r20-n{font-weight:600;font-size:.85em}' +
+    '.r20-wl,.r20-ll{list-style:none;margin:6px 0 0;padding:0}' +
+    '.r20-wr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:7px 0 7px 10px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:inset 3px 0 0 var(--gc)}.r20-wr:first-child{border-top:0}' +
+    '.r20-wt{flex:1 1 220px;min-width:0;text-align:left;background:none;border:0;padding:2px 0;font:inherit;font-weight:600;color:var(--text-color);cursor:pointer;overflow-wrap:anywhere;min-height:0}.r20-wt:hover{text-decoration:underline}' +
+    '.r20-wm2{flex:1 1 160px;min-width:0}.r20-fu{flex:none;color:var(--text-color);display:inline-flex;align-items:center;gap:4px}.r20-fu .ic{width:13px;height:13px;color:var(--palette-accent-500,#f0a020)}' +
+    '.r20-got{flex:none;min-height:30px!important;padding:0 10px!important;font-size:.8rem!important;margin-left:auto}' +
+    '.r20-ch{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}.r20-ch .ib{min-height:30px;min-width:30px;padding:0}' +
+    '.r20-lr{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}.r20-lr:first-child{border-top:0}' +
+    '.r20-go{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;display:grid;place-items:center}.r20-lt{min-width:0;display:flex;flex-direction:column}.r20-lt b{font-weight:600;overflow-wrap:anywhere}' +
+    '.r20-wd{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.r20-wd summary{cursor:pointer;font-weight:600;font-size:.88rem}.r20-wd[open] summary{margin-bottom:6px}.r20-wd .ic{width:14px;height:14px;vertical-align:-2px}' +
+    '.r20-row{display:flex;flex-wrap:wrap;gap:8px}.r20-row .f{flex:1 1 150px}.r20-dt{margin:-4px 0 10px;overflow-wrap:anywhere}' +
+    '.r20-wtag{font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-color-muted);border:1px solid var(--line);border-radius:99px;padding:0 6px;vertical-align:1px}' +
+    '.r20-c{display:grid;gap:6px;margin:8px 0 2px}.r20-aft{display:flex;align-items:center;gap:6px;color:var(--text-color-muted)}.r20-aft .ic{width:14px;height:14px}' +
+    '.r20-shift{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--pri) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--pri) 25%,var(--line))}.r20-shift .ic{width:15px;height:15px;color:var(--pri)}.r20-shift .spacer{min-width:180px}.r20-shift .btn-text{min-height:28px;padding:0 8px;font-size:.8rem}' +
+    '.r20-sl{list-style:none;margin:0 0 6px;padding:0;max-height:min(300px,50vh);overflow:auto;border-top:1px solid var(--line)}.r20-sl li{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);font-size:.86rem}.r20-sl b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.r20-sl span{flex:none;font-variant-numeric:tabular-nums}' +
+    '.r20-why{position:relative;margin:0;padding:6px 34px 6px 12px;border-left:3px solid var(--gc,var(--pri));background:color-mix(in srgb,var(--gc,var(--pri)) 6%,transparent);border-radius:0 8px 8px 0}.r20-why blockquote{margin:0;font-style:italic;font-size:.9rem;line-height:1.4;color:var(--text-color);overflow-wrap:anywhere}' +
+    '.r20-x{position:absolute;top:2px;right:2px;width:28px;height:28px;min-height:0;min-width:0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--text-color-muted);cursor:pointer}.r20-x:hover,.r20-x:focus-visible{background:var(--hover);color:var(--text-color)}.r20-x .ic{width:14px;height:14px}' +
+    '.r20-board h4{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.r20-bh,.r20-br{display:grid;grid-template-columns:minmax(0,1.3fr) 64px minmax(150px,1.6fr);gap:8px;align-items:center}.r20-bh{margin:4px 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}.r20-bh span:nth-child(2){text-align:right}' +
+    '.r20-br{padding:5px 0;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}.r20-bn{display:flex;align-items:center;gap:6px;min-width:0}.r20-bt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:.88rem}' +
+    '.r20-bl{text-align:right;font-variant-numeric:tabular-nums}.r20-bv{display:flex;align-items:center;gap:6px;min-width:0}.r20-bv input[type=range]{flex:1;min-width:60px;accent-color:var(--gc);margin:0}.r20-bv input[type=number]{width:64px;min-height:32px;padding:2px 6px;text-align:right}' +
+    '.r20-bf{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.r20-over{color:var(--danger,#c62828);font-weight:600}.r20-rvb{margin-top:16px}' +
+    '.r20-cmp{margin-bottom:16px}.r20-cmp select{min-height:32px;max-width:170px}.r20-ms{display:inline-flex;align-items:center;gap:6px}.r20-sw{width:12px;height:12px;border-radius:3px;background:var(--text-color);flex:none}.r20-swa{opacity:.38}' +
+    '.r20-chart{width:100%;height:auto;display:block;margin:8px 0}.r20-gl{stroke:var(--line);stroke-width:1}.r20-gt,.r20-gx{font-size:10px;fill:var(--text-color-muted)}' +
+    '.r20-tw{overflow-x:auto}.r20-tb{width:100%;border-collapse:collapse;font-size:.86rem}.r20-tb th,.r20-tb td{padding:5px 6px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+    '.r20-tb th[scope=row],.r20-tb thead th:first-child{text-align:left;font-weight:500;white-space:normal}.r20-tb thead th{font-size:.76rem;color:var(--text-color-muted);font-weight:600}.r20-tb .dot{margin-right:6px}.r20-d{width:1%}' +
+    '.r20-year .r20-yh{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-color-muted);margin:18px 0 8px}.r20-ynums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.r20-yn{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.r20-yn b{font-size:1.15rem}.r20-yn span{font-size:.76rem;color:var(--text-color-muted)}' +
+    '.r20-mon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:110px;align-items:end}.r20-mb{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;gap:2px}.r20-mb i{display:block;background:color-mix(in srgb,var(--pri) 55%,var(--line));border-radius:3px 3px 0 0}.r20-mb.best i{background:var(--pri)}.r20-mb em{font-style:normal;font-size:.7rem;color:var(--text-color-muted)}' +
+    '.r20-yf{margin:0;padding-left:18px}.r20-yf li{margin:4px 0}.r20-yr{font-size:.86rem;color:var(--text-color-muted)}.r20-ygr{display:grid;grid-template-columns:minmax(0,200px) 1fr 70px;gap:8px;align-items:center;margin:4px 0;font-size:.88rem}.r20-ygn{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.r20-ygb{height:10px;border-radius:5px;background:var(--hover);overflow:hidden}.r20-ygb i{display:block;height:100%;border-radius:5px}.r20-ygr b{text-align:right;font-variant-numeric:tabular-nums}' +
+    '.r20-sg{margin-top:14px}.r20-cb{flex-wrap:wrap}' +
+    '@media (max-width:560px){.r20-bh{display:none}.r20-br{grid-template-columns:minmax(0,1fr) 54px;row-gap:2px}.r20-bv{grid-column:1 / -1}.r20-ynums{grid-template-columns:repeat(2,minmax(0,1fr))}.r20-ygr{grid-template-columns:minmax(0,110px) 1fr 56px}.r20-got{margin-left:0}.r20-cmp .r20-ch .spacer{display:none}.r20-cmp select{max-width:140px}}' +
+    // C2 compact: the same pages with less air
+    'body.r20-compact{font-size:.94em}body.r20-compact .card{padding:10px 12px}body.r20-compact .section{margin-top:10px}body.r20-compact h1{font-size:1.45rem}body.r20-compact .hero{padding-top:6px;padding-bottom:6px}' +
+    'body.r20-compact .set-grid,body.r20-compact .td-grid,body.r20-compact .pg-grid{gap:10px}body.r20-compact .tl-row{padding-top:3px;padding-bottom:3px}body.r20-compact .sec-h{margin-bottom:6px}body.r20-compact .goal-card .gd-acts{margin-top:6px}' +
+    '</style>');
+  if (window.__gcTest) window.__gcTest.r20 = { R20, wait: id => r20Wait(id), easy: id => r20Easy(id), put: (k, id, v, m) => r20Put(k, id, v, m), got: id => r20Got(id), low: () => r20LowList().map(x => x.u.id),
+    blocked: pid => r20Blocked(pid), choices: pid => r20AfterChoices(pid).map(p => p.id), shift: pid => r20ShiftInfo(pid), whyShow: pid => r20WhyShow(pid), month: k => r20MonthData(k), year: y => r20YearData(y),
+    yearFile: y => r20YearFile(y), csv: k => r20CsvData(k), board: () => r20BoardRows(addDays(wkStart(S.today), 7)), cap: w => r20CapMin(w), shares: () => apFairShares(), reloadData: async () => { await loadData(); buildIndex(); render(); } };
+  // ==================== end of round 20 ====================
 
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
