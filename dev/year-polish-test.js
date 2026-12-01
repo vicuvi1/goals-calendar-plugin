@@ -84,11 +84,14 @@ const boot = async (settings, goals) => {
 
   // ---------- 3. month plan ----------
   const row = id => q('[data-mp=' + id + ']').closest('.mp-row');
-  ok('a planned goal shows a bar of logged against planned', !!row('p1').querySelector('.bar .fill') && /2h 30m of 12h/.test(txt(row('p1').querySelector('.mp-n'))), txt(row('p1')));
-  ok('no plan: no empty bar, just the logged time', !row('p2').querySelector('.bar') && /1h logged/.test(txt(row('p2').querySelector('.mp-n'))), txt(row('p2')));
+  // the month plan counts only THIS month: on the 1st or 2nd, the time logged 1–2 days ago belongs to last month
+  const inM = n => day(-n).slice(0, 7) === day(0).slice(0, 7), fm = m => { const hh = Math.floor(m / 60), mm = m % 60; return (hh ? hh + 'h' : '') + (hh && mm ? ' ' : '') + (mm ? mm + 'm' : '') || '0m'; };
+  const p1m = 90 + (inM(2) ? 60 : 0), p2m = inM(1) ? 60 : 0;
+  ok('a planned goal shows a bar of logged against planned', !!row('p1').querySelector('.bar .fill') && txt(row('p1').querySelector('.mp-n')).indexOf(fm(p1m) + ' of 12h') >= 0, txt(row('p1')));
+  ok('no plan: no empty bar, just the logged time', !row('p2').querySelector('.bar') && (p2m ? txt(row('p2').querySelector('.mp-n')).indexOf(fm(p2m) + ' logged') >= 0 : /Nothing logged/.test(txt(row('p2')))), txt(row('p2')));
   ok('no plan and nothing logged says so plainly', /Nothing logged/.test(txt(row('p3'))));
   ok('a small Plan box in its own column', !!row('p1').querySelector('label.mp-in input[type=number]') && /Plan/.test(txt(row('p1').querySelector('.mp-in'))));
-  ok('a clear total line', /Total/.test(txt(q('.mp-tot'))) && /3h 30m logged of 12h planned/.test(txt(q('.mp-tot'))), txt(q('.mp-tot')));
+  ok('a clear total line', /Total/.test(txt(q('.mp-tot'))) && txt(q('.mp-tot')).indexOf(fm(p1m + p2m) + ' logged of 12h planned') >= 0, txt(q('.mp-tot')));
   ok('the two cards stretch to the same height', /\.yr-2 \{[^}]*align-items: stretch/.test(html));
   const inp = q('[data-mp=p2]'); inp.value = '8'; inp.dispatchEvent(new W.w.Event('change', { bubbles: true })); await wait(80);
   ok('typing a plan still saves it in the goal (same format as before)', JSON.parse(W.store.goal_p2).monthPlan[day(0).slice(0, 7)] === 8 && !!row('p2').querySelector('.bar'));
