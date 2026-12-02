@@ -131,12 +131,13 @@ const api = {
   const nd = w.__gcTest.r7.needPerWeek('p1', 'm1', day(26));
   ok('needed per week for a sub-goal follows its date', nd && Math.abs(nd.need - 2) < 1e-9 && nd.perWeek < w.__gcTest.r7.needPerWeek('p1', 'm1', day(12)).perWeek, JSON.stringify(nd));
   await w.__gcTest.r7.setDate('p1', 'm1', day(15)); await wait(60);
-  ok('moving a sub-goal saves the day and tells what it now needs', G('p1').milestones.find(m => m.id === 'm1').date === day(15) && /moved to .* It now needs .* a week/.test(txt('.toast')), txt('.toast'));
+  ok('moving a sub-goal saves the day and tells what it now needs', G('p1').milestones.find(m => m.id === 'm1').date === day(15) && /moved to [A-Z][a-z]{2}, .* It now needs .* a week/.test(txt('.toast')), txt('.toast'));
   q('.toast button').click(); await wait(80);
   ok('...with Undo', G('p1').milestones.find(m => m.id === 'm1').date === day(12));
   let dm = q('.mt-m[data-id=m1]'); dm.focus();
   key(dm, 'ArrowRight'); key(dm, 'ArrowRight'); key(dm, 'ArrowRight', { shiftKey: true });
   ok('arrow keys move it on the line before saving', G('p1').milestones.find(m => m.id === 'm1').date === day(12) && !q('.mt-tip').hidden);
+  { const wd = new Date(day(21) + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }); ok('the moving date says its weekday too', txt('.mt-tip').indexOf(wd + ',') >= 0 || txt('.mt-tip').indexOf(wd) >= 0, txt('.mt-tip')); }
   await wait(1100);
   ok('then save once: +1 +1 +7 days', G('p1').milestones.find(m => m.id === 'm1').date === day(21) && doc.activeElement && doc.activeElement.dataset.id === 'm1', G('p1').milestones.find(m => m.id === 'm1').date);
   q('.toast button').click(); await wait(80);

@@ -1936,7 +1936,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.32.1';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.32.2';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -7353,7 +7353,7 @@
   function r6LateMovePop(el) {
     const pid = S.openGoalId, m = sgFind(pid, el.dataset.id); if (!m) return;
     const g = goal(pid), opt = (n, l) => '<button type="button" class="chipf" data-d="' + addDays(S.today, n) + '">' + l + '</button>';
-    const set = v => { closePop(); if (!validDay(v)) { toast('That date does not look right.'); return; } patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === m.id); if (x) { x.date = v; delete x.lateOk; } }, '"' + m.title + '" moved to ' + fmtDay(v, { month: 'short', day: 'numeric' }) + '.' + (g.deadline && v > g.deadline ? ' Heads up: after the goal deadline.' : '')); };
+    const set = v => { closePop(); if (!validDay(v)) { toast('That date does not look right.'); return; } patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === m.id); if (x) { x.date = v; delete x.lateOk; } }, '"' + m.title + '" moved to ' + r7Fdw(v) + '.' + (g.deadline && v > g.deadline ? ' Heads up: after the goal deadline.' : '')); };
     openPop(el, '<form class="pop-f"><div class="pop-h">New date for "' + h(m.title) + '"</div><div class="pop-cats">' + opt(3, 'In 3 days') + opt(7, 'In a week') + opt(14, 'In 2 weeks') + '</div>' +
       '<label class="f">Or pick a day<input type="date" data-v value="' + h(addDays(S.today, 7)) + '" /></label><div class="btns"><button class="btn-primary" type="submit">Move</button></div></form>', p => {
       p.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => set(b.dataset.d); });
@@ -8329,6 +8329,8 @@
   //   g.tlStages { <id of the sub-goal that ends the stage, or 'end'>: name }  names of the stretches between sub-goals
   //   S.set.doneEst  false turns off "a finished task's planned time counts" (default on)
   const R7MD = { month: 'short', day: 'numeric' };
+  // the date with its weekday ("Fri, Dec 4"), where you pick or move a date and want to know what day it falls on
+  function r7Fdw(d) { return fmtDay(d, { weekday: 'short' }) + ', ' + r7Fd(d); }
   function r7Fd(d) { return fmtDay(d, d.slice(0, 4) === S.today.slice(0, 4) ? R7MD : { month: 'short', day: 'numeric', year: 'numeric' }); }
   function r7NormGoal(g) {
     if (g.tlNotes != null) {
@@ -8615,7 +8617,7 @@
     const m = sgFind(pid, id); if (!m || !validDay(day) || day === m.date) return false;
     const g = goal(pid), nd = r7NeedPerWeek(pid, id, day);
     const ok = await patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === id); if (x) x.date = day; },
-      '"' + m.title + '" moved to ' + r7Fd(day) + '.' + (g.deadline && day > g.deadline ? ' Heads up: it is after the goal deadline.' : '') + (nd && nd.need > 0 ? ' It now needs ' + r7NeedTxt(nd) + '.' : ''));
+      '"' + m.title + '" moved to ' + r7Fdw(day) + '.' + (g.deadline && day > g.deadline ? ' Heads up: it is after the goal deadline.' : '') + (nd && nd.need > 0 ? ' It now needs ' + r7NeedTxt(nd) + '.' : ''));
     r7Layout();
     if (ok && refocus) { const el = Array.prototype.slice.call(view.querySelectorAll('.mt-m[data-id]')).find(x => x.dataset.id === id); if (el) { try { el.focus(); } catch (e) { /* ignore */ } } }
     return ok;
@@ -8623,7 +8625,7 @@
   function r7Move(box, el, day) {
     el.style.left = r7Pos(r18BoxR(box), day).toFixed(2) + '%';
     const nd = r7NeedPerWeek(box.dataset.pid, el.dataset.id, day);
-    r7Tip(box, day, r7Fd(day) + (nd && nd.need > 0 ? ' · ' + r7NeedTxt(nd) : ''));
+    r7Tip(box, day, r7Fdw(day) + (nd && nd.need > 0 ? ' · ' + r7NeedTxt(nd) : ''));
   }
   // ----- drag a diamond to change the date (snaps to days); a click without moving opens the card -----
   let r7Drag = null, r7Swallow = false, r7Key = null, r7KeyT = null;
@@ -8648,7 +8650,7 @@
     const d = r7DayAt(box, e.clientX); if (!d) return;
     const plus = box.querySelector('.mt-plus'); if (!plus) return;
     plus.hidden = false; plus.style.left = r7Pos(r18BoxR(box), d).toFixed(2) + '%';
-    r7Tip(box, d, '+ ' + r7Fd(d));
+    r7Tip(box, d, '+ ' + r7Fdw(d));
   });
   view.addEventListener('pointerout', e => { if (r7Drag) return; const hit = e.target.closest && e.target.closest('.mt-hit'); if (hit && !(e.relatedTarget && hit.contains(e.relatedTarget))) r7HidePlus(); });
   const r7DragEnd = e => {
@@ -15943,7 +15945,7 @@
     const g = goal(pid); if (!g) return false;
     list = list.filter(x => x && validDay(x.day) && sgFind(pid, x.id) && sgFind(pid, x.id).date !== x.day); if (!list.length) return false;
     if (!msg) {
-      if (list.length === 1) { const m = sgFind(pid, list[0].id), nd = r7NeedPerWeek(pid, m.id, list[0].day); msg = '"' + m.title + '" ' + (m.date ? 'moved to ' : 'placed on ') + r7Fd(list[0].day) + '.' + (nd && nd.need > 0 ? ' It needs ' + r7NeedTxt(nd) + '.' : ''); }
+      if (list.length === 1) { const m = sgFind(pid, list[0].id), nd = r7NeedPerWeek(pid, m.id, list[0].day); msg = '"' + m.title + '" ' + (m.date ? 'moved to ' : 'placed on ') + r7Fdw(list[0].day) + '.' + (nd && nd.need > 0 ? ' It needs ' + r7NeedTxt(nd) + '.' : ''); }
       else msg = list.length + ' sub-goals placed on the line.';
     }
     if (g.deadline && list.some(x => x.day > g.deadline)) msg += ' Heads up: ' + (list.length === 1 ? 'it is' : 'some are') + ' after the goal deadline.';
