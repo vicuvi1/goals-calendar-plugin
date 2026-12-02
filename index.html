@@ -1683,7 +1683,11 @@
     if (mt === 'parts') return g.milestones.reduce((s, m) => s + sgFracIn(pid, g, m, a, b) * sgFactor(g, m), 0);
     // repeating tasks are not progress on a tasks goal with a finish line (measVal leaves them out), so they are not counted
     // here either; an ongoing goal only has its week, and a habit's repeating task is exactly what that week counts
-    return ls.filter(t => { if (!t.isDone || !t.doneOn || (isRepeat(t) && !g.ongoing)) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
+    const inR = d => d && d >= a && d <= b;
+    let n = ls.filter(t => { if (!t.isDone || !t.doneOn || (isRepeat(t) && !g.ongoing)) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
+    // the same steps as tasksExtra: an empty sub-goal, or the open tasks of a sub-goal, count on the day it was marked done
+    if (!g.ongoing) (g.milestones || []).forEach(m => { if (!inR(m.done)) return; const L = sgLeaves(pid, g, m.id); n += L.length ? L.filter(t => !t.isDone).length : 1; });
+    return n;
   }
   function spentMs(pid, a, b) {
     let ms = 0;
@@ -1721,6 +1725,8 @@
     return goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused && (!g.startDay || g.startDay <= qr[1]) && (!g.deadline || g.deadline >= qr[0]); });
   }
 
+  // the word after "3 / 24": a tasks goal that also counts sub-goals without tasks counts "steps"
+  function stUnit(st) { return st.sgEmpty && st.g.measure.type === 'tasks' ? 'steps' : unitLabel(st.g); }
   function unitLabel(g) { return g.measure.type === 'hours' ? 'h' : g.measure.type === 'count' ? (g.measure.unit || 'done') : g.measure.type === 'parts' ? 'sub-goals' : 'tasks'; }
   function fmtVal(g, v) { return g.measure.type === 'hours' ? (Math.round(v * 10) / 10) : Math.round(v * 10) / 10; }
 
@@ -1794,7 +1800,7 @@
     const units = S.unitsBy[pid] || [], openU = units.filter(u => u.open && !u.arch);
     // round 4: measVal() counts every measure (with the start number a6 and sub-goal weights a4);
     // a second measure (a3) is averaged into the overall %. Forecast and pace stay on the first measure.
-    const mv = measVal(pid, g, g.measure, g.log), m2 = m2Info(pid, g), value = mv.value, total = mv.total;
+    const mv = measVal(pid, g, g.measure, g.log), m2 = m2Info(pid, g), value = mv.value, total = mv.total, sgEmpty = mv.sgEmpty || 0;
     const pct1 = total > 0 ? clamp(Math.round(value / total * 100), 0, 100) : 0, pct = m2 ? Math.round((pct1 + m2.pct) / 2) : pct1;
     const reasons = [];
     const od = openU.filter(u => u.day && u.day < S.today);
@@ -1839,7 +1845,7 @@
     else state = 'ok';
     return { pid, g, value, total, pct, reasons, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: type === 'parts' ? 0 : +g.measure.weekly || 0, openCount: openU.length,
-      backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total && (!m2 || m2.value >= m2.total), pct1, m2,
+      backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total && (!m2 || m2.value >= m2.total), pct1, m2, sgEmpty, taskCount: mv.tasks,
       // no progress and no work recorded at all yet: shown as "Not started" instead of "On track"
       planned: !g.completed && !g.paused && !!g.startDay && g.startDay > S.today,
       notStarted: !g.completed && !g.paused && !(value > 0) && !(S.leaves[pid] || []).some(t => t.isDone || (t.timeSpent || 0) > 0) && !Object.keys(activeDays(pid)).length };
@@ -2577,7 +2583,7 @@
     if (st.ongoing) return ongoingBlock(pid, st);
     let s = '<div class="bar" style="--gc:' + h(colorOf(pid)) + '" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
       (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-      '<div class="small muted">' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(ul) + ' · ' + (st.m2 ? st.pct1 : st.pct) + '%' +
+      '<div class="small muted">' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + ' · ' + (st.m2 ? st.pct1 : st.pct) + '%' +
       (st.expected != null && !g.completed ? ' · should be at ' + st.expected + '% today' : '') + '</div>';
     if (st.weekTarget > 0 && !g.completed) {
       const wp = clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100);
@@ -2750,7 +2756,7 @@
       '<div class="meta">' + pri + cat + '<span class="spacer"></span>' + (sh.dl ? '<button type="button" class="gc-days pill-link small muted" data-act="card-dl" data-id="' + pid + '" title="Change the start date or the deadline">' + cardDays(g, iss !== 'sglate') + '</button>' : '') + '</div>' +
       '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
         (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-      (st.ongoing ? ongoingCardStats(g, st) : '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' + m2StatHtml(st) +
+      (st.ongoing ? ongoingCardStats(g, st) : '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + '</b><span class="small muted">' + (st.expected != null && live ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' + m2StatHtml(st) +
         (sh.week && st.weekTarget > 0 && live ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>') +
       (sh.sg ? sgBarHtml(p.id, g, iss !== 'sglate' || sh.dl) + (live && size !== 'compact' ? cpHtml(p.id, g, true) : '') : '') + dtCardHtml(g) + (!live ? lookBackLine(g) : '') +
       (sh.cm && commentCount(g) ? '<div class="gc-cm small muted">' + ic('note') + ' ' + commentCount(g) + ' comment' + (commentCount(g) === 1 ? '' : 's') + ' · latest ' + h(cmWhen(latestComment(g).at)) + '</div>' : '') +
@@ -2855,6 +2861,7 @@
     // the timeline; "should be at" is in the On track badge's tooltip; the sub-goal count is over the timeline.
     const tile = (label, val, sub, cls) => '<div class="gh-tile' + (cls ? ' ' + cls : '') + '"><div class="small muted">' + label + '</div><div class="gh-v">' + val + '</div><div class="small muted">' + (sub || '&nbsp;') + '</div></div>';
     let tiles = st.ongoing ? tile('Done in total', fmtVal(g, st.value) + ' ' + ul, g.startDay ? 'since ' + h(fmtDay(g.startDay, { month: 'short', day: 'numeric', year: 'numeric' })) : '')
+      : st.sgEmpty && g.measure.type === 'tasks' ? tile('Done so far', fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' steps', st.pct + '% · ' + r6Plural(st.taskCount || 0, 'task') + ' + ' + r6Plural(st.sgEmpty, 'sub-goal') + ' without tasks')
       : tile('Done so far', fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul, st.m2 ? 'overall ' + st.pct + '% · also ' + r4r(st.m2.value) + ' / ' + r4r(st.m2.total) + ' ' + h(st.m2.ul) : st.pct + '% of the goal');
     if (!g.completed) {
       const wt = st.weekTarget > 0, wOk = wt && st.weekVal >= st.weekTarget;
@@ -3650,7 +3657,7 @@
       row('Status', g.completed ? 'Done' + (g.completedOn ? ' on ' + h(fdLong(g.completedOn)) : '') : r9Status(st).label) +
       (g.startDay ? row('Start', h(fdLong(g.startDay))) : '') +
       row('Deadline', st.ongoing ? 'Ongoing, no end date' : g.deadline ? h(fdLong(g.deadline)) + (g.completed || st.daysLeft == null ? '' : st.daysLeft < 0 ? ' (' + (-st.daysLeft) + ' days ago)' : ' (' + st.daysLeft + ' days left)') : 'None yet') +
-      row('Progress', st.ongoing ? fmtVal(g, st.value) + ' ' + ul + ' in total' : fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + ' · ' + st.pct + '%') +
+      row('Progress', st.ongoing ? fmtVal(g, st.value) + ' ' + ul + ' in total' : fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + ' · ' + st.pct + '%') +
       (st.weekTarget > 0 && !g.completed ? row('This week', fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul) : '') +
       (st.need != null && !g.completed ? row('Needed', r1(st.need) + ' ' + ul + ' per week to finish on time') : '') +
       row('Time worked', fmtMin(spentMs(pid) / 60000)) + (g.category ? row('Category', h(g.category)) : '') + row('Priority', PRI[g.priority]) + '</table>';
@@ -5110,7 +5117,7 @@
   function goalMenu(pid) {
     const p = projectById(pid); if (!p) return;
     const g = goal(pid), st = status(pid), mt = g.measure.type;
-    openModal('<h3>' + h(p.title) + '</h3><div class="small muted">' + st.pct + '% done · ' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(unitLabel(g)) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : st.daysLeft + ' days left') : '') + '</div>' +
+    openModal('<h3>' + h(p.title) + '</h3><div class="small muted">' + st.pct + '% done · ' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(stUnit(st)) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : st.daysLeft + ' days left') : '') + '</div>' +
       '<div class="gm-grid">' +
         '<button class="btn-primary" data-k="done">' + ic('trophy') + ' Goal completed</button>' +
         '<button class="btn-text" data-k="open">' + ic('target') + ' Open the full goal page</button>' +
@@ -6318,9 +6325,18 @@
     if (t === 'hours') { value = ls.reduce((a, x) => a + (x.timeSpent || 0), 0) / 3600000; total = +M.total || 0; }
     else if (t === 'count') { const lg = log || {}; value = Object.keys(lg).reduce((a, d) => a + (+lg[d] || 0), 0); total = +M.total || 0; }
     else if (t === 'parts') { const p = partsVal(pid, g); value = p.value; total = p.total; }
-    else { const lv = ls.filter(x => !isRepeat(x)); value = lv.filter(x => x.isDone).length; total = lv.length; }
+    else { const lv = ls.filter(x => !isRepeat(x)), ex = tasksExtra(pid, g, lv); value = lv.filter(x => x.isDone).length + ex.value; total = lv.length + ex.empty; if (ex.empty) return { value, total, sgEmpty: ex.empty, tasks: lv.length }; }
     if ((t === 'hours' || t === 'count') && +M.start > 0) value += +M.start;
     return { value, total };
+  }
+  // a goal measured in tasks: a sub-goal with no tasks counts as one step (done when it is marked done), and the open
+  // tasks of a sub-goal marked done count as done, so ticking sub-goals always moves the goal's %
+  function tasksExtra(pid, g, lv) {
+    let empty = 0, value = 0; const ms = g.milestones || [];
+    if (!ms.length) return { empty, value };
+    const by = {}; lv.forEach(x => { const id = msOf(g, x); if (id) (by[id] = by[id] || []).push(x); });
+    ms.forEach(m => { const L = by[m.id] || []; if (!L.length) { empty++; if (m.done) value++; } else if (m.done) value += L.filter(x => !x.isDone).length; });
+    return { empty, value };
   }
   function measUnit(M) { return M.type === 'hours' ? 'h' : M.type === 'count' ? (M.unit || 'done') : M.type === 'parts' ? 'sub-goals' : 'tasks'; }
   // a3: the second measure, or null while it has no target yet
@@ -10340,7 +10356,7 @@
     const p = x.p, st = x.st, g = st.g, pid = h(p.id), live = !g.completed, isF = live && fp === p.id, ul = h(unitLabel(g)), cmp = size === 'compact';
     const iss = live ? lkIssue(p.id, st) : '';
     const prog = st.ongoing ? r11gCardProg(st) // r11 G4: the weekly target (hours, a number, tasks or times)
-      : '<b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="muted"> · ' + st.pct + '%</span>';
+      : '<b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + '</b><span class="muted"> · ' + st.pct + '%</span>';
     return '<div class="card goal-card r9-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
       '<div class="gc-head">' + ring(st.pct, colorOf(p.id), cmp ? 36 : 44) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + (isF ? '<span class="r9-pin" title="Today\'s focus">' + ic('pin') + '</span>' : '') + h(p.title) + '</h3></div>' + badge(st) + '</div>' +
       '<div class="r9-prog"><div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null && live ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
@@ -11979,7 +11995,7 @@
     const p = projectById(pid); if (!p) return;
     const g = goal(pid), st = status(pid), mt = g.measure.type;
     const head = r9Status(st).label + ' · ' + (st.ongoing ? 'this week ' + fmtVal(g, st.weekVal) + (st.weekTarget ? ' / ' + fmtVal(g, st.weekTarget) : '') + ' ' + unitLabel(g)
-      : st.pct + '% · ' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + unitLabel(g) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : r8Pl(st.daysLeft, 'day') + ' left') : ''));
+      : st.pct + '% · ' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(stUnit(st)) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : r8Pl(st.daysLeft, 'day') + ' left') : ''));
     openModal('<h3>' + h(p.title) + '</h3><div class="small muted r11g-mh">' + h(head) + '</div><div class="r11g-menu" role="menu">' + r11gMenuHtml(pid) + '</div>' +
       '<details class="r11g-ed"' + (openEdit ? ' open' : '') + '><summary>' + ic('edit') + ' Edit details <span class="small muted">deadline, priority, ' + (st.ongoing ? 'weekly target' : 'targets') + ', a sub-goal</span></summary>' +
       '<form class="gm-sec" id="gm-form"><div class="gm-row">' +
