@@ -100,6 +100,15 @@ async function boot(o) {
     ok('4 the app gets a colour it can use', (() => { const c = JSON.parse(B.w.localStorage.getItem('gcHostData')).progress.p1.color; return typeof c === 'string' && /^#/.test(c); })());
   }
 
+  // ---------- 5. sub-goals that are done are not sent to the app's planner as dates still to come ----------
+  {
+    const B = await boot({ at: '2026-12-03', tasks: [T('a', 'A', { dueDay: '2026-12-04' })], store: { settings: JSON.stringify({ weekStart: 1 }),
+      goal_p1: JSON.stringify({ deadline: '2027-03-01', milestones: [{ id: 'm1', title: 'Done one', date: '2026-12-10', done: '2026-12-01' }, { id: 'm2', title: 'Open one', date: '2026-12-12' }, { id: 'm3', title: 'Old done', date: '2026-12-14', done: true }] }) } });
+    const mk = () => JSON.parse(B.w.localStorage.getItem('gcHostData')).markers;
+    ok('5 the open sub-goal and the deadline are sent', (mk()['2026-12-12'] || []).length === 1 && (mk()['2027-03-01'] || []).length === 1, mk());
+    ok('5 the done sub-goals are left out (also one saved as done by a very old version)', !mk()['2026-12-10'] && !mk()['2026-12-14'], Object.keys(mk()));
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

@@ -3886,12 +3886,13 @@
     view.innerHTML = top + '<div class="td-grid"><div class="td-left"><div class="sec-h">' + ic('check') + ' Today\'s plan</div>' + tbOrder(html + side, (tv.order || {}).left, TB_LEFT) + '</div><div class="td-right">' + tbOrder(dash, (tv.order || {}).right, TB_RIGHT) + '</div></div>';
   }
 
-  function markers() {
+  // openOnly (what the app's planner gets): sub-goals that are done are left out; this plugin's own calendar keeps them
+  function markers(openOnly) {
     const m = {};
     goalProjects().forEach(p => {
       const g = goal(p.id); if (g.completed || g.paused) return;
       if (g.deadline) (m[g.deadline] = m[g.deadline] || []).push({ k: 'd', title: p.title, color: colorOf(p.id) });
-      g.milestones.forEach(x => { if (x.date) (m[x.date] = m[x.date] || []).push({ k: 'm', title: x.title, goal: p.title, color: colorOf(p.id) }); });
+      g.milestones.forEach(x => { if (x.date && !(openOnly && x.done)) (m[x.date] = m[x.date] || []).push({ k: 'm', title: x.title, goal: p.title, color: colorOf(p.id) }); });
     });
     return m;
   }
@@ -3985,7 +3986,7 @@
       const prog = {};
       allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; if (typeof p.icon === 'string' && p.icon) prog[p.id].icon = p.icon; /* round 20 C1: the goal's icon id for the app's sidebar */ prog[p.id].todayMin = Math.round(spentMs(p.id, S.today, S.today) / 60000); /* time history: minutes recorded today */ r9HostProg(prog[p.id], st); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
       const r = S.set.reminders || {};
-      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
+      const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(true), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
         reminders: { on: r.on !== false, morning: r.morning || '09:00', evening: r.evening || '20:00' }, summary: hostSummary(),
         // round 3: the same daily limit for the app's planner (minutes; byWeekday starts on Sunday), and text for the app's search
         limits: { today: limitFor(S.today), byWeekday: [0, 1, 2, 3, 4, 5, 6].map(weekdayLimit), daysOff: (S.set.daysOff || []).filter(x => x.to >= addDays(S.today, -1)).map(x => ({ from: x.from, to: x.to, label: x.label || '' })).concat(fxHostOff()),
