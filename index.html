@@ -1683,6 +1683,9 @@
     if (mt === 'parts') return g.milestones.reduce((s, m) => s + sgFracIn(pid, g, m, a, b) * sgFactor(g, m), 0);
     // repeating tasks are not progress on a tasks goal with a finish line (measVal leaves them out), so they are not counted
     // here either; an ongoing goal only has its week, and a habit's repeating task is exactly what that week counts
+    // old data: a done task without doneOn, or a sub-goal saved as done without a day (done: true), counts in the total
+    // (measVal, tasksExtra) but in no period: there is no day to put it on, and any guess would show work in a week it
+    // was not done in. Kept on purpose (bug hunt H, block 8).
     const inR = d => d && d >= a && d <= b;
     let n = ls.filter(t => { if (!t.isDone || !t.doneOn || (isRepeat(t) && !g.ongoing)) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
     // the same steps as tasksExtra: an empty sub-goal, or the open tasks of a sub-goal, count on the day it was marked done

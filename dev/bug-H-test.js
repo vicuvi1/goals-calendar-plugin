@@ -141,6 +141,18 @@ async function boot(o) {
     ok('7 without such sub-goals it stays "tasks"', /Needs 2 tasks more/.test(B.G.r9.num('p1')), B.G.r9.num('p1'));
   }
 
+  // ---------- 8. old data: a task that is done but has no day it was done on (and a sub-goal saved as done without a day) ----------
+  // It counts in the goal's total (it IS done), and in no week: there is no day to put it on, and "today" or "this week"
+  // would show work that was not done then. This block keeps both halves of that rule in place.
+  {
+    const B = await boot({ at: '2026-12-03', tasks: [T('a', 'A', { isDone: true }), T('b', 'B', { isDone: true, doneOn: new Date(2026, 11, 2, 12).getTime() }), T('c', 'C', { dueDay: '2026-12-05' })],
+      store: { settings: JSON.stringify({ weekStart: 1 }), goal_p1: JSON.stringify({ deadline: '2027-03-01', startDay: '2026-11-01', measure: { type: 'tasks' }, milestones: [{ id: 'm1', title: 'Old part', date: '2026-11-20', done: true }] }) } });
+    const st = B.G.r4.status('p1');
+    ok('8 the total counts them: 3 of 4 steps done', st.value === 3 && st.total === 4, [st.value, st.total]);
+    ok('8 this week counts only the task with a day (1), never more than the total', st.weekVal === 1 && st.weekVal <= st.value, st.weekVal);
+    ok('8 no errors', !B.errs.length && !B.errLog().length, B.errs);
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();
