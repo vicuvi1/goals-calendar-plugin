@@ -7720,7 +7720,7 @@
   function r6TidyItems() {
     const keep = S.set.tidyKeep || {}, out = [], quiet = d => !d || diffDays(d, S.today) >= 90;
     allGoalProjects().forEach(p => {
-      const g = S.goals[p.id] || defGoal(); if (g.completed || g.archived || (keep[p.id] && diffDays(keep[p.id], S.today) < 365)) return;
+      const g = S.goals[p.id] || defGoal(); if (g.completed || g.archived || (validDay(keep[p.id]) && diffDays(keep[p.id], S.today) < 365)) return;
       const ad = Object.keys(activeDays(p.id)).filter(validDay).sort(), last = ad[ad.length - 1] || '', units = S.unitsBy[p.id] || [];
       if (!units.length && !g.milestones.length && !ad.length && !g.deadline && !g.why) out.push({ p, why: 'Empty: no tasks, no sub-goals, nothing recorded' });
       else if (g.paused && quiet(last)) out.push({ p, why: 'Parked' + (last ? ', last work ' + r6Fd(last) : ', nothing recorded') });
@@ -7728,7 +7728,7 @@
     });
     return out;
   }
-  function r6TidyDue() { const l = S.set.tidyLast; return (!l || diffDays(l, S.today) >= 365) && r6TidyItems().length > 0; }
+  function r6TidyDue() { const l = S.set.tidyLast; return (!validDay(l) || diffDays(l, S.today) >= 365) && r6TidyItems().length > 0; }
   function r6TidyDialog() {
     const items = r6TidyItems();
     const row = x => '<div class="r6-row r6-td" data-pid="' + h(x.p.id) + '"><span class="dot" style="background:' + h(colorOf(x.p.id)) + '"></span><div class="spacer"><b>' + h(x.p.title) + '</b><div class="small muted">' + h(x.why) + '</div></div><button class="btn-text" data-tk="keep">Keep</button><button class="btn-text" data-tk="arch">Archive</button></div>';

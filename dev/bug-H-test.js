@@ -72,6 +72,18 @@ async function boot(o) {
     ok('2 no errors', !B.errs.length, B.errs);
   }
 
+  // ---------- 3. the yearly tidy-up line still shows when the saved "last tidy" day is not a day (old or damaged settings) ----------
+  {
+    const mk = set => ({ at: '2026-12-03', projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Exams', theme: {} }, { id: 'p2', title: 'Quiet', theme: {} }],
+      tasks: [T('a', 'A', { dueDay: '2026-12-04' })], store: { settings: JSON.stringify(Object.assign({ weekStart: 1 }, set)), goal_p1: JSON.stringify({ deadline: '2027-03-01' }), goal_p2: JSON.stringify({}) } });
+    for (const [name, set] of [['a number', { tidyLast: 20251203 }], ['a word', { tidyLast: 'last year' }], ['"keep" with a number', { tidyKeep: { p2: 5 } }]]) {
+      const B = await boot(mk(set)); await B.tab('goals');
+      ok('3 tidy-up line shows, "last tidy" is ' + name, !!B.q('.r6-tidy') && !B.errs.length && !B.errLog().length, [B.errs, B.errLog().map(e => e.msg || e.m || e)]);
+    }
+    const B = await boot(mk({ tidyLast: '2026-06-01' })); await B.tab('goals');
+    ok('3 a real day less than a year ago still hides it', !B.q('.r6-tidy'));
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();
