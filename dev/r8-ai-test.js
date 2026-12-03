@@ -56,7 +56,10 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
     if (e.goal && (!p.goal || p.goal.title !== e.goal)) bad.push('goal ' + (p.goal && p.goal.title));
     if (e.deadline && (!p.goal || p.goal.deadline !== e.deadline)) bad.push('deadline ' + (p.goal && p.goal.deadline));
     if (e.measure && JSON.stringify(p.measure) !== JSON.stringify(e.measure)) bad.push('measure ' + JSON.stringify(p.measure));
-    Object.keys(e).filter(k => /^t\d$/.test(k)).forEach(k => { const t = p.tasks[+k[1]] || {}; Object.keys(e[k]).forEach(f2 => { if (t[f2] !== e[k][f2]) bad.push(k + '.' + f2 + '=' + JSON.stringify(t[f2])); }); });
+    // noYear: tasks whose day is written without a year ("15/12"). It is read as this year, or as next year once that is more than
+    // 2 weeks ago, so the expected 2026 day follows the same rule and the sample passes on any date.
+    const noYear = v => { const y = +day(0).slice(0, 4), x = y + v.slice(4); return x < day(-14) ? (y + 1) + v.slice(4) : x; };
+    Object.keys(e).filter(k => /^t\d$/.test(k)).forEach(k => { const t = p.tasks[+k[1]] || {}; Object.keys(e[k]).forEach(f2 => { const want = f2 === 'day' && (e.noYear || []).indexOf(k) >= 0 ? noYear(e[k][f2]) : e[k][f2]; if (t[f2] !== want) bad.push(k + '.' + f2 + '=' + JSON.stringify(t[f2])); }); });
     Object.keys(e).filter(k => /^c\d$/.test(k)).forEach(k => { const c = p.changes[+k[1]] || {}; Object.keys(e[k]).forEach(f2 => { if (c[f2] !== e[k][f2]) bad.push(k + '.' + f2 + '=' + JSON.stringify(c[f2])); }); });
     if (e.weekGoals && p.tasks.map(t => t.goalName).join('|') !== e.weekGoals.join('|')) bad.push('goals ' + p.tasks.map(t => t.goalName).join('|'));
     if (e.cut !== undefined && !!r.cut !== e.cut) bad.push('cut ' + !!r.cut);

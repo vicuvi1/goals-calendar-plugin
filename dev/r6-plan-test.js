@@ -245,7 +245,7 @@ const boot = async () => {
   ok('L14 Archive works (and can be undone)', G('p4').archived === true && /Undo/.test(txt(q2('.toast'))));
   doc.querySelector('.modal [data-x]').click(); await wait(150);
   ok('L14 closing marks the tidy-up as done this year', SET().tidyLast === day(0));
-  const y = day(0).slice(0, 4), yd = w.__gcTest.r6.yearDoc(y);
+  const y = day(-8).slice(0, 4), yd = w.__gcTest.r6.yearDoc(y); // the year of the finished tasks (8 days ago: last year in the first days of January)
   ok('L4 the year file lists goals, hours and tasks done', /My year /.test(yd) && /Maths/.test(yd) && /Seminar 3 exercises/.test(yd) && /tasks done/.test(yd));
   ok('L4 History offers Save <year>', (() => { const b = doc.createElement('button'); b.dataset.act = 'go-tab'; b.dataset.t = 'history'; doc.getElementById('view').appendChild(b); b.click(); return !!doc.querySelector('[data-act=r6-year][data-y="' + y + '"]'); })());
 

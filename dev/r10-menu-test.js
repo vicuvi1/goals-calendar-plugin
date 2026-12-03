@@ -54,7 +54,8 @@ const api = {
   const menu = () => q('.r10-menu'), items = () => qa('.r10-menu .r10-mi').map(b => b.dataset.k), item = k => q('.r10-menu .r10-mi[data-k="' + k + '"]');
   const ctx = (el, x, y) => { const e = new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x || 100, clientY: y || 100 }); el.dispatchEvent(e); return e; };
   const key = (el, k, o) => el.dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {})));
-  const tab = async t => { q('[data-tab=' + t + ']').click(); await wait(80); };
+  // the task two days ahead is in the next month on the last days of a month: the calendar then moves on to it
+  const tab = async t => { q('[data-tab=' + t + ']').click(); await wait(80); if (t === 'calendar' && !q('.chip[data-task="m1"]') && q('[data-act=next]')) { q('[data-act=next]').click(); await wait(80); } };
   const rowT = id => q('.tl-row[data-kid="' + id + '"]') || q('.kf[data-kid="' + id + '"]');
   const toastBtn = () => q('#toast-root button');
   const undo = async () => { const b = toastBtn(); if (b) b.click(); await wait(250); };

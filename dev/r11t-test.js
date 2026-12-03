@@ -3,6 +3,11 @@
 // usage: node r11t-test.js <index.html>
 const { JSDOM } = require('jsdom'); const fs = require('fs');
 const html = fs.readFileSync(process.argv[2], 'utf8');
+// The calendar part picks today's task and the ones 2 and 3 days ahead in one month view: in the last 3 days of a month
+// the whole test runs as if it were 4 days earlier (the clock here and in the page), so it passes on any date.
+const dateBack = (() => { const n = new Date(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate(); return n.getDate() > last - 3 ? 4 * 86400000 : 0; })();
+const shiftDate = B => dateBack ? class extends B { constructor(...a) { if (a.length) super(...a); else super(B.now() - dateBack); } static now() { return B.now() - dateBack; } } : B;
+global.Date = shiftDate(Date);
 const d = new Date(); const day = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 0, timeSpent: 0, isDone: false, projectId: 'g1', tagIds: [], subTaskIds: [], created: 1, notes: '' }, o);
 let tasks = [
@@ -50,14 +55,15 @@ const api = {
 (async () => {
   let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra !== undefined && !c ? '  ' + extra : '')); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) { w.PluginAPI = api; w.scrollTo = () => {}; } });
+  const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) { w.Date = shiftDate(w.Date); w.PluginAPI = api; w.scrollTo = () => {}; } });
   await wait(500);
   const w = dom.window, doc = w.document, errs = []; w.addEventListener('error', e => errs.push(e.message));
   const q = s => doc.querySelector(s), qa = s => [...doc.querySelectorAll(s)], txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
   const G = k => JSON.parse(store[k]), task = id => tasks.find(t => t.id === id), R = w.__gcTest.r11t;
   const fire = (el, type) => el.dispatchEvent(new w.Event(type, { bubbles: true }));
   const key = (el, k, o) => { const e = new w.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {})); el.dispatchEvent(e); return e; };
-  const tab = async t => { q('[data-tab=' + t + ']').click(); await wait(80); };
+  // the task two days ahead is in the next month on the last days of a month: the calendar then moves on to it
+  const tab = async t => { q('[data-tab=' + t + ']').click(); await wait(80); if (t === 'calendar' && !q('.chip[data-task="m1"]') && q('[data-act=next]')) { q('[data-act=next]').click(); await wait(80); } };
   const ck = id => qa('input[data-done]').find(x => x.dataset.done === id);
   const row = id => { const c = ck(id); return c && c.parentElement; };
   const title = id => row(id) && row(id).querySelector(':scope > .t, :scope > .sg-rt');
@@ -167,7 +173,8 @@ const api = {
   ok('p13 the form is back to "Does not repeat"', q('#qa [data-r11rep] .r11-rs').value === 'none');
   const sgB = q('.sg[data-sg=ms1] [data-act=sg-tasks]'); if (sgB && sgB.getAttribute('aria-expanded') !== 'true') { sgB.click(); await wait(80); }
   ok('p14 …and in the goal page list (round 2 mark)', qa('.pl-plan .task').some(x => /Daily flashcards/.test(x.textContent) && x.querySelector('[title="Repeating task"]')));
-  await tab('calendar'); ok('p14 …and on a calendar chip', !!q('.chip[data-task="r"].r11-rp'));
+  await tab('calendar'); if (!q('.chip[data-task="r"]') && q('[data-act=cal-today]')) { q('[data-act=cal-today]').click(); await wait(80); } // today's task: back to this month
+  ok('p14 …and on a calendar chip', !!q('.chip[data-task="r"].r11-rp'));
   const keepAdd = api.addTaskRepeatCfg; delete api.addTaskRepeatCfg;
   w.__gcTest.r10.edit('c'); await wait(80); ok('p15 an app without repeat support shows no Repeat field', !q('#modal-root [data-r11rep]')); q('#modal-root [data-x]').click(); await wait(20);
   api.addTaskRepeatCfg = keepAdd;

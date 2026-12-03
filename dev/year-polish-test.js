@@ -101,13 +101,15 @@ const boot = async (settings, goals) => {
   const cells = qa('.hm-g .hm-c');
   // round 9: the squares start at the first recorded day, or 6 months back when that is shorter (all time here is this week)
   const hmFrom = W.w.__gcTest.r9HeatFrom([day(-2)], +day(0).slice(0, 4)), hmDays = Math.round((new Date(+day(0).slice(0, 4), 11, 31) - new Date(+hmFrom.slice(0, 4), +hmFrom.slice(5, 7) - 1, +hmFrom.slice(8))) / 86400000) + 1;
-  ok('one square per day from the start of the range to 31 December, plus the days before it in the first week (r9)', cells.filter(c => !c.classList.contains('out')).length === hmDays && hmDays < 366 && cells.filter(c => c.classList.contains('out')).length < 7, [cells.length, hmFrom, hmDays]);
-  ok('three days with time are coloured, today is marked', cells.filter(c => /\bl[1-4]\b/.test(c.className)).length === 3 && !!q('.hm-g .hm-c.now'));
+  ok('one square per day from the start of the range to 31 December, plus the days before it in the first week (r9)', cells.filter(c => !c.classList.contains('out')).length === hmDays && hmDays <= 366 && cells.filter(c => c.classList.contains('out')).length < 7, [cells.length, hmFrom, hmDays]);
+  // time is on today (1.5 h), yesterday (1 h) and the day before (1 h): on 1 and 2 January only the days of this year count
+  const hmIn = [[0, 90], [-1, 60], [-2, 60]].filter(e => day(e[0]).slice(0, 4) === day(0).slice(0, 4)), hmMin = hmIn.reduce((s, e) => s + e[1], 0);
+  ok('the days with time are coloured, today is marked', cells.filter(c => /\bl[1-4]\b/.test(c.className)).length === hmIn.length && !!q('.hm-g .hm-c.now'));
   const wd = qa('.hm-wd span').map(s => s.textContent);
   ok('weekday names on rows 1, 3 and 5 (Mon, Wed, Fri with Monday weeks)', wd.length === 7 && wd.filter(Boolean).length === 3 && /Mon/.test(wd[0]) && /Wed/.test(wd[2]) && /Fri/.test(wd[4]), wd);
   ok('month names line up with the week columns', q('.hm-mo').style.gridTemplateColumns.indexOf('repeat(' + Math.ceil(cells.length / 7) + ',') === 0, q('.hm-mo').style.gridTemplateColumns);
   ok('empty days are lighter than the old track colour', /\.hm-c \{[^}]*background: color-mix\(in srgb, var\(--text-color, #222\) 6%/.test(html));
-  ok('the summary line stays', /3h 30m on 3 days\./.test(txt(q('.hm-wrap').parentNode)));
+  ok('the summary line stays', txt(q('.hm-wrap').parentNode).indexOf(Math.floor(hmMin / 60) + 'h 30m on ' + hmIn.length + ' day' + (hmIn.length === 1 ? '' : 's') + '.') >= 0, txt(q('.hm-wrap').parentNode));
   ok('only phones scroll the squares sideways', /@media \(max-width: 700px\) \{ \.hm-in \{[^}]*min-width: 640px/.test(html) && !/\.hm-in \{ min-width: 700px/.test(html));
   W.dom.window.close();
 

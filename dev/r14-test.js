@@ -81,11 +81,14 @@ async function boot(set, mut) {
   ok('L2 cap(next Monday) = min(limit 180, 70)', R.cap(nextMon, false) === 70, R.cap(nextMon, false));
   R.cfg().real = false; ok('L2 off: the limit again', R.cap(nextMon, false) === 180); delete R.cfg().real;
   // W4 buffer day
+  // only the buffer day is tested here: when it falls on a Monday, that day's small real capacity (L2, 70 min) would send the second slip elsewhere
+  R.cfg().real = false;
   const bufDay = day(2), bufWd = wdOf(bufDay); R.cfg().buf = bufWd;
   ok('W4 the buffer day holds nothing for normal plans, full limit for slips', R.cap(bufDay, false) === 0 && R.cap(bufDay, true) > 0, [R.cap(bufDay, false), R.cap(bufDay, true)]);
   p = R.run('repair');
   ok('W4 slipped tasks land on the buffer day first', p.rows.length && p.rows.every(r => wdOf(r.to) === bufWd && /buffer day/.test(r.why)), p.rows);
   ok('W4 next week\'s draft leaves the buffer day empty', R.run('week').rows.every(r => wdOf(r.to) !== bufWd));
+  delete R.cfg().real;
   delete R.cfg().buf;
   // W2 fair share
   const fair = R.fair(), sum = Object.values(fair).reduce((a, b) => a + b, 0);

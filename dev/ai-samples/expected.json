@@ -247,6 +247,11 @@
   "tasks": 7,
   "changes": 0,
   "repeats": 0,
+  "noYear": [
+   "t1",
+   "t2",
+   "t3"
+  ],
   "t1": {
    "minutes": 90,
    "day": "2026-12-15"

@@ -137,7 +137,9 @@ const api = {
 
   // List
   q('[data-act=r18-view][data-v=list]').click(); await wait(60);
-  ok('5 List: saved per goal, the line is gone, This week / Later / Done', JSON.parse(w.localStorage.getItem('gc_r18_tl')).p1.v === 'list' && !q('.mt') && qa('.r18-lh').map(e => txt(e).replace(/ · \d+$/, '')).join('|') === 'This week|Later|Done', qa('.r18-lh').map(e => txt(e)).join('|'));
+  // on the last day of a week no open sub-goal is due this week any more, so that heading is left out (the first open one is tomorrow)
+  const thisWeek = (() => { const x = new Date(d); x.setDate(x.getDate() + 1); return x.getDay() !== 1; })();
+  ok('5 List: saved per goal, the line is gone, This week / Later / Done', JSON.parse(w.localStorage.getItem('gc_r18_tl')).p1.v === 'list' && !q('.mt') && qa('.r18-lh').map(e => txt(e).replace(/ · \d+$/, '')).join('|') === (thisWeek ? 'This week|' : '') + 'Later|Done', qa('.r18-lh').map(e => txt(e)).join('|'));
   ok('5 List: the scale switch is hidden, Line · List stays', !q('[data-act=r18-scale]') && !!q('[data-act=r18-view][data-v=line]'));
   const rows5 = qa('.r18-r');
   ok('5 List: every sub-goal once, by date', rows5.length === 12 && rows5.filter(r => !r.classList.contains('done')).map(r => r.querySelector('[data-id]').dataset.id).join(',') === 'f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12');

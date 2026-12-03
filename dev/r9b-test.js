@@ -125,7 +125,9 @@ const boot = async (settings, gs, extra) => {
   const six = (() => { const b = new Date(+day(0).slice(0, 4), +day(0).slice(5, 7) - 1, +day(0).slice(8)); const s = new Date(b.getFullYear(), b.getMonth() - 5, 1); const v = s.getFullYear() + '-' + String(s.getMonth() + 1).padStart(2, '0') + '-' + String(s.getDate()).padStart(2, '0'); return v < Y + '-01-01' ? Y + '-01-01' : v; })();
   ok('P2 this year: recent work only, so this month and the 5 before (never before 1 January)', t.r9HeatFrom([day(-2)], Y) === six, [t.r9HeatFrom([day(-2)], Y), six]);
   const cells = qa('.hm-g .hm-c'), inR = cells.filter(c => !c.classList.contains('out'));
-  ok('P2 the page draws only that range: fewer squares than a whole year, square cells, months over the columns', inR.length < 365 && inR.length > 150 && inR[0].title.length > 0 && !!q('.hm-in.r9') && qa('.hm-mo span').length >= 6 && /repeat\(\d+,var\(--hm-r\)\)/.test(q('.hm-mo').getAttribute('style')), [inR.length, qa('.hm-mo span').length]);
+  // the range starts 5 months before this month but never before 1 January, so from January to June it is the whole year
+  const p2Days = Math.round((new Date(Y, 11, 31) - new Date(+six.slice(0, 4), +six.slice(5, 7) - 1, +six.slice(8))) / 86400000) + 1;
+  ok('P2 the page draws only that range: fewer squares than a whole year, square cells, months over the columns', inR.length === p2Days && inR.length > 150 && inR[0].title.length > 0 && !!q('.hm-in.r9') && qa('.hm-mo span').length >= 6 && /repeat\(\d+,var\(--hm-r\)\)/.test(q('.hm-mo').getAttribute('style')), [inR.length, qa('.hm-mo span').length]);
   ok('N1 squares: the explanation is behind a ?, the numbers and the legend stay', !/One square is one day/.test(txt(q('#view'))) && /One square is one day/.test(q('.hm-wrap').parentNode.querySelector('.r9-q').getAttribute('data-r9tip')) && /on \d+ days?\./.test(txt(q('.hm-wrap').parentNode)) && !!q('.hm-leg'));
 
   // ---------- Week review ----------

@@ -168,7 +168,9 @@ const api = {
   const bd = q('.r20-board');
   ok('the Planner page has the Hours for next week board', !!bd && qa('.r20-board .r20-br').length >= 3, txt(bd));
   ok('one row per active goal (not the waiting B2)', !q('.r20-board [data-r20n=gN]') && !!q('.r20-board [data-r20n=gS]'));
-  ok('last week\'s real hours next to each row (the full week before this one)', /2h/.test(txt(q('[data-r20n=gS]').closest('.r20-br').querySelector('.r20-bl'))), txt(q('[data-r20n=gS]').closest('.r20-br')));
+  // the fixture has 1 h yesterday, 2 h eight days ago and 2 h on the 10th of last month: what falls in the full week before this one depends on the day
+  const lwH = (() => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) - 7); const a = ld(x); x.setDate(x.getDate() + 6); const b = ld(x); return [[day(-1), 1], [day(-8), 2], [lastMonthDay, 2]].reduce((s, e) => s + (e[0] >= a && e[0] <= b ? e[1] : 0), 0); })();
+  ok('last week\'s real hours next to each row (the full week before this one)', txt(q('[data-r20n=gS]').closest('.r20-br').querySelector('.r20-bl')) === (lwH ? lwH + 'h' : '–'), [lwH, txt(q('[data-r20n=gS]').closest('.r20-br'))]);
   ok('defaults: weekly hours target', q('[data-r20n=gS]').value === '4' && q('[data-r20n=gJ]').value === '2');
   const rng = q('[data-r20h=gJ]'); rng.value = '6'; ev(rng, 'input'); await wait(10);
   ok('the slider moves the number and the total', q('[data-r20n=gJ]').value === '6' && /of/.test(txt('.r20-btot')) && /\d+ h<\/b> of|h of/.test(q('.r20-btot').innerHTML));
@@ -199,7 +201,8 @@ const api = {
   ok('History → Your year opens a calm page of the year', !!q('.r20-year') && /Your year/.test(txt('.pg-head')));
   const yr = R.year(+T0.slice(0, 4));
   ok('finished goals with their result line', yr.fin.length === (day(-2).slice(0, 4) === T0.slice(0, 4) ? 1 : 0) && (!yr.fin.length || yr.fin[0].res === 'Nota 9 la licență'));
-  ok('total hours, hours per goal, best month', yr.tot > 0 && Object.keys(yr.gs).length >= 2 && !!yr.bestM);
+  const yrT = R.year(+lastMonthDay.slice(0, 4)); // the year that holds last month's time of two goals (in January that is last year)
+  ok('total hours, hours per goal, best month', yrT.tot > 0 && Object.keys(yrT.gs).length >= 2 && !!yrT.bestM);
   const file = R.yearFile(+T0.slice(0, 4));
   ok('Save as a file: a printable page', /^<!doctype html>/.test(file) && /@page/.test(file) && /My year in goals/.test(file));
   q('.pg-head [data-act=r20-year][data-y=""]').click(); await wait(40);
