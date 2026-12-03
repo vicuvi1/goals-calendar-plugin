@@ -1,0 +1,59 @@
+// Bug hunt H: regression tests (dates that will come, old saved data, numbers). usage: node bug-H-test.js <index.html>
+// Every block that depends on the date pins the clock (at: 'YYYY-MM-DD'), so this file gives the same result on any day.
+const { JSDOM } = require('jsdom'); const fs = require('fs');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const H = 3600000;
+const pad = n => String(n).padStart(2, '0');
+const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 60 * 60000, timeSpent: 0, isDone: false, projectId: 'p1', tagIds: [], subTaskIds: [], created: 1 }, o);
+let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra !== undefined && !c ? '  got: ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+process.on('uncaughtException', e => { fail++; console.log('FAIL uncaught error: ' + e.message); });
+
+// boots the plugin with the given data on a pinned day (o.at, noon); returns helpers. B.day(n) = that day + n.
+async function boot(o) {
+  const at = o.at || '2026-12-03', p0 = at.split('-').map(Number), base = new Date(p0[0], p0[1] - 1, p0[2], o.hour == null ? 12 : o.hour, 0, 0).getTime();
+  const day = n => { const x = new Date(p0[0], p0[1] - 1, p0[2] + n, 12); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+  const mk = typeof o.data === 'function' ? o.data(day, base) : o;
+  const tasks = mk.tasks || [], archived = mk.archived || [], projects = mk.projects || [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: 'Exams', theme: {} }], store = mk.store || {};
+  const saves = [], updates = [];
+  const api = {
+    getTasks: async () => tasks.map(t => ({ ...t })), getArchivedTasks: async () => archived.map(t => ({ ...t })), getAllProjects: async () => projects.map(p => ({ ...p })), getDayContext: async () => ({ todayStr: at, startOfNextDayDiffMs: 0 }),
+    loadSyncedData: async k => store[k] == null ? null : store[k], persistDataSynced: async (s, k) => { saves.push(k); store[k] = s; },
+    updateTask: async (id, u) => { updates.push([id, u]); const t = tasks.find(t => t.id === id); if (t) Object.assign(t, u); },
+    addTask: async x => { const id = 'n' + tasks.length; tasks.push(T(id, x.title, { projectId: x.projectId, parentId: x.parentId, dueDay: x.dueDay || null, timeEstimate: x.timeEstimate || 0 })); return id; },
+    addProject: async x => { const id = 'np' + projects.length; projects.push({ id, title: x.title, theme: {} }); return id; }, updateProject: async () => {}, deleteTask: async id => { const i = tasks.findIndex(t => t.id === id); if (i >= 0) tasks.splice(i, 1); },
+    startTracking: async () => {}, notify: async () => {}, registerHook: () => Promise.resolve(), Hooks: {},
+  };
+  const dom = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true, beforeParse(w) {
+    const B0 = w.Date, t0 = B0.now(); // the pinned clock still ticks, so timers and "a moment later" work
+    w.Date = class extends B0 { constructor(...a) { if (a.length) super(...a); else super(base + (B0.now() - t0)); } static now() { return base + (B0.now() - t0); } };
+    w.PluginAPI = api; w.scrollTo = () => {}; w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+    if (o.before) o.before(w);
+  } });
+  const w = dom.window, doc = w.document, errs = [];
+  w.addEventListener('error', e => errs.push(e.message)); w.addEventListener('unhandledrejection', e => errs.push(String(e.reason && e.reason.message || e.reason)));
+  await wait(o.waitMs || 350);
+  const q = s => doc.querySelector(s), qa = s => [...doc.querySelectorAll(s)], txt = s => { const e = typeof s === 'string' ? q(s) : s; return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  const tab = async t => { (q('.tabs [data-tab=' + t + ']') || q('[data-tab=' + t + ']')).click(); await wait(40); };
+  const openGoal = async pid => { await tab('goals'); const c = q('[data-act=open-goal][data-id="' + pid + '"]') || q('.goal-card[data-id="' + pid + '"]'); c.click(); await wait(80); };
+  const errLog = () => { try { return JSON.parse(w.localStorage.getItem('gcErrLog') || '[]'); } catch (e) { return []; } };
+  return { w, doc, q, qa, txt, tab, openGoal, errs, errLog, store, saves, updates, tasks, projects, api, day, base, G: w.__gcTest };
+}
+
+(async () => {
+  // TESTS
+  // ---------- 1. one-line add after a leap day: "29.2" / "29 feb" is not a date this year or next, so it is not moved to 1 March ----------
+  {
+    const B = await boot({ at: '2028-03-05' });
+    const a = B.G.parseQuick('Read 29.2', null), b = B.G.parseQuick('Read 29 feb', null), c = B.G.parseQuick('Read 1.3', null), e = B.G.parseQuick('Read 28.2', null);
+    ok('1 "29.2" typed after 29 Feb 2028 is not turned into 1 March 2029', a.day !== '2029-03-01' && a.day == null && /29\.2/.test(a.title), a);
+    ok('1 "29 feb" the same', b.day !== '2029-03-01' && b.day == null && /29 feb/.test(b.title), b);
+    ok('1 real dates still roll to next year ("1.3" → 2029-03-01, "28.2" → 2029-02-28)', c.day === '2029-03-01' && e.day === '2029-02-28', [c.day, e.day]);
+    const B2 = await boot({ at: '2028-02-10' });
+    ok('1 before the leap day it is 29 Feb 2028', B2.G.parseQuick('Read 29.2', null).day === '2028-02-29' && B2.G.parseQuick('Read 29 feb', null).day === '2028-02-29');
+  }
+
+
+  console.log(fail ? fail + ' FAILED' : 'all passed');
+  process.exit(fail ? 1 : 0);
+})();

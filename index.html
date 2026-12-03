@@ -4035,7 +4035,7 @@
       else if (/^\d/.test(f)) {
         const p = f.split(/[./]/), now = parseDay(S.today); let d = new Date(now.getFullYear(), +p[1] - 1, +p[0]);
         if (d.getMonth() !== +p[1] - 1) return m;
-        if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, +p[1] - 1, +p[0]);
+        if (localDay(d) < S.today) { d = new Date(now.getFullYear() + 1, +p[1] - 1, +p[0]); if (d.getMonth() !== +p[1] - 1) return m; } // bug H: 29.2 after a leap day is not 1 March
         day = localDay(d);
       } else if (f in ROWD) day = nextWd(ROWD[f]);
       else day = nextWd(wd.indexOf(f.slice(0, 3)));
@@ -13101,7 +13101,7 @@
     cut('(?:peste|in) (?:o|a|one) (?:saptamana|week)', () => setDay(addDays(S.today, 7)));
     cut('(?:peste|in) (\\d{1,2}) (?:saptamani|weeks)', m => setDay(addDays(S.today, 7 * +m[1])));
     const mons = Object.keys(R13_MON).sort((a, b) => b.length - a.length).join('|');
-    const mkDate = (dd, mon) => { const now = parseDay(S.today); let d = new Date(now.getFullYear(), mon, +dd); if (d.getMonth() !== mon) return ''; if (localDay(d) < S.today) d = new Date(now.getFullYear() + 1, mon, +dd); return localDay(d); };
+    const mkDate = (dd, mon) => { const now = parseDay(S.today); let d = new Date(now.getFullYear(), mon, +dd); if (d.getMonth() !== mon) return ''; if (localDay(d) < S.today) { d = new Date(now.getFullYear() + 1, mon, +dd); if (d.getMonth() !== mon) return ''; } return localDay(d); };
     cut('(?:pe |on )?(\\d{1,2}) (' + mons + ')\\.?(?! (?:mult|multe|putin|putine|bine|tarziu|repede|departe|des|jos|sus))', m => { const v = mkDate(m[1], R13_MON[m[2]]); if (!v) return false; setDay(v); });
     cut('(?:pe |on )?(' + mons.split('|').filter(x => x.length >= 3 && x !== 'mai' && x !== 'mar').join('|') + ')\\.? (\\d{1,2})', m => { const v = mkDate(m[2], R13_MON[m[1]]); if (!v) return false; setDay(v); });
     cut('(?:next|this|pe|in) (monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|sunday|sun|luni|marti|miercuri|joi|vineri|sambata|duminica)(?: viitoare| viitor)?', m => setDay(r13NextWd(R13_WD[m[1]])));
