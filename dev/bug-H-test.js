@@ -84,6 +84,22 @@ async function boot(o) {
     ok('3 a real day less than a year ago still hides it', !B.q('.r6-tidy'));
   }
 
+  // ---------- 4. "Save as template" and "Colour and icon" open for a goal whose name is missing or whose colour is not text ----------
+  {
+    const B = await boot({ at: '2026-12-03', projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }, { id: 'p1', title: null, theme: { primary: 123456 } }],
+      tasks: [T('a', 'A', { dueDay: '2026-12-04' })], store: { settings: JSON.stringify({ weekStart: 1 }), goal_p1: JSON.stringify({ deadline: '2027-03-01' }) } });
+    await B.tab('goals');
+    const act = async a => { const b = B.doc.createElement('button'); b.dataset.act = a; b.dataset.id = 'p1'; B.q('#view').appendChild(b); b.click(); await wait(80); b.remove(); };
+    const closeAll = async () => { const x = B.q('.modal [data-x]'); if (x) x.click(); await wait(40); };
+    await act('tpl-save');
+    ok('4 "Save as template" opens for a goal without a name', !!B.q('#tp-name') && B.q('#tp-name').value === '' && !B.errs.length, B.errs);
+    await closeAll();
+    await act('goal-look');
+    ok('4 "Colour and icon" opens when the saved colour is not text (it shows the default colour)', !!B.q('#ci-custom') && B.q('#ci-custom').value === '#607d8b' && !B.errs.length, B.errs);
+    ok('4 nothing in the error log', !B.errLog().length, B.errLog().length);
+    ok('4 the app gets a colour it can use', (() => { const c = JSON.parse(B.w.localStorage.getItem('gcHostData')).progress.p1.color; return typeof c === 'string' && /^#/.test(c); })());
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

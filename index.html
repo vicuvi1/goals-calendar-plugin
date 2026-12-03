@@ -1463,7 +1463,7 @@
 
   // ---------- model ----------
   function projectById(id) { return S.projects.find(p => p.id === id) || null; }
-  function colorOf(pid) { const p = projectById(pid); return (p && p.theme && p.theme.primary) || '#607d8b'; }
+  function colorOf(pid) { const p = projectById(pid), c = p && p.theme && p.theme.primary; return (typeof c === 'string' && c) || '#607d8b'; }
   function allGoalProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
@@ -3551,7 +3551,7 @@
   function saveTemplateDialog(pid) {
     const p = projectById(pid); if (!p) return;
     const g = goal(pid), n = openTopTasks(pid).length;
-    openModal('<h3>Save as template</h3><form id="tp-form"><label class="f">Name of the template<input type="text" id="tp-name" required maxlength="80" value="' + h(p.title.slice(0, 80)) + '" autofocus /></label>' +
+    openModal('<h3>Save as template</h3><form id="tp-form"><label class="f">Name of the template<input type="text" id="tp-name" required maxlength="80" value="' + h(String(p.title || '').slice(0, 80)) + '" autofocus /></label>' +
       '<p class="small muted">Saves the ' + g.milestones.length + ' sub-goal' + (g.milestones.length === 1 ? '' : 's') + ', the ' + n + ' open task' + (n === 1 ? '' : 's') + ' with their times, how progress is measured, the names of the details, the category and the priority. ' +
       'Dates are kept as "days after the start", so a new goal can start any day. Comments, notes, results and tracked time are not saved.</p>' +
       '<div class="btns"><button class="btn-primary" type="submit">Save template</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
