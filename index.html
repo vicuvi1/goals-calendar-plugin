@@ -1936,7 +1936,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.32.2';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.33.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -2222,9 +2222,12 @@
     if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return; }
     r7Own[id] = true; // r7: the app's taskComplete hook for this click is handled here, not twice
     try {
+      r21Note = '';
+      const pct0 = isDone ? r21GoalPct(t.projectId) : null;
       await API.updateTask(id, { isDone: isDone }); t.isDone = isDone;
       if (isDone) { t.doneOn = Date.now(); await r7Credit(t, null, true); } // r7: planned time counts when nothing was tracked
       buildIndex(); S.sig = signature(); render();
+      if (isDone) r21TaskDone(t.projectId, pct0); // round 21
     }
     catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
     finally { setTimeout(() => { delete r7Own[id]; }, 1500); }
@@ -2998,8 +3001,8 @@
       catch (e) { toast('Could not update the task: ' + errMsg(e)); }
     }
     buildIndex(); S.sig = signature(); render();
-    const all = g.milestones.every(x => x.done) && !g.completed;
-    toast('Sub-goal done: "' + m.title + '"' + (changed.length ? ', with ' + changed.length + ' task' + (changed.length === 1 ? '' : 's') : '') + '.' + (rp ? ' The next one is on ' + fmtDay(goal(pid).milestones.find(y => y.series === m.series && y.repeat).date) + '.' : all ? ' That was the last one.' : ''), { label: 'Undo', fn: async () => {
+    const all = g.milestones.every(x => x.done) && !g.completed, cheer = rp ? '' : r21SubDone(pid);
+    toast('Sub-goal done: "' + m.title + '"' + (changed.length ? ', with ' + changed.length + ' task' + (changed.length === 1 ? '' : 's') : '') + '.' + (rp ? ' The next one is on ' + fmtDay(goal(pid).milestones.find(y => y.series === m.series && y.repeat).date) + '.' : all ? ' That was the last one.' : cheer), { label: 'Undo', fn: async () => {
       const x = sgFind(pid, mid); if (!x) return; delete x.done; if (rp) rp();
       if (!(await saveGoal(pid))) return;
       for (const id of changed) { const t = S.idx[id]; try { await API.updateTask(id, { isDone: false }); if (t) t.isDone = false; } catch (e) { /* keep going */ } }
@@ -4363,6 +4366,7 @@
       '<p class="small muted set-note">Reminders appear as a notification while the app is open (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
       (/Electron/.test(navigator.userAgent) ? '' : '<p class="small muted set-note">To get them when the app is closed: Settings → My Productivity → Reminders when the app is closed.</p>') +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card"><h4>' + ic('trophy') + ' Celebrations</h4><div class="fields">' + r21SetHtml() + '</div></div>' +
       '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
       '<label class="f">Start buttons open the focus timer<select id="set-ft"><option value="1"' + (S.set.focusTimer !== false ? ' selected' : '') + '>On</option><option value="0"' + (S.set.focusTimer === false ? ' selected' : '') + '>Off</option></select></label></div>' +
       '<p class="small muted set-note">On: a Start button starts the timer and opens the app\'s focus screen for that task. Off: it only starts the timer.</p>' +
@@ -5112,6 +5116,7 @@
     if (!(await saveGoal(pid))) { g.completed = false; delete g.completedOn; g.lookBack = oldLb; return; }
     render();
     toast('Goal completed: "' + (p ? p.title : '') + '". Well done!', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.completed = false; delete gg.completedOn; gg.lookBack = oldLb; if (modalRoot.querySelector('#lb-form')) closeModal(); if (await saveGoal(pid)) render(); } });
+    r21GoalDone(pid);
     r11gFinishCard(pid, true); // r11 G3: the calm finish card (result, feeling, numbers; then the next stage or Done)
   }
   function goalMenu(pid) {
@@ -5376,6 +5381,7 @@
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
       const ft = document.getElementById('set-ft'); if (ft) S.set.focusTimer = ft.value !== '0';
+      const ch = document.getElementById('set-cheer'); if (ch) { if (ch.value === 'sound') delete S.set.cheer; else S.set.cheer = ch.value; } // round 21
       const de = document.getElementById('set-de'); if (de) { if (de.checked) delete S.set.doneEst; else S.set.doneEst = false; } // r7: optional, default on
       r11aReadSettings(); // round 11 A1: "How long did it take?" (optional, default on)
       lkFmtRead(); // round 6 U11: date style and clock
@@ -7226,7 +7232,8 @@
     const c = r7Quiet[id]; delete r7Quiet[id]; // r7: the planned time that was counted with this tick, undone with it
     if (S.idx[id] && !!S.idx[id].isDone === v) {
       const gp = c && projectById(c.pid);
-      toast((v ? 'Done: "' : 'Not done: "') + t.title + '".' + (c ? ' ' + r7Min(c.est) + ' added to "' + (gp ? gp.title : 'the goal') + '".' : ''), { label: 'Undo', fn: async () => { if (c) await r7Uncredit([c]); await setDone(id, !v); } });
+      const r21n = v ? r21Note : ''; r21Note = '';
+      toast((v ? 'Done: "' : 'Not done: "') + t.title + '".' + (c ? ' ' + r7Min(c.est) + ' added to "' + (gp ? gp.title : 'the goal') + '".' : '') + (r21n ? ' ' + r21n : ''), { label: 'Undo', fn: async () => { if (c) await r7Uncredit([c]); await setDone(id, !v); } });
       if (v && !r11aHad) r11aAsk(id); // round 11 A1: "How long did it take?" chips under the task
     }
   }
@@ -12173,7 +12180,7 @@
     let feel = lb.feel || 0;
     const tile = (v, l) => '<div class="gh-tile"><div class="gh-v">' + v + '</div><div class="small muted">' + l + '</div></div>';
     const canNext = API.addProject && !(g.nextGoal && projectById(g.nextGoal) && !(S.goals[g.nextGoal] && S.goals[g.nextGoal].archived));
-    openModal('<div class="r11g-fin"><h3>' + ic('trophy') + ' ' + (fresh ? 'Goal completed' : 'How it ended') + '</h3><div class="r10-gn"><span class="dot" style="background:' + h(colorOf(pid)) + '"></span> ' + h(p.title) + '</div>' +
+    openModal('<div class="r11g-fin">' + (fresh && r21Mode() !== 'off' ? '<div class="r21-hero"><span class="r21-tr">' + ic('trophy') + '</span><h3>Goal completed!</h3><p class="small muted">' + h(r21Pick(R21_GOAL)) + '</p></div>' : '<h3>' + ic('trophy') + ' ' + (fresh ? 'Goal completed' : 'How it ended') + '</h3>') + '<div class="r10-gn"><span class="dot" style="background:' + h(colorOf(pid)) + '"></span> ' + h(p.title) + '</div>' +
       '<div class="gh-tiles r11g-fn">' + tile(h(hTxt(lb.hours)), 'worked') + tile(String(lb.tasksDone), 'task' + (lb.tasksDone === 1 ? '' : 's') + ' done') + tile(String(lb.days), 'day' + (lb.days === 1 ? '' : 's')) + tile(String(stages), 'stage' + (stages === 1 ? '' : 's')) + '</div>' +
       '<form id="lb-form"><label class="f">The result, in one line (optional)<input type="text" id="r11g-res" maxlength="200" placeholder="For example: passed with 9.50" value="' + h(lb.result || '') + '" /></label>' +
       '<div class="f"><span class="small" style="font-weight:600">How does it feel? (optional)</span><div>' + r11gFeelHtml(feel) + '</div></div>' +
@@ -17212,6 +17219,94 @@
     csv: pid => thCsv(pid), csvName: pid => thCsvName(pid), openGoal: pid => thOpenGoal(pid), openAll: f => thOpenAll(f), rec: (d, pid) => thRec(d, pid), host: () => { try { return JSON.parse(localStorage.getItem('gcHostData') || 'null'); } catch (e) { return null; } } };
   // ==================== end of time history ====================
 
+  // ---------- round 21: celebrations (owner's request: a finish should feel good and push you on) ----------
+  // Settings → Celebrations: with sound (default), animation only, or off. Reduced motion keeps the sound, drops the confetti.
+  function r21Mode() { const c = S.set.cheer; return c === 'off' || c === 'quiet' ? c : 'sound'; }
+  let r21Ctx = null;
+  function r21Sound(kind) {
+    if (r21Mode() !== 'sound') return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = r21Ctx || (r21Ctx = new AC()); if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      const t0 = ctx.currentTime + 0.02, out = ctx.createGain(); out.gain.value = 0.18; out.connect(ctx.destination);
+      const note = (f, at, len, type, vol) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type || 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(vol || 1, t0 + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+        o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + len + 0.05);
+      };
+      const C5 = 523.25, E5 = 659.25, G5 = 783.99, A5 = 880, C6 = 1046.5, E6 = 1318.5;
+      if (kind === 'task') { note(E5, 0, 0.18, 'triangle', 0.7); note(A5, 0.07, 0.3, 'triangle', 0.6); }
+      else if (kind === 'step') { note(G5, 0, 0.2, 'triangle', 0.6); note(C6, 0.08, 0.25, 'triangle', 0.6); note(E6, 0.16, 0.45, 'sine', 0.5); }
+      else if (kind === 'sub') { [C5, E5, G5, C6].forEach((f, i) => note(f, i * 0.09, 0.5, 'triangle', 0.7)); note(E6, 0.36, 0.8, 'sine', 0.35); }
+      else { // goal: a short fanfare, then a held chord
+        [C5, E5, G5].forEach((f, i) => note(f, i * 0.12, 0.25, 'square', 0.25));
+        note(C6, 0.38, 0.35, 'square', 0.3); note(G5, 0.62, 0.18, 'square', 0.25);
+        [C5, E5, G5, C6, E6].forEach(f => note(f, 0.82, 1.6, 'triangle', 0.45));
+      }
+    } catch (e) { /* sound is a nicety */ }
+  }
+  // confetti on a canvas over the page; big = the goal is done
+  function r21Confetti(big, color) {
+    if (r21Mode() === 'off' || r12Calm()) return;
+    try {
+      const cv = document.createElement('canvas'); cv.className = 'r21-cf'; cv.setAttribute('aria-hidden', 'true');
+      const W = cv.width = window.innerWidth || 800, H = cv.height = window.innerHeight || 600; document.body.appendChild(cv);
+      const x = cv.getContext && cv.getContext('2d'); if (!x) { cv.remove(); return; }
+      const cols = [color || '#e91e63', '#ffb300', '#43a047', '#1e88e5', '#8e24aa', '#ff7043'], P = [];
+      const burst = (ox, oy, n, dir) => { for (let i = 0; i < n; i++) { const a = (dir == null ? Math.random() * Math.PI * 2 : dir + (Math.random() - 0.5) * 1.1), v = (big ? 9 : 6) + Math.random() * (big ? 9 : 5);
+        P.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (big ? 4 : 3), r: 3 + Math.random() * 4, c: cols[i % cols.length], s: Math.random() * 6, w: Math.random() < 0.5 }); } };
+      if (big) { burst(0, H * 0.7, 90, -Math.PI / 3); burst(W, H * 0.7, 90, -Math.PI * 2 / 3); setTimeout(() => burst(W / 2, H * 0.35, 70), 350); }
+      else burst(W / 2, H * 0.3, 60);
+      const end = performance.now() + (big ? 3200 : 1700);
+      const step = now => {
+        x.clearRect(0, 0, W, H);
+        P.forEach(p => { p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.s += 0.2; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.s);
+          if (p.w) x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { x.beginPath(); x.arc(0, 0, p.r / 1.4, 0, Math.PI * 2); x.fill(); } x.restore(); });
+        if (now < end) requestAnimationFrame(step); else cv.remove();
+      };
+      requestAnimationFrame(step);
+    } catch (e) { /* confetti is a nicety */ }
+  }
+  const R21_GOAL = ['You said you would, and you did.', 'This is what showing up looks like.', 'Proof you can finish what you start.', 'Every hour you put in led here.', 'Remember this feeling for the next one.'];
+  const R21_SUB = ['One step closer.', 'Keep this pace and you get there.', 'Nice work. On to the next one.', 'That is real progress.', 'Small wins add up.'];
+  const r21Pick = L => L[Math.floor(Math.random() * L.length)];
+  function r21GoalDone(pid) { r21Sound('goal'); r21Confetti(true, colorOf(pid)); }
+  // sub-goal done: chime, confetti, and where the goal stands now (numbers, never a score)
+  function r21SubDone(pid) {
+    r21Sound('sub'); r21Confetti(false, colorOf(pid));
+    try { const g = goal(pid), left = g.milestones.filter(m => !m.done).length, st = status(pid);
+      return ' ' + r21Pick(R21_SUB) + ' The goal is at ' + st.pct + '%' + (left ? ', ' + left + ' sub-goal' + (left === 1 ? '' : 's') + ' to go.' : '.'); } catch (e) { return ''; }
+  }
+  // a task done: a soft tick; passing 25/50/75% of its goal gets a small burst and a line
+  function r21TaskDone(pid, before) {
+    if (r21Mode() === 'off') return;
+    let after = null; try { if (pid && S.goals[pid] && !S.goals[pid].completed) after = status(pid).pct; } catch (e) { after = null; }
+    const mark = [75, 50, 25].find(m => before != null && after != null && before < m && after >= m);
+    if (mark) {
+      r21Sound('step'); r21Confetti(false, colorOf(pid));
+      const p = projectById(pid);
+      r21Note = (mark === 50 ? 'Halfway there' : mark === 75 ? 'Three quarters done' : 'A quarter done') + ' on "' + (p ? p.title : 'your goal') + '". Keep going.';
+      toast((mark === 50 ? 'Halfway there' : mark === 75 ? 'Three quarters done' : 'A quarter done') + ' on "' + (p ? p.title : 'your goal') + '". Keep going.');
+    } else r21Sound('task');
+  }
+  let r21Note = '';
+  function r21GoalPct(pid) { try { return pid && S.goals[pid] && !S.goals[pid].completed ? status(pid).pct : null; } catch (e) { return null; } }
+  function r21SetHtml() {
+    const c = r21Mode(), o = (v, l) => '<option value="' + v + '"' + (c === v ? ' selected' : '') + '>' + l + '</option>';
+    return '<label class="f">Celebrations<select id="set-cheer">' + o('sound', 'Animation and sound') + o('quiet', 'Animation only') + o('off', 'Off') + '</select></label>' +
+      '<p class="small muted set-note">When you finish a task, a sub-goal or a whole goal. No sound plays when this is set to animation only.</p>';
+  }
+  (function r21Css() {
+    const st = document.createElement('style');
+    st.textContent = '.r21-cf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999}' +
+      '.r21-hero{text-align:center;margin:-4px 0 10px}.r21-hero .r21-tr{display:inline-flex;width:64px;height:64px;border-radius:50%;align-items:center;justify-content:center;background:var(--gc-accent-soft,#fff3e0);color:#f57c00;animation:r21Tr .9s cubic-bezier(.2,1.6,.4,1) both}' +
+      '.r21-hero .r21-tr svg{width:34px;height:34px}.r21-hero h3{margin:8px 0 2px;animation:r21Up .5s .25s both}.r21-hero p{margin:0;animation:r21Up .5s .4s both}' +
+      '@keyframes r21Tr{0%{transform:scale(.2) rotate(-25deg);opacity:0}60%{transform:scale(1.15) rotate(8deg);opacity:1}100%{transform:none}}' +
+      '@keyframes r21Up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+            '@media (prefers-reduced-motion:reduce){.r21-hero .r21-tr,.r21-hero h3,.r21-hero p{animation:none}}';
+    document.head.appendChild(st);
+  })();
+  window.__gcTest = window.__gcTest || {}; window.__gcTest.r21 = { mode: r21Mode, pick: R21_GOAL };
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();

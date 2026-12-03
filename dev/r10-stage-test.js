@@ -9,7 +9,9 @@ const d = new Date(); const day = n => { const x = new Date(d); x.setDate(x.getD
 const H = 3600000;
 const T = (id, title, o = {}) => Object.assign({ id, title, timeEstimate: 0, timeSpent: 0, isDone: false, projectId: 'es', tagIds: [], subTaskIds: [], created: 1 }, o);
 // a known history: 2 h on each of 14 days spread over 8 weeks (28 h), a best week with 3 of them, 4 finished tasks
-const spentDays = [-55, -50, -45, -40, -36, -30, -24, -20, -19, -18, -12, -8, -5, -2];
+// the best week's 3 days sit around a Wednesday, so they share one Monday-to-Sunday week whatever today is
+const wed = [-22, -21, -20, -19, -18, -17, -16].find(n => new Date(day(n) + 'T12:00').getDay() === 3);
+const spentDays = [-55, -50, -45, -40, -36, -30, wed - 2 <= -24 ? wed - 6 : -24, wed - 1, wed, wed + 1, wed + 4 >= -12 ? wed + 6 : -12, -8, -5, -2];
 const spent = {}; spentDays.forEach(n => { spent[day(n)] = 2 * H; });
 const tasks = [
   T('w1', 'Study blocks', { timeSpent: 28 * H, timeSpentOnDay: spent }),
@@ -61,7 +63,7 @@ const api = {
   ok('n5 notes and comments in the period: 1 comment + 1 timeline note (an older comment is left out)', rv.notes === 2, rv.notes);
   ok('n6 results in the period: 55 → 72', rv.res.length === 2 && rv.res[0].value === 55 && rv.res[1].value === 72);
   ok('n7 what is left: 12 h, 3 open tasks, 2 open sub-goals', rv.left === 12 && rv.openTasks === 3 && rv.openSubs.length === 2, [rv.left, rv.openTasks, rv.openSubs.length].join());
-  const rv2 = R.review('es', day(-21), day(-15));
+  const rv2 = R.review('es', day(wed - 2), day(wed + 2));
   ok('n8 a shorter period counts only its days (3 days × 2 h)', Math.abs(rv2.done - 6) < 0.01 && rv2.tasksDone === 0, rv2.done);
   ok('n9 the default period starts at the goal start', R.review('es').from === day(-56) && R.review('es').to === day(0));
 
@@ -76,7 +78,7 @@ const api = {
   ok('g3 the numbers on screen', /28\s*h/.test(txt(qa('.r10-tile')[0])) && txt(qa('.r10-tile')[2]).indexOf('4') >= 0 && /2 of 3/.test(txt(qa('.r10-tile')[3])) && /1 late|2 late/.test(txt(qa('.r10-tile')[3])));
   ok('g3 best weeks, results, notes and what is left as short lines', /Best weeks/.test(txt(q('#r10-rv'))) && /55 \/ 100 → 72 \/ 100/.test(txt(q('#r10-rv'))) && /2 notes/.test(txt(q('#r10-rv'))) && /Left: 12 h · 3 open tasks · 2 sub-goals/.test(txt(q('#r10-rv'))), txt(q('#r10-rv')));
   ok('g3 the next stage name is shown on its choice', /Spaniolă B1, etapa 2/.test(txt(q('[data-r10=stage]'))));
-  q('#r10-from').value = day(-21); q('#r10-to').value = day(-15); fire(q('#r10-from'), 'change'); await wait(30);
+  q('#r10-from').value = day(wed - 2); q('#r10-to').value = day(wed + 2); fire(q('#r10-from'), 'change'); await wait(30);
   ok('g4 changing the dates redraws the numbers', /6\s*h/.test(txt(qa('.r10-tile')[0])), txt(qa('.r10-tile')[0]));
   q('#r10-from').value = day(-56); q('#r10-to').value = day(0); fire(q('#r10-to'), 'change'); await wait(30);
 
