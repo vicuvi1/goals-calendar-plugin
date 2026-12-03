@@ -129,6 +129,18 @@ async function boot(o) {
     ok('6 after the data is back, the sub-goal and its task link are still saved', sv.milestones.some(m => m.id === 'm1') && sv.taskMs.a === 'm1', sv);
   }
 
+  // ---------- 7. a goal counted in "steps" (tasks plus sub-goals without tasks) says "steps" in the status explanation too ----------
+  {
+    const mk = ms => ({ at: '2026-12-03', tasks: [T('a', 'A', { dueDay: '2026-12-04' }), T('b', 'B', { dueDay: '2026-12-05' })], store: { settings: JSON.stringify({ weekStart: 1 }),
+      goal_p1: JSON.stringify({ deadline: '2027-03-01', startDay: '2026-11-01', measure: { type: 'tasks' }, milestones: ms }) } });
+    let B = await boot(mk([{ id: 'm1', title: 'Part one', date: '2026-12-20' }])); await B.tab('goals');
+    const card = B.txt('.goal-card[data-id=p1], [data-act=open-goal][data-id=p1]'), num = B.G.r9.num('p1');
+    ok('7 the goal card counts 3 steps', /0 \/ 3 steps/.test(card), card.slice(0, 200));
+    ok('7 the status explanation says "3 steps", not "3 tasks"', /Needs 3 steps more/.test(num) && !/tasks/.test(num), num);
+    B = await boot(mk([])); await B.tab('goals');
+    ok('7 without such sub-goals it stays "tasks"', /Needs 2 tasks more/.test(B.G.r9.num('p1')), B.G.r9.num('p1'));
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

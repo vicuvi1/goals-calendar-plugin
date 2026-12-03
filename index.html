@@ -10224,7 +10224,7 @@
   }
   // A3 the one number behind the status, in a sentence ("Needs 4.6 h more by Dec 6; you do about 2.4 h a week.")
   function r9Num(st) {
-    const g = st.g, s = r9Status(st), ul = unitLabel(g), r = x => Math.round(x * 10) / 10, sd = d => fmtDay(d, { month: 'short', day: 'numeric' });
+    const g = st.g, s = r9Status(st), ul = stUnit(st), r = x => Math.round(x * 10) / 10, sd = d => fmtDay(d, { month: 'short', day: 'numeric' });
     const amt = v => r(v) + (ul === 'h' ? ' h' : ' ' + ul);
     if (s.k === 'done') return 'Completed' + (g.completedOn ? ' on ' + sd(g.completedOn) : '') + '.';
     if (s.k === 'paused') return g.pausedUntil ? 'Paused until ' + sd(g.pausedUntil) + '.' : 'Paused for now.';
