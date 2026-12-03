@@ -109,6 +109,26 @@ async function boot(o) {
     ok('5 the done sub-goals are left out (also one saved as done by a very old version)', !mk()['2026-12-10'] && !mk()['2026-12-14'], Object.keys(mk()));
   }
 
+  // ---------- 6. deleting a sub-goal while the data cannot be saved leaves it on the page (it vanished until the next reload) ----------
+  {
+    const B = await boot({ at: '2026-12-03', tasks: [T('a', 'A', { dueDay: '2026-12-04' }), T('b', 'B', { dueDay: '2026-12-05' })], store: { settings: JSON.stringify({ weekStart: 1 }),
+      goal_p1: JSON.stringify({ deadline: '2027-03-01', milestones: [{ id: 'm1', title: 'Part one', date: '2026-12-10' }, { id: 'm2', title: 'Part two', date: '2026-12-20' }], taskMs: { a: 'm1' } }) } });
+    await B.openGoal('p1');
+    const load = B.api.loadSyncedData; B.api.loadSyncedData = async () => { throw new Error('app busy'); };
+    try { await B.G.r20.reloadData(); } catch (e) { /* the failed read is the point: saves are off now */ } await wait(150);
+    const del = B.q('[data-act=ms-del][data-id=m1]') || (() => { const b = B.doc.createElement('button'); b.dataset.act = 'ms-del'; b.dataset.id = 'm1'; B.q('#view').appendChild(b); return b; })();
+    del.click(); await wait(150);
+    ok('6 nothing was saved', !B.saves.includes('goal_p1') && JSON.parse(B.store.goal_p1).milestones.length === 2, B.saves);
+    B.api.loadSyncedData = load;
+    await B.tab('today'); await B.openGoal('p1');
+    ok('6 the sub-goal is still on the goal page', B.qa('[data-act=ms-done][data-id=m1]').length > 0, B.txt('#view').slice(0, 200));
+    // the next save of this goal must not write the half-done delete
+    await B.G.r20.reloadData(); await wait(200);
+    await B.openGoal('p1'); const d2 = B.q('[data-act=ms-done][data-id=m2]'); if (d2) d2.click(); await wait(200);
+    const sv = JSON.parse(B.store.goal_p1);
+    ok('6 after the data is back, the sub-goal and its task link are still saved', sv.milestones.some(m => m.id === 'm1') && sv.taskMs.a === 'm1', sv);
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();

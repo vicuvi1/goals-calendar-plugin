@@ -5344,10 +5344,13 @@
     'unarchive-goal': async el => { const pid = el.dataset.id; goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); toast('Goal is back in your list.'); } },
     'next-step': el => nextStep(el.dataset.id),
     'ms-del': async el => {
-      const pid = S.openGoalId, g = goal(pid), id = el.dataset.id, old = g.milestones.find(x => x.id === id), links = {};
+      const pid = S.openGoalId, g = goal(pid), id = el.dataset.id, old = g.milestones.find(x => x.id === id), links = {}, before = g.milestones;
+      if (!old) return;
       Object.keys(g.taskMs).forEach(k => { if (g.taskMs[k] === id) { links[k] = id; delete g.taskMs[k]; } });
       g.milestones = g.milestones.filter(x => x.id !== id);
-      if (await saveGoal(pid)) {
+      // not saved (the data did not load): put it back, or it would be gone from the page until the next reload
+      if (!(await saveGoal(pid))) { g.milestones = before; Object.assign(g.taskMs, links); return; }
+      {
         const tr = r11tTrashAdd([{ kind: 'subgoal', title: old.title, pid, data: { m: old, links } }]); // round 11 T6: a copy in the trash
         render(); toast('Sub-goal "' + old.title + '" deleted. Its tasks stay in the goal.', { label: 'Undo', fn: async () => { r11tTrashDrop(tr); const gg = goal(pid); gg.milestones.push(old); Object.assign(gg.taskMs, links); await saveGoal(pid); render(); } });
       }
