@@ -8084,17 +8084,25 @@
     return changed || setDirty;
   }
   // ---------- F9: repeating sub-goals ----------
-  function fxAddMonths(day, n) { const d = parseDay(day), want = d.getDate(), x = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(want, last)); return localDay(x); }
+  function fxAddMonths(day, n, dom) { const d = parseDay(day), want = dom || d.getDate(), x = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(want, last)); return localDay(x); }
   function fxRepText(r) { return r.unit === 'm' ? (r.n === 1 ? 'every month' : 'every ' + r.n + ' months') : (r.n === 1 ? 'every week' : 'every ' + r.n + ' weeks'); }
   // the next one of a repeating sub-goal (the repeat moves to it); null when there is none (no date, or past the goal deadline)
   function fxSgSpawn(g, m) {
     if (!m.repeat || !m.date) return null;
-    const date = m.repeat.unit === 'm' ? fxAddMonths(m.date, m.repeat.n) : addDays(m.date, 7 * m.repeat.n);
+    const date = m.repeat.unit === 'm' ? fxAddMonths(m.date, m.repeat.n, fxSgDom(g, m)) : addDays(m.date, 7 * m.repeat.n);
     if (g.deadline && date > g.deadline) return null;
     const series = m.series || m.id, nx = { id: uid(), title: m.title, date, repeat: { unit: m.repeat.unit, n: m.repeat.n }, series };
     if (m.note) nx.note = m.note; if (m.weight) nx.weight = m.weight;
     m.series = series; delete m.repeat; g.milestones.push(nx);
     return nx;
+  }
+  // bug H: a monthly series set on the 29th-31st was cut to a short month's last day and then stayed there (31 Jan, 28 Feb,
+  // 28 Mar…). While a sub-goal sits on the last day of its month, the next one goes back to the latest day its series had.
+  function fxSgDom(g, m) {
+    const d = parseDay(m.date), sid = m.series || m.id; let dom = d.getDate();
+    if (dom !== new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) return 0;
+    g.milestones.forEach(x => { if ((x.series === sid || x.id === sid) && typeof x.date === 'string' && validDay(x.date)) dom = Math.max(dom, +x.date.slice(8)); });
+    return dom;
   }
   function fxSgCatchUp(g) { let any = false, guard = 0; g.milestones.slice().forEach(m => { let cur = m; while (cur && cur.repeat && !cur.done && cur.date && cur.date < S.today && guard++ < 60) { cur = fxSgSpawn(g, cur); if (cur) any = true; } }); return any; }
   // called when a sub-goal is marked done: returns an undo for the one it added (or null)

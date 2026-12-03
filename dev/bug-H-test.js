@@ -54,6 +54,24 @@ async function boot(o) {
   }
 
 
+  // ---------- 2. a sub-goal that repeats every month from the 31st stays at the month's end (it slid to the 28th after February) ----------
+  {
+    const mkStore = ms => ({ settings: JSON.stringify({ weekStart: 1 }), goal_p1: JSON.stringify({ deadline: '2027-12-31', startDay: '2027-01-01', milestones: ms, measure: { type: 'hours', total: 10 } }) });
+    const dates = B => JSON.parse(B.store.goal_p1).milestones.map(m => m.date).sort();
+    let B = await boot({ at: '2027-05-03', store: mkStore([{ id: 'm1', title: 'Mock test', date: '2027-01-31', repeat: { unit: 'm', n: 1 } }]) });
+    ok('2 monthly from 31 Jan: 28 Feb, 31 Mar, 30 Apr, 31 May', dates(B).join(' ') === '2027-01-31 2027-02-28 2027-03-31 2027-04-30 2027-05-31', dates(B));
+    B = await boot({ at: '2027-04-03', store: mkStore([{ id: 'm1', title: 'Mock test', date: '2027-01-30', repeat: { unit: 'm', n: 1 } }]) });
+    ok('2 monthly from 30 Jan: 28 Feb, then the 30th again', dates(B).join(' ') === '2027-01-30 2027-02-28 2027-03-30 2027-04-30', dates(B));
+    // a date the owner moved by hand is followed (the 20th is not a month end, so nothing is "put back")
+    B = await boot({ at: '2027-04-03', store: mkStore([{ id: 'm1', title: 'Mock test', date: '2027-01-31', series: 'm1', done: '2027-01-31' }, { id: 'm2', title: 'Mock test', date: '2027-02-20', series: 'm1', repeat: { unit: 'm', n: 1 } }]) });
+    ok('2 a date moved by hand is followed (20 Feb → 20 Mar, 20 Apr)', dates(B).join(' ') === '2027-01-31 2027-02-20 2027-03-20 2027-04-20', dates(B));
+    // marking one done gives the next one the same way
+    B = await boot({ at: '2027-02-10', store: mkStore([{ id: 'm1', title: 'Mock test', date: '2027-01-31', series: 'm1', done: '2027-01-31' }, { id: 'm2', title: 'Mock test', date: '2027-02-28', series: 'm1', repeat: { unit: 'm', n: 1 } }]) });
+    await B.openGoal('p1'); B.q('[data-act=ms-done][data-id=m2]').click(); await wait(200);
+    ok('2 marking the 28 Feb one done adds 31 Mar', dates(B).join(' ') === '2027-01-31 2027-02-28 2027-03-31', dates(B));
+    ok('2 no errors', !B.errs.length, B.errs);
+  }
+
   console.log(fail ? fail + ' FAILED' : 'all passed');
   process.exit(fail ? 1 : 0);
 })();
