@@ -1,0 +1,13 @@
+Here is the re-plan we agreed on:
+
+```
+PLAN v2 replan
+CHANGE SUB: Chapters 1-5 read | 2027-01-10 | 14 h
+CHANGE SUB: Mock exam | - | 6 h
+CHANGE SUB: Final review | 2027-02-20 | - | new name Final review and rest
+CHANGE WEEKLY: 5
+CHANGE DEADLINE: 2027-03-01
+CHANGE TOTAL: 45
+TASK: 2026-12-14 | 30 min | Restart: one short exercise set | Chapters 1-5 read
+END PLAN
+```

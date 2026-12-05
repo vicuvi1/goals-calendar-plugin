@@ -11,7 +11,7 @@ The user is not a developer. They write casually and with typos; answer in plain
 - **Super Productivity 20.1.0** (open source, MIT, Angular + Electron) is installed on this Windows 11 PC via winget at `C:\Users\victo\AppData\Local\Programs\Super Productivity\Super Productivity.exe`, with a desktop shortcut.
 - **A plugin I wrote, "Goals & Calendar"** (id `goals-calendar`), source in `C:\Users\victo\goals-calendar-plugin\`:
   - `manifest.json` (version 2.1.0, `iFrame: true`, `sidePanel: false`, `uiKit: false`)
-  - `plugin.js` (host side: registers a header button with a flag icon and a menu entry; both call `PluginAPI.showIndexHtmlAsView()`)
+  - `plugin.js` (host side: registers a header button that calls `PluginAPI.showIndexHtmlAsView()`)
   - `index.html` (all UI and logic: one file, inline CSS and vanilla JS, runs in an iframe using `window.PluginAPI`)
   - `icon.svg`
   - `preview\*.png` (screenshots of the current design)
@@ -33,6 +33,18 @@ The user is not a developer. They write casually and with typos; answer in plain
 - (Old) The app had plugin version **2.0.0** installed and enabled. **2.1.0 (the visual redesign) was built but not installed.**
 - The user was offered two ways to install 2.1.0: upload the zip themselves (Settings → Plugins → Choose Plugin File → Install Plugin; same id replaces the old version and keeps data), or close the app and ask the assistant to do it.
 - How the assistant installed it before: start the app with `--remote-debugging-port=9333`, then drive it over the Chrome DevTools Protocol with `dev\cdp.js` (go to `#/config`, click the Plugins tab, `DOM.setFileInputFiles` on `plugin-management input[type=file]`, click "Install Plugin" in the confirm dialog, check the `[role=switch]` is on). The user explicitly approved this after closing the app themselves. **Do not kill or restart the user's running app on your own** (an attempt to do so was blocked by the permission system); ask them to close it first. After such an install, tell them to restart the app normally so the debugging port is gone.
+
+## Web version and 2.14.0 (2026-11-27, cloud session)
+
+- **The web app is My Productivity itself**, not a separate goals site. Repo `vicuvi1/my-productivity`, branch `viccc/elegant-wright-jkgl9a` (not merged into `main`), Vercel project `my-productivity`, live at https://my-productivity-henna.vercel.app. Build: `npm ci --ignore-scripts && npx patch-package && npm run prepare`, then `npm run buildFrontend:prodWeb`, output `dist/browser` (`vercel.json`). Deploys are started by hand from that branch (Vercel's production branch is still `main`).
+- A first attempt, a standalone goals web app with its own Supabase table, was a misunderstanding and has been removed (code, table, login). The paused Vercel project `goals-calendar` can be deleted.
+- **How the plugin gets into the web app**: `src/assets/personal/goals-calendar.zip` + `goals-calendar.json` in the app repo; `PersonalUpdateService._syncMyPluginFromSite()` installs it on start. To ship a new plugin version to the web: rebuild that zip (flat: manifest.json, plugin.js, index.html, icon.svg), update the json version, redeploy.
+- **2.14.0, host navigation**: when the host address carries `?tab=` (`#/plugins/goals-calendar/index?tab=today`), the view hides its tab row, takes the page from the address and follows it (`HOST`, `hostTab()`, `hostGo()`; it uses the host's history API because the sandbox blocks direct navigation). Guide and Settings become two links at the bottom. Without `?tab=` (older app builds) nothing changes.
+- **2.14.0, new on Today**: one-line add (`parseQuick()`: `#goal`, today/tomorrow/weekday/date, `45m`/`1h 30m`), Inbox line (`inboxUnits()`), "Plan today from my goals" (`planToday()`). Task dialog: steps = subtasks as a checklist. Calendar page: switch to the app's planner and schedule (`calSwitch()`).
+- **Data for the host**: the view writes `localStorage.gcHostData` (`publishToHost()`: progress per goal, deadlines and milestones per day). The app reads it in `PersonalGoalsBridgeService` for the sidebar rings and the planner markers.
+- **App side** (all marked `PERSONAL BUILD`): sidebar entries Today / Goals / Calendar / Year / Week review, Projects and Tags hidden while empty, start page = goals Today, calendar switch, planner past days, settings card (text size, calm mode), sync label in the header, backup reminder on the web, 13 built-in plugins no longer offered.
+- Tests: `dev/quick-test.js` (2.14.0 features). In the app repo the specs the personal build had broken are fixed; the full suite could not be run to the end in the cloud container (the test browser disconnects part-way).
+- Not done: reminders while the app is closed (needs a small push server), automatic publishing (needs `main` as the web branch or a Vercel setting).
 
 ## What the plugin does (v2.x)
 
@@ -80,3 +92,7 @@ Every Super Productivity project is a goal. Tabs: Today, Goals, Calendar, Week (
 1. Get 2.1.0 installed (see Install state) and ask the user how it looks in their real theme; adjust what bothers them.
 2. Check the three unverified features in the real app.
 3. Collect the user's deadlines, exams and weekly hours, then help set up the three goals.
+
+## 2.19.0: time added by hand
+
+"Add time" on every goal card, in the goal menu and on the goal page (`logGoalDialog`, `saveManual`, `deleteManual`, `manualCardHtml` in `index.html`). The owner types what they did (a new task is created under the goal, optionally marked done and linked to a sub-goal) or picks an existing task, then a day (today or any past day, up to a year back), a length, and optionally a start time and a note. The time goes on the task's `timeSpentOnDay[day]`, so hours, reviews and calendars count it. A record with `mode: 'manual'` (plus optional `note`, `hasStart`) is stored next to the app's focus records in `focusLog_YYYY-MM`; these records are listed on the goal page ("Time added by hand") with edit and remove, and are not counted as focus sessions. Test: `dev/manual-time-test.js`.

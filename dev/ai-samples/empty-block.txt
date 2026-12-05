@@ -1,0 +1,3 @@
+PLAN v2 new-goal
+I will now write the plan.
+END PLAN

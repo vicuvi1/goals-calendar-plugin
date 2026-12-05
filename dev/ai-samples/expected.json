@@ -1,0 +1,536 @@
+{
+ "chatgpt-fenced.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "chatgpt-plaintext-fence.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "gemini-bold-bullets.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "gemini-numbered.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "copilot-talky.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "copilot-quote-block.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "deepseek-thinking.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "deepseek-two-blocks.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "lechat-terse.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "lechat-nospaces.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "claude-clean.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "ro-romanian-keywords.txt": {
+  "kind": "new-goal",
+  "goal": "Promovez examenul de ALGA",
+  "subs": 2,
+  "tasks": 3,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Sortez notițele de curs",
+   "minutes": 30,
+   "day": "2026-12-14"
+  },
+  "deadline": "2027-01-25",
+  "t2": {
+   "minutes": 90,
+   "day": ""
+  }
+ },
+ "ro-english-keywords.txt": {
+  "kind": "new-goal",
+  "goal": "Spaniolă B1",
+  "subs": 3,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Test de plasare online",
+   "minutes": 20
+  }
+ },
+ "ro-weekdays.txt": {
+  "kind": "week",
+  "subs": 0,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 0,
+  "t1": {
+   "minutes": 60
+  },
+  "weekGoals": [
+   "Spanish B1",
+   "Maths exam",
+   "Running",
+   "Maths exam"
+  ]
+ },
+ "rendered-copy-no-fence.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "smart-quotes.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "markdown-table.txt": {
+  "kind": "next-2-weeks",
+  "subs": 0,
+  "tasks": 3,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Read chapter 4",
+   "minutes": 45,
+   "day": "2026-12-14"
+  }
+ },
+ "wrapped-lines.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 1,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30
+  },
+  "t1": {
+   "minutes": 60
+  }
+ },
+ "date-formats.txt": {
+  "kind": "subgoal-tasks",
+  "subs": 0,
+  "tasks": 7,
+  "changes": 0,
+  "repeats": 0,
+  "noYear": [
+   "t1",
+   "t2",
+   "t3"
+  ],
+  "t1": {
+   "minutes": 90,
+   "day": "2026-12-15"
+  },
+  "t2": {
+   "minutes": 90,
+   "day": "2026-12-16"
+  },
+  "t3": {
+   "minutes": 75,
+   "day": "2026-12-17"
+  },
+  "t4": {
+   "minutes": 45,
+   "day": "2026-12-18"
+  },
+  "t5": {
+   "day": "2026-12-21"
+  },
+  "t6": {
+   "day": ""
+  }
+ },
+ "fields-swapped.txt": {
+  "kind": "next-2-weeks",
+  "subs": 0,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Read chapter 4",
+   "minutes": 45,
+   "day": "2026-12-14"
+  },
+  "t1": {
+   "title": "Exercises 4.1-4.6",
+   "minutes": 30
+  }
+ },
+ "semicolons.txt": {
+  "kind": "next-2-weeks",
+  "subs": 0,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "title": "Read chapter 4",
+   "minutes": 45
+  }
+ },
+ "no-header.txt": {
+  "kind": "next-2-weeks",
+  "hint": "next-2-weeks",
+  "subs": 0,
+  "tasks": 3,
+  "changes": 0,
+  "repeats": 0
+ },
+ "replan-changes.txt": {
+  "kind": "replan",
+  "subs": 0,
+  "tasks": 1,
+  "changes": 6,
+  "repeats": 0,
+  "c0": {
+   "type": "sub",
+   "name": "Chapters 1-5 read",
+   "date": "2027-01-10",
+   "hours": 14
+  },
+  "c1": {
+   "date": "",
+   "hours": 6
+  },
+  "c2": {
+   "rename": "Final review and rest"
+  },
+  "c3": {
+   "type": "weekly",
+   "value": 5
+  },
+  "c4": {
+   "type": "deadline",
+   "value": "2027-03-01"
+  }
+ },
+ "replan-ro.txt": {
+  "kind": "replan",
+  "subs": 0,
+  "tasks": 0,
+  "changes": 2,
+  "repeats": 0,
+  "c0": {
+   "date": "2027-01-10",
+   "hours": 14
+  },
+  "c1": {
+   "value": "2027-03-01"
+  }
+ },
+ "week-plan.txt": {
+  "kind": "week",
+  "subs": 0,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 0,
+  "weekGoals": [
+   "Spanish B2",
+   "Maths AM",
+   "English C1",
+   "Maths AM"
+  ],
+  "t0": {
+   "sub": "Unit 3 done"
+  }
+ },
+ "week-labels.txt": {
+  "kind": "week",
+  "subs": 0,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "weekGoals": [
+   "Spanish B2",
+   "Second job"
+  ]
+ },
+ "subgoal-tasks.txt": {
+  "kind": "subgoal-tasks",
+  "subs": 0,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 0,
+  "t3": {
+   "day": ""
+  }
+ },
+ "exam-plan.txt": {
+  "kind": "exam",
+  "goal": "Linear algebra exam",
+  "subs": 3,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0
+ },
+ "count-measure.txt": {
+  "kind": "new-goal",
+  "goal": "Read 12 books",
+  "subs": 0,
+  "tasks": 1,
+  "changes": 0,
+  "repeats": 0,
+  "measure": {
+   "type": "count",
+   "total": 3000,
+   "unit": "pages"
+  }
+ },
+ "old-json.txt": {
+  "format": "json",
+  "kind": "new-goal",
+  "goal": "Half marathon",
+  "subs": 2,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "t1": {
+   "minutes": 90
+  }
+ },
+ "old-json-smartquotes.txt": {
+  "format": "json",
+  "kind": "new-goal",
+  "goal": "Spaniolă",
+  "subs": 0,
+  "tasks": 1,
+  "changes": 0,
+  "repeats": 0,
+  "t0": {
+   "minutes": 45
+  }
+ },
+ "prose-only.txt": {
+  "format": "prose",
+  "kind": "new-goal",
+  "goal": "Run 5 km",
+  "subs": 2,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0
+ },
+ "cutoff-no-end.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "cut": true
+ },
+ "cutoff-half-line.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "cut": true,
+  "half": true
+ },
+ "cutoff-continued.txt": {
+  "kind": "new-goal",
+  "goal": "Pass the ALGA exam",
+  "subs": 3,
+  "tasks": 4,
+  "changes": 0,
+  "repeats": 1,
+  "t0": {
+   "title": "Sort the course notes by chapter",
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "next-stage-extend.txt": {
+  "kind": "next-stage",
+  "subs": 2,
+  "tasks": 3,
+  "changes": 2,
+  "repeats": 0,
+  "c0": {
+   "type": "deadline",
+   "value": "2027-03-20"
+  },
+  "c1": {
+   "type": "total",
+   "value": 120
+  },
+  "t2": {
+   "day": "",
+   "minutes": 45
+  }
+ },
+ "next-stage-new-ro.txt": {
+  "kind": "next-stage",
+  "goal": "Spaniolă B1, etapa 2",
+  "deadline": "2027-04-30",
+  "subs": 2,
+  "tasks": 2,
+  "changes": 0,
+  "repeats": 0,
+  "measure": {
+   "type": "hours",
+   "total": 40,
+   "unit": ""
+  },
+  "t0": {
+   "minutes": 30,
+   "day": "2026-12-14"
+  }
+ },
+ "next-stage-gemini-bold.txt": {
+  "kind": "next-stage",
+  "subs": 1,
+  "tasks": 1,
+  "changes": 1,
+  "repeats": 0,
+  "c0": {
+   "type": "deadline",
+   "value": "2027-02-28"
+  }
+ },
+ "no-plan.txt": {
+  "error": true
+ },
+ "empty-block.txt": {
+  "error": true
+ },
+ "json-cutoff.txt": {
+  "error": true,
+  "errorRe": "damaged or cut off"
+ }
+}
