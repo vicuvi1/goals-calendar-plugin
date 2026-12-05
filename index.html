@@ -1771,6 +1771,48 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
 .ch-in{padding:4px 22px 16px}
 .ch-box{border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 @media (max-width:800px){.ch{border-radius:14px}.ch-side{border-right:none;border-bottom:1px solid var(--line);max-height:none}.ch-bal{display:none}.ch-chatcost{display:none}}
+
+  /* 2.42.0: goal page cover (Look of this goal → Goal page header) */
+  .g-hero.has-cover { border-top: 0; padding-top: 0; overflow: hidden; }
+  .g-hero.has-cover .gh-main > h2 { display: none; }
+  .gc-cover { position: relative; display: flex; align-items: center; gap: 18px; margin: 0 -22px 18px; padding: 22px 64px 22px 22px; }
+  .gc-cover.cv-band { color: #fff; background: linear-gradient(120deg, var(--gc, var(--pri)) 0%, color-mix(in srgb, var(--gc, var(--pri)) 62%, #000) 100%); }
+  .gc-cover.cv-soft { background: linear-gradient(120deg, color-mix(in srgb, var(--gc, var(--pri)) 22%, transparent), color-mix(in srgb, var(--gc, var(--pri)) 6%, transparent)); border-bottom: 1px solid color-mix(in srgb, var(--gc, var(--pri)) 25%, transparent); }
+  .cv-ic { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 20px; border: 0; cursor: pointer; font: inherit; transition: transform .15s; }
+  .cv-ic:hover { transform: scale(1.05); }
+  .cv-band .cv-ic { background: rgba(255, 255, 255, .2); color: #fff; }
+  .cv-soft .cv-ic { background: color-mix(in srgb, var(--gc, var(--pri)) 18%, var(--card-bg, #fff)); color: var(--gc, var(--pri)); }
+  .cv-ic .ic { width: 38px; height: 38px; }
+  .cv-emo { font-size: 40px; line-height: 1; }
+  .cv-t { flex: 1; min-width: 0; }
+  .cv-title { font-size: 1.9rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+  .cv-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; font-size: .9rem; opacity: .92; }
+  .g-hero.has-cover .gq .r9-st { display: none; }
+  .cv-pill { border: 0; color: inherit; font-family: inherit; cursor: pointer; padding: 2px 10px; border-radius: 99px; font-weight: 700; font-size: .8rem; background: rgba(255, 255, 255, .22); }
+  .cv-soft .cv-pill { background: color-mix(in srgb, var(--gc, var(--pri)) 18%, transparent); }
+  .cv-soft .cv-pill.cv-ok, .cv-soft .cv-pill.cv-done { color: #2e7d32; } .cv-soft .cv-pill.cv-behind { color: #c77700; } .cv-soft .cv-pill.cv-off { color: #c62828; }
+  .cv-big { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 8px 14px; border-radius: 16px; text-align: center; }
+  .cv-band .cv-big { background: rgba(255, 255, 255, .16); }
+  .cv-soft .cv-big { background: var(--card-bg, #fff); color: var(--gc, var(--pri)); }
+  .cv-big b { font-size: 2.4rem; line-height: 1.05; font-weight: 800; }
+  .cv-big b .ic { width: 36px; height: 36px; }
+  .cv-big span { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+  .cv-edit { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: transparent; color: inherit; opacity: .6; cursor: pointer; }
+  .cv-edit:hover { opacity: 1; background: rgba(127, 127, 127, .18); }
+  .gh-emo { font-size: 22px; line-height: 1; }
+  .lk-emo { align-items: center; }
+  .lk-emo input { grid-column: 1 / -1; width: auto; min-width: 0; }
+  .lk-emo .ci-b { font-size: 20px; }
+  .lk-cov { display: inline-flex; gap: 4px; margin-top: 6px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--text-color) 7%, transparent); }
+  .lk-cov button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 9px; cursor: pointer; }
+  .lk-cov button.on { background: var(--card-bg, #fff); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .gp-hh { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  @media (max-width: 600px) {
+    .gc-cover { margin: 0 -14px 14px; padding: 16px 48px 16px 14px; gap: 12px; flex-wrap: wrap; }
+    .cv-ic { width: 54px; height: 54px; border-radius: 15px; } .cv-emo { font-size: 30px; } .cv-title { font-size: 1.4rem; }
+    .cv-big { flex-direction: row; gap: 8px; align-items: baseline; min-width: 0; } .cv-big b { font-size: 1.6rem; }
+    .gp-hh { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -2343,7 +2385,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.43.1';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.44.1';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -3282,16 +3324,17 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day');
     }
     const more = (!g.completed && g.deadline ? '<button class="btn-text" data-act="what-if" data-id="' + h(pid) + '" title="See what another deadline would need, before you change it">' + ic('calendar') + ' Try another deadline</button>' : '') +
-      '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour and icon</button>' +
+      '<button class="btn-text" data-act="goal-look" data-id="' + h(pid) + '">' + ic('palette') + ' Colour, icon and name</button>' +
       (API.addProject ? '<button class="btn-text" data-act="goal-copy" data-id="' + h(pid) + '">' + ic('copy') + ' Copy goal</button>' : '') +
       (!g.completed ? '<button class="btn-text" data-act="toggle-park" data-id="' + h(pid) + '">' + ic('flag') + ' ' + (g.paused ? 'Resume goal' : 'Park goal') + '</button>' : '') +
       (!g.completed && !g.paused ? '<button class="btn-text" data-act="fx-pause" data-id="' + h(pid) + '" title="Pause it until a date; it comes back by itself">' + ic('clock') + ' Pause until…</button>' : '') +
       '<button class="btn-text" data-act="archive-goal" data-id="' + h(pid) + '">' + ic('inbox') + ' Archive</button>' + r10MoreBtn(pid);
-    return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
-      '<div class="gh-main"><h2>' + goalIconHtml(pid) + '<span>' + h(p.title) + '</span></h2>' + r10LinksHtml(pid) + quickFieldsHtml(pid, st) + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') +
-        (latestComment(g) ? (c => '<p class="gh-cm small muted" title="Latest comment">' + ic('note') + ' <span>' + h(cmWhen(c.at)) + (c.sg ? ' · ' + h(c.sg) : '') + ': ' + h(c.text.split('\n')[0].slice(0, 140)) + '</span></p>')(latestComment(g)) : '') + '</div></div>' +
-      '<div class="gh-tiles r7">' + tiles + '</div>' + msTimelineHtml(pid, st) +
-      nextLine(pid, st, 'none') + lkIssueLine(pid, st, lkIssue(pid, st)) + // U2: one warning line, the most important one
+    const hh = gpHh();
+    return '<div class="gh-top">' + (hh.ring ? '' : ring(st.pct, colorOf(pid), 92)) +
+      '<div class="gh-main"><h2>' + goalIconHtml(pid) + '<span>' + h(p.title) + '</span></h2>' + r10LinksHtml(pid) + (hh.fields ? '' : quickFieldsHtml(pid, st)) + (g.why && !hh.why ? '<p class="why">' + h(g.why) + '</p>' : '') +
+        (latestComment(g) && !hh.comment ? (c => '<p class="gh-cm small muted" title="Latest comment">' + ic('note') + ' <span>' + h(cmWhen(c.at)) + (c.sg ? ' · ' + h(c.sg) : '') + ': ' + h(c.text.split('\n')[0].slice(0, 140)) + '</span></p>')(latestComment(g)) : '') + '</div></div>' +
+      (hh.tiles ? '' : '<div class="gh-tiles r7">' + tiles + '</div>') + (hh.timeline ? '' : msTimelineHtml(pid, st)) +
+      (hh.next ? '' : nextLine(pid, st, 'none')) + (hh.issue ? '' : lkIssueLine(pid, st, lkIssue(pid, st))) + // U2: one warning line, the most important one
 
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
@@ -3591,6 +3634,9 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   const GP_BLOCKS = [['sg', 'Sub-goals'], ['add', 'Add a task'], ['plan', 'The plan, week by week'], ['progress', 'Progress and forecast'], ['results', 'Results'], ['details', 'Details'], ['manual', 'Time added by hand'], ['comments', 'Comments'], ['diary', 'Diary'], ['notes', 'Notes and links'], ['days', 'Days you worked'], ['settings', 'Goal settings']];
   const GP_KEYS = GP_BLOCKS.map(b => b[0]);
   function gpv() { let v = S.set.goalPage; if (!v || typeof v !== 'object' || Array.isArray(v)) v = S.set.goalPage = { hide: {}, order: [] }; if (!v.hide || typeof v.hide !== 'object') v.hide = {}; if (!Array.isArray(v.order)) v.order = []; return v; }
+  // 2.42.0: parts of the goal header that can be hidden (true = hidden), for all goals
+  const GP_HH = [['ring', 'Progress ring'], ['fields', 'Dates, priority and category'], ['why', 'Why it matters'], ['comment', 'Latest comment'], ['tiles', 'The four numbers'], ['timeline', 'Sub-goal timeline'], ['next', 'Next task line'], ['issue', 'Warnings and forecast']];
+  function gpHh() { const v = gpv(); if (!v.hh || typeof v.hh !== 'object' || Array.isArray(v.hh)) v.hh = {}; return v.hh; }
   function gpOrder() { const o = gpv().order.filter((k, i, a) => GP_KEYS.indexOf(k) >= 0 && a.indexOf(k) === i); GP_KEYS.forEach(k => { if (o.indexOf(k) < 0) o.push(k); }); return o; }
   function gpLayout(B) {
     const hide = gpv().hide, ord = gpOrder().filter(k => B[k] && !hide[k]);
@@ -3620,18 +3666,21 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   let balT = null;
   window.addEventListener('resize', () => { clearTimeout(balT); balT = setTimeout(() => { const a = document.activeElement; if (S.tab === 'goals' && S.openGoalId && !(a && view.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) balanceDetail(); }, 150); });
-  async function gpSave(order, hide, msg) {
-    const v = gpv(), old = { order: v.order.slice(), hide: Object.assign({}, v.hide) };
+  async function gpSave(order, hide, msg, hh) {
+    const v = gpv(), old = { order: v.order.slice(), hide: Object.assign({}, v.hide), hh: Object.assign({}, gpHh()) };
     const hd = {}; Object.keys(hide).forEach(k => { if (hide[k] && GP_KEYS.indexOf(k) >= 0) hd[k] = true; });
-    v.order = order.filter(k => GP_KEYS.indexOf(k) >= 0); v.hide = hd;
-    if (!(await saveSettings())) { v.order = old.order; v.hide = old.hide; render(); return false; }
+    const hx = {}; Object.keys(hh || {}).forEach(k => { if (hh[k] && GP_HH.some(x => x[0] === k)) hx[k] = true; });
+    v.order = order.filter(k => GP_KEYS.indexOf(k) >= 0); v.hide = hd; v.hh = hx;
+    if (!(await saveSettings())) { v.order = old.order; v.hide = old.hide; v.hh = old.hh; render(); return false; }
     render();
-    toast(msg, { label: 'Undo', fn: async () => { const vv = gpv(); vv.order = old.order; vv.hide = old.hide; if (await saveSettings()) render(); } });
+    toast(msg, { label: 'Undo', fn: async () => { const vv = gpv(); vv.order = old.order; vv.hide = old.hide; vv.hh = old.hh; if (await saveSettings()) render(); } });
     return true;
   }
   function arrangeDialog() {
-    let ord = gpOrder(); const hide = Object.assign({}, gpv().hide), label = k => (GP_BLOCKS.find(b => b[0] === k) || [])[1] || k;
-    openModal('<h3>Arrange this page</h3><p class="small muted" style="margin-top:0">Choose what the goal page shows, and in which order. This is used for all your goals.</p><div id="gp-list"></div>' +
+    let ord = gpOrder(); const hide = Object.assign({}, gpv().hide), hh = Object.assign({}, gpHh()), label = k => (GP_BLOCKS.find(b => b[0] === k) || [])[1] || k;
+    openModal('<h3>Arrange this page</h3><p class="small muted" style="margin-top:0">Choose what the goal page shows, and in which order. This is used for all your goals.</p>' +
+      '<div class="small" style="font-weight:700;margin-bottom:6px">In the header</div><div class="gp-hh">' + GP_HH.map(x => '<label class="ck"><input type="checkbox" data-hh="' + x[0] + '"' + (hh[x[0]] ? '' : ' checked') + ' /> ' + h(x[1]) + '</label>').join('') + '</div>' +
+      '<div class="small" style="font-weight:700;margin:14px 0 6px">Sections, in this order</div><div id="gp-list"></div>' +
       '<div class="btns"><button class="btn-primary" data-s>Save</button><button class="btn-text" data-r>Reset</button><span class="spacer"></span><button class="btn-text" data-x>Cancel</button></div>', m => {
       const list = m.querySelector('#gp-list');
       const draw = (fk, fd) => {
@@ -3643,9 +3692,10 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
         if (fk) { const f = list.querySelector('[data-k="' + fk + '"][data-mv="' + fd + '"]:not([disabled])') || list.querySelector('.gp-row[data-k="' + fk + '"] button:not([disabled])'); if (f) { try { f.focus(); } catch (e) { /* ignore */ } } }
       };
       draw();
+      m.querySelectorAll('[data-hh]').forEach(c => { c.onchange = () => { hh[c.dataset.hh] = !c.checked; }; });
       m.querySelector('[data-x]').onclick = closeModal;
-      m.querySelector('[data-r]').onclick = () => { closeModal(); gpSave([], {}, 'The goal page is back to the standard layout.'); };
-      m.querySelector('[data-s]').onclick = () => { closeModal(); gpSave(ord, hide, 'Page layout saved for all goals.'); };
+      m.querySelector('[data-r]').onclick = () => { closeModal(); gpSave([], {}, 'The goal page is back to the standard layout.', {}); };
+      m.querySelector('[data-s]').onclick = () => { closeModal(); gpSave(ord, hide, 'Page layout saved for all goals.', hh); };
     });
   }
 
@@ -4140,7 +4190,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<button class="btn-text" data-act="goal-print" data-id="' + h(pid) + '">' + ic('list') + ' Print</button>' +
       (API.addProject ? '<button class="btn-text" data-act="tpl-save" data-id="' + h(pid) + '">' + ic('copy') + ' Save as template</button>' : '') +
       '<button class="btn-text" data-act="gp-arrange">' + ic('sliders') + ' Arrange this page</button></div>' +
-      '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' + (g.completed ? lookBackCardHtml(pid) : '');
+      (cv => '<div class="card g-hero' + (cv ? ' has-cover' : '') + '" style="--gc:' + h(colorOf(pid)) + '">' + cv + '<div id="g-summary">' + summaryHtml(pid) + '</div></div>')(lkCoverHtml(pid, st)) + (g.completed ? lookBackCardHtml(pid) : '');
     B.sg = sgSectionHtml(pid, st);
     B.progress = '<div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' + dayBarsCardHtml(pid, st);
     B.settings = '<div class="card g-set"><details' + (!g.deadline && !g.ongoing ? ' open' : '') + '><summary>Goal settings</summary>' +
@@ -4392,7 +4442,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (!S.dataOk) return;
     try {
       const prog = {};
-      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; if (typeof p.icon === 'string' && p.icon) prog[p.id].icon = p.icon; /* round 20 C1: the goal's icon id for the app's sidebar */ prog[p.id].todayMin = Math.round(spentMs(p.id, S.today, S.today) / 60000); /* time history: minutes recorded today */ r9HostProg(prog[p.id], st); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
+      allGoalProjects().forEach(p => { const st = status(p.id); prog[p.id] = { pct: Math.round(st.pct || 0), state: st.g.completed ? 'done' : st.g.paused ? 'parked' : st.state || '', color: colorOf(p.id) }; if (typeof p.icon === 'string' && p.icon) prog[p.id].icon = p.icon; /* round 20 C1: the goal's icon id for the app's sidebar */ prog[p.id].todayMin = Math.round(spentMs(p.id, S.today, S.today) / 60000); /* time history: minutes recorded today */ r9HostProg(prog[p.id], st); lkHostProg(prog[p.id], st.g); }); // round 6 U6: goal colour for the app (timer ring); round 9 A1/G4: status word + short name
       const r = S.set.reminders || {};
       const out = JSON.stringify({ day: S.today, progress: prog, markers: markers(true), focus: focusPid() ? { pid: focusPid(), day: S.today } : null,
         reminders: { on: r.on !== false, morning: r.morning || '09:00', evening: r.evening || '20:00' }, summary: hostSummary(),
@@ -5828,7 +5878,29 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
     try { const u = new URL(v); return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname ? u.href : ''; } catch (e) { return ''; }
   }
-  function goalIconHtml(pid) { const p = projectById(pid); return p && GOAL_ICONS.indexOf(p.icon) >= 0 ? '<span class="gh-ic">' + ic('gi_' + p.icon) + '</span>' : ''; }
+  function goalIconHtml(pid) { const em = lkEmoji(goal(pid)); if (em) return '<span class="gh-ic gh-emo">' + h(em) + '</span>'; const p = projectById(pid); return p && GOAL_ICONS.indexOf(p.icon) >= 0 ? '<span class="gh-ic">' + ic('gi_' + p.icon) + '</span>' : ''; }
+  // 2.42.0: the goal's own look: an emoji (wins over the icon), a name for the app's sidebar, the style of the goal page header
+  function lkEmoji(g) { return g && typeof g.emoji === 'string' ? Array.from(g.emoji.trim()).slice(0, 4).join('') : ''; }
+  function lkNav(g) { return g && typeof g.navName === 'string' ? g.navName.trim().slice(0, 28) : ''; }
+  function lkCover(g) { return g && (g.cover === 'soft' || g.cover === 'plain') ? g.cover : 'band'; }
+  const LK_EMOJI = ['🎓', '📚', '🧮', '🇪🇸', '💼', '📞', '💰', '🚀', '🏃', '🎯', '✍️', '🧠', '❤️', '🌱'];
+  const LK_COVERS = [['band', 'Colour band'], ['soft', 'Soft tint'], ['plain', 'Plain']];
+  // the cover at the top of the goal page: big icon or emoji, the name, the status, and the days left as a big number
+  function lkCoverHtml(pid, st) {
+    const g = st.g, p = projectById(pid); if (!p || lkCover(g) === 'plain') return '';
+    const em = lkEmoji(g), s = r9Status(st);
+    const icn = em ? '<span class="cv-emo">' + h(em) + '</span>' : ic(GOAL_ICONS.indexOf(p.icon) >= 0 ? 'gi_' + p.icon : 'target');
+    const big = (n, l) => '<div class="cv-big"><b>' + n + '</b><span>' + l + '</span></div>';
+    let b;
+    if (g.completed) b = big(ic('trophy'), 'achieved');
+    else if (g.deadline && !g.ongoing) { const n = diffDays(S.today, g.deadline); b = n >= 0 ? big(String(n), n === 1 ? 'day left' : 'days left') : big(String(-n), (-n === 1 ? 'day' : 'days') + ' late'); }
+    else b = big(Math.round(st.pct || 0) + '%', 'done');
+    const sub = '<button type="button" class="cv-pill cv-' + h(s.k) + '" data-act="r9-st" data-id="' + h(pid) + '" aria-haspopup="dialog" title="' + h(st.expected != null && !g.completed && !g.ongoing ? 'Should be at ' + st.expected + '% by today, you are at ' + Math.round(st.pct || 0) + '%.' : 'Why ' + s.label.toLowerCase() + '?') + '">' + h(s.label) + '</button>' + (g.deadline && !g.ongoing ? '<span>until ' + h(fdLong(g.deadline)) + '</span>' : g.ongoing ? '<span>ongoing</span>' : '') +
+      (!g.completed && g.deadline && !g.ongoing ? '<span>' + Math.round(st.pct || 0) + '% done</span>' : '');
+    return '<div class="gc-cover cv-' + lkCover(g) + '"><button type="button" class="cv-ic" data-act="goal-look" data-id="' + h(pid) + '" title="Change the colour, icon or emoji" aria-label="Change the look of this goal">' + icn + '</button>' +
+      '<div class="cv-t"><div class="cv-title">' + h(p.title || '') + '</div><div class="cv-sub">' + sub + '</div></div>' + b +
+      '<button type="button" class="cv-edit" data-act="goal-look" data-id="' + h(pid) + '" title="Customize the look" aria-label="Customize the look">' + ic('palette') + '</button></div>';
+  }
 
   // g1: priority, category and deadline right under the title
   function quickFieldsHtml(pid, st) {
@@ -5969,15 +6041,23 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const p = projectById(pid); if (!p) return;
     if (!API.updateProject) { toast('This app version cannot change the colour from here.'); return; }
     let color = colorOf(pid), icon = GOAL_ICONS.indexOf(p.icon) >= 0 ? p.icon : '', iconTouched = false;
+    const g0 = goal(pid); let emoji = lkEmoji(g0), cover = lkCover(g0);
     const hex = /^#[0-9a-f]{6}$/i;
-    openModal('<h3>Colour and icon</h3><div class="ci-prev" id="ci-prev"></div>' +
+    openModal('<h3>Look of this goal</h3><div class="ci-prev" id="ci-prev"></div>' +
       '<div class="small" style="font-weight:700">Colour</div><div class="swatches" style="margin:6px 0 14px">' + LOOK_COLORS.map(c => '<button type="button" class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>').join('') +
         '<label class="sw sw-c" title="Pick any colour" aria-label="Pick any colour"><input type="color" id="ci-custom" value="' + (hex.test(color) ? h(color) : '#607d8b') + '" /></label></div>' +
       '<div class="small" style="font-weight:700">Icon</div><div class="ci-grid"><button type="button" class="ci-b" data-i="">None</button>' + GOAL_ICONS.map(n => '<button type="button" class="ci-b" data-i="' + n + '" title="' + n.replace(/_/g, ' ') + '" aria-label="Icon ' + n.replace(/_/g, ' ') + '">' + ic('gi_' + n) + '</button>').join('') + '</div>' +
       (p.icon && GOAL_ICONS.indexOf(p.icon) < 0 ? '<p class="small muted">This goal has an icon set in the app ("' + h(p.icon) + '"). It stays unless you pick one here.</p>' : '') +
+      '<div class="small" style="font-weight:700;margin-top:14px">Emoji <span class="muted" style="font-weight:400">(shown instead of the icon)</span></div><div class="ci-grid lk-emo">' +
+        '<input type="text" id="lk-emoji" maxlength="8" placeholder="Type or paste" aria-label="Emoji" value="' + h(emoji) + '" />' + LK_EMOJI.map(e => '<button type="button" class="ci-b" data-e="' + h(e) + '">' + h(e) + '</button>').join('') + '</div>' +
+      '<label class="f" style="margin-top:14px">Name in the sidebar<input type="text" id="lk-nav" maxlength="28" placeholder="' + h(String(p.title || '').slice(0, 28)) + '" value="' + h(lkNav(g0)) + '" /></label>' +
+      '<div class="small muted">A shorter name so it fits on one line, for example "Math exams". Empty = the full name.</div>' +
+      '<div class="small" style="font-weight:700;margin-top:14px">Goal page header</div><div class="lk-cov" role="group" aria-label="Goal page header">' + LK_COVERS.map(c => '<button type="button" data-cv="' + c[0] + '">' + h(c[1]) + '</button>').join('') + '</div>' +
       '<div class="btns"><button class="btn-primary" data-ok>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
       const draw = () => {
-        m.querySelector('#ci-prev').innerHTML = '<span class="gh-ic" style="--gc:' + h(color) + '">' + (icon ? ic('gi_' + icon) : ic('target')) + '</span><span>' + h(p.title) + '</span>';
+        m.querySelector('#ci-prev').innerHTML = '<span class="gh-ic' + (emoji ? ' gh-emo' : '') + '" style="--gc:' + h(color) + '">' + (emoji ? h(emoji) : icon ? ic('gi_' + icon) : ic('target')) + '</span><span>' + h((m.querySelector('#lk-nav').value.trim()) || p.title || '') + '</span>';
+        m.querySelectorAll('[data-cv]').forEach(b => { b.classList.toggle('on', b.dataset.cv === cover); b.setAttribute('aria-pressed', b.dataset.cv === cover ? 'true' : 'false'); });
+        m.querySelectorAll('[data-e]').forEach(b => b.classList.toggle('on', b.dataset.e === emoji));
         m.querySelectorAll('.sw[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === color.toLowerCase()));
         m.querySelector('.sw-c').classList.toggle('on', !LOOK_COLORS.some(c => c.toLowerCase() === color.toLowerCase()));
         m.querySelectorAll('.ci-b').forEach(b => { b.classList.toggle('on', b.dataset.i === icon); b.style.color = b.dataset.i ? color : ''; b.setAttribute('aria-pressed', b.dataset.i === icon ? 'true' : 'false'); });
@@ -5985,14 +6065,26 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       draw();
       m.querySelectorAll('.sw[data-c]').forEach(b => { b.onclick = () => { color = b.dataset.c; draw(); }; });
       m.querySelector('#ci-custom').oninput = e => { if (hex.test(e.target.value)) { color = e.target.value; draw(); } };
-      m.querySelectorAll('.ci-b').forEach(b => { b.onclick = () => { icon = b.dataset.i; iconTouched = true; draw(); }; });
+      m.querySelectorAll('.ci-b[data-i]').forEach(b => { b.onclick = () => { icon = b.dataset.i; iconTouched = true; emoji = ''; m.querySelector('#lk-emoji').value = ''; draw(); }; });
+      m.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => { emoji = emoji === b.dataset.e ? '' : b.dataset.e; m.querySelector('#lk-emoji').value = emoji; draw(); }; });
+      m.querySelector('#lk-emoji').oninput = e => { emoji = Array.from(e.target.value.trim()).slice(0, 4).join(''); draw(); };
+      m.querySelector('#lk-nav').oninput = draw;
+      m.querySelectorAll('[data-cv]').forEach(b => { b.onclick = () => { cover = b.dataset.cv; draw(); }; });
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-ok]').onclick = async () => {
+        const nav = m.querySelector('#lk-nav').value.trim().slice(0, 28);
         closeModal();
         const old = { theme: Object.assign({}, p.theme), icon: p.icon == null ? null : p.icon };
+        const gl = goal(pid), oldG = { emoji: gl.emoji, navName: gl.navName, cover: gl.cover };
+        const setG = async v => { ['emoji', 'navName', 'cover'].forEach(k => { if (v[k] === undefined || v[k] === '') delete gl[k]; else gl[k] = v[k]; }); return saveGoal(pid); };
         const upd = { theme: Object.assign({}, p.theme, { primary: color }) }; if (iconTouched) upd.icon = icon || null;
         const apply = async u => { await API.updateProject(pid, u); p.theme = u.theme; if ('icon' in u) p.icon = u.icon; S.sig = signature(); render(); };
-        try { await apply(upd); toast('Colour and icon saved.', { label: 'Undo', fn: async () => { try { await apply(iconTouched ? old : { theme: old.theme }); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } }); }
+        try {
+          const nv = { emoji: emoji, navName: nav, cover: cover === 'band' ? '' : cover }, same = ['emoji', 'navName', 'cover'].every(k => (nv[k] || '') === (oldG[k] || ''));
+          if (!same && !(await setG(nv))) { await setG(oldG); render(); return; }
+          await apply(upd);
+          toast('Look saved.', { label: 'Undo', fn: async () => { try { if (!same) await setG(oldG); await apply(iconTouched ? old : { theme: old.theme }); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
+        }
         catch (e) { safeOops(e); } // safe saves: one status line (the error text is in its tooltip)
       };
     });
@@ -10689,6 +10781,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     });
   }
   // publishToHost: progress[pid].status ('ok' | 'behind' | 'off' | 'notstarted' | 'done' | 'paused'), .label and (G4) .short
+  // 2.42.0: what the app's sidebar shows of a goal besides the bar: its emoji, its sidebar name and its deadline
+  function lkHostProg(o, g) { const em = lkEmoji(g), nv = lkNav(g); if (em) o.emoji = em; if (nv) o.nav = nv; if (g.deadline && !g.ongoing && !g.completed) o.dl = g.deadline; }
   function r9HostProg(o, st) { const s = r9Status(st); o.status = s.k; o.label = s.label; const sh = r9Short(st.g); if (sh) o.short = sh; }
 
   // A2 Goals page: one short line, only when something needs attention ("1 behind · 1 off course")
