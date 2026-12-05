@@ -565,6 +565,92 @@
     .goals-grid, .rv-grid { grid-template-columns: 1fr; }
     .cal-head h3 { font-size: 1.05rem; min-width: 0; }
   }
+  /* ---------- AI chat ---------- */
+  #view.v-chat { max-width: 1400px; }
+  .ch { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; height: calc(100vh - 118px); min-height: 460px; }
+  .ch-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  .ch-new { width: 100%; }
+  .ch-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; margin: 0 -4px; padding: 0 4px; }
+  .ch-it { position: relative; padding: 8px 30px 8px 10px; border-radius: 10px; cursor: pointer; }
+  .ch-it:hover { background: var(--hover); }
+  .ch-it.on { background: color-mix(in srgb, var(--pri) 14%, transparent); }
+  .ch-it-t { font-weight: 600; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-del { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: none; align-items: center; justify-content: center; color: var(--text-color-muted); }
+  .ch-it:hover .ch-del, .ch-del:focus-visible { display: inline-flex; }
+  .ch-del:hover { color: var(--danger); background: var(--hover); }
+  .ch-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; flex-wrap: wrap; }
+  .ch-foot .btn-text { min-height: 30px; padding: 0 10px; font-size: .78rem; }
+  .ch-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .ch-head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .ch-title { flex: 1; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-model { font-size: .74rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--track); color: var(--text-color-muted); cursor: pointer; white-space: nowrap; }
+  .ch-model:hover { color: var(--text-color); }
+  .ch-msgs { flex: 1; overflow-y: auto; min-height: 0; padding: 18px; scroll-behavior: auto; }
+  .ch-thread { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .ch-thread > #ch-live:empty { display: none; }
+  .ch-row { display: flex; gap: 10px; }
+  .ch-row.me { justify-content: flex-end; }
+  .ch-row.cont { margin-top: -8px; } .ch-row.cont .ch-av { visibility: hidden; height: 0; }
+  #ch-live:has(.cont) { margin-top: -8px; }
+  .ch-bub { max-width: 80%; background: var(--pri); color: var(--pri-ink); padding: 9px 14px; border-radius: 16px 16px 4px 16px; overflow-wrap: anywhere; }
+  .ch-av { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--pri) 16%, transparent); color: var(--pri); }
+  .ch-ai { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-top: 3px; }
+  .ch-md { overflow-wrap: anywhere; }
+  .ch-md p { margin: 0 0 9px; } .ch-md > :last-child { margin-bottom: 0; }
+  .ch-md ul, .ch-md ol { margin: 0 0 9px; padding-left: 22px; } .ch-md li { margin: 2px 0; }
+  .ch-md .md-sub { display: inline-block; width: 14px; }
+  .ch-md .md-h { font-weight: 700; margin: 12px 0 6px; line-height: 1.3; } .ch-md .md-h:first-child { margin-top: 0; }
+  .ch-md .md-h1 { font-size: 1.2rem; } .ch-md .md-h2 { font-size: 1.1rem; } .ch-md .md-h3 { font-size: 1rem; } .ch-md .md-h4 { font-size: .92rem; }
+  .ch-md code { background: var(--field); border-radius: 5px; padding: 1px 5px; font-size: .88em; }
+  .ch-md pre { background: var(--field); border-radius: 10px; padding: 10px 12px; overflow-x: auto; margin: 0 0 9px; } .ch-md pre code { background: none; padding: 0; }
+  .ch-md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
+  .md-tw { overflow-x: auto; margin: 0 0 9px; }
+  .ch-md table { border-collapse: collapse; font-size: .88rem; min-width: 60%; }
+  .ch-md th, .ch-md td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; text-align: left; vertical-align: top; }
+  .ch-md th { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); }
+  .ch-think { font-size: .84rem; color: var(--text-color-muted); border-left: 3px solid var(--line); padding-left: 10px; }
+  .ch-think summary { cursor: pointer; font-weight: 600; list-style: none; display: inline-flex; gap: 6px; align-items: center; }
+  .ch-think summary::-webkit-details-marker { display: none; }
+  .ch-think .ch-md { margin-top: 6px; }
+  .ch-tool { font-size: .8rem; color: var(--text-color-muted); display: flex; gap: 6px; align-items: center; }
+  .ch-tool.err { color: var(--amber); }
+  .ch-acts { display: flex; flex-direction: column; gap: 8px; }
+  .ch-act { border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 12px; padding: 10px 12px; background: var(--field); font-size: .88rem; }
+  .ch-act.pending { border-left-color: var(--pri); } .ch-act.declined, .ch-act.undone { border-left-color: var(--text-color-muted); opacity: .75; } .ch-act.failed { border-left-color: var(--danger); }
+  .ch-act-h { display: flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); margin-bottom: 5px; }
+  .ch-act-h span { flex: 1; }
+  .ch-undo { min-height: 26px !important; padding: 0 10px !important; font-size: .76rem !important; text-transform: none; letter-spacing: 0; }
+  .ch-act.declined .ch-act-b, .ch-act.undone .ch-act-b { text-decoration: line-through; }
+  .ch-ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; }
+  .ch-ask span { flex: 1; min-width: 140px; }
+  .ch-typing { display: flex; align-items: center; gap: 4px; height: 24px; color: var(--text-color-muted); font-size: .82rem; }
+  .ch-typing span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: chb 1.1s infinite ease-in-out; }
+  .ch-typing span:nth-child(2) { animation-delay: .15s; } .ch-typing span:nth-child(3) { animation-delay: .3s; }
+  .ch-typing em { margin-left: 6px; font-style: normal; }
+  @keyframes chb { 0%, 70%, 100% { opacity: .25; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .ch-typing span { animation: none; opacity: .6; } }
+  .ch-err { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); border-radius: 12px; padding: 10px 12px; font-size: .88rem; }
+  .ch-in { display: flex; gap: 8px; align-items: flex-end; padding: 12px 18px 4px; max-width: 896px; width: 100%; margin: 0 auto; }
+  .ch-in textarea { flex: 1; min-height: 44px; max-height: 220px; resize: none; border-radius: 14px; padding: 10px 14px; }
+  .ch-send { width: 44px; min-height: 44px; padding: 0; border-radius: 14px; flex: none; }
+  .ch-hint { text-align: center; padding: 2px 0 10px; font-size: .72rem; }
+  .ch-empty { max-width: 640px; margin: 4vh auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ch-hello { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: color-mix(in srgb, var(--pri) 16%, transparent); color: var(--pri); font-size: 1.5rem; }
+  .ch-sugg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 10px; }
+  .ch-sg { display: flex; gap: 10px; align-items: center; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: .88rem; font-weight: 600; }
+  .ch-sg:hover { background: var(--hover); border-color: color-mix(in srgb, var(--pri) 50%, var(--line)); }
+  .ch-sg .ic { color: var(--pri); }
+  .ch-steps { text-align: left; margin: 6px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+  .ch-keyrow { display: flex; gap: 8px; width: 100%; }
+  .ch-keyrow input, input[type=password] { flex: 1; font: inherit; color: var(--text-color); background: var(--field); border: 1px solid var(--line); border-radius: 9px; min-height: 36px; padding: 6px 10px; outline: none; max-width: 100%; }
+  .modal .f > input[type=password] { width: 100%; }
+  @media (max-width: 800px) {
+    .ch { grid-template-columns: 1fr; height: auto; }
+    .ch-side { max-height: 170px; }
+    .ch-main { height: calc(100vh - 150px); min-height: 420px; }
+    .ch-sugg { grid-template-columns: 1fr; }
+    .ch-bub { max-width: 92%; }
+  }
 </style>
 </head>
 <body>
@@ -575,6 +661,7 @@
     <button class="tab" role="tab" data-tab="calendar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="tl">Calendar</span></button>
     <button class="tab" role="tab" data-tab="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h7"/><circle cx="19" cy="12" r="1.5"/><circle cx="14" cy="18" r="1.5"/></svg><span class="tl">Year</span></button>
     <button class="tab" role="tab" data-tab="review"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="tl">Week</span></button>
+    <button class="tab" role="tab" data-tab="chat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span class="tl">Chat</span></button>
     <span class="spacer"></span>
     <button class="tab" role="tab" data-tab="guide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2H6"/><path d="M9 8h6M9 12h4"/></svg><span class="tl">Guide</span></button>
     <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
@@ -1096,6 +1183,7 @@
     else if (S.tab === 'review') renderReview();
     else if (S.tab === 'year') renderYear();
     else if (S.tab === 'guide') renderGuide();
+    else if (S.tab === 'chat') renderChat();
     else renderSettings();
     try { window.scrollTo(0, y); } catch (e) { /* ignore */ }
   }
@@ -2368,6 +2456,814 @@
     scheduleUnit(id, d.dataset.day);
   });
   view.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragover').forEach(x => x.classList.remove('dragover')); });
+
+  // ---------- AI chat: Claude with read/write tools over the whole planner ----------
+  // Talks to the Claude API straight from this iframe with fetch (the plugin is one HTML file with no build step,
+  // so the SDK cannot be bundled). The key lives only in this computer's local storage.
+  const AI_URL = 'https://api.anthropic.com/v1/messages';
+  const AI_MODELS = {
+    'claude-opus-5-5': { name: 'Claude Opus 5.5', note: 'Very smart, quick. Recommended.', inP: 4, outP: 20, cw: 5, cr: 0.2 },
+    'claude-fable-5-2': { name: 'Claude Fable 5.2', note: 'The most capable model. About twice the price.', inP: 8, outP: 40, cw: 10, cr: 0.2 },
+    'claude-sonnet-5-5': { name: 'Claude Sonnet 5.5', note: 'Half the price of Opus, still very good.', inP: 2, outP: 10, cw: 2.5, cr: 0.1 },
+  };
+  const AI_EFFORT = { low: 'Quick', medium: 'Balanced', high: 'Deep' };
+  const AI_BETAS = 'server-side-fallback-2026-07-01,thinking-binding-controls-2026-08-01';
+  const LS_CFG = 'gc_ai_cfg', LS_CHATS = 'gc_ai_chats', LS_SPEND = 'gc_ai_spend';
+  const NOW_PREFIX = 'Current local time: ';
+  const WRITE_TOOLS = { create_goal: 1, update_goal: 1, add_milestones: 1, update_milestone: 1, add_tasks: 1, update_tasks: 1, log_progress: 1, add_repeating_task: 1, save_review_note: 1 };
+  const CH = { loaded: false, cfg: null, chats: [], curId: null, busy: false, live: null, abort: null, pending: null, err: '', status: '' };
+
+  function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function chLoad() {
+    if (CH.loaded) return;
+    CH.loaded = true;
+    CH.cfg = Object.assign({ key: '', model: 'claude-opus-5-5', effort: 'medium', confirm: true, lean: false }, lsGet(LS_CFG, {}));
+    if (!AI_MODELS[CH.cfg.model]) CH.cfg.model = 'claude-opus-5-5';
+    if (!AI_EFFORT[CH.cfg.effort]) CH.cfg.effort = 'medium';
+    CH.chats = (lsGet(LS_CHATS, []) || []).filter(c => c && c.id && Array.isArray(c.messages));
+    CH.curId = CH.chats.length ? CH.chats[0].id : null;
+  }
+  function chSaveCfg() { lsSet(LS_CFG, CH.cfg); }
+  function chSaveChats() {
+    CH.chats.sort((a, b) => b.updated - a.updated);
+    let list = CH.chats.slice(0, 40);
+    while (list.length && !lsSet(LS_CHATS, list)) list = list.slice(0, list.length - 1); // storage full: drop the oldest
+    CH.chats = list;
+  }
+  function curChat() { return CH.chats.find(c => c.id === CH.curId) || null; }
+  function newChat() { const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
+  function spendMonth() { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) ? s.usd || 0 : 0; }
+  function addSpend(usd) { const m = S.today.slice(0, 7), s = lsGet(LS_SPEND, {}); lsSet(LS_SPEND, { month: m, usd: (s.month === m ? s.usd || 0 : 0) + usd }); }
+  function fmtUsd(v) { return v < 0.01 ? (v > 0 ? '< $0.01' : '$0') : '$' + v.toFixed(v < 1 ? 3 : 2); }
+  function costOf(model, u) {
+    const p = AI_MODELS[model] || AI_MODELS[CH.cfg.model];
+    return ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6;
+  }
+
+  // ---------- what Claude sees: compact, plain JSON views of the planner ----------
+  const PRI_W = { 1: 'high', 2: 'medium', 3: 'low' };
+  const STATE_W = { done: 'achieved', paused: 'parked', behind: 'behind', none: 'needs a plan', ok: 'on track' };
+  const r1 = x => Math.round(x * 10) / 10;
+  function taskView(t) {
+    const pid = projectOf(t), g = pid && S.goals[pid] ? S.goals[pid] : null, ms = g ? msOf(g, t) : '';
+    const o = { id: t.id, title: t.title, goal_id: pid || 'inbox', done: !!t.isDone };
+    const d = ownDay(t); if (d) o.day = d;
+    if (t.dueWithTime) o.fixed_time = new Date(t.dueWithTime).toTimeString().slice(0, 5);
+    if (t.timeEstimate) o.estimate_min = Math.round(t.timeEstimate / 60000);
+    if (t.timeSpent) o.tracked_min = Math.round(t.timeSpent / 60000);
+    if (t.isDone && t.doneOn) o.done_on = logicalDay(t.doneOn);
+    if (ms) o.milestone_id = ms;
+    if (t.parentId) o.subtask_of = t.parentId;
+    if ((t.subTaskIds || []).length) o.subtasks = t.subTaskIds.length;
+    if (isRepeat(t)) o.repeating = true;
+    if (t._arch) o.archived = true;
+    return o;
+  }
+  function goalView(p) {
+    const st = status(p.id), g = st.g, f = st.fc;
+    const openU = (S.unitsBy[p.id] || []).filter(u => u.open && !u.arch);
+    const o = {
+      id: p.id, title: p.title, state: STATE_W[st.state], priority: PRI_W[g.priority] || 'medium', category: g.category || '',
+      why: g.why || '', start_day: g.startDay || '', deadline: g.deadline || '', days_left: st.daysLeft,
+      measure: { type: g.measure.type, unit: unitLabel(g), total: g.measure.type === 'tasks' ? st.total : (+g.measure.total || 0), weekly_target: +g.measure.weekly || 0 },
+      progress: { value: r1(st.value), total: r1(st.total), percent: st.pct, expected_percent_by_today: st.expected },
+      this_week: { value: r1(st.weekVal), target: st.weekTarget },
+      problems: st.reasons, open_tasks: st.openCount, unscheduled_tasks: st.backlog.length, stalled_no_task_next_7_days: !!st.stalled,
+      next_task: st.next ? { id: st.next.id, title: st.next.t.title, day: st.next.day } : null,
+      overdue_tasks: openU.filter(u => u.day && u.day < S.today).length,
+      milestones: g.milestones.map(m => ({ id: m.id, title: m.title, date: m.date || '', reached: m.done || false, open_tasks: openU.filter(u => msOf(g, u.t) === m.id).length })),
+    };
+    if (f) o.forecast = { verdict: FC_LABEL[f.v], real_pace_per_week: r1(f.perWeek), needed_per_week: f.need == null ? null : r1(f.need), projected_finish: f.projDay || null, days_late: f.late };
+    if (g.paused) o.parked = true;
+    if (g.completed) o.completed_on = g.completedOn || true;
+    return o;
+  }
+  function tasksOf(filter) { return Object.keys(S.idx).map(k => S.idx[k]).filter(filter); }
+  function toolOverview() {
+    const wr = weekRange(S.today), sk = streak();
+    const todayU = unitsOn(S.today), od = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today);
+    const goalIds = {}; allGoalProjects().forEach(p => { goalIds[p.id] = 1; });
+    const notes = Object.keys(S.set.reviewNotes || {}).sort().slice(-4).map(k => Object.assign({ week_start: k }, S.set.reviewNotes[k]));
+    return {
+      today: S.today, weekday: fmtDay(S.today, { weekday: 'long' }), this_week: { start: wr[0], end: wr[1] },
+      daily_limit_min: { weekday: S.set.dailyLimitMin, weekend: S.set.weekendLimitMin },
+      streak_days: sk.n, worked_today: !!sk.today, last_weekly_review: S.set.lastReviewDay || 'never', recent_review_notes: notes,
+      goals: goalProjects().map(goalView),
+      archived_goals: archivedProjects().map(p => ({ id: p.id, title: p.title })),
+      today_plan: { planned_min: Math.round(dayLoad(S.today)), limit_min: limitFor(S.today), tasks: todayU.map(u => taskView(u.t)) },
+      overdue: od.slice(0, 60).map(u => taskView(u.t)),
+      inbox_open_tasks: tasksOf(t => !t._arch && !t.isDone && !projectOf(t)).length,
+      other_projects: S.projects.filter(p => !goalIds[p.id] && p.id !== INBOX_ID && !p.isArchived).map(p => ({ id: p.id, title: p.title })),
+      next_7_days_load_min: Array.from({ length: 7 }, (_, i) => { const d = addDays(S.today, i); return { day: d, planned_min: Math.round(dayLoad(d)), limit_min: limitFor(d) }; }),
+    };
+  }
+  function needGoal(id) { const p = projectById(id); if (!p || !allGoalProjects().some(x => x.id === id)) throw new Error('No goal with id "' + id + '". Call get_overview to see the goal ids.'); return p; }
+  function toolGoal(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), o = goalView(p);
+    o.tasks = (S.leaves[p.id] || []).concat(tasksOf(t => (t.subTaskIds || []).length && projectOf(t) === p.id)).slice(0, 400).map(taskView);
+    o.weekly_history = [];
+    for (let k = 7; k >= 0; k--) {
+      const a = wkStart(addDays(S.today, -7 * k)), b = addDays(a, 6);
+      o.weekly_history.push({ week_start: a, value: r1(valueIn(p.id, a, b)), minutes_tracked: Math.round(spentMs(p.id, a, b) / 60000) });
+    }
+    const acc = estAccuracy(p.id); if (acc) o.tasks_took_x_times_estimate = r1(acc.ratio);
+    o.minutes_tracked_total = Math.round(spentMs(p.id) / 60000);
+    if (Object.keys(g.monthPlan || {}).length) o.month_plan = g.monthPlan;
+    if (g.measure.type === 'count') o.count_log = g.log;
+    return o;
+  }
+  function toolTasks(i) {
+    const from = i.from && validDay(i.from) ? i.from : null, to = i.to && validDay(i.to) ? i.to : null, st = i.status || 'open';
+    if (i.goal_id && i.goal_id !== 'inbox') needGoal(i.goal_id);
+    let list = tasksOf(t => {
+      const pid = projectOf(t) || 'inbox';
+      if (i.goal_id && pid !== i.goal_id) return false;
+      if (st === 'open' && t.isDone) return false;
+      if (st === 'done' && !t.isDone) return false;
+      const d = ownDay(t);
+      if (i.unscheduled_only) return !d;
+      if (from || to) {
+        const k = st === 'done' && t.doneOn ? logicalDay(t.doneOn) : d;
+        if (!k || (from && k < from) || (to && k > to)) return false;
+      }
+      return true;
+    });
+    list.sort((a, b) => { const x = ownDay(a) || '9999', y = ownDay(b) || '9999'; return x < y ? -1 : x > y ? 1 : (a.created || 0) - (b.created || 0); });
+    const total = list.length; list = list.slice(0, 300);
+    return { count: total, shown: list.length, tasks: list.map(taskView) };
+  }
+  function toolActivity(i) {
+    if (!validDay(i.from) || !validDay(i.to) || i.to < i.from) throw new Error('from and to must be YYYY-MM-DD with from <= to.');
+    if (diffDays(i.from, i.to) > 186) throw new Error('Ask for at most 186 days at a time.');
+    const days = {};
+    const D = d => days[d] || (days[d] = { minutes_tracked: {}, tasks_done: [], counted: {} });
+    const name = pid => { const p = pid && projectById(pid); return p ? p.title : 'Inbox / other'; };
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k], pid = projectOf(t), o = t.timeSpentOnDay || {};
+      if ((t.subTaskIds || []).length) return;
+      Object.keys(o).forEach(d => { if (d >= i.from && d <= i.to && o[d] > 0) { const x = D(d).minutes_tracked; x[name(pid)] = Math.round((x[name(pid)] || 0) + o[d] / 60000); } });
+      if (t.isDone && t.doneOn) { const d = logicalDay(t.doneOn); if (d >= i.from && d <= i.to) D(d).tasks_done.push(t.title + ' (' + name(pid) + ')'); }
+    });
+    allGoalProjects().forEach(p => { const g = goal(p.id); Object.keys(g.log || {}).forEach(d => { if (d >= i.from && d <= i.to && +g.log[d]) D(d).counted[p.title + ' (' + (g.measure.unit || 'done') + ')'] = +g.log[d]; }); });
+    const out = Object.keys(days).sort().map(d => Object.assign({ day: d }, days[d]));
+    return { from: i.from, to: i.to, active_days: out.length, days: out };
+  }
+
+  // ---------- changes Claude can make (the user approves them first unless they turned that off) ----------
+  async function toolCreateGoal(i) {
+    const pl = parseAiPlan(JSON.stringify({ title: i.title, why: i.why, deadline: i.deadline, category: i.category, priority: i.priority, measure: i.measure, milestones: i.milestones, tasks: i.tasks }));
+    if (!API.addProject) throw new Error('This app version cannot create projects.');
+    const pid = await API.addProject({ title: pl.title });
+    await loadActive(); buildIndex();
+    const p = projectById(pid), color = COLORS[(goalProjects().length + 7) % COLORS.length];
+    if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); } catch (e) { /* colour is optional */ } }
+    S.goals[pid] = normGoal({ deadline: pl.deadline, why: pl.why, startDay: S.today, measure: pl.measure, milestones: pl.milestones, category: pl.category, priority: pl.priority });
+    if (!(await saveGoal(pid))) throw new Error('The goal was created but its details could not be saved.');
+    let n = 0;
+    for (const t of pl.tasks) { if (await createTask({ title: t.title, projectId: pid, minutes: t.minutes, dueDay: t.day, milestoneId: t.ms, quiet: true })) n++; }
+    return { ok: true, goal_id: pid, milestones: pl.milestones.map(m => ({ id: m.id, title: m.title })), tasks_created: n };
+  }
+  async function toolUpdateGoal(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), prev = JSON.parse(JSON.stringify(g)), prevTitle = p.title;
+    if (i.deadline !== undefined) { if (i.deadline && !validDay(i.deadline)) throw new Error('deadline must be YYYY-MM-DD or "".'); g.deadline = i.deadline; if (i.deadline && !g.startDay) g.startDay = S.today; }
+    if (i.start_day !== undefined) { if (i.start_day && !validDay(i.start_day)) throw new Error('start_day must be YYYY-MM-DD.'); g.startDay = i.start_day; }
+    if (i.why !== undefined) g.why = String(i.why).trim();
+    if (i.category !== undefined) g.category = String(i.category).trim().slice(0, 30);
+    if (i.priority !== undefined) g.priority = ({ high: 1, medium: 2, low: 3 })[i.priority] || g.priority;
+    if (i.measure_type !== undefined) g.measure.type = i.measure_type;
+    if (i.measure_total !== undefined) g.measure.total = Math.max(0, +i.measure_total || 0);
+    if (i.measure_unit !== undefined) g.measure.unit = String(i.measure_unit).trim();
+    if (i.weekly_target !== undefined) g.measure.weekly = Math.max(0, +i.weekly_target || 0);
+    if (i.parked !== undefined) g.paused = !!i.parked;
+    if (i.completed !== undefined) { g.completed = !!i.completed; if (g.completed) g.completedOn = S.today; else delete g.completedOn; }
+    if (i.title && i.title.trim() && i.title.trim() !== p.title) { await API.updateProject(p.id, { title: i.title.trim() }); }
+    if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
+    return { result: { ok: true }, undo: { kind: 'goal', pid: p.id, prev: prev, title: prevTitle } };
+  }
+  async function toolAddMilestones(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), added = [];
+    (i.milestones || []).forEach(m => { const title = String(m.title || '').trim(); if (!title) return; const x = { id: uid(), title: title, date: validDay(m.date || '') ? m.date : '' }; g.milestones.push(x); added.push(x); });
+    if (!added.length) throw new Error('No milestones with a title.');
+    if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
+    return { result: { ok: true, milestones: added.map(x => ({ id: x.id, title: x.title, date: x.date })) }, undo: { kind: 'ms-add', pid: p.id, ids: added.map(x => x.id) } };
+  }
+  async function toolUpdateMilestone(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), prev = JSON.parse(JSON.stringify(g)), m = g.milestones.find(x => x.id === i.milestone_id);
+    if (!m) throw new Error('No milestone "' + i.milestone_id + '" in this goal. Call get_goal to see milestone ids.');
+    if (i.delete) {
+      g.milestones = g.milestones.filter(x => x !== m);
+      Object.keys(g.taskMs).forEach(k => { if (g.taskMs[k] === m.id) delete g.taskMs[k]; });
+    } else {
+      if (i.title) m.title = String(i.title).trim() || m.title;
+      if (i.date !== undefined) { if (i.date && !validDay(i.date)) throw new Error('date must be YYYY-MM-DD or "".'); m.date = i.date; }
+      if (i.reached !== undefined) { if (i.reached) m.done = S.today; else delete m.done; }
+    }
+    if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
+    return { result: { ok: true }, undo: { kind: 'goal', pid: p.id, prev: prev } };
+  }
+  async function toolAddTasks(i) {
+    const gid = i.goal_id && i.goal_id !== 'inbox' ? needGoal(i.goal_id).id : null, g = gid ? goal(gid) : null, out = [];
+    for (const t of (i.tasks || []).slice(0, 100)) {
+      const title = String(t.title || '').trim(); if (!title) continue;
+      if (t.day && !validDay(t.day)) { out.push({ title: title, error: 'bad day' }); continue; }
+      const ms = g && t.milestone_id && g.milestones.some(m => m.id === t.milestone_id) ? t.milestone_id : '';
+      const id = await createTask({ title: title, projectId: gid, minutes: clamp(+t.minutes || 0, 0, 1440), dueDay: t.day || null, milestoneId: ms, quiet: true });
+      out.push(id ? { id: typeof id === 'string' ? id : null, title: title } : { title: title, error: 'could not be added' });
+    }
+    if (!out.length) throw new Error('No tasks with a title.');
+    return { ok: true, created: out.filter(x => !x.error).length, tasks: out };
+  }
+  async function toolUpdateTasks(i) {
+    const out = [], undo = [];
+    for (const c of (i.changes || []).slice(0, 200)) {
+      const t = S.idx[c.task_id];
+      if (!t) { out.push({ task_id: c.task_id, error: 'no task with this id' }); continue; }
+      if (t._arch) { out.push({ task_id: c.task_id, error: 'archived tasks cannot be changed' }); continue; }
+      const upd = {}, prev = {};
+      if (c.day !== undefined) {
+        if (t.dueWithTime) { out.push({ task_id: c.task_id, error: 'has a fixed time; the user must move it in the app' }); continue; }
+        if (c.day && !validDay(c.day)) { out.push({ task_id: c.task_id, error: 'day must be YYYY-MM-DD or ""' }); continue; }
+        upd.dueDay = c.day || null; prev.dueDay = t.dueDay || null;
+      }
+      if (c.done !== undefined) { upd.isDone = !!c.done; prev.isDone = !!t.isDone; }
+      if (c.title) { upd.title = String(c.title).trim(); prev.title = t.title; }
+      if (c.minutes !== undefined) { upd.timeEstimate = Math.round(clamp(+c.minutes || 0, 0, 1440) * 60000); prev.timeEstimate = t.timeEstimate || 0; }
+      if (!Object.keys(upd).length) { out.push({ task_id: c.task_id, error: 'nothing to change' }); continue; }
+      try { await API.updateTask(t.id, upd); Object.assign(t, upd); if (upd.isDone) t.doneOn = Date.now(); undo.push({ id: t.id, prev: prev }); out.push({ task_id: t.id, ok: true }); }
+      catch (e) { out.push({ task_id: t.id, error: errMsg(e) }); }
+    }
+    buildIndex();
+    return { result: { changed: undo.length, results: out }, undo: undo.length ? { kind: 'tasks', items: undo } : null };
+  }
+  async function toolLogProgress(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id);
+    if (g.measure.type !== 'count') throw new Error('This goal is measured by ' + g.measure.type + ', not a count. Use update_tasks (done) or tell the user to track time.');
+    const d = i.day && validDay(i.day) ? i.day : S.today, n = Math.round(+i.amount || 0);
+    if (!n) throw new Error('amount must be a non-zero whole number.');
+    const before = +g.log[d] || 0, v = Math.max(0, before + n);
+    if (v) g.log[d] = v; else delete g.log[d];
+    if (!(await saveGoal(p.id))) throw new Error('Could not save.');
+    return { result: { ok: true, day: d, logged_that_day: v }, undo: { kind: 'count', pid: p.id, day: d, before: before } };
+  }
+  async function toolRepeat(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), title = String(i.title || '').trim();
+    const days = (i.weekdays || []).map(w => WD.indexOf(String(w).toLowerCase())).filter(x => x >= 0);
+    if (!title || !days.length) throw new Error('Need a title and at least one weekday.');
+    let first = i.start_day && validDay(i.start_day) && i.start_day >= S.today ? i.start_day : S.today;
+    while (days.indexOf(parseDay(first).getDay()) < 0) first = addDays(first, 1);
+    const id = await API.addTask({ title: title, projectId: p.id, timeEstimate: Math.round(clamp(+i.minutes || 0, 0, 1440) * 60000), dueDay: first, isIgnoreShortSyntax: true });
+    const sch = { quickSetting: 'CUSTOM', repeatCycle: 'WEEKLY', repeatEvery: 1, startDate: first };
+    WD.forEach((n, k) => { sch[n] = days.indexOf(k) >= 0; });
+    const until = i.until && validDay(i.until) ? i.until : g.deadline;
+    if (until && until >= first) sch.repeatUntilDay = until;
+    await API.addTaskRepeatCfg(id, sch);
+    return { ok: true, task_id: id, first_day: first, repeats_until: sch.repeatUntilDay || 'no end' };
+  }
+  async function toolReviewNote(i) {
+    const k = wkStart(i.week_start && validDay(i.week_start) ? i.week_start : S.today), o = Object.assign({}, S.set.reviewNotes[k] || {});
+    ['good', 'bad', 'next'].forEach(f => { if (i[f] !== undefined) o[f] = String(i[f]).trim(); });
+    S.set.reviewNotes[k] = o;
+    if (i.mark_review_done) S.set.lastReviewDay = S.today;
+    if (!(await saveSettings())) throw new Error('Could not save.');
+    return { ok: true, week_start: k };
+  }
+
+  const S_STR = { type: 'string' }, S_DAY = { type: 'string', description: 'YYYY-MM-DD' };
+  const AI_TOOLS = [
+    { name: 'get_overview', description: 'Everything at a glance: today, daily limits, every active goal with progress, pace, forecast, problems and milestones, today\'s plan, overdue tasks, the load of the next 7 days, streak, recent weekly-review notes. Call this first in almost every conversation.', input_schema: { type: 'object', properties: {}, required: [] } },
+    { name: 'get_goal', description: 'Full detail of one goal: all its tasks (with ids, days, estimates, tracked time, milestone), the last 8 weeks of progress, estimate accuracy, count log.', input_schema: { type: 'object', properties: { goal_id: S_STR }, required: ['goal_id'] } },
+    { name: 'list_tasks', description: 'Find tasks across all goals and the Inbox. With from/to, open tasks are filtered by their day and done tasks by the day they were finished.', input_schema: { type: 'object', properties: { goal_id: { type: 'string', description: 'a goal id, "inbox", or leave out for all' }, status: { type: 'string', enum: ['open', 'done', 'all'] }, from: S_DAY, to: S_DAY, unscheduled_only: { type: 'boolean' } }, required: [] } },
+    { name: 'get_activity', description: 'What the user actually did, day by day: minutes tracked per goal, tasks finished, counts logged. Use for reports and honest reviews.', input_schema: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from', 'to'] } },
+    { name: 'create_goal', description: 'Create a new goal (a project) with its target, milestones and tasks in one call. Only after the user agreed on the plan.', input_schema: { type: 'object', properties: {
+      title: S_STR, why: S_STR, deadline: S_DAY, category: { type: 'string', description: 'one word: Study, Career, Health, Money, Personal…' }, priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+      measure: { type: 'object', properties: { type: { type: 'string', enum: ['hours', 'count', 'tasks'] }, total: { type: 'number' }, unit: S_STR, weekly: { type: 'number' } }, required: ['type'] },
+      milestones: { type: 'array', items: { type: 'object', properties: { title: S_STR, date: S_DAY }, required: ['title'] } },
+      tasks: { type: 'array', items: { type: 'object', properties: { title: S_STR, minutes: { type: 'number' }, day: { type: 'string', description: 'YYYY-MM-DD or "" for the backlog' }, milestone: { type: 'string', description: 'exact milestone title or ""' } }, required: ['title'] } },
+    }, required: ['title', 'measure'] } },
+    { name: 'update_goal', description: 'Change a goal\'s settings. Send only the fields to change.', input_schema: { type: 'object', properties: {
+      goal_id: S_STR, title: S_STR, deadline: S_DAY, start_day: S_DAY, why: S_STR, category: S_STR, priority: { type: 'string', enum: ['high', 'medium', 'low'] },
+      measure_type: { type: 'string', enum: ['hours', 'count', 'tasks'] }, measure_total: { type: 'number' }, measure_unit: S_STR, weekly_target: { type: 'number' }, parked: { type: 'boolean' }, completed: { type: 'boolean' },
+    }, required: ['goal_id'] } },
+    { name: 'add_milestones', description: 'Add milestones (checkpoints) to a goal.', input_schema: { type: 'object', properties: { goal_id: S_STR, milestones: { type: 'array', items: { type: 'object', properties: { title: S_STR, date: S_DAY }, required: ['title'] } } }, required: ['goal_id', 'milestones'] } },
+    { name: 'update_milestone', description: 'Rename, re-date, mark reached / not reached, or delete one milestone.', input_schema: { type: 'object', properties: { goal_id: S_STR, milestone_id: S_STR, title: S_STR, date: S_DAY, reached: { type: 'boolean' }, delete: { type: 'boolean' } }, required: ['goal_id', 'milestone_id'] } },
+    { name: 'add_tasks', description: 'Add tasks to a goal (or "inbox"). Give each a realistic estimate in minutes and a day if it should be scheduled.', input_schema: { type: 'object', properties: { goal_id: S_STR, tasks: { type: 'array', items: { type: 'object', properties: { title: S_STR, minutes: { type: 'number' }, day: { type: 'string', description: 'YYYY-MM-DD or "" for the backlog' }, milestone_id: S_STR }, required: ['title'] } } }, required: ['goal_id', 'tasks'] } },
+    { name: 'update_tasks', description: 'Change many tasks in one call: move to a day ("" removes the day), mark done or not done, rename, change the estimate. Send only the fields to change per task.', input_schema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { task_id: S_STR, day: { type: 'string', description: 'YYYY-MM-DD or ""' }, done: { type: 'boolean' }, title: S_STR, minutes: { type: 'number' } }, required: ['task_id'] } } }, required: ['changes'] } },
+    { name: 'log_progress', description: 'For goals measured by a count (e.g. job applications): add (or with a negative amount, remove) to the count for a day.', input_schema: { type: 'object', properties: { goal_id: S_STR, amount: { type: 'integer' }, day: S_DAY }, required: ['goal_id', 'amount'] } },
+    { name: 'add_repeating_task', description: 'Create a task that repeats every week on chosen weekdays (e.g. a study block), until the goal deadline unless "until" is given.', input_schema: { type: 'object', properties: { goal_id: S_STR, title: S_STR, minutes: { type: 'number' }, weekdays: { type: 'array', items: { type: 'string', enum: WD } }, start_day: S_DAY, until: S_DAY }, required: ['goal_id', 'title', 'weekdays'] } },
+    { name: 'save_review_note', description: 'Save the weekly review notes (what went well, what did not, the plan for next week) and optionally mark the weekly review as done.', input_schema: { type: 'object', properties: { week_start: S_DAY, good: S_STR, bad: S_STR, next: S_STR, mark_review_done: { type: 'boolean' } }, required: [] } },
+  ];
+  const AI_TOOL_DEFS = AI_TOOLS.map(t => Object.assign({}, t, { eager_input_streaming: true }));
+  const AI_RUN = {
+    get_overview: () => toolOverview(), get_goal: toolGoal, list_tasks: toolTasks, get_activity: toolActivity,
+    create_goal: toolCreateGoal, update_goal: toolUpdateGoal, add_milestones: toolAddMilestones, update_milestone: toolUpdateMilestone,
+    add_tasks: toolAddTasks, update_tasks: toolUpdateTasks, log_progress: toolLogProgress, add_repeating_task: toolRepeat, save_review_note: toolReviewNote,
+  };
+  // inputs stream in without server-side validation, so check them against the schema before running anything
+  function validate(schema, v, path) {
+    path = path || 'input';
+    if (schema.type === 'object') {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return path + ' must be an object';
+      for (const k of schema.required || []) if (v[k] === undefined) return path + '.' + k + ' is required';
+      for (const k of Object.keys(v)) { if (schema.properties && schema.properties[k]) { const e = validate(schema.properties[k], v[k], path + '.' + k); if (e) return e; } }
+      return '';
+    }
+    if (schema.type === 'array') { if (!Array.isArray(v)) return path + ' must be an array'; for (let i = 0; i < v.length; i++) { const e = validate(schema.items, v[i], path + '[' + i + ']'); if (e) return e; } return ''; }
+    if (schema.type === 'string') { if (typeof v !== 'string') return path + ' must be a string'; if (schema.enum && schema.enum.indexOf(v) < 0) return path + ' must be one of ' + schema.enum.join(', '); return ''; }
+    if (schema.type === 'number') return typeof v === 'number' && isFinite(v) ? '' : path + ' must be a number';
+    if (schema.type === 'integer') return Number.isInteger(v) ? '' : path + ' must be a whole number';
+    if (schema.type === 'boolean') return typeof v === 'boolean' ? '' : path + ' must be true or false';
+    return '';
+  }
+
+  const AI_SYSTEM = [
+    'You are the AI coach built into the user\'s personal planner, the "Goals & Calendar" plugin inside the Super Productivity app. You help the user turn big goals into what they do each day, and you can see and change everything in the planner through your tools.',
+    '',
+    'How the planner works:',
+    '- Every goal is a project. Tasks belong to a goal (or to the Inbox). A task can have a day (YYYY-MM-DD), an estimate in minutes, and tracked time from the app\'s timer.',
+    '- A goal is measured in one of three ways: "hours" (time tracked on its tasks), "count" (a number the user logs, e.g. job applications), or "tasks" (finished tasks out of all tasks). It has a deadline, an optional weekly target, milestones (checkpoints with dates), a priority and a category.',
+    '- "expected_percent_by_today" is a straight line from start day to deadline. The forecast uses the real pace of the last 4 weeks, not the plan. A goal is "behind" when it has overdue tasks, a passed milestone with open tasks, is more than 10 points under the line, or the forecast is off course.',
+    '- The user has a daily time limit (weekday and weekend). Never plan a day past it; check the load with get_overview or list_tasks first.',
+    '- All dates are the user\'s local dates. Every user message starts with the current local time.',
+    '',
+    'How to work:',
+    '- Look before you answer: call get_overview (and get_goal / list_tasks / get_activity when needed) instead of guessing. Never invent numbers, tasks or ids.',
+    '- When you change things, use as few calls as possible (put many tasks in one add_tasks or update_tasks call). The user may be shown each change for approval. If they decline, do not try the same change again; ask what they would prefer.',
+    '- Before creating a whole new goal, agree on it with the user: ask the few questions you really need (one or two at a time), say honestly whether it is realistic with the time they have and show the simple maths, then create it with create_goal.',
+    '- Be honest and kind. If a goal will not be reached at the current pace, say so with the numbers and offer concrete options (more time per week, a later deadline, a smaller target, dropping something).',
+    '- Plans must be concrete: real tasks of 15 to 120 minutes, spread over days within the daily limit, before the milestone or deadline they serve.',
+    '',
+    'How to write:',
+    '- The user is not technical and may type quickly with typos. Answer in the language they write in. Use short sentences and plain words. No jargon, no ids, no JSON in your answers.',
+    '- Keep answers short unless they ask for a report. Use markdown: short headings, bullet lists, and tables for numbers. Bold the one thing that matters most.',
+    '- For a report (daily, weekly, monthly, per goal): what was done (with numbers), how each goal stands against its target and deadline, what slipped and why, and the 1 to 3 most important actions next. End with one honest sentence of encouragement.',
+    '- After you change something, say in one or two lines what you changed.',
+  ].join('\n');
+
+  function nowLine() { const d = new Date(); return NOW_PREFIX + fmtDay(S.today, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ' (' + S.today + '), ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function aiHeaders(lean) {
+    const hd = { 'content-type': 'application/json', 'x-api-key': CH.cfg.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
+    if (!lean) hd['anthropic-beta'] = AI_BETAS;
+    return hd;
+  }
+  function aiBody(messages, lean) {
+    const b = {
+      model: CH.cfg.model, max_tokens: 64000, stream: true,
+      system: [{ type: 'text', text: AI_SYSTEM }], tools: AI_TOOL_DEFS, messages: messages,
+      thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: CH.cfg.effort },
+      cache_control: { type: 'ephemeral' },
+    };
+    if (!lean) { b.fallbacks = 'default'; b.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; }
+    return b;
+  }
+  function friendlyApiError(status, j) {
+    const m = (j && j.error && j.error.message) || '';
+    if (status === 401) return 'Claude did not accept the API key. Check it in the chat settings (it starts with "sk-ant-").';
+    if (status === 403) return 'This API key is not allowed to use this model. ' + m;
+    if (status === 429) return 'Too many requests right now, or the monthly limit of the account was reached. Wait a minute and try again.';
+    if (status === 529 || status === 503) return 'Claude is overloaded at the moment. Try again in a minute.';
+    if (/credit balance/i.test(m)) return 'The API account has no credits left. Add credits at platform.claude.com under Billing.';
+    if (status === 413) return 'This chat got too long. Start a new chat.';
+    return 'Claude answered with an error (' + status + '): ' + (m || 'unknown');
+  }
+  async function aiFetch(messages, signal) {
+    for (let attempt = 0; ; attempt++) {
+      const lean = !!CH.cfg.lean;
+      let res;
+      try { res = await fetch(AI_URL, { method: 'POST', headers: aiHeaders(lean), body: JSON.stringify(aiBody(messages, lean)), signal: signal }); }
+      catch (e) { if (e && e.name === 'AbortError') throw e; throw new Error('Could not reach Claude. Check your internet connection. (' + errMsg(e) + ')'); }
+      if (res.ok) return res;
+      let j = null; try { j = await res.json(); } catch (e) { /* not json */ }
+      const m = (j && j.error && j.error.message) || '';
+      // an optional beta feature was refused: carry on without the extras
+      if (res.status === 400 && !lean && /beta|fallback|block_binding|prefix_mismatch/i.test(m)) { CH.cfg.lean = true; chSaveCfg(); continue; }
+      if ((res.status === 429 || res.status >= 500) && attempt < 2 && !/credit/i.test(m)) { CH.status = 'Claude is busy, trying again…'; chPaintLive(); await new Promise(r => setTimeout(r, 2500 * (attempt + 1))); continue; }
+      throw new Error(friendlyApiError(res.status, j));
+    }
+  }
+  // read the server-sent events into one message, keeping every block exactly as sent (they go back unchanged)
+  async function aiStream(messages, signal, onDelta) {
+    const res = await aiFetch(messages, signal);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    const msg = { content: [], stop_reason: null, stop_details: null, usage: {}, model: CH.cfg.model }, raw = {}, bad = {};
+    let buf = '';
+    const handle = chunk => {
+      const data = chunk.split('\n').filter(l => l.indexOf('data:') === 0).map(l => l.slice(5).replace(/^ /, '')).join('\n');
+      if (!data) return;
+      let ev; try { ev = JSON.parse(data); } catch (e) { return; }
+      if (ev.type === 'message_start') { msg.model = ev.message.model || msg.model; Object.assign(msg.usage, ev.message.usage || {}); }
+      else if (ev.type === 'content_block_start') { const b = JSON.parse(JSON.stringify(ev.content_block)); if (b.type === 'tool_use') { raw[ev.index] = ''; b.input = {}; } msg.content[ev.index] = b; }
+      else if (ev.type === 'content_block_delta') {
+        const b = msg.content[ev.index], d = ev.delta; if (!b) return;
+        if (d.type === 'text_delta') b.text = (b.text || '') + d.text;
+        else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
+        else if (d.type === 'signature_delta') b.signature = d.signature;
+        else if (d.type === 'input_json_delta') raw[ev.index] += d.partial_json;
+        else if (d.type === 'citations_delta') (b.citations = b.citations || []).push(d.citation);
+      }
+      else if (ev.type === 'content_block_stop') {
+        const b = msg.content[ev.index];
+        if (b && b.type === 'tool_use') { const s = raw[ev.index]; try { b.input = s.trim() ? JSON.parse(s) : {}; } catch (e) { b.input = {}; bad[b.id] = s; } }
+      }
+      else if (ev.type === 'message_delta') { if (ev.delta) { msg.stop_reason = ev.delta.stop_reason || msg.stop_reason; if (ev.delta.stop_details) msg.stop_details = ev.delta.stop_details; } Object.assign(msg.usage, ev.usage || {}); }
+      else if (ev.type === 'error') throw new Error((ev.error && ev.error.type === 'overloaded_error') ? 'Claude is overloaded at the moment. Try again in a minute.' : 'Claude stopped with an error: ' + ((ev.error && ev.error.message) || 'unknown'));
+      onDelta(msg);
+    };
+    for (;;) {
+      const r = await reader.read(); if (r.done) break;
+      buf += dec.decode(r.value, { stream: true }).replace(/\r/g, '');
+      let k; while ((k = buf.indexOf('\n\n')) >= 0) { const c = buf.slice(0, k); buf = buf.slice(k + 2); handle(c); }
+    }
+    if (buf.trim()) handle(buf);
+    msg.content = msg.content.filter(Boolean);
+    msg.bad = bad;
+    return msg;
+  }
+
+  // ---------- the conversation loop ----------
+  function describeAction(name, i) { try { const L = describeAction0(name, i || {}); return L.length ? L : ['A change']; } catch (e) { return ['A change']; } }
+  function describeAction0(name, i) {
+    const gt = id => { const p = projectById(id); return p ? '"' + p.title + '"' : (id === 'inbox' ? 'the Inbox' : 'a goal'); };
+    const tt = id => { const t = S.idx[id]; return t ? '"' + t.title + '"' : 'a task'; };
+    const dd = d => d ? fmtDay(d) : 'no day';
+    const L = [];
+    if (name === 'create_goal') {
+      L.push('Create the goal <b>' + h(i.title) + '</b>' + (i.deadline ? ', deadline ' + h(fmtDay(i.deadline, { month: 'short', day: 'numeric', year: 'numeric' })) : ''));
+      const m = i.measure || {}; L.push('Target: ' + (m.type === 'tasks' ? 'finish all its tasks' : h((m.total || '?') + ' ' + (m.type === 'hours' ? 'hours' : (m.unit || 'done')))) + (m.weekly ? ', ' + h(m.weekly) + ' per week' : ''));
+      if ((i.milestones || []).length) L.push(i.milestones.length + ' milestone' + (i.milestones.length > 1 ? 's' : '') + ': ' + i.milestones.map(x => h(x.title)).join(', '));
+      if ((i.tasks || []).length) L.push(i.tasks.length + ' task' + (i.tasks.length > 1 ? 's' : '') + ' (' + i.tasks.filter(t => t.day).length + ' with a day)');
+    } else if (name === 'update_goal') {
+      const f = [];
+      if (i.title) f.push('name → ' + h(i.title)); if (i.deadline !== undefined) f.push('deadline → ' + h(i.deadline ? fmtDay(i.deadline) : 'none'));
+      if (i.start_day) f.push('start → ' + h(fmtDay(i.start_day))); if (i.why !== undefined) f.push('why → "' + h(i.why) + '"');
+      if (i.priority) f.push('priority → ' + h(i.priority)); if (i.category !== undefined) f.push('category → ' + h(i.category));
+      if (i.measure_type) f.push('measured by → ' + h(i.measure_type)); if (i.measure_total !== undefined) f.push('target → ' + h(i.measure_total));
+      if (i.measure_unit !== undefined) f.push('unit → ' + h(i.measure_unit)); if (i.weekly_target !== undefined) f.push('weekly target → ' + h(i.weekly_target));
+      if (i.parked !== undefined) f.push(i.parked ? 'park it' : 'resume it'); if (i.completed !== undefined) f.push(i.completed ? 'mark as achieved' : 'reopen it');
+      L.push('Change goal ' + h(gt(i.goal_id)) + ': ' + (f.join(', ') || 'nothing'));
+    } else if (name === 'add_milestones') {
+      L.push('Add to ' + h(gt(i.goal_id)) + ':'); (i.milestones || []).forEach(m => L.push('• ' + h(m.title) + (m.date ? ' — ' + h(fmtDay(m.date)) : '')));
+    } else if (name === 'update_milestone') {
+      const g = S.goals[i.goal_id], m = g && g.milestones.find(x => x.id === i.milestone_id), n = m ? '"' + m.title + '"' : 'a milestone';
+      L.push(i.delete ? 'Delete milestone ' + h(n) : 'Milestone ' + h(n) + ': ' + [i.title ? 'rename to "' + h(i.title) + '"' : '', i.date !== undefined ? 'date → ' + h(i.date ? fmtDay(i.date) : 'none') : '', i.reached !== undefined ? (i.reached ? 'mark reached' : 'mark not reached') : ''].filter(Boolean).join(', '));
+    } else if (name === 'add_tasks') {
+      const ts = i.tasks || [];
+      L.push('Add ' + ts.length + ' task' + (ts.length === 1 ? '' : 's') + ' to ' + h(gt(i.goal_id)) + ':');
+      ts.slice(0, 12).forEach(t => L.push('• ' + h(t.title) + ' <span class="muted">' + [t.minutes ? fmtMin(t.minutes) : '', t.day ? fmtDay(t.day) : 'backlog'].filter(Boolean).join(' · ') + '</span>'));
+      if (ts.length > 12) L.push('<span class="muted">…and ' + (ts.length - 12) + ' more</span>');
+    } else if (name === 'update_tasks') {
+      const cs = i.changes || [];
+      cs.slice(0, 15).forEach(c => {
+        const f = [];
+        if (c.day !== undefined) f.push(c.day ? 'move to ' + h(dd(c.day)) : 'remove its day');
+        if (c.done !== undefined) f.push(c.done ? 'mark done' : 'mark not done');
+        if (c.title) f.push('rename to "' + h(c.title) + '"');
+        if (c.minutes !== undefined) f.push('estimate ' + fmtMin(c.minutes));
+        L.push('• ' + h(tt(c.task_id)) + ': ' + f.join(', '));
+      });
+      if (cs.length > 15) L.push('<span class="muted">…and ' + (cs.length - 15) + ' more</span>');
+    } else if (name === 'log_progress') {
+      const g = S.goals[i.goal_id]; L.push((i.amount > 0 ? 'Add ' + h(i.amount) : 'Remove ' + h(-i.amount)) + ' ' + h(g && g.measure.unit ? g.measure.unit : '') + ' on ' + h(gt(i.goal_id)) + (i.day ? ' for ' + h(fmtDay(i.day)) : ' for today'));
+    } else if (name === 'add_repeating_task') {
+      L.push('Repeating task <b>' + h(i.title) + '</b>' + (i.minutes ? ' (' + fmtMin(i.minutes) + ')' : '') + ' in ' + h(gt(i.goal_id)) + ' every ' + (i.weekdays || []).map(w => h(w.slice(0, 1).toUpperCase() + w.slice(1, 3))).join(', ') + (i.until ? ' until ' + h(fmtDay(i.until)) : ''));
+    } else if (name === 'save_review_note') {
+      L.push('Save your weekly review notes' + (i.mark_review_done ? ' and mark the review as done' : ''));
+    }
+    return L;
+  }
+  const READ_LABEL = { get_overview: 'Looked at all your goals', get_goal: 'Opened a goal', list_tasks: 'Checked your tasks', get_activity: 'Checked what you did' };
+  function waitApproval(chat, ids) {
+    return new Promise(resolve => { CH.pending = { chatId: chat.id, ids: ids, resolve: resolve }; chPaint(); });
+  }
+  async function runTools(chat, msg) {
+    const uses = msg.content.filter(b => b.type === 'tool_use'), results = [];
+    const cut = msg.stop_reason === 'max_tokens';
+    const writes = uses.filter(u => WRITE_TOOLS[u.name] && !cut && !msg.bad[u.id] && AI_RUN[u.name] && !validate(AI_TOOLS.find(t => t.name === u.name).input_schema, u.input));
+    let approved = true;
+    if (writes.length) {
+      writes.forEach(u => { chat.actions[u.id] = { status: 'pending', lines: describeAction(u.name, u.input) }; });
+      if (CH.cfg.confirm) approved = await waitApproval(chat, writes.map(u => u.id));
+      CH.pending = null;
+    }
+    let reloaded = false, wrote = false;
+    for (const u of uses) {
+      const def = AI_TOOLS.find(t => t.name === u.name);
+      const res = (content, isErr) => results.push(Object.assign({ type: 'tool_result', tool_use_id: u.id, content: typeof content === 'string' ? content : JSON.stringify(content) }, isErr ? { is_error: true } : {}));
+      if (cut) { res('Your answer was cut off before this call was complete. Make smaller calls.', true); continue; }
+      if (msg.bad[u.id] !== undefined) { res({ INVALID_JSON: msg.bad[u.id] }, true); continue; }
+      if (!def || !AI_RUN[u.name]) { res('Unknown tool ' + u.name, true); continue; }
+      const verr = validate(def.input_schema, u.input); if (verr) { res('Invalid input: ' + verr, true); continue; }
+      if (WRITE_TOOLS[u.name]) {
+        const a = chat.actions[u.id];
+        if (!approved) { a.status = 'declined'; res('The user declined this change. It was not made.', true); continue; }
+        try {
+          const out = await AI_RUN[u.name](u.input);
+          const r = out && out.result !== undefined ? out.result : out;
+          a.status = 'done'; if (out && out.undo) a.undo = out.undo; wrote = true;
+          res(r);
+        } catch (e) { a.status = 'failed'; a.error = errMsg(e); res('Failed: ' + errMsg(e), true); }
+      } else {
+        if (!reloaded) { try { await reloadTasks(false); } catch (e) { /* use what we have */ } reloaded = true; }
+        try { res(await AI_RUN[u.name](u.input)); } catch (e) { res(errMsg(e), true); }
+      }
+    }
+    if (wrote) { try { await hardReload(); } catch (e) { /* ignore */ } }
+    return results;
+  }
+  async function aiSend(text) {
+    if (CH.busy) return;
+    if (!CH.cfg.key) { aiSettingsDialog(); return; }
+    text = String(text || '').trim(); if (!text) return;
+    let chat = curChat() || newChat();
+    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') }, { type: 'text', text: text }];
+    chat.notes = [];
+    let last = chat.messages[chat.messages.length - 1];
+    // a turn that was interrupted before its tool calls were answered must still get an answer for each call
+    if (last && last.role === 'assistant') {
+      const open = last.content.filter(b => b.type === 'tool_use');
+      if (open.length) {
+        open.forEach(b => { if (chat.actions[b.id] && chat.actions[b.id].status === 'pending') chat.actions[b.id].status = 'declined'; });
+        last = { role: 'user', content: open.map(b => ({ type: 'tool_result', tool_use_id: b.id, content: 'Interrupted before this ran. Nothing was changed.', is_error: true })) };
+        chat.messages.push(last);
+      }
+    }
+    if (last && last.role === 'user') last.content = last.content.concat(content); else chat.messages.push({ role: 'user', content: content });
+    if (chat.title === 'New chat') chat.title = text.length > 48 ? text.slice(0, 46) + '…' : text;
+    chat.updated = Date.now(); chSaveChats();
+    CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
+    chPaint(true);
+    try {
+      for (let step = 0; step < 30; step++) {
+        CH.live = { chatId: chat.id, content: [] }; CH.status = step ? 'Working…' : 'Thinking…'; chPaintLive();
+        const msg = await aiStream(chat.messages, CH.abort.signal, m => { CH.live.content = m.content; CH.status = ''; chPaintLive(); });
+        const usd = costOf(msg.model, msg.usage); chat.cost = (chat.cost || 0) + usd; addSpend(usd);
+        CH.live = null;
+        if (msg.stop_reason === 'refusal') { CH.err = 'Claude declined to answer this. Try asking in a different way.'; break; }
+        if (msg.content.length) chat.messages.push({ role: 'assistant', content: msg.content });
+        chat.updated = Date.now(); chSaveChats(); chPaint();
+        if (msg.content.some(b => b.type === 'tool_use')) {
+          const results = await runTools(chat, msg);
+          chat.messages.push({ role: 'user', content: results }); chSaveChats(); chPaint();
+          continue;
+        }
+        if (msg.stop_reason === 'max_tokens') CH.err = 'The answer was too long and got cut off. Ask for a shorter version.';
+        break;
+      }
+    } catch (e) {
+      CH.live = null;
+      if (!(e && e.name === 'AbortError')) CH.err = errMsg(e);
+    }
+    if (CH.pending) { CH.pending = null; }
+    CH.busy = false; CH.abort = null; CH.live = null; CH.status = '';
+    chSaveChats(); chPaint();
+  }
+  async function aiUndo(chat, id) {
+    const a = chat.actions[id]; if (!a || !a.undo || a.status !== 'done') return;
+    const u = a.undo;
+    try {
+      if (u.kind === 'tasks') { for (const it of u.items) { if (S.idx[it.id] && !S.idx[it.id]._arch) await API.updateTask(it.id, it.prev); } }
+      else if (u.kind === 'goal') { S.goals[u.pid] = normGoal(u.prev); await saveGoal(u.pid); if (u.title && projectById(u.pid) && projectById(u.pid).title !== u.title) await API.updateProject(u.pid, { title: u.title }); }
+      else if (u.kind === 'ms-add') { const g = goal(u.pid); g.milestones = g.milestones.filter(m => u.ids.indexOf(m.id) < 0); await saveGoal(u.pid); }
+      else if (u.kind === 'count') { const g = goal(u.pid); if (u.before) g.log[u.day] = u.before; else delete g.log[u.day]; await saveGoal(u.pid); }
+      a.status = 'undone'; delete a.undo;
+      chat.notes.push('The user pressed Undo on one of your changes (' + a.lines.map(l => l.replace(/<[^>]+>/g, '')).join(' ').slice(0, 160) + '), so it is no longer in effect.');
+      chSaveChats(); await hardReload(); toast('Change undone.');
+    } catch (e) { toast('Could not undo: ' + errMsg(e)); }
+  }
+
+  // ---------- markdown (escaped first, then a small safe subset) ----------
+  function mdInline(s) {
+    return s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>')
+      .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1');
+  }
+  function md(src) {
+    const lines = h(src).split('\n'), out = [];
+    let i = 0;
+    const isTableSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+    const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => mdInline(c.trim()));
+    while (i < lines.length) {
+      const l = lines[i];
+      if (/^```/.test(l)) { const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]); i++; out.push('<pre><code>' + buf.join('\n') + '</code></pre>'); continue; }
+      if (/\|/.test(l) && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const head = cells(l); i += 2; const rows = [];
+        while (i < lines.length && /\|/.test(lines[i]) && lines[i].trim()) rows.push(cells(lines[i++]));
+        out.push('<div class="md-tw"><table><thead><tr>' + head.map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+        continue;
+      }
+      const hm = /^(#{1,4})\s+(.*)$/.exec(l); if (hm) { out.push('<div class="md-h md-h' + hm[1].length + '">' + mdInline(hm[2]) + '</div>'); i++; continue; }
+      if (/^\s*([-*•]|\d+[.)])\s+/.test(l)) {
+        const ordered = /^\s*\d+[.)]\s+/.test(l), items = [];
+        while (i < lines.length && /^\s*([-*•]|\d+[.)])\s+/.test(lines[i])) { items.push((/^\s{2,}/.test(lines[i]) ? '<span class="md-sub"></span>' : '') + mdInline(lines[i].replace(/^\s*([-*•]|\d+[.)])\s+/, ''))); i++; }
+        out.push((ordered ? '<ol>' : '<ul>') + items.map(x => '<li>' + x + '</li>').join('') + (ordered ? '</ol>' : '</ul>'));
+        continue;
+      }
+      if (/^\s*(---|\*\*\*)\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
+      if (!l.trim()) { i++; continue; }
+      const para = []; while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|\s*([-*•]|\d+[.)])\s+)/.test(lines[i]) && !(/\|/.test(lines[i]) && i + 1 < lines.length && isTableSep(lines[i + 1]))) para.push(mdInline(lines[i++]));
+      if (!para.length) para.push(mdInline(lines[i++]));
+      out.push('<p>' + para.join('<br>') + '</p>');
+    }
+    return out.join('');
+  }
+
+  // ---------- chat UI ----------
+  const AI_SUGGEST = [
+    ['chart', 'How am I doing on my goals this week?'],
+    ['list', 'Write my weekly report'],
+    ['sun', 'Plan my day for today'],
+    ['alert', 'I fell behind. Help me get back on track'],
+    ['target', 'Help me set up a new goal'],
+    ['sparkles', 'What should I focus on right now?'],
+  ];
+  function resultFor(chat, id) {
+    for (const m of chat.messages) { if (m.role !== 'user' || !Array.isArray(m.content)) continue; for (const b of m.content) if (b.type === 'tool_result' && b.tool_use_id === id) return b; }
+    return null;
+  }
+  function actionCard(chat, u) {
+    const r0 = resultFor(chat, u.id);
+    const a = chat.actions[u.id] || { status: r0 && !r0.is_error ? 'done' : 'failed', lines: describeAction(u.name, u.input) };
+    const pend = CH.pending && CH.pending.chatId === chat.id && CH.pending.ids.indexOf(u.id) >= 0;
+    const st = pend ? 'pending' : a.status === 'pending' ? 'declined' : a.status;
+    const lab = { pending: 'Waiting for your OK', done: 'Done', declined: 'Not done', failed: 'Failed', undone: 'Undone' }[st] || st;
+    return '<div class="ch-act ' + st + '"><div class="ch-act-h">' + ic(st === 'done' ? 'check' : st === 'pending' ? 'sparkles' : st === 'failed' ? 'alert' : 'x') + ' <span>' + lab + '</span>' +
+      (st === 'done' && a.undo ? '<button class="btn-text ch-undo" data-act="ai-undo" data-id="' + h(u.id) + '">Undo</button>' : '') + '</div>' +
+      '<div class="ch-act-b">' + a.lines.map(l => '<div>' + l + '</div>').join('') + (a.error ? '<div class="danger small">' + h(a.error) + '</div>' : '') + '</div></div>';
+  }
+  function assistantHtml(chat, content, live) {
+    let s = '', acts = [];
+    const flushActs = () => {
+      if (!acts.length) return;
+      const pend = CH.pending && CH.pending.chatId === chat.id && acts.some(u => CH.pending.ids.indexOf(u.id) >= 0);
+      s += '<div class="ch-acts">' + acts.map(u => actionCard(chat, u)).join('') +
+        (pend ? '<div class="ch-ask"><span>Shall I make ' + (acts.length > 1 ? 'these changes' : 'this change') + '?</span><button class="btn-primary" data-act="ai-approve">' + ic('check') + ' Yes, do it</button><button class="btn-text" data-act="ai-decline">No</button></div>' : '') + '</div>';
+      acts = [];
+    };
+    content.forEach(b => {
+      if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && (chat.actions[b.id] || !live)) { acts.push(b); return; }
+      flushActs();
+      if (b.type === 'text' && b.text) s += '<div class="ch-md">' + md(b.text) + '</div>';
+      else if (b.type === 'thinking' && b.thinking) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
+      else if (b.type === 'tool_use') {
+        if (WRITE_TOOLS[b.name]) { s += '<div class="ch-tool">' + ic('sliders') + ' Preparing a change…</div>'; return; }
+        const r = resultFor(chat, b.id), p = b.input && b.input.goal_id ? projectById(b.input.goal_id) : null;
+        const label = b.name === 'get_goal' && p ? 'Opened "' + p.title + '"' : READ_LABEL[b.name] || b.name;
+        s += '<div class="ch-tool' + (r && r.is_error ? ' err' : '') + '">' + ic(r ? (r.is_error ? 'alert' : 'check') : 'clock') + ' ' + h(label) + (r ? '' : '…') + '</div>';
+      }
+    });
+    flushActs();
+    return s;
+  }
+  function msgsHtml(chat) {
+    let s = '', prevAi = false;
+    chat.messages.forEach(m => {
+      if (m.role === 'user') {
+        const t = m.content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n\n');
+        if (t) { s += '<div class="ch-row me"><div class="ch-bub">' + h(t).replace(/\n/g, '<br>') + '</div></div>'; prevAi = false; }
+      } else { s += '<div class="ch-row ai' + (prevAi ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + assistantHtml(chat, m.content, false) + '</div></div>'; prevAi = true; }
+    });
+    s += '<div id="ch-live">' + liveHtml(chat) + '</div>';
+    if (CH.err && !CH.busy) s += '<div class="ch-err" role="alert">' + ic('alert') + ' <span>' + h(CH.err) + '</span></div>';
+    return s;
+  }
+  function liveHtml(chat) {
+    if (!CH.busy || !chat || CH.pending || (CH.live && CH.live.chatId !== chat.id)) return '';
+    const body = CH.live ? assistantHtml(chat, CH.live.content, true) : '';
+    const lm = chat.messages[chat.messages.length - 1], cont = lm && (lm.role === 'assistant' || lm.content.every(b => b.type === 'tool_result'));
+    return '<div class="ch-row ai' + (cont ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + body +
+      (CH.status || !body ? '<div class="ch-typing"><span></span><span></span><span></span>' + (CH.status ? ' <em>' + h(CH.status) + '</em>' : '') + '</div>' : '') + '</div></div>';
+  }
+  function emptyHtml() {
+    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Your AI coach</h2>' +
+      '<p class="muted">It can see all your goals, tasks and time, write reports, plan your days and make changes for you. You approve every change.</p>' +
+      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" data-act="ai-suggest" data-q="' + h(x[1]) + '">' + ic(x[0]) + '<span>' + h(x[1]) + '</span></button>').join('') + '</div></div>';
+  }
+  function setupHtml() {
+    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Connect Claude</h2>' +
+      '<p class="muted">The chat uses your own Claude API key. You pay Anthropic only for what you use, usually a few cents per question.</p>' +
+      '<ol class="ch-steps"><li>Open <b>platform.claude.com</b> in your browser and sign in (it is separate from claude.ai).</li>' +
+      '<li>If you have a Claude Max plan, you may get monthly API credits: on claude.ai go to Settings → Billing and claim them. Otherwise add credits under Billing.</li>' +
+      '<li>Go to <b>Settings → API keys</b>, press <b>Create key</b> and copy it.</li><li>Paste it here.</li></ol>' +
+      '<div class="ch-keyrow"><input type="password" id="ch-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API key" /><button class="btn-primary" data-act="ai-key-save">Connect</button></div>' +
+      '<p class="small muted" id="ch-key-msg" role="status">The key is kept only on this computer and sent only to Anthropic.</p></div>';
+  }
+  function sideHtml() {
+    return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button><div class="ch-list">' +
+      (CH.chats.length ? CH.chats.map(c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + h(c.title) + '</div>' +
+        '<div class="ch-it-m small muted">' + h(new Date(c.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ' · ' + fmtUsd(c.cost || 0) + '</div>' +
+        '<button class="ch-del" data-act="ai-del" data-id="' + h(c.id) + '" aria-label="Delete chat" title="Delete chat">' + ic('x') + '</button></div>').join('') : '<div class="small muted" style="padding:8px">No chats yet.</div>') +
+      '</div><div class="ch-foot small muted">This month: <b>' + fmtUsd(spendMonth()) + '</b><button class="btn-text" data-act="ai-settings">' + ic('sliders') + ' Settings</button></div>';
+  }
+  function headHtml(chat) {
+    const md0 = AI_MODELS[CH.cfg.model];
+    return '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div><span class="ch-model" data-act="ai-settings" role="button" tabindex="0">' + h(md0.name) + ' · ' + h(AI_EFFORT[CH.cfg.effort]) + '</span>' +
+      (chat && chat.cost ? '<span class="small muted">' + fmtUsd(chat.cost) + '</span>' : '');
+  }
+  function renderChat() {
+    chLoad();
+    const root = document.getElementById('ch-root');
+    if (root) { chPaint(); return; }
+    view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
+      '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
+      '<form class="ch-in" id="ch-form"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
+      '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></form>' +
+      '<div class="ch-hint small muted">Enter to send · Shift+Enter for a new line</div></section></div>';
+    const ta = document.getElementById('ch-text');
+    ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
+    document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
+    chPaint(true);
+  }
+  function chSubmit() {
+    if (CH.busy) { if (CH.abort) CH.abort.abort(); if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(false); } return; }
+    const ta = document.getElementById('ch-text'); if (!ta || !ta.value.trim()) return;
+    const v = ta.value; ta.value = ''; ta.style.height = 'auto';
+    aiSend(v);
+  }
+  function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
+  function chPaint(toBottom) {
+    if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
+    const chat = curChat(), box = document.getElementById('ch-msgs');
+    const stick = toBottom || nearBottom(box);
+    document.getElementById('ch-side').innerHTML = sideHtml();
+    document.getElementById('ch-head').innerHTML = headHtml(chat);
+    box.innerHTML = !CH.cfg.key ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
+    const send = document.getElementById('ch-send');
+    send.innerHTML = CH.busy ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
+    send.setAttribute('aria-label', CH.busy ? 'Stop' : 'Send'); send.title = CH.busy ? 'Stop' : 'Send';
+    document.getElementById('ch-text').disabled = !CH.cfg.key;
+    if (stick) box.scrollTop = box.scrollHeight;
+  }
+  let livePainting = false;
+  function chPaintLive() {
+    if (livePainting) return; livePainting = true;
+    (window.requestAnimationFrame || (f => setTimeout(f, 16)))(() => {
+      livePainting = false;
+      const el = document.getElementById('ch-live'), box = document.getElementById('ch-msgs');
+      if (!el || !box) { chPaint(); return; }
+      const stick = nearBottom(box);
+      el.innerHTML = liveHtml(curChat());
+      if (stick) box.scrollTop = box.scrollHeight;
+    });
+  }
+  async function aiTestKey(key) {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    if (r.ok) return '';
+    let j = null; try { j = await r.json(); } catch (e) { /* ignore */ }
+    return friendlyApiError(r.status, j);
+  }
+  async function aiSaveKey(input, msgEl) {
+    const key = input.value.trim();
+    if (!/^sk-ant-/.test(key)) { msgEl.innerHTML = '<span class="danger">That does not look like a Claude API key. It starts with "sk-ant-".</span>'; return false; }
+    msgEl.textContent = 'Checking the key…';
+    let e = '';
+    try { e = await aiTestKey(key); } catch (err) { e = 'Could not reach Claude: ' + errMsg(err); }
+    if (e) { msgEl.innerHTML = '<span class="danger">' + h(e) + '</span>'; return false; }
+    CH.cfg.key = key; CH.cfg.lean = false; chSaveCfg();
+    toast('Claude is connected.');
+    return true;
+  }
+  function aiSettingsDialog() {
+    chLoad();
+    const c = CH.cfg;
+    openModal('<h3>AI chat settings</h3>' +
+      '<label class="f">API key<input type="password" id="ai-key" placeholder="' + (c.key ? 'Saved (…' + h(c.key.slice(-4)) + '). Paste a new one to replace it' : 'sk-ant-…') + '" autocomplete="off" /></label>' +
+      '<p class="small muted" id="ai-key-msg">Kept only on this computer. Get one at platform.claude.com → Settings → API keys.</p>' +
+      '<label class="f">Model<select id="ai-model">' + Object.keys(AI_MODELS).map(k => '<option value="' + k + '"' + (k === c.model ? ' selected' : '') + '>' + h(AI_MODELS[k].name + ' — ' + AI_MODELS[k].note) + '</option>').join('') + '</select></label>' +
+      '<label class="f">How hard it thinks<select id="ai-effort">' + Object.keys(AI_EFFORT).map(k => '<option value="' + k + '"' + (k === c.effort ? ' selected' : '') + '>' + h(AI_EFFORT[k]) + (k === 'low' ? ' (fastest, cheapest)' : k === 'medium' ? ' (recommended)' : ' (best for big plans and reports)') + '</option>').join('') + '</select></label>' +
+      '<label class="row small" style="margin:6px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
+      '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> (estimate). Set a spending limit at platform.claude.com → Billing.</p>' +
+      '<div class="btns"><button class="btn-primary" data-ok>Save</button><button class="btn-text" data-x>Cancel</button>' + (c.key ? '<button class="btn-text danger" data-rm style="margin-left:auto">Remove key</button>' : '') + '</div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      if (m.querySelector('[data-rm]')) m.querySelector('[data-rm]').onclick = () => { CH.cfg.key = ''; chSaveCfg(); closeModal(); render(); toast('Key removed from this computer.'); };
+      m.querySelector('[data-ok]').onclick = async () => {
+        const inp = m.querySelector('#ai-key');
+        if (inp.value.trim() && !(await aiSaveKey(inp, m.querySelector('#ai-key-msg')))) return;
+        CH.cfg.model = m.querySelector('#ai-model').value; CH.cfg.effort = m.querySelector('#ai-effort').value; CH.cfg.confirm = m.querySelector('#ai-confirm').checked;
+        chSaveCfg(); closeModal(); render();
+      };
+    });
+  }
+  Object.assign(acts, {
+    'ai-suggest': el => { if (!CH.busy) { if (!curChat()) newChat(); aiSend(el.dataset.q); } },
+    'ai-new': () => { if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; } const c = curChat(); if (!c || c.messages.length) newChat(); CH.err = ''; chPaint(); const t = document.getElementById('ch-text'); if (t) t.focus(); },
+    'ai-open': el => { if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; } CH.curId = el.dataset.id; CH.err = ''; chPaint(true); },
+    'ai-del': async (el, e) => {
+      if (e) e.stopPropagation();
+      if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; }
+      const c = CH.chats.find(x => x.id === el.dataset.id); if (!c) return;
+      if (!(await confirmBox('Delete chat', 'Delete "' + c.title + '"? Changes it made to your goals stay.'))) return;
+      CH.chats = CH.chats.filter(x => x !== c); if (CH.curId === c.id) CH.curId = CH.chats.length ? CH.chats[0].id : null;
+      chSaveChats(); chPaint();
+    },
+    'ai-settings': () => aiSettingsDialog(),
+    'ai-approve': () => { if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },
+    'ai-decline': () => { if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(false); chPaint(); } },
+    'ai-undo': el => { const c = curChat(); if (c) aiUndo(c, el.dataset.id); },
+    'ai-key-save': async () => { const ok = await aiSaveKey(document.getElementById('ch-key'), document.getElementById('ch-key-msg')); if (ok) chPaint(); },
+    'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
+  });
+  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
+  window.__gcChat = { CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody };
 
   // ---------- boot ----------
   let hooked = false;
