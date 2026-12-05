@@ -1587,6 +1587,19 @@
 .ch-nx:hover .ic,.ch-nx:focus-visible .ic{color:var(--pri-on)}
 
 .ch-scrim{display:none}
+
+/* 2.42.0: try again, copy, jump to the newest message, wide tables */
+.ch-main{position:relative}
+.ch-retry,.ch-copy{display:inline-flex;align-items:center;gap:4px}
+.ch-retry .ic,.ch-copy .ic{width:13px;height:13px}
+.ch-retry{margin-left:auto;background:none;border:none;color:var(--text-color-muted);font:inherit;font-size:inherit;cursor:pointer;padding:2px 6px;border-radius:6px}
+.ch-retry:hover,.ch-retry:focus-visible{color:var(--pri);background:var(--hover);outline:none}
+.ch-retry + .ch-copy{margin-left:0}
+.ch-down{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text-color);box-shadow:0 4px 16px rgba(0,0,0,.15);cursor:pointer}
+.ch-down[hidden]{display:none}
+.ch-down .ic{width:16px;height:16px;transform:rotate(90deg)}
+.ch-down:hover{border-color:var(--pri);color:var(--pri)}
+.ch-md table{display:block;overflow-x:auto;max-width:100%}
 /* 2.41.1: phone layout. The chat takes the screen; the list of chats slides over it */
 .ch-flow{white-space:nowrap;flex:none}
 #ch-text::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1755,7 +1768,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   const CARD_SORTS = ['attention', 'priority', 'deadline', 'mine'];
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","pin":"<path d=\"M9 3h6l-1 6 4 4H6l4-4z\"/><path d=\"M12 13v8\"/>"};
+  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","pin":"<path d=\"M9 3h6l-1 6 4 4H6l4-4z\"/><path d=\"M12 13v8\"/>","copy":"<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>"};
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function ring(pct, color, size) {
     size = size || 54; const r = (size - 8) / 2, c = 2 * Math.PI * r, m = size / 2;
@@ -2280,7 +2293,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.41.1';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.42.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18666,7 +18679,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '- Delete tasks only when the user clearly asked for it.',
     '',
     'Be a proactive coach:',
-    '- You are the user\'s coach and tutor, not only an answer machine. In a new chat, look at get_overview before you answer. Every time, also look at the bigger picture: if a goal is behind, a deadline or sub-goal is near, tasks are overdue, or a day is overloaded, say it in one short honest line, even when they asked about something else ("By the way, math is behind: you need about 18 h a week and did 1.7 h.").',
+    '- You are the user\'s coach and tutor, not only an answer machine. The first message of a chat carries a planner snapshot: use it to answer quick questions without tools, and call get_overview or other tools when you need details, ids or anything that may have changed. Every time, also look at the bigger picture: if a goal is behind, a deadline or sub-goal is near, tasks are overdue, or a day is overloaded, say it in one short honest line, even when they asked about something else ("By the way, math is behind: you need about 18 h a week and did 1.7 h.").',
     '- When you need facts from the user to help well (priorities, free time, what blocks them, what they prefer), ask with ask_questions instead of guessing, and say in one line why ("so I can plan this properly").',
     '- End almost every answer with 2 to 4 next steps the user can click: each on its own line at the very end, starting with "→ ", written as the user\'s own short words (under 60 characters), concrete and about their real goals, the most useful first. Examples: "→ Plan the next step for Spanish", "→ Help me catch up on math", "→ Set my priorities for this week". Leave them out only while you wait for answers to ask_user or ask_questions.',
     '- You can look at everything in the planner at any time. Change things only when the user asked for a change, or picked a next step that clearly asks for one. Otherwise offer the change as a next step. Never change things on your own just because it seems useful.',
@@ -19055,12 +19068,30 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (wrote) { try { await hardReload(); } catch (e) { /* ignore */ } }
     return results;
   }
-  async function aiSend(text, flow) {
+  // 2.42.0: a short picture of the planner goes along with the first message of each chat (and again on a new day),
+  // so the coach knows where the user stands before any tool call
+  function snapshotText() {
+    const L = [];
+    try {
+      const fm = m => { m = Math.round(m || 0); return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; };
+      const todayU = unitsOn(S.today).filter(u => u.open && !u.arch), od = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today), sk = chStreak();
+      L.push('Today: planned ' + fm(dayLoad(S.today)) + ' of a ' + fm(limitFor(S.today)) + ' limit' + (dayOff(S.today) ? ' (a day off)' : '') + '; ' + todayU.length + ' open task' + (todayU.length === 1 ? '' : 's') + (todayU.length ? ' (' + todayU.slice(0, 5).map(u => '"' + String(u.t.title).slice(0, 50) + '"').join(', ') + (todayU.length > 5 ? ', …' : '') + ')' : '') + '; ' + od.length + ' overdue; streak ' + sk.n + ' day' + (sk.n === 1 ? '' : 's') + '.');
+      goalProjects().slice(0, 14).forEach(p => {
+        const st = status(p.id), r = r9Status(st), g = st.g;
+        L.push('Goal "' + String(p.title).slice(0, 60) + '" (id ' + p.id + '): ' + r.label + ', ' + r9Num(st) + (g.deadline ? '; deadline ' + g.deadline : '; no end date') + (g.priority ? '; priority ' + g.priority : '') + '.');
+      });
+      const mem = chMem().map(x => x.t).slice(0, 8); if (mem.length) L.push('Remember: ' + mem.join(' | '));
+    } catch (e) { return ''; }
+    const t = L.join('\n'); return t ? 'Planner snapshot (current; call tools for details and task ids):\n' + t.slice(0, 2400) : '';
+  }
+  async function aiSend(text, flow, retry) {
     if (CH.busy) return;
     provFix(); if (!provReady(provId())) { aiModelMenu(); return; }
     text = String(text || '').trim(); if (!text) return;
     let chat = curChat() || newChat();
-    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (flow && flow.guide ? '\n' + flow.guide : '') }, { type: 'text', text: text }];
+    if (!retry) {
+    let snap = ''; if (chat.snapDay !== S.today) { snap = snapshotText(); if (snap) chat.snapDay = S.today; }
+    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (snap ? '\n' + snap : '') + (flow && flow.guide ? '\n' + flow.guide : '') }, { type: 'text', text: text }];
     chat.notes = [];
     let last = chat.messages[chat.messages.length - 1];
     // a turn that was interrupted before its tool calls were answered must still get an answer for each call
@@ -19074,6 +19105,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     }
     if (last && last.role === 'user') last.content = last.content.concat(content); else chat.messages.push({ role: 'user', content: content });
     if (chat.title === 'New chat') chat.title = text.length > 48 ? text.slice(0, 46) + '…' : text;
+    }
     chat.updated = Date.now(); chSaveChats();
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
     // Auto: pick the model (and how hard it thinks) for this message; the whole answer then stays on that model
@@ -19278,6 +19310,19 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     flushTl();
     return s;
   }
+  // 2.42.0: try the last answer again (the changes it already made stay)
+  async function aiRetry() {
+    const chat = curChat(); if (!chat || CH.busy) return;
+    const vis = m => m.role === 'user' && m.content.some(b => b.type === 'text' && b.text && b.text.indexOf(NOW_PREFIX) !== 0);
+    let L = -1; for (let i = chat.messages.length - 1; i >= 0; i--) if (vis(chat.messages[i])) { L = i; break; }
+    if (L < 0) return;
+    const gone = chat.messages.slice(L + 1), done = gone.some(m => m.role === 'assistant' && m.content.some(b => b.type === 'tool_use' && chat.actions[b.id] && chat.actions[b.id].status === 'done'));
+    if (done && !(await confirmBox('Try again', 'This answer already made changes. They stay; only the answer is written again.'))) return;
+    gone.forEach(m => m.role === 'assistant' && m.content.forEach(b => { if (b.type === 'tool_use' && chat.actions[b.id] && chat.actions[b.id].status !== 'done') delete chat.actions[b.id]; }));
+    chat.messages = chat.messages.slice(0, L + 1);
+    const t = chat.messages[L].content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n');
+    chSaveChats(); aiSend(t, null, true);
+  }
   // 2.41.0: next steps the coach offers: lines at the end of an answer that start with "→ " become buttons
   function splitNext(text) {
     const lines = String(text).split('\n'), next = [];
@@ -19331,7 +19376,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<span class="ch-meta-k">' + fmtNum((x.in || 0) + (x.out || 0)) + ' tokens <i>(' + fmtNum(x.in) + ' read · ' + fmtNum(x.out) + ' written)</i></span>' +
       '<span class="ch-meta-c">' + (x.usd == null ? 'cost not reported' : '<b>' + fmtUsdX(x.usd) + '</b>') + '</span>' +
       '<span class="ch-meta-m"' + (x.why ? ' title="Auto chose it: ' + h(x.why) + '"' : '') + '>' + h(x.label || (m0 ? m0.short : x.model)) + (x.why ? ' <i>(' + h(x.why) + ')</i>' : '') + (x.calls > 1 ? ' · ' + x.calls + ' steps' : '') + '</span>' +
-      '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">Copy</button></div>';
+      '<button type="button" class="ch-retry" data-act="ai-retry" title="Write this answer again">' + ic('repeat') + ' Try again</button>' +
+      '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">' + ic('copy') + ' Copy</button></div>';
   }
   function msgsHtml(chat) {
     let s = '', prevAi = false;
@@ -19495,13 +19541,14 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const root = document.getElementById('ch-root');
     if (root) { chPaint(); return; }
     view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><div class="ch-scrim" data-act="ai-side" aria-hidden="true"></div><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
-      '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
+      '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div><button type="button" class="ch-down" id="ch-down" data-act="ai-down" title="Go to the newest message" aria-label="Go to the newest message" hidden>' + ic('right') + '</button>' +
       '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
       '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
       '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
+    document.getElementById('ch-msgs').addEventListener('scroll', chDownBtn, { passive: true });
     document.getElementById('ch-msgs').addEventListener('keydown', e => { if (e.target && e.target.id === 'ch-fo-in' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); formNext(); } });
     document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
     chPaint(true);
@@ -19531,6 +19578,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const v = ta.value; ta.value = ''; ta.style.height = 'auto';
     aiSend(v);
   }
+  function chDownBtn() { const b = document.getElementById('ch-msgs'), d = document.getElementById('ch-down'); if (b && d) d.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 240 || !!b.querySelector('.ch-empty'); }
   function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
   function chPaint(toBottom) {
     if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
@@ -19549,6 +19597,9 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
     document.getElementById('ch-text').disabled = !ready;
+    const rt = box.querySelectorAll('.ch-retry'); for (let i = 0; i < rt.length - 1; i++) rt[i].remove();
+    if (rt.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || rt[rt.length - 1].closest('.ch-row') !== rows[rows.length - 1]) rt[rt.length - 1].remove(); }
+    chDownBtn();
     const nx = box.querySelectorAll('.ch-next'); for (let i = 0; i < nx.length - 1; i++) nx[i].remove();
     if (nx.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || nx[nx.length - 1].closest('.ch-row') !== rows[rows.length - 1]) nx[nx.length - 1].remove(); }
     if (box.querySelector('.ch-empty')) box.scrollTop = 0; else if (stick) box.scrollTop = box.scrollHeight;
@@ -19717,6 +19768,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     'ai-fo-back': () => { const P = CH.pending; if (!P || P.kind !== 'form' || !P.i) return; P.i--; P.sel = P.qs[P.i].multi && P.ans[P.i] ? String(P.ans[P.i]).split(', ') : []; chPaint(); },
     'ai-fo-skip': () => formAdvance(''),
     'ai-fix': el => startFix(el.dataset.id),
+    'ai-retry': () => aiRetry(),
+    'ai-down': () => { const b = document.getElementById('ch-msgs'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); },
     'ai-flow': el => { if (CH.busy) return; const f = AI_FLOWS[el.dataset.f]; if (!f) return; if (!curChat()) newChat(); aiSend(f.q, f); },
     'ai-choice-skip': () => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve('(The user skipped this question. Choose what seems best, or go on without it.)'); chPaint(true); } },
     'ai-approve': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },

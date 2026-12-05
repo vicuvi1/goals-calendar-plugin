@@ -316,6 +316,25 @@ function osse(ans) {
     await page.click('.ch-nx >> nth=1'); await idle();
     ok('a click sends it as your message; old buttons go away', /Help me catch up on math/.test(await page.locator('.ch-bub').last().textContent()) && await page.locator('.ch-nx').count() === 0);
     ok('the coach is told to be proactive and to change only when asked', /Be a proactive coach/.test(last().body.system[0].text || JSON.stringify(last().body.system)) && /Change things only when the user asked/.test(JSON.stringify(last().body.system)));
+    // 2.42.0: planner snapshot, try again, jump to the newest message
+    {
+      const firstUser = c => c.messages.find(m => m.role === 'user');
+      const cj = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId));
+      const snapTxt = firstUser(cj).content[0].text;
+      ok('the first message of a chat carries a planner snapshot with goals and today', /Planner snapshot/.test(snapTxt) && /Goal "/.test(snapTxt) && /Today: planned/.test(snapTxt), snapTxt.slice(0, 200));
+      const nSnap = cj.messages.filter(m => m.role === 'user' && m.content.some(b => b.type === 'text' && /Planner snapshot/.test(b.text))).length;
+      ok('only once per chat and day', nSnap === 1, nSnap);
+      queue.push({ content: [{ type: 'text', text: 'Second try answer.' }] });
+      const nReq = reqs.length, nMsg = cj.messages.length;
+      await page.click('[data-act=ai-retry]'); await idle();
+      const cj2 = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId));
+      ok('Try again writes the last answer again, without a new message from you', reqs.length === nReq + 1 && cj2.messages.length === nMsg && /Second try answer/.test(await page.locator('.ch-md').last().textContent()) && last().body.messages[last().body.messages.length - 1].role === 'user');
+      ok('only the last answer has Try again', await page.locator('.ch-retry').count() === 1);
+      await page.evaluate(() => { const b = document.getElementById('ch-msgs'); b.scrollTop = 0; b.dispatchEvent(new Event('scroll')); });
+      const longChat = await page.evaluate(() => { const b = document.getElementById('ch-msgs'); return b.scrollHeight - b.clientHeight > 240; });
+      await shot('16-down');
+      if (longChat) { ok('scrolled up: a button jumps to the newest message', await page.locator('#ch-down').isVisible()); await page.click('#ch-down'); await page.waitForTimeout(700); ok('the button goes away at the bottom', await page.locator('#ch-down').isHidden()); }
+    }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
     await page.click('#ch-flows [data-f=checkin]'); await idle();
