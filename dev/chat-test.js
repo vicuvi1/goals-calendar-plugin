@@ -115,7 +115,7 @@ function osse(ans) {
     ok('headers: key, version, browser access, betas', h1['x-api-key'] === 'sk-ant-good' && h1['anthropic-version'] === '2026-10-21' && h1['anthropic-dangerous-direct-browser-access'] === 'true' && /server-side-fallback-2026-07-01/.test(h1['anthropic-beta']));
     const b1 = reqs[0].body;
     ok('body: model, adaptive thinking, effort, fallbacks, caching, stream', b1.model === 'claude-opus-5-5' && b1.thinking.type === 'adaptive' && b1.output_config.effort === 'medium' && b1.fallbacks === 'default' && b1.cache_control.type === 'ephemeral' && b1.stream === true && b1.tool_choice === undefined);
-    ok('27 tools, all with eager input streaming', b1.tools.length === 27 && b1.tools.every(t => t.eager_input_streaming === true));
+    ok('28 tools, all with eager input streaming', b1.tools.length === 28 && b1.tools.every(t => t.eager_input_streaming === true));
     ok('first user message carries the current time', /^Current local time: /.test(b1.messages[0].content[0].text));
     const m2 = reqs[1].body.messages;
     ok('assistant turn echoed back unchanged (thinking + signature + tool_use)', m2[1].role === 'assistant' && m2[1].content[0].type === 'thinking' && m2[1].content[0].signature === 'sig1' && m2[1].content[1].id === 'tu1' && JSON.stringify(m2[1].content[1].input) === '{}');
@@ -280,6 +280,34 @@ function osse(ans) {
     ok('New chat works while a question waits (no "wait" message)', await page.evaluate(() => !window.__gcChat.CH.busy && !window.__gcChat.CH.pending) && await page.evaluate(() => window.__gcChat.CH.chats.length) === nc0 + 1 && await page.locator('.ch-sg').count() > 0);
     await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
     ok('the old chat opens again, the question is marked not answered', await page.evaluate(id => window.__gcChat.CH.curId === id, prevId) && /Not answered/.test(await page.locator('.ch-q').last().textContent()));
+
+    // 2.39.0: a guided start and the question form
+    const keepModel = await page.evaluate(() => window.__gcChat.CH.cfg.model);
+    await page.evaluate(() => { window.__gcChat.CH.cfg.model = 'auto'; });
+    await page.click('[data-act=ai-new]'); await page.waitForSelector('.ch-sg[data-f=goal]');
+    queue.push({ content: [{ type: 'tool_use', id: 'f1', name: 'ask_questions', input: { questions: [
+      { header: 'Goal', question: 'What do you want to reach?', options: [{ label: 'Pass an exam', description: 'A test with a date' }, { label: 'Learn a skill', description: 'Like a language' }] },
+      { header: 'Days', question: 'Which days suit you?', multi: true, options: [{ label: 'Mon' }, { label: 'Wed' }, { label: 'Sat' }] } ] } }] });
+    queue.push({ content: [{ type: 'text', text: 'Great, here is the plan.' }] });
+    await page.click('.ch-sg[data-f=goal]'); await page.waitForSelector('.ch-fo');
+    const gq = last().body;
+    ok('guided start: the steps go along hidden, Fable is used, the bubble shows only the short ask', /Guided start: build a new goal/.test(gq.messages[gq.messages.length - 1].content[0].text) && gq.model === 'claude-fable-5-2' && (await page.locator('.ch-bub').last().textContent()) === 'Help me build a new goal');
+    ok('form: steps on top, first question with described answers', await page.locator('.ch-fstep').count() === 2 && /What do you want/.test(await page.locator('.ch-form .ch-q-t').textContent()) && /A test with a date/.test(await page.locator('.ch-fo').first().textContent()));
+    await page.click('.ch-fo >> nth=0'); await page.waitForTimeout(100);
+    ok('one click answers and moves to the next question', /Which days/.test(await page.locator('.ch-form .ch-q-t').textContent()) && await page.locator('.ch-fopts[role=group]').count() === 1);
+    await page.click('[data-act=ai-fo-back]'); await page.waitForTimeout(100);
+    ok('Back shows the first question with its answer marked', await page.locator('.ch-fo.on').count() === 1 && /Pass an exam/.test(await page.locator('.ch-fo.on').textContent()));
+    await page.click('.ch-fo >> nth=0'); await page.waitForTimeout(100);
+    await page.click('.ch-fo >> nth=0'); await page.click('.ch-fo >> nth=2'); await page.fill('#ch-fo-in', 'evenings only');
+    await shot('13-form');
+    await page.click('[data-act=ai-fo-next]'); await idle();
+    const fa = JSON.parse(results(last())[0].content).answers;
+    ok('answers go back to the AI together', fa.length === 2 && fa[0].answer === 'Pass an exam' && fa[1].answer === 'Mon, Sat, evenings only', JSON.stringify(fa));
+    ok('answered form shows a short summary', await page.locator('.ch-fa').count() === 2 && /Mon, Sat, evenings only/.test(await page.locator('.ch-form.done').textContent()));
+    ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows .ch-flow').count() === 5);
+    await shot('14-form-done');
+    await page.evaluate(m => { window.__gcChat.CH.cfg.model = m; }, keepModel);
+    await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
     // settings changes with undo
     queue.push({ content: [{ type: 'tool_use', id: 'n10', name: 'set_day_limits', input: { limits: { monday: 240, sunday: 0 } } }, { type: 'tool_use', id: 'n11', name: 'set_days_off', input: { add: [{ from: await day(20), to: await day(22), label: 'Trip' }] } }, { type: 'tool_use', id: 'n12', name: 'add_steps', input: { task_id: 't3', steps: [{ title: 'Step one', minutes: 10 }, { title: 'Step two', minutes: 15 }] } }, { type: 'tool_use', id: 'n13', name: 'update_tasks', input: { changes: [{ task_id: 't3', notes: 'Use the red deck' }] } }] });
     queue.push({ content: [{ type: 'text', text: 'Changed.' }] });
@@ -341,7 +369,7 @@ function osse(ans) {
     oq.push({ text: 'You have **three goals**. All fine.', cost: 0.0123 });
     await page.fill('#ch-text', 'how many goals do I have'); await page.keyboard.press('Enter'); await idle();
     const o1 = oreqs[0], o2 = oreqs[1];
-    ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 27 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
+    ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 28 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
     ok('system prompt first, then the user message with the time line', o1.body.messages[0].role === 'system' && o1.body.messages[1].role === 'user' && /^Current local time: /.test(o1.body.messages[o1.body.messages.length - 1].content));
     const ai2 = o2.body.messages.findIndex(m => m.tool_calls), am = o2.body.messages[ai2];
     ok('the assistant turn goes back whole: both tool calls, arguments joined, reasoning data with its signature', am.role === 'assistant' && am.tool_calls.length === 2 && am.tool_calls[0].id === 'call_1' && am.tool_calls[1].function.arguments === '{"query":"vocabulary"}' && am.reasoning_details[0].text === 'Let me look at the goals.' && am.reasoning_details[0].signature === 'rsig' && am._in === undefined);

@@ -1503,6 +1503,45 @@
 .ch-q-h{margin-top:8px}
 .ch-q-a{display:flex;align-items:center;gap:6px}
 .ch-q-a .ic{width:15px;height:15px;color:var(--pri)}
+
+/* 2.39.0: guided starts and the question form */
+.ch-in{flex-direction:column;align-items:stretch}
+.ch-flows{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.ch-flows:empty{display:none}
+.ch-flow{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:999px;padding:5px 11px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+.ch-flow .ic{width:14px;height:14px;color:var(--pri)}
+.ch-flow:hover,.ch-flow:focus-visible{border-color:var(--pri);background:var(--hover);outline:none}
+.ch-form{padding:14px 16px}
+.ch-fsteps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ch-fstep{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;font-weight:600;color:var(--text-color-muted);border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 4px}
+.ch-fstep b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--hover);font-size:.68rem}
+.ch-fstep .ic{width:14px;height:14px;color:var(--pri);margin-left:2px}
+.ch-fstep.on{color:inherit;border-color:var(--pri)}
+.ch-fstep.on b{background:var(--pri);color:var(--pri-on)}
+.ch-fstep.ok{color:inherit}
+.ch-fmulti{font-size:.72rem;font-weight:600;color:var(--pri);border:1px solid currentColor;border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:2px}
+.ch-fopts{display:flex;flex-direction:column;gap:6px}
+.ch-fo{display:flex;align-items:flex-start;gap:10px;text-align:left;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer}
+.ch-fo:hover,.ch-fo:focus-visible{border-color:var(--pri);outline:none}
+.ch-fo.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 9%,var(--surface))}
+.ch-fo-k{flex:none;display:grid;place-items:center;width:18px;height:18px;margin-top:1px;border:1.5px solid var(--line);border-radius:50%}
+.ch-fopts[role=group] .ch-fo-k{border-radius:5px}
+.ch-fo.on .ch-fo-k{border-color:var(--pri);background:var(--pri);color:var(--pri-on)}
+.ch-fo-k .ic{width:12px;height:12px}
+.ch-fo-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ch-fo-t i{font-style:normal;font-size:.8rem;color:var(--text-color-muted)}
+.ch-fother{margin-top:8px}
+.ch-fo-in{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;background:transparent;color:inherit}
+.ch-fo-in:focus{outline:none;border-color:var(--pri)}
+.ch-fnav{display:flex;align-items:center;gap:8px;margin-top:10px}
+.ch-fcount{margin-left:auto}
+.ch-form.done{border-color:var(--line)}
+.ch-fa{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line)}
+.ch-fa:first-child{border-top:none;padding-top:0}
+.ch-fa-h{grid-row:span 2;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-color-muted);padding-top:2px;min-width:70px}
+.ch-fa-q{font-size:.85rem;color:var(--text-color-muted)}
+.ch-fa-a{display:flex;align-items:flex-start;gap:6px;font-weight:600}
+.ch-fa-a .ic{width:15px;height:15px;color:var(--pri);flex:none;margin-top:3px}
 @media (max-width:640px){.ch-effs{grid-template-columns:1fr}}
 
 /* 2.36.0: other AI services + a calmer chat layout */
@@ -2167,7 +2206,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.38.1';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.39.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18500,6 +18539,7 @@
     { name: 'set_month_plan', description: 'Set how many hours the user plans to give a goal in one month (0 clears it).', input_schema: { type: 'object', properties: { goal_id: S_STR, month: { type: 'string', description: 'YYYY-MM' }, hours: { type: 'number' } }, required: ['goal_id', 'month', 'hours'] } },
     { name: 'remember', description: 'Keep one short fact about the user for all future chats (it comes back in get_overview). Only lasting things that change how you plan: "prefers mornings", "football every Tuesday evening", "exams are in June". Not tasks, not one-off details.', input_schema: { type: 'object', properties: { note: S_STR }, required: ['note'] } },
     { name: 'forget', description: 'Remove remembered facts that contain these words.', input_schema: { type: 'object', properties: { text: S_STR }, required: ['text'] } },
+    { name: 'ask_questions', description: 'Ask the user 1 to 4 questions at once, shown as a small form they click through, one question at a time. Each question has 2 to 6 answers to click, each with a short description; set "multi": true when they may pick several. They can always write their own answer or skip. Use it to interview the user before building a goal, a plan or a review, instead of asking in your text. Give each question a 1-2 word "header" (e.g. "Deadline"). Put the questions only here, not also in your text, and wait for the answers.', input_schema: { type: 'object', properties: { questions: { type: 'array', items: { type: 'object', properties: { question: S_STR, header: S_STR, options: { type: 'array', items: { type: 'object', properties: { label: S_STR, description: S_STR }, required: ['label'] } }, multi: { type: 'boolean' } }, required: ['question', 'options'] } } }, required: ['questions'] } },
     { name: 'ask_user', description: 'Ask the user one question with 2 to 6 short answers they can click (they can also type their own). Use it when you need a choice before going on: which goal, which option, "looks good / change something". Put the question only here, not also in your text.', input_schema: { type: 'object', properties: { question: S_STR, options: { type: 'array', items: S_STR } }, required: ['question', 'options'] } },
   ];
   const AI_TOOL_DEFS = AI_TOOLS.map(t => Object.assign({}, t, { eager_input_streaming: true }));
@@ -18510,6 +18550,7 @@
     get_calendar: toolCalendar, check_goal_feasibility: toolFeasible, propose_schedule: toolPropose, search_tasks: toolSearch, get_task: toolTask, get_time_stats: toolStats,
     delete_tasks: toolDeleteTasks, add_steps: toolAddSteps, set_day_limits: toolDayLimits, set_days_off: toolDaysOff, set_month_plan: toolMonthPlan, remember: toolRemember, forget: toolForget,
     ask_user: () => { throw new Error('ask_user is answered by the user.'); },
+    ask_questions: () => { throw new Error('ask_questions is answered by the user.'); },
   };
   // inputs stream in without server-side validation, so check them against the schema before running anything
   function validate(schema, v, path) {
@@ -18541,10 +18582,11 @@
     'How to work:',
     '- Look before you answer: call get_overview (and get_goal / list_tasks / get_activity when needed) instead of guessing. Never invent numbers, tasks or ids.',
     '- When you change things, use as few calls as possible (put many tasks in one add_tasks or update_tasks call). The user may be shown each change for approval. If they decline, do not try the same change again; ask what they would prefer.',
-    '- Before creating a whole new goal, agree on it with the user: ask the few questions you really need (one or two at a time), say honestly whether it is realistic with the time they have and show the simple maths, then create it with create_goal.',
+    '- Before creating a whole new goal, agree on it with the user: ask the few questions you really need with ask_questions, say honestly whether it is realistic with the time they have and show the simple maths, then create it with create_goal.',
     '- Be honest and kind. If a goal will not be reached at the current pace, say so with the numbers and offer concrete options (more time per week, a later deadline, a smaller target, dropping something).',
     '- Plans must be concrete: real tasks of 15 to 120 minutes, spread over days within the daily limit, before the sub-goal or deadline they serve.',
-    '- When a question has a few clear answers, ask it with ask_user so the user can click instead of type.',
+    '- To interview the user (a new goal, a plan, a review), use ask_questions: 2 to 4 related questions per form, each with 2 to 5 answers to click and a short description per answer, built from what you know about them (their goals, free time, past answers). Two short rounds are better than one long one. Use ask_user for one quick choice such as "Create it / Change something". Never ask in plain text what you could ask with a form.',
+    '- When a message starts with "Guided start", follow those steps.',
     '- Use remember for lasting facts about how the user lives and works, and plan with the facts in things_to_remember_about_the_user.',
     '- Delete tasks only when the user clearly asked for it.',
     '',
@@ -18905,11 +18947,14 @@
       if (msg.bad[u.id] !== undefined) { res({ INVALID_JSON: msg.bad[u.id] }, true); continue; }
       if (!def || !AI_RUN[u.name]) { res('Unknown tool ' + u.name, true); continue; }
       const verr = validate(def.input_schema, u.input); if (verr) { res('Invalid input: ' + verr, true); continue; }
-      if (u.name === 'ask_user') {
+      if (u.name === 'ask_user' || u.name === 'ask_questions') {
         const w0 = Date.now();
-        const ans = await new Promise(resolve => { CH.pending = { kind: 'choice', chatId: chat.id, ids: [], id: u.id, resolve: resolve }; chPaint(true); });
+        const qs = u.name === 'ask_questions' ? (u.input.questions || []).slice(0, 4) : null;
+        if (qs && !qs.length) { res('Give at least one question.', true); continue; }
+        let ans = await new Promise(resolve => { CH.pending = qs ? { kind: 'form', chatId: chat.id, ids: [], id: u.id, qs: qs, i: 0, ans: [], sel: [], resolve: resolve } : { kind: 'choice', chatId: chat.id, ids: [], id: u.id, resolve: resolve }; chPaint(true); });
+        if (qs && ans != null) ans = Array.isArray(ans) ? qs.map((q, k) => ({ question: q.question, answer: ans[k] == null || ans[k] === '' ? '(skipped)' : ans[k] })) : qs.map(q => ({ question: q.question, answer: String(ans) }));
         CH.pending = null; if (turn) turn.wait += Date.now() - w0;
-        if (ans == null) res('The user stopped without answering.', true); else res({ answer: ans });
+        if (ans == null) res('The user stopped without answering.', true); else res(qs ? { answers: ans } : { answer: ans });
         chPaint(); continue;
       }
       if (WRITE_TOOLS[u.name]) {
@@ -18929,12 +18974,12 @@
     if (wrote) { try { await hardReload(); } catch (e) { /* ignore */ } }
     return results;
   }
-  async function aiSend(text) {
+  async function aiSend(text, flow) {
     if (CH.busy) return;
     provFix(); if (!provReady(provId())) { aiModelMenu(); return; }
     text = String(text || '').trim(); if (!text) return;
     let chat = curChat() || newChat();
-    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') }, { type: 'text', text: text }];
+    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (flow && flow.guide ? '\n' + flow.guide : '') }, { type: 'text', text: text }];
     chat.notes = [];
     let last = chat.messages[chat.messages.length - 1];
     // a turn that was interrupted before its tool calls were answered must still get an answer for each call
@@ -18951,7 +18996,7 @@
     chat.updated = Date.now(); chSaveChats();
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
     // Auto: pick the model (and how hard it thinks) for this message; the whole answer then stays on that model
-    CH.route = provId() === 'anthropic' && CH.cfg.model === 'auto' ? autoRoute(text, chat) : null;
+    CH.route = provId() === 'anthropic' && CH.cfg.model === 'auto' ? (flow && flow.model ? { model: flow.model, effort: flow.effort, why: flow.why } : autoRoute(text, chat)) : null;
     if (CH.route) chat.autoLast = CH.route.model;
     const turn = { t0: Date.now(), wait: 0, in: 0, out: 0, usd: 0, calls: 0, model: curModel() }; let lastAi = null;
     chPaint(true);
@@ -19048,14 +19093,28 @@
   }
 
   // ---------- chat UI ----------
+  // 2.39.0: guided starts. The visible message is short; the steps go along hidden in the first block (it starts with NOW_PREFIX).
+  const AI_FLOWS = {
+    goal: { ic: 'target', label: 'New goal', q: 'Help me build a new goal', sub: 'I ask a few questions, then plan it with you', model: 'claude-fable-5-2', effort: 'high', why: 'a new goal',
+      guide: 'Guided start: build a new goal. 1) Call ask_questions right away (no long text first) with up to 4 questions: what the goal is (offer 3 or 4 likely ideas from what you know about the user, or common kinds such as an exam, a skill, money, health), what "done" looks like, the deadline (e.g. in 1 month, 3 months, 6 months, no end date) and how to measure it (hours, a number, tasks, stages). 2) Call get_overview, then a second ask_questions round: hours per week they can give (offer numbers that fit their free time), which days suit them (multi), where they are starting from, and the biggest obstacle (multi). 3) Call check_goal_feasibility, show a short plan table (sub-goals with dates, hours per week) with the honest maths, then ask_user with "Create it", "Change something", "Make it smaller". 4) On yes, create the goal, its sub-goals and the first week of tasks in as few calls as possible.' },
+    week: { ic: 'calendar', label: 'Plan my week', q: 'Plan my week', sub: 'I ask what matters, then spread tasks over the days', model: 'claude-opus-5-5', effort: 'medium', why: 'planning a week',
+      guide: 'Guided start: plan the week. Look first (get_overview, get_calendar). Then one ask_questions round with 2 or 3 questions: which goals matter most this week (multi, the options are their goals with a few words on how each stands), busy or free days (multi), and how full to make it (light, normal, push). Then propose_schedule, show the plan as a table, ask_user to apply it, then update_tasks.' },
+    day: { ic: 'sun', label: 'Plan today', q: 'Plan my day for today', sub: 'I ask about your time and energy, then order the day', model: 'claude-sonnet-5-5', effort: 'medium', why: 'planning today',
+      guide: 'Guided start: plan today. Look at today first (get_calendar, get_overview). Ask one ask_questions round: how much time today (options in hours), energy (low, ok, high), and anything fixed today. Then give an ordered plan with times and offer to put it in the planner.' },
+    behind: { ic: 'alert', label: 'Back on track', q: 'I fell behind. Help me get back on track', sub: 'I ask what got in the way, then re-plan what slipped', model: 'claude-opus-5-5', effort: 'medium', why: 're-planning',
+      guide: 'Guided start: get back on track. Look at what slipped (get_overview, get_activity). Ask one ask_questions round: what got in the way (multi: no time, too tired, the plan was too big, forgot, something else) and what to do with the slipped tasks (spread over the next days, move the deadline, make it smaller, drop some). Then re-plan with propose_schedule (include_overdue), show it, and ask before changing anything.' },
+    improve: { ic: 'sliders', label: 'Improve a goal', q: 'Help me improve one of my goals', sub: 'Better sub-goals, tasks or deadline, after a few questions', model: 'claude-opus-5-5', effort: 'medium', why: 'improving a goal',
+      guide: 'Guided start: improve one goal. Call get_overview, then ask_questions: which goal (the options are their goals, each with how it stands) and what to improve (multi: clearer sub-goals, better tasks, a realistic deadline, a weekly rhythm, less work). Then look at it with get_goal, show the changes you suggest as a short list, and ask before making them.' },
+  };
   const AI_SUGGEST = [
     ['chart', 'How am I doing on my goals this week?', 'A quick, honest check'],
-    ['calendar', 'Plan my week', 'Tasks spread over the days, inside your limits'],
-    ['sun', 'Plan my day for today', 'What to do first, and what can wait'],
-    ['alert', 'I fell behind. Help me get back on track', 'Re-plans what slipped'],
-    ['target', 'Help me set up a new goal', 'With sub-goals, tasks and a reality check'],
+    ['target', AI_FLOWS.goal.q, AI_FLOWS.goal.sub, 'goal'],
+    ['calendar', AI_FLOWS.week.q, AI_FLOWS.week.sub, 'week'],
+    ['sun', AI_FLOWS.day.q, AI_FLOWS.day.sub, 'day'],
+    ['alert', AI_FLOWS.behind.q, AI_FLOWS.behind.sub, 'behind'],
     ['list', 'Write my weekly report', 'Numbers, what slipped, what is next'],
   ];
+  function flowsHtml() { return Object.keys(AI_FLOWS).map(k => '<button type="button" class="ch-flow" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join(''); }
   function resultFor(chat, id) {
     for (const m of chat.messages) { if (m.role !== 'user' || !Array.isArray(m.content)) continue; for (const b of m.content) if (b.type === 'tool_result' && b.tool_use_id === id) return b; }
     return null;
@@ -19085,9 +19144,10 @@
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && !chat.actions[b.id] && !live) { flushActs(); s += '<div class="ch-tool err">' + ic('alert') + ' A change did not go through. Nothing was changed.</div>'; return; } // input the planner refused
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { flushTl(); acts.push(b); return; }
       flushActs();
-      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user')) flushTl();
+      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions')) flushTl();
       if (b.type === 'text' && b.text) s += '<div class="ch-md">' + md(b.text) + '</div>';
       else if (b.type === 'thinking' && b.thinking && live) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
+      else if (b.type === 'tool_use' && b.name === 'ask_questions') s += formHtml(chat, b, live);
       else if (b.type === 'tool_use' && b.name === 'ask_user') {
         const q = b.input && b.input.question; if (!q) return;
         const r = resultFor(chat, b.id), pend = CH.pending && CH.pending.kind === 'choice' && CH.pending.id === b.id;
@@ -19106,6 +19166,42 @@
     flushActs();
     flushTl();
     return s;
+  }
+  // 2.39.0: a question form, one question at a time, like a short survey
+  function formHtml(chat, b, live) {
+    const qs = (b.input && Array.isArray(b.input.questions) ? b.input.questions : []).filter(q => q && q.question).slice(0, 4); if (!qs.length) return '';
+    const P = CH.pending && CH.pending.kind === 'form' && CH.pending.id === b.id ? CH.pending : null;
+    const hd = (q, k) => q.header || 'Question ' + (k + 1);
+    if (!P) {
+      const r = resultFor(chat, b.id); let ans = null; if (r && !r.is_error) { try { ans = JSON.parse(r.content).answers; } catch (e) { /* ignore */ } }
+      if (!ans) return live ? '' : '<div class="ch-q ch-form done"><div class="ch-q-t">' + mdInline(h(qs[0].question)) + (qs.length > 1 ? ' <span class="muted">(+' + (qs.length - 1) + ' more)</span>' : '') + '</div><div class="small muted">Not answered</div></div>';
+      return '<div class="ch-q ch-form done">' + qs.map((q, k) => '<div class="ch-fa"><span class="ch-fa-h">' + h(hd(q, k)) + '</span><span class="ch-fa-q">' + mdInline(h(q.question)) + '</span><span class="ch-fa-a">' + ic('check') + ' ' + h(ans[k] ? String(ans[k].answer) : '(skipped)') + '</span></div>').join('') + '</div>';
+    }
+    const q = qs[P.i], multi = !!q.multi, opts = (q.options || []).filter(o => o && o.label).slice(0, 6);
+    return '<div class="ch-q ch-form" data-id="' + h(b.id) + '">' +
+      (qs.length > 1 ? '<div class="ch-fsteps">' + qs.map((x, k) => '<span class="ch-fstep' + (k === P.i ? ' on' : k < P.i ? ' ok' : '') + '">' + (k < P.i ? ic('check') : '<b>' + (k + 1) + '</b>') + h(hd(x, k)) + '</span>').join('') + '</div>' : '') +
+      '<div class="ch-q-t">' + mdInline(h(q.question)) + (multi ? ' <span class="ch-fmulti">pick any</span>' : '') + '</div>' +
+      '<div class="ch-fopts" role="' + (multi ? 'group' : 'radiogroup') + '">' + opts.map(o => { const on = multi ? P.sel.indexOf(o.label) >= 0 : P.ans[P.i] === o.label;
+        return '<button type="button" class="ch-fo' + (on ? ' on' : '') + '" data-act="ai-fo" data-v="' + h(o.label) + '" role="' + (multi ? 'checkbox' : 'radio') + '" aria-checked="' + on + '"><span class="ch-fo-k">' + (multi ? (on ? ic('check') : '') : '') + '</span><span class="ch-fo-t"><b>' + h(o.label) + '</b>' + (o.description ? '<i>' + h(o.description) + '</i>' : '') + '</span></button>'; }).join('') + '</div>' +
+      '<div class="ch-fother"><input type="text" class="ch-fo-in" id="ch-fo-in" placeholder="Or write your own answer…" aria-label="Your own answer" /></div>' +
+      '<div class="ch-fnav">' + (P.i > 0 ? '<button type="button" class="btn-text" data-act="ai-fo-back">Back</button>' : '') + '<button type="button" class="btn-text" data-act="ai-fo-skip">Skip</button><span class="ch-fcount small muted">' + (qs.length > 1 ? (P.i + 1) + ' of ' + qs.length : '') + '</span>' +
+      '<button type="button" class="btn-primary" data-act="ai-fo-next">' + (P.i === qs.length - 1 ? 'Send answers' : 'Next') + '</button></div></div>';
+  }
+  function formAdvance(v) {
+    const P = CH.pending; if (!P || P.kind !== 'form') return;
+    P.ans[P.i] = v; P.sel = []; P.i++;
+    if (P.i >= P.qs.length) { CH.pending = null; P.resolve(P.ans); }
+    else { const nx = P.qs[P.i]; if (nx && nx.multi && P.ans[P.i]) P.sel = String(P.ans[P.i]).split(', '); }
+    chPaint(true);
+    const inp = document.getElementById('ch-fo-in'); if (inp) inp.focus({ preventScroll: true });
+  }
+  function formNext() {
+    const P = CH.pending; if (!P || P.kind !== 'form') return;
+    const inp = document.getElementById('ch-fo-in'), own = inp ? inp.value.trim() : '';
+    const pick = P.qs[P.i].multi ? P.sel.join(', ') : (P.ans[P.i] || '');
+    const v = [pick, own].filter(Boolean).join(pick && own ? ', ' : '');
+    if (!v) { toast('Click an answer or write your own, or press Skip.'); return; }
+    formAdvance(v);
   }
   function fmtDur(ms) { const x = ms / 1000; return x < 60 ? (x < 10 ? x.toFixed(1) : Math.round(x)) + ' s' : Math.floor(x / 60) + ' min ' + Math.round(x % 60) + ' s'; }
   function fmtUsdX(v) { return !(v > 0) ? '$0' : v < 0.0001 ? '< $0.0001' : '$' + (v < 0.1 ? v.toFixed(4) : v.toFixed(2)); }
@@ -19156,7 +19252,7 @@
     const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
     return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
       '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>' +
-      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" data-act="ai-suggest" data-q="' + h(x[1]) + '">' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span></button>').join('') + '</div></div>';
+      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" ' + (x[3] ? 'data-act="ai-flow" data-f="' + x[3] + '"' : 'data-act="ai-suggest" data-q="' + h(x[1]) + '"') + '>' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span></button>').join('') + '</div></div>';
   }
   function setupHtml() {
     const pid = PROV[CH.setupPid] ? CH.setupPid : 'anthropic', P = PROV[pid];
@@ -19279,25 +19375,30 @@
     if (root) { chPaint(); return; }
     view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
       '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
-      '<form class="ch-in" id="ch-form"><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
+      '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
       '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
       '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
+    document.getElementById('ch-msgs').addEventListener('keydown', e => { if (e.target && e.target.id === 'ch-fo-in' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); formNext(); } });
     document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
     chPaint(true);
   }
   // While Claude waits for an answer to its question, leaving the chat just ends that turn.
   async function chFree() {
     if (!CH.busy) return true;
-    if (!(CH.pending && CH.pending.kind === 'choice')) { toast('Wait until the answer is finished, or press Stop (the square button).'); return false; }
+    if (!(CH.pending && (CH.pending.kind === 'choice' || CH.pending.kind === 'form'))) { toast('Wait until the answer is finished, or press Stop (the square button).'); return false; }
     const p = CH.pending; CH.pending = null; if (CH.abort) CH.abort.abort(); p.resolve(null);
     for (let i = 0; i < 60 && CH.busy; i++) await new Promise(r => setTimeout(r, 50));
     return !CH.busy;
   }
   function chSubmit() {
     const ta = document.getElementById('ch-text');
+    if (CH.busy && CH.pending && CH.pending.kind === 'form') { // a typed answer goes to the question on screen
+      const v0 = ta ? ta.value.trim() : ''; if (!v0) return;
+      ta.value = ''; ta.style.height = 'auto'; const P = CH.pending, pick = P.qs[P.i].multi ? P.sel.join(', ') : ''; formAdvance(pick ? pick + ', ' + v0 : v0); return;
+    }
     if (CH.busy && CH.pending && CH.pending.kind === 'choice') { // a typed answer to Claude's question
       const v0 = ta ? ta.value.trim() : ''; if (!v0) return;
       const p = CH.pending; CH.pending = null; ta.value = ''; ta.style.height = 'auto'; p.resolve(v0); chPaint(true); return;
@@ -19318,7 +19419,8 @@
     document.getElementById('ch-head').innerHTML = headHtml(chat);
     box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
     const send = document.getElementById('ch-send');
-    const asking = !!(CH.pending && CH.pending.kind === 'choice');
+    const asking = !!(CH.pending && (CH.pending.kind === 'choice' || CH.pending.kind === 'form'));
+    const fl = document.getElementById('ch-flows'); if (fl) { fl.innerHTML = ready && chat && chat.messages.length && !CH.busy ? flowsHtml() : ''; }
     const pk = document.getElementById('ch-pick'); if (pk) { pk.innerHTML = ic('sparkles') + '<span>' + (provId() === 'anthropic' && CH.cfg.model === 'auto' && !CH.route ? 'Auto · picks the model' : h(modelLabel()) + ' · ' + h(AI_EFFORT[curEffort()])) + '</span><i>▾</i>'; pk.hidden = !ready; }
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
@@ -19479,6 +19581,16 @@
       toast(ok ? 'Copied.' : 'Could not copy here. Select the text and copy it by hand.');
     },
     'ai-choice': el => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve(el.dataset.v); chPaint(true); } },
+    'ai-fo': el => {
+      const P = CH.pending; if (!P || P.kind !== 'form') return; const v = el.dataset.v;
+      if (P.qs[P.i].multi) { const k = P.sel.indexOf(v); if (k >= 0) P.sel.splice(k, 1); else P.sel.push(v); const inp = document.getElementById('ch-fo-in'), keep = inp ? inp.value : ''; chPaint(); const i2 = document.getElementById('ch-fo-in'); if (i2) i2.value = keep; return; }
+      const inp = document.getElementById('ch-fo-in'), own = inp ? inp.value.trim() : '';
+      formAdvance(own ? v + ', ' + own : v);
+    },
+    'ai-fo-next': () => formNext(),
+    'ai-fo-back': () => { const P = CH.pending; if (!P || P.kind !== 'form' || !P.i) return; P.i--; P.sel = P.qs[P.i].multi && P.ans[P.i] ? String(P.ans[P.i]).split(', ') : []; chPaint(); },
+    'ai-fo-skip': () => formAdvance(''),
+    'ai-flow': el => { if (CH.busy) return; const f = AI_FLOWS[el.dataset.f]; if (!f) return; if (!curChat()) newChat(); aiSend(f.q, f); },
     'ai-choice-skip': () => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve('(The user skipped this question. Choose what seems best, or go on without it.)'); chPaint(true); } },
     'ai-approve': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },
     'ai-decline': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(false); chPaint(); } },
