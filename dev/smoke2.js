@@ -49,7 +49,7 @@ async function run() {
   click('[data-tab=today]'); await wait(40); click('[data-act=all-today]'); await wait(250); console.log('a moved to today:', tasks.find(t => t.id === 'a').dueDay === day(0));
   click('[data-act=track]'); await wait(30);
   click('[data-tab=review]'); await wait(40); console.log('REVIEW:', txt('#view').slice(0, 360)); click('[data-act=rv-done]'); await wait(60);
-  click('[data-tab=settings]'); await wait(30); doc.getElementById('set-wlimit').value = '0'; click('[data-act=save-settings]'); await wait(60); console.log('settings', store.settings);
+  click('[data-tab=settings]'); await wait(30); doc.getElementById('set-lim-6').value = '0'; click('[data-act=save-settings]'); await wait(60); console.log('settings', store.settings);
   click('[data-tab=goals]'); await wait(30); if (doc.querySelector('[data-act=back]')) { click('[data-act=back]'); await wait(30); }
   click('[data-act=ai-goal]'); await wait(60); console.log('AI prompt ok:', /goal coach/.test(doc.getElementById('ai-prompt').value), doc.getElementById('ai-prompt').value.length);
   const ain = doc.getElementById('ai-in'); ain.value = 'nonsense'; click('.modal [data-check]'); await wait(30); console.log('AI bad:', txt('#ai-prev'));

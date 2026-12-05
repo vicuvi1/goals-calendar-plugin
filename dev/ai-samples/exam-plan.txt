@@ -1,0 +1,9 @@
+PLAN v2 exam
+GOAL: Linear algebra exam | deadline 2027-01-28 | 8 h a week | priority high | category Study
+MEASURE: hours 40
+SUB: 2027-01-10 | 20 h | Learn: matrices, vector spaces | done means every exercise type once
+SUB: 2027-01-20 | 10 h | Revision round 1 | done means formula sheet
+SUB: 2027-01-26 | 8 h | Mock exams | done means 2 past papers timed
+TASK: 2026-12-14 | 30 min | Sort notes by topic | Learn: matrices, vector spaces
+TASK: 2027-01-24 | 120 min | Mock exam 1 | Mock exams
+END PLAN

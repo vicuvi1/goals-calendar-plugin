@@ -1,0 +1,16 @@
+Iată planul final:
+
+```
+PLAN v2 new-goal
+OBIECTIV: Promovez examenul de ALGA | termen 25 ianuarie 2027 | 7 ore pe săptămână | prioritate mare | categorie Studiu
+DE CE: Am nevoie de bursă.
+MĂSURĂ: ore 50
+ETAPĂ: 5 ianuarie 2027 | 20 ore | Matrice și determinanți | gata când rezolv fiecare tip de exercițiu
+SUBOBIECTIV: 15.01.2027 | 18 ore | Spații vectoriale | gata când termin seminarele 4-7
+SARCINĂ: 14.12.2026 | 30 de minute | Sortez notițele de curs | Matrice și determinanți
+SARCINĂ: 15.12.2026 | 1 oră | Matrice: exercițiile 1-10 | Matrice și determinanți
+SARCINĂ: fără zi | 1,5 ore | Subiect 2024 cronometrat | Spații vectoriale
+SFÂRȘIT PLAN
+```
+
+Succes!

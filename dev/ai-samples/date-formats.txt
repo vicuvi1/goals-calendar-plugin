@@ -1,0 +1,9 @@
+PLAN v2 subgoal-tasks
+TASK: 14.12 | 30 min | Dates with day.month | Unit 3
+TASK: 15/12 | 1h30 | Dates with slashes | Unit 3
+TASK: 16 Dec | 1,5 ore | Short month name | Unit 3
+TASK: December 17 | 1:15 | Month first | Unit 3
+TASK: 18 decembrie 2026 | 45m | Romanian month | Unit 3
+TASK: Monday, 2026-12-21 | 20 min | Weekday and ISO | Unit 3
+TASK: - | 40 min | No day | Unit 3
+END PLAN

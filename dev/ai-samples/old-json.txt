@@ -1,0 +1,4 @@
+COPY THIS INTO THE APP:
+```json
+{"title":"Half marathon","deadline":"2027-04-10","measure":{"type":"hours","total":60,"weekly":4},"milestones":[{"title":"10 km","date":"2027-02-01","hours":20},{"title":"Race","date":"2027-04-10"}],"tasks":[{"title":"Buy shoes","minutes":30,"day":"2026-12-14","milestone":"10 km"},{"title":"Long run","minutes":"1h 30m","day":"","milestone":"10 km"}]}
+```
