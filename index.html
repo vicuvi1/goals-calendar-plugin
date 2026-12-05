@@ -1479,6 +1479,8 @@
 .ch-pick i{font-style:normal;opacity:.6}
 .ch-model{cursor:pointer}
 .ch-mods,.ch-effs{display:grid;gap:6px}
+.ch-auto{background:color-mix(in srgb, var(--pri) 7%, transparent)}
+.ch-meta-m i{font-style:normal;opacity:.75}
 .ch-modal-w{max-width:560px}
 .ch-effs{grid-template-columns:repeat(3,1fr)}
 .ch-mod,.ch-eff{display:block;text-align:left;border:1.5px solid var(--divider-color,rgba(128,128,128,.3));background:transparent;color:inherit;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
@@ -1558,6 +1560,41 @@
 .ch-crow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .ch-crow > div{flex:1;min-width:0}
 @media (max-width:640px){.ch-ptabs{grid-template-columns:1fr 1fr}.ch-box-b .ch-hint{display:none}.ch-pick{max-width:none}}
+
+/* 2.38.0: one calm card, balance */
+.ch{gap:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;grid-template-columns:268px minmax(0,1fr)}
+.ch-side{background:color-mix(in srgb, var(--field) 55%, var(--surface));border:none;border-right:1px solid var(--line);border-radius:0;padding:14px 12px 12px}
+.ch-main{border:none;border-radius:0;background:transparent}
+.ch-head{min-height:52px;box-sizing:border-box}
+.ch-new{border-radius:12px;min-height:40px;font-weight:700}
+.ch-grp{font-size:.68rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-color-muted);padding:12px 10px 4px}
+.ch-it{padding:7px 30px 7px 10px}
+.ch-it-m{font-size:.72rem;min-height:1em}
+.ch-none{padding:10px;line-height:1.5}
+.ch-bal{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:5px}
+.ch-bal-h{display:flex;align-items:center;justify-content:space-between;font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-color-muted)}
+.ch-bal-h .btn-text{min-height:24px;padding:0 6px;font-size:.74rem;text-transform:none;letter-spacing:0}
+.ch-bal-big{font-size:1.25rem;font-weight:800;line-height:1.2}
+.ch-bal-big small{font-size:.74rem;font-weight:600;color:var(--text-color-muted)}
+.ch-bal-big.low{color:var(--amber, #c77700)}
+.ch-bal-bar{height:6px;border-radius:99px;background:var(--track, rgba(128,128,128,.2));overflow:hidden}
+.ch-bal-bar span{display:block;height:100%;border-radius:99px;background:var(--ok, #2e9d5b)}
+.ch-bal-bar.low span{background:var(--amber, #c77700)}
+.ch-bal-m{border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.ch-foot{border-top:none;padding-top:0;justify-content:flex-start}
+.ch-bal-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--surface);color:var(--text-color);border-radius:99px;padding:3px 11px;font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.ch-bal-chip .ic{width:13px;height:13px}
+.ch-bal-chip:hover,.ch-bal-chip:focus-visible{border-color:var(--pri);outline:none}
+.ch-bal-chip.low{border-color:var(--amber, #c77700);color:var(--amber, #c77700)}
+.ch-chatcost{white-space:nowrap}
+.ch-balrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.ch-balrow-h{display:flex;align-items:center;gap:8px}
+.ch-balset{display:flex;align-items:center;gap:6px}
+.ch-balset input{width:110px;font:inherit;color:var(--text-color);background:var(--field);border:1px solid var(--line);border-radius:9px;min-height:34px;padding:4px 8px}
+.ch-msgs{padding:22px 22px 8px}
+.ch-in{padding:4px 22px 16px}
+.ch-box{border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+@media (max-width:800px){.ch{border-radius:14px}.ch-side{border-right:none;border-bottom:1px solid var(--line);max-height:none}.ch-bal{display:none}.ch-chatcost{display:none}}
 </style>
 </head>
 <body>
@@ -2130,7 +2167,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.37.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.38.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -17897,7 +17934,7 @@
     'claude-haiku-5-5': { name: 'Claude Haiku 5.5', short: 'Haiku 5.5', tag: 'Fastest, almost free', note: 'Fastest and almost free. For tiny jobs only.', best: 'Tiny jobs: add a task, mark things done, "what is on today?".', not: 'Planning, new goals, reports. It makes more mistakes.', speed: 'Fastest', typ: 'under $0.01', inP: 0.1, outP: 0.5, cw: 0.125, cr: 0.01, big: 5, noFallback: true },
   };
   // which model for which job (shown in the model picker)
-  const AI_GUIDE = [['A new big goal', 'Fable 5.2, thinking Deep'], ['Sub-goals for a goal', 'Opus 5.5'], ['Plan my week / catch up', 'Opus 5.5'], ['Weekly or monthly report', 'Opus 5.5'], ['Plan today', 'Sonnet 5.5'], ['Add, move or finish tasks', 'Sonnet 5.5 or Haiku 5.5']];
+  const AI_GUIDE = [['Not sure?', 'Auto'], ['A new big goal', 'Fable 5.2, thinking Deep'], ['Sub-goals for a goal', 'Opus 5.5'], ['Plan my week / catch up', 'Opus 5.5'], ['Weekly or monthly report', 'Opus 5.5'], ['Plan today', 'Sonnet 5.5'], ['Add, move or finish tasks', 'Sonnet 5.5 or Haiku 5.5']];
   const AI_EFFORT = { low: 'Quick', medium: 'Balanced', high: 'Deep' };
   const AI_EFFORT_NOTE = { low: 'Short answers and small jobs. Fastest and cheapest.', medium: 'Right for most things.', high: 'Thinks longer. For new goals, big plans and honest reviews. Costs more.' };
   const AI_BETAS = 'server-side-fallback-2026-07-01,thinking-binding-controls-2026-08-01';
@@ -17912,9 +17949,10 @@
   function chLoad() {
     if (CH.loaded) return;
     CH.loaded = true;
-    CH.cfg = Object.assign({ key: '', model: 'claude-opus-5-5', effort: 'medium', confirm: true, lean: false, prov: 'anthropic', keys: {}, om: {}, customUrl: '', side: true }, lsGet(LS_CFG, {}));
+    CH.cfg = Object.assign({ key: '', model: 'auto', effort: 'medium', confirm: true, lean: false, prov: 'anthropic', keys: {}, om: {}, customUrl: '', side: true, bal: {} }, lsGet(LS_CFG, {}));
+    if (!CH.cfg.bal || typeof CH.cfg.bal !== 'object') CH.cfg.bal = {};
     if (!CH.cfg.keys || typeof CH.cfg.keys !== 'object') CH.cfg.keys = {}; if (!CH.cfg.om || typeof CH.cfg.om !== 'object') CH.cfg.om = {};
-    if (!AI_MODELS[CH.cfg.model]) CH.cfg.model = 'claude-opus-5-5';
+    if (!AI_MODELS[CH.cfg.model] && CH.cfg.model !== 'auto') CH.cfg.model = 'claude-opus-5-5';
     if (!AI_EFFORT[CH.cfg.effort]) CH.cfg.effort = 'medium';
     CH.chats = (lsGet(LS_CHATS, []) || []).filter(c => c && c.id && Array.isArray(c.messages));
     CH.curId = CH.chats.length ? CH.chats[0].id : null;
@@ -17929,14 +17967,55 @@
   function curChat() { return CH.chats.find(c => c.id === CH.curId) || null; }
   function newChat() { const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
   function spendMonth() { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) ? s.usd || 0 : 0; }
-  function addSpend(usd) { const m = S.today.slice(0, 7), s = lsGet(LS_SPEND, {}); lsSet(LS_SPEND, { month: m, usd: (s.month === m ? s.usd || 0 : 0) + usd }); }
+  // spend per service: this month (usd, tokens) and in total (to count a balance down from the day it was typed in)
+  function addSpend(usd, pid, tok) {
+    const m = S.today.slice(0, 7), s = lsGet(LS_SPEND, {}), same = s.month === m;
+    const o = { month: m, usd: (same ? s.usd || 0 : 0) + (usd || 0), tok: (same ? s.tok || 0 : 0) + (tok || 0), by: same && s.by ? s.by : {}, life: s.life || {} };
+    if (pid) {
+      const b = o.by[pid] || (o.by[pid] = { usd: 0, tok: 0, n: 0 }); b.usd += usd || 0; b.tok += tok || 0; b.n = (b.n || 0) + 1;
+      const l = o.life[pid] || (o.life[pid] = { usd: 0, tok: 0, n: 0 }); l.usd += usd || 0; l.tok += tok || 0; l.n = (l.n || 0) + 1;
+    }
+    lsSet(LS_SPEND, o);
+  }
+  function spendBy(pid) { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) && s.by && s.by[pid] ? s.by[pid] : { usd: 0, tok: 0, n: 0 }; }
+  function spendLife(pid) { const s = lsGet(LS_SPEND, {}); return s.life && s.life[pid] ? s.life[pid] : { usd: 0, tok: 0, n: 0 }; }
+  function tokMonth() { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) ? s.tok || 0 : 0; }
   function fmtUsd(v) { return v < 0.01 ? (v > 0 ? '< $0.01' : '$0') : '$' + v.toFixed(v < 1 ? 3 : 2); }
   function costOf(model, u) {
-    const p = AI_MODELS[model] || AI_MODELS[CH.cfg.model];
+    const p = AI_MODELS[model] || AI_MODELS[curModel()];
     const k = p.big && (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) > 100000 ? p.big : 1; // long prompts cost more on this model
     return k * ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6;
   }
 
+
+  // ---------- 2.38.0: Auto — the right Claude model for each message ----------
+  // A few plain rules on the words of the message (English, Romanian, Spanish), no extra request:
+  //   a new goal, a plan for months, rethinking everything  -> Fable 5.2, Deep
+  //   a week, a report, catching up, sub-goals, deadlines   -> Opus 5.5, Balanced
+  //   tiny changes ("add a task", "mark it done")           -> Haiku 5.5, Quick
+  //   everything else (today, a question about a goal)      -> Sonnet 5.5, Balanced
+  // A short reply ("yes", "the second one") stays on the model of the previous message, so a plan is finished by the model that started it.
+  const AUTO_RULES = [
+    { model: 'claude-fable-5-2', effort: 'high', why: 'a new goal or a big plan', re: /\b(new goal|goal from (zero|scratch)|set ?up (a |my |the )?(new )?goal|create (a |the )?goal|start (a |the )?goal|plan (for |out )?(the )?(next )?(few )?(months?|year|semester|summer)|long[- ]term plan|rethink|re-?plan (everything|all)|whole plan|from scratch|life (has )?changed|obiectiv nou|un obiectiv|plan pe (luni|an|tot)|replanific\w* tot|nuevo objetivo|nueva meta)\b/ },
+    { model: 'claude-opus-5-5', effort: 'medium', why: 'planning or a report', re: /\b(week|weekly|month|monthly|report|review|summary|fell behind|behind|catch ?up|back on track|sub-?goals?|milestones?|deadline|exam|realistic|feasib\w*|schedule|reschedul\w*|spread|reorgani[sz]e|prioriti[sz]e|what should i focus|saptaman\w*|luna|raport|recapitul\w*|in urma|recuper\w*|termen|examen|sub-?obiectiv\w*|planific\w*|semana|informe)\b/ },
+    { model: 'claude-haiku-5-5', effort: 'low', why: 'a small change', tiny: true, re: /^(please )?(add|mark|tick|check off|finish|complete|move|rename|delete|remove|log|adauga|bifeaza|marcheaza|muta|sterge|redenumeste|anade|marca)\b|\b(mark (it |them |this )?(as )?done|what('?s| is) (on )?(for )?today|ce am azi)\b/ },
+  ];
+  function autoRoute(text, chat) {
+    const t = chNorm(text).replace(/\s+/g, ' ').trim(), words = t ? t.split(' ').length : 0;
+    for (const r of AUTO_RULES) {
+      if (!r.re.test(t)) continue;
+      if (r.tiny && words > 14) continue; // a long message is not a small change
+      return { model: r.model, effort: r.effort, why: r.why };
+    }
+    if (t.length > 600) return { model: 'claude-opus-5-5', effort: 'medium', why: 'a long message' };
+    if (words <= 6 && chat && chat.autoLast && AI_MODELS[chat.autoLast]) {
+      const r = AUTO_RULES.find(x => x.model === chat.autoLast);
+      return { model: chat.autoLast, effort: r ? r.effort : 'medium', why: 'same as before, to finish the same job' };
+    }
+    return { model: 'claude-sonnet-5-5', effort: 'medium', why: 'a question or today' };
+  }
+  function curModel() { return CH.route ? CH.route.model : CH.cfg.model === 'auto' ? 'claude-opus-5-5' : CH.cfg.model; }
+  function curEffort() { return CH.route ? CH.route.effort : CH.cfg.effort; }
   // ---------- what Claude sees: compact, plain JSON views of the planner ----------
   const PRI_W = { 1: 'high', 2: 'medium', 3: 'low' };
   const STATE_W = { done: 'achieved', paused: 'parked', behind: 'behind', none: 'needs a plan', ok: 'on track' };
@@ -18494,7 +18573,7 @@
   }
   // what goes to the API: only role and content. Thinking written by another model is left out (only its own model can read it).
   function wire(messages) {
-    const cur = CH.cfg.model;
+    const cur = curModel();
     return messages.map(m => {
       let c = m.content;
       if (m.role === 'assistant' && m.req && m.req !== cur) { c = c.filter(b => b.type !== 'thinking' && b.type !== 'redacted_thinking'); if (!c.length) c = [{ type: 'text', text: '(no text)' }]; }
@@ -18503,12 +18582,12 @@
   }
   function aiBody(messages, lean) {
     const b = {
-      model: CH.cfg.model, max_tokens: 64000, stream: true,
+      model: curModel(), max_tokens: 64000, stream: true,
       system: [{ type: 'text', text: AI_SYSTEM }], tools: AI_TOOL_DEFS, messages: wire(messages),
-      thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: CH.cfg.effort },
+      thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: curEffort() },
       cache_control: { type: 'ephemeral' },
     };
-    if (!lean) { if (!AI_MODELS[CH.cfg.model].noFallback) b.fallbacks = 'default'; b.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; }
+    if (!lean) { if (!AI_MODELS[curModel()].noFallback) b.fallbacks = 'default'; b.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; }
     return b;
   }
   function friendlyApiError(status, j) {
@@ -18540,7 +18619,7 @@
   async function aiStream(messages, signal, onDelta) {
     const res = await aiFetch(messages, signal);
     const reader = res.body.getReader(), dec = new TextDecoder();
-    const msg = { content: [], stop_reason: null, stop_details: null, usage: {}, model: CH.cfg.model }, raw = {}, bad = {};
+    const msg = { content: [], stop_reason: null, stop_details: null, usage: {}, model: curModel() }, raw = {}, bad = {};
     let buf = '';
     const handle = chunk => {
       const data = chunk.split('\n').filter(l => l.indexOf('data:') === 0).map(l => l.slice(5).replace(/^ /, '')).join('\n');
@@ -18591,7 +18670,7 @@
   const provReady = pid => !!provKey(pid) && (pid === 'anthropic' || (!!(provModel(pid) && provModel(pid).id) && !!provUrl(pid)));
   const anyReady = () => Object.keys(PROV).some(provReady);
   function provFix() { if (!provReady(provId())) { const o = Object.keys(PROV).find(provReady); if (o) { CH.cfg.prov = o; chSaveCfg(); } } }
-  function modelLabel() { const p = provId(); if (p === 'anthropic') return AI_MODELS[CH.cfg.model].short; const m = provModel(p); return m ? (m.name || m.id) : PROV[p].name; }
+  function modelLabel() { const p = provId(); if (p === 'anthropic') return CH.cfg.model === 'auto' ? (CH.route ? 'Auto → ' + AI_MODELS[CH.route.model].short : 'Auto') : AI_MODELS[CH.cfg.model].short; const m = provModel(p); return m ? (m.name || m.id) : PROV[p].name; }
   const fmtPerM = v => v == null ? '' : v === 0 ? 'free' : '$' + (v < 1 ? +v.toFixed(3) : +v.toFixed(2));
   async function oaModels(pid) {
     if (CH.models[pid]) return CH.models[pid];
@@ -18662,8 +18741,8 @@
     let res, plainTry = false;
     for (let attempt = 0; ; attempt++) {
       const body = { model: md.id, messages: oaWire(messages, tag, md.id), tools: oaTools(), stream: true };
-      if (pid === 'openrouter') { body.usage = { include: true }; if (md.reason && !md.plain) body.reasoning = { effort: CH.cfg.effort }; }
-      else if (!md.plain) { body.stream_options = { include_usage: true }; if (pid === 'gemini') body.reasoning_effort = CH.cfg.effort; }
+      if (pid === 'openrouter') { body.usage = { include: true }; if (md.reason && !md.plain) body.reasoning = { effort: curEffort() }; }
+      else if (!md.plain) { body.stream_options = { include_usage: true }; if (pid === 'gemini') body.reasoning_effort = curEffort(); }
       try { res = await fetch(provUrl(pid) + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + provKey(pid) }, body: JSON.stringify(body), signal: signal }); }
       catch (e) { if (e && e.name === 'AbortError') throw e; throw new Error('Could not reach ' + PROV[pid].name + '. Check your internet connection. (' + errMsg(e) + ')'); }
       if (res.ok) { if (plainTry) chSaveCfg(); break; }
@@ -18871,20 +18950,24 @@
     if (chat.title === 'New chat') chat.title = text.length > 48 ? text.slice(0, 46) + '…' : text;
     chat.updated = Date.now(); chSaveChats();
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
-    const turn = { t0: Date.now(), wait: 0, in: 0, out: 0, usd: 0, calls: 0, model: CH.cfg.model }; let lastAi = null;
+    // Auto: pick the model (and how hard it thinks) for this message; the whole answer then stays on that model
+    CH.route = provId() === 'anthropic' && CH.cfg.model === 'auto' ? autoRoute(text, chat) : null;
+    if (CH.route) chat.autoLast = CH.route.model;
+    const turn = { t0: Date.now(), wait: 0, in: 0, out: 0, usd: 0, calls: 0, model: curModel() }; let lastAi = null;
     chPaint(true);
     try {
       for (let step = 0; step < 40; step++) {
-        CH.live = { chatId: chat.id, content: [] }; CH.status = step ? 'Working…' : 'Thinking…'; chPaintLive();
+        CH.live = { chatId: chat.id, content: [] }; CH.status = step ? 'Working…' : CH.route ? 'Auto chose ' + AI_MODELS[CH.route.model].short + ' (' + CH.route.why + ')…' : 'Thinking…'; chPaintLive();
         const isA = provId() === 'anthropic';
         const msg = await (isA ? aiStream : oaStream)(chat.messages, CH.abort.signal, m => { CH.live.content = m.content; CH.status = ''; chPaintLive(); });
-        const usd = isA ? costOf(AI_MODELS[msg.model] ? msg.model : CH.cfg.model, msg.usage) : msg.usd;
-        if (usd != null) { chat.cost = (chat.cost || 0) + usd; addSpend(usd); } else turn.noUsd = true; // this service did not say what it cost
-        const us = msg.usage || {}; turn.calls++; turn.usd += usd || 0; turn.model = isA ? CH.cfg.model : msg.tag; turn.label = modelLabel(); turn.out += us.output_tokens || 0;
+        const usd = isA ? costOf(AI_MODELS[msg.model] ? msg.model : curModel(), msg.usage) : msg.usd;
+        const tk = (msg.usage.input_tokens || 0) + (msg.usage.cache_creation_input_tokens || 0) + (msg.usage.cache_read_input_tokens || 0) + (msg.usage.output_tokens || 0);
+        if (usd != null) { chat.cost = (chat.cost || 0) + usd; addSpend(usd, provId(), tk); } else { turn.noUsd = true; addSpend(0, provId(), tk); } // this service did not say what it cost
+        const us = msg.usage || {}; turn.calls++; turn.usd += usd || 0; turn.model = isA ? curModel() : msg.tag; turn.label = modelLabel(); turn.out += us.output_tokens || 0;
         turn.in += (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
         CH.live = null;
         if (msg.stop_reason === 'refusal') { CH.err = 'The AI declined to answer this. Try asking in a different way.'; break; }
-        if (msg.content.length) { lastAi = isA ? { role: 'assistant', content: msg.content, req: CH.cfg.model } : { role: 'assistant', content: msg.content, req: msg.tag, raw: msg.raw }; chat.messages.push(lastAi); }
+        if (msg.content.length) { lastAi = isA ? { role: 'assistant', content: msg.content, req: curModel() } : { role: 'assistant', content: msg.content, req: msg.tag, raw: msg.raw }; chat.messages.push(lastAi); }
         chat.updated = Date.now(); chSaveChats(); chPaint();
         if (msg.content.some(b => b.type === 'tool_use')) {
           const results = await runTools(chat, msg, turn);
@@ -18900,7 +18983,10 @@
     }
     if (CH.pending) { CH.pending = null; }
     // what this answer took: time (without the time spent waiting for the user), tokens and money
+    if (provId() === 'openrouter') orBalance(true);
     if (lastAi && turn.calls) lastAi.meta = { ms: Math.max(0, Date.now() - turn.t0 - turn.wait), in: turn.in, out: turn.out, usd: turn.noUsd ? null : turn.usd, calls: turn.calls, model: turn.model, label: turn.label };
+    if (lastAi && lastAi.meta && CH.route) lastAi.meta.why = CH.route.why;
+    CH.route = null;
     CH.busy = false; CH.abort = null; CH.live = null; CH.status = '';
     chSaveChats(); chPaint();
   }
@@ -19030,7 +19116,7 @@
       '<span class="ch-meta-t">' + ic('clock') + ' ' + fmtDur(x.ms) + '</span>' +
       '<span class="ch-meta-k">' + fmtNum((x.in || 0) + (x.out || 0)) + ' tokens <i>(' + fmtNum(x.in) + ' read · ' + fmtNum(x.out) + ' written)</i></span>' +
       '<span class="ch-meta-c">' + (x.usd == null ? 'cost not reported' : '<b>' + fmtUsdX(x.usd) + '</b>') + '</span>' +
-      '<span class="ch-meta-m">' + h(x.label || (m0 ? m0.short : x.model)) + (x.calls > 1 ? ' · ' + x.calls + ' steps' : '') + '</span>' +
+      '<span class="ch-meta-m"' + (x.why ? ' title="Auto chose it: ' + h(x.why) + '"' : '') + '>' + h(x.label || (m0 ? m0.short : x.model)) + (x.why ? ' <i>(' + h(x.why) + ')</i>' : '') + (x.calls > 1 ? ' · ' + x.calls + ' steps' : '') + '</span>' +
       '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">Copy</button></div>';
   }
   function msgsHtml(chat) {
@@ -19068,21 +19154,113 @@
       '<div class="ch-keyrow"><input type="password" id="ch-key" placeholder="' + h(P.ph) + '" autocomplete="off" aria-label="' + h(P.name) + ' API key" /><button class="btn-primary" data-act="ai-key-save">Connect</button></div>' +
       '<p class="small muted" id="ch-key-msg" role="status">The key is kept only on this computer and sent only to ' + h(pid === 'custom' ? 'that address' : pid === 'anthropic' ? 'Anthropic' : P.name) + '.</p></div>';
   }
+
+  // ---------- 2.38.0: balance. OpenRouter tells it (when the key has a limit); Claude and Gemini do not let an app read it,
+  // so the user types what is on the account once and the chat counts down with its own estimates. ----------
+  const BAL_WHERE = { anthropic: 'platform.claude.com → Billing', openrouter: 'openrouter.ai → Credits', gemini: 'aistudio.google.com → Usage and billing', custom: 'the website of that service' };
+  async function orBalance(force) {
+    const k = provKey('openrouter'); if (!k) return null;
+    if (!force && CH.orBal && Date.now() - CH.orBal.at < 120000) return CH.orBal;
+    if (CH.orBusy) return CH.orBal || null; CH.orBusy = true;
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/key', { headers: { authorization: 'Bearer ' + k } });
+      if (!r.ok) return CH.orBal || null;
+      const d = ((await r.json()) || {}).data || {}, eb = d.effective_budget || null, num = v => typeof v === 'number' && isFinite(v) ? v : null;
+      CH.orBal = { at: Date.now(), limit: num(eb && eb.limit_usd) != null ? eb.limit_usd : num(d.limit), left: num(eb && eb.remaining_usd) != null ? eb.remaining_usd : num(d.limit_remaining), month: num(d.usage_monthly), total: num(d.usage), reset: (eb && eb.reset_interval) || d.limit_reset || '' };
+    } catch (e) { /* offline: keep what we had */ }
+    CH.orBusy = false;
+    chPaintBal();
+    return CH.orBal || null;
+  }
+  function balInfo(pid) {
+    const sp = spendBy(pid), b = CH.cfg.bal[pid], o = { pid: pid, month: sp.usd, tok: sp.tok, n: sp.n, kind: 'none' };
+    const avg = sp.n ? sp.usd / sp.n : 0;
+    if (pid === 'openrouter' && CH.orBal && CH.orBal.left != null) { o.kind = 'live'; o.left = CH.orBal.left; o.total = CH.orBal.limit; if (CH.orBal.month != null) o.month = CH.orBal.month; }
+    else if (b && b.usd > 0) { o.kind = 'est'; o.total = b.usd; o.left = Math.max(0, b.usd - Math.max(0, spendLife(pid).usd - (b.base || 0))); o.since = b.at; }
+    if (o.left != null && avg > 0) o.answers = Math.floor(o.left / avg);
+    return o;
+  }
+  function balChip() {
+    if (!anyReady()) return '';
+    const b = balInfo(provId());
+    if (b.kind === 'none') return '<button type="button" class="ch-bal-chip" data-act="ai-balance" title="Add your balance to see what is left">' + ic('plus') + ' Balance</button>';
+    const low = b.total ? b.left / b.total < 0.15 : b.left < 1;
+    return '<button type="button" class="ch-bal-chip' + (low ? ' low' : '') + '" data-act="ai-balance" title="' + (b.kind === 'live' ? 'From OpenRouter' : 'Estimate: what you typed in, minus what the chat counted since') + '">' + (b.kind === 'est' ? '≈ ' : '') + fmtUsd(b.left) + ' left</button>';
+  }
+  function balCard() {
+    const pid = provId(), P = PROV[pid], b = balInfo(pid);
+    let s = '<div class="ch-bal" role="group" aria-label="Balance and usage"><div class="ch-bal-h"><span>' + h(P.name) + '</span><button type="button" class="btn-text" data-act="ai-balance">' + (b.kind === 'none' ? 'Add balance' : 'Details') + '</button></div>';
+    if (b.kind !== 'none') {
+      const pct = b.total ? Math.max(0, Math.min(100, b.left / b.total * 100)) : null, low = pct != null ? pct < 15 : b.left < 1;
+      s += '<div class="ch-bal-big' + (low ? ' low' : '') + '">' + (b.kind === 'est' ? '≈ ' : '') + fmtUsd(b.left) + ' <small>left' + (b.total ? ' of ' + fmtUsd(b.total) : '') + '</small></div>';
+      if (pct != null) s += '<div class="ch-bal-bar' + (low ? ' low' : '') + '"><span style="width:' + pct.toFixed(1) + '%"></span></div>';
+      if (b.answers != null) s += '<div class="small muted">About ' + fmtNum(b.answers) + ' more answers like your recent ones</div>';
+    } else s += '<div class="small muted">Add how much money is on your ' + h(P.name) + ' account to see what is left.</div>';
+    s += '<div class="ch-bal-m small muted">This month: <b>' + fmtUsd(b.month || 0) + '</b> · ' + fmtTok(b.tok) + ' tokens</div></div>';
+    return s;
+  }
+  const fmtTok = n => !n ? '0' : n < 1000 ? String(n) : n < 1e6 ? (n / 1000).toFixed(n < 1e4 ? 1 : 0).replace(/\.0$/, '') + 'k' : (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  function chPaintBal() {
+    const a = document.getElementById('ch-balbox'); if (a) a.innerHTML = balCard();
+    const c = document.getElementById('ch-balchip'); if (c) c.innerHTML = balChip();
+  }
+  function aiBalanceDialog() {
+    chLoad();
+    const pids = Object.keys(PROV).filter(provKey); if (!pids.length) { aiModelMenu(); return; }
+    const row = pid => {
+      const P = PROV[pid], b = balInfo(pid), cur = CH.cfg.bal[pid];
+      let r = '<div class="ch-balrow"><div class="ch-balrow-h"><b>' + h(P.name) + '</b>' + (pid === provId() ? '<span class="ch-tag">In use</span>' : '') + '</div>';
+      if (pid === 'openrouter') {
+        const o = CH.orBal;
+        r += o && o.left != null ? '<div><b>' + fmtUsd(o.left) + '</b> left of the ' + fmtUsd(o.limit) + ' limit on this key' + (o.reset ? ' (resets ' + h(o.reset) + ')' : '') + '. This comes from OpenRouter.</div>'
+          : '<div class="small">OpenRouter tells an app what is left only when the key has a <b>credit limit</b>. Set one at openrouter.ai → Keys → edit the key, then press Refresh. Or type your balance below.</div>';
+        if (o && o.month != null) r += '<div class="small muted">Spent this month (from OpenRouter): ' + fmtUsd(o.month) + '</div>';
+      }
+      if (pid !== 'openrouter' || !(CH.orBal && CH.orBal.left != null)) {
+        r += '<div class="small muted">' + h(P.name) + ' does not let apps read your balance. Look it up at <b>' + h(BAL_WHERE[pid]) + '</b> and type it here; the chat then counts it down with its own estimates.</div>' +
+          '<div class="ch-balset">$ <input type="number" min="0" step="0.01" data-bal="' + pid + '" value="' + (cur && cur.usd ? h(b.left != null ? b.left.toFixed(2) : cur.usd) : '') + '" placeholder="e.g. 20" aria-label="Money on your ' + h(P.name) + ' account" />' +
+          '<button type="button" class="btn-text" data-balsave="' + pid + '">Save</button>' + (cur ? '<button type="button" class="btn-text" data-balclear="' + pid + '">Clear</button>' : '') + '</div>' +
+          (cur && cur.at ? '<div class="small muted">Typed in on ' + h(fmtDay(cur.at)) + ': ' + fmtUsd(cur.usd) + '. Spent since (estimate): ' + fmtUsd(Math.max(0, spendLife(pid).usd - (cur.base || 0))) + '.</div>' : '');
+      }
+      const sp = spendBy(pid);
+      r += '<div class="small muted">This month in this chat: ' + fmtUsd(sp.usd) + ' · ' + fmtTok(sp.tok) + ' tokens · ' + (sp.n || 0) + ' requests</div></div>';
+      return r;
+    };
+    openModal('<h3>Balance and usage</h3><p class="small muted">AI services charge money per token, so "what is left" is money. Tokens are shown so you can see how much you use.</p><div id="ch-balrows">' + pids.map(row).join('') + '</div>' +
+      '<div class="btns"><button class="btn-primary" data-x>Done</button>' + (provKey('openrouter') ? '<button class="btn-text" data-ref>Refresh</button>' : '') + '</div>', m => {
+      const box = m.querySelector('#ch-balrows'), redraw = () => { box.innerHTML = pids.map(row).join(''); chPaintBal(); };
+      m.querySelector('[data-x]').onclick = closeModal;
+      if (m.querySelector('[data-ref]')) m.querySelector('[data-ref]').onclick = async () => { await orBalance(true); redraw(); };
+      box.onclick = e => {
+        const sv = e.target.closest('[data-balsave]'), cl = e.target.closest('[data-balclear]');
+        if (sv) { const pid = sv.dataset.balsave, v = +box.querySelector('[data-bal="' + pid + '"]').value; if (!(v > 0)) { toast('Type the amount in dollars.'); return; } CH.cfg.bal[pid] = { usd: Math.round(v * 100) / 100, base: spendLife(pid).usd, at: S.today }; chSaveCfg(); redraw(); toast('Saved.'); }
+        if (cl) { delete CH.cfg.bal[cl.dataset.balclear]; chSaveCfg(); redraw(); }
+      };
+      box.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset.bal) { e.preventDefault(); box.querySelector('[data-balsave="' + e.target.dataset.bal + '"]').click(); } };
+      if (provKey('openrouter')) orBalance(true).then(() => { if (box.isConnected) redraw(); });
+    });
+  }
   function sideHtml() {
+    const today = S.today, yest = addDays(S.today, -1), wk = addDays(S.today, -7), groups = [['Today', []], ['Yesterday', []], ['Last 7 days', []], ['Earlier', []]];
+    CH.chats.forEach(c => { const d = localDay(new Date(c.updated)); groups[d >= today ? 0 : d === yest ? 1 : d > wk ? 2 : 3][1].push(c); });
+    const it = c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + h(c.title) + '</div>' +
+      '<div class="ch-it-m small muted">' + (c.cost ? fmtUsd(c.cost) : '&nbsp;') + '</div>' +
+      '<button class="ch-del" data-act="ai-del" data-id="' + h(c.id) + '" aria-label="Delete chat" title="Delete chat">' + ic('x') + '</button></div>';
     return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button><div class="ch-list">' +
-      (CH.chats.length ? CH.chats.map(c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + h(c.title) + '</div>' +
-        '<div class="ch-it-m small muted">' + h(new Date(c.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ' · ' + fmtUsd(c.cost || 0) + '</div>' +
-        '<button class="ch-del" data-act="ai-del" data-id="' + h(c.id) + '" aria-label="Delete chat" title="Delete chat">' + ic('x') + '</button></div>').join('') : '<div class="small muted" style="padding:8px">No chats yet.</div>') +
-      '</div><div class="ch-foot small muted">This month: <b>' + fmtUsd(spendMonth()) + '</b><button class="btn-text" data-act="ai-settings">' + ic('sliders') + ' Settings</button></div>';
+      (CH.chats.length ? groups.filter(g => g[1].length).map(g => '<div class="ch-grp">' + g[0] + '</div>' + g[1].map(it).join('')).join('') : '<div class="small muted ch-none">No chats yet. Your conversations will be kept here.</div>') +
+      '</div>' + (anyReady() ? '<div id="ch-balbox">' + balCard() + '</div>' : '') +
+      '<div class="ch-foot"><button class="btn-text" data-act="ai-settings">' + ic('sliders') + ' Settings</button></div>';
   }
   function headHtml(chat) {
     return '<button type="button" class="ch-sidebtn" data-act="ai-side" aria-label="Show or hide the list of chats" title="Chats">' + ic('list') + '</button>' +
       '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div>' +
-      (chat && chat.cost ? '<span class="small muted" title="What this chat has cost so far (estimate)">' + fmtUsd(chat.cost) + '</span>' : '') +
+      (chat && chat.cost ? '<span class="small muted ch-chatcost" title="What this chat has cost so far">This chat ' + fmtUsd(chat.cost) + '</span>' : '') +
+      '<span id="ch-balchip">' + balChip() + '</span>' +
       '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>';
   }
   function renderChat() {
     chLoad();
+    if (provKey('openrouter')) orBalance(false);
     const root = document.getElementById('ch-root');
     if (root) { chPaint(); return; }
     view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
@@ -19110,7 +19288,7 @@
   function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
   function chPaint(toBottom) {
     if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
-    provFix();
+    provFix(); if (provId() === 'openrouter') orBalance(false);
     const chat = curChat(), box = document.getElementById('ch-msgs'), ready = anyReady();
     document.getElementById('ch-root').classList.toggle('noside', CH.cfg.side === false);
     const stick = toBottom || nearBottom(box);
@@ -19119,7 +19297,7 @@
     box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
     const send = document.getElementById('ch-send');
     const asking = !!(CH.pending && CH.pending.kind === 'choice');
-    const pk = document.getElementById('ch-pick'); if (pk) { pk.innerHTML = ic('sparkles') + '<span>' + h(modelLabel()) + ' · ' + h(AI_EFFORT[CH.cfg.effort]) + '</span><i>▾</i>'; pk.hidden = !ready; }
+    const pk = document.getElementById('ch-pick'); if (pk) { pk.innerHTML = ic('sparkles') + '<span>' + (provId() === 'anthropic' && CH.cfg.model === 'auto' && !CH.route ? 'Auto · picks the model' : h(modelLabel()) + ' · ' + h(AI_EFFORT[curEffort()])) + '</span><i>▾</i>'; pk.hidden = !ready; }
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
     document.getElementById('ch-text').disabled = !ready;
@@ -19165,7 +19343,10 @@
   }
   function mmClaude() {
     const on = provId() === 'anthropic';
-    return '<div class="ch-mods">' + Object.keys(AI_MODELS).map(k => { const m = AI_MODELS[k], sel = on && k === CH.cfg.model; return '<button type="button" class="ch-mod' + (sel ? ' on' : '') + '" data-m="' + k + '" aria-pressed="' + sel + '">' +
+    const au = on && CH.cfg.model === 'auto';
+    return '<div class="ch-mods"><button type="button" class="ch-mod ch-auto' + (au ? ' on' : '') + '" data-m="auto" aria-pressed="' + au + '"><div class="ch-mod-h"><b>Auto</b><span class="ch-tag">Picks for you</span></div>' +
+      '<div class="small">Chooses the right model for each message: <b>Fable 5.2</b> for a new goal or a big plan, <b>Opus 5.5</b> for your week, reports and catching up, <b>Sonnet 5.5</b> for today and questions, <b>Haiku 5.5</b> for small changes. It also sets how hard it thinks. Under each answer you see which one it used.</div>' +
+      '<span class="ch-mod-p">Pays only for the big model when the job needs it</span></button>' + Object.keys(AI_MODELS).map(k => { const m = AI_MODELS[k], sel = on && k === CH.cfg.model; return '<button type="button" class="ch-mod' + (sel ? ' on' : '') + '" data-m="' + k + '" aria-pressed="' + sel + '">' +
       '<div class="ch-mod-h"><b>' + h(m.name) + '</b><span class="ch-tag">' + h(m.tag) + '</span></div>' +
       '<div class="small"><b>Use it for:</b> ' + h(m.best) + '</div>' + (m.not ? '<div class="small muted"><b>Not for:</b> ' + h(m.not) + '</div>' : '') + '<span class="ch-mod-p">' + h(m.speed) + ' · ' + h(m.typ) + ' per question</span></button>'; }).join('') + '</div>' +
       '<details class="ch-guide"><summary>Which one for what?</summary><table>' + AI_GUIDE.map(r => '<tr><td>' + h(r[0]) + '</td><td><b>' + h(r[1]) + '</b></td></tr>').join('') + '</table></details>';
@@ -19190,7 +19371,7 @@
     return '<div class="ch-ptabs" role="tablist">' + Object.keys(PROV).map(k => '<button type="button" role="tab" class="ch-ptab' + (k === pid ? ' on' : '') + '" data-p="' + k + '" aria-selected="' + (k === pid) + '"><b>' + h(PROV[k].name) + (provKey(k) ? ' <i class="ch-okdot" title="Connected">✓</i>' : '') + '</b><span>' + h(PROV[k].by) + '</span></button>').join('') + '</div>' +
       (provReady(cur) ? '<div class="small muted ch-now">Now using: <b>' + h(PROV[cur].name + ' · ' + modelLabel()) + '</b></div>' : '') +
       '<div class="ch-ppanel">' + (!provKey(pid) ? mmConnect(pid) : pid === 'anthropic' ? mmClaude() : mmOther(pid)) + '</div>' +
-      '<h4>How hard it thinks</h4><div class="ch-effs">' + Object.keys(AI_EFFORT).map(k => '<button type="button" class="ch-eff' + (k === CH.cfg.effort ? ' on' : '') + '" data-e="' + k + '" aria-pressed="' + (k === CH.cfg.effort) + '"><b>' + h(AI_EFFORT[k]) + '</b><span class="small muted">' + h(AI_EFFORT_NOTE[k]) + '</span></button>').join('') + '</div>';
+      (provId() === 'anthropic' && CH.cfg.model === 'auto' && MM.pid === 'anthropic' ? '<h4>How hard it thinks</h4><p class="small muted">Auto sets this for each message. Pick a model above to choose it yourself.</p>' : '<h4>How hard it thinks</h4><div class="ch-effs">' + Object.keys(AI_EFFORT).map(k => '<button type="button" class="ch-eff' + (k === CH.cfg.effort ? ' on' : '') + '" data-e="' + k + '" aria-pressed="' + (k === CH.cfg.effort) + '"><b>' + h(AI_EFFORT[k]) + '</b><span class="small muted">' + h(AI_EFFORT_NOTE[k]) + '</span></button>').join('') + '</div>');
   }
   function aiModelMenu(pid) {
     chLoad();
@@ -19218,7 +19399,7 @@
       box.onclick = async e => {
         const t = e.target, tab = t.closest('[data-p]'), a = t.closest('[data-m]'), ef = t.closest('[data-e]'), pick = t.closest('[data-pick]'), mm = t.closest('[data-mm]');
         if (tab) { MM.pid = tab.dataset.p; MM.q = ''; load(); return; }
-        if (a) { CH.cfg.model = a.dataset.m; CH.cfg.prov = 'anthropic'; chSaveCfg(); paint(); chPaint(); return; }
+        if (a) { CH.cfg.model = a.dataset.m; CH.cfg.prov = 'anthropic'; chSaveCfg(); paint(true); chPaint(); return; }
         if (ef) { CH.cfg.effort = ef.dataset.e; chSaveCfg(); paint(true); chPaint(); return; }
         if (pick) { const x = (MM.list || []).find(y => y.id === pick.dataset.pick); if (x) choose(MM.pid, { id: x.id, name: x.name, inP: x.inP, outP: x.outP, reason: x.reason }); return; }
         if (!mm) return;
@@ -19238,7 +19419,7 @@
       '<label class="row small" style="margin:12px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
       '<p class="small muted">Deleting tasks always asks first.</p>' +
       (chMem().length ? '<details class="ch-guide"><summary>What it remembers about you (' + chMem().length + ')</summary><ul class="small">' + chMem().map(x => '<li>' + h(x.t) + '</li>').join('') + '</ul><button type="button" class="btn-text danger" data-mem>Forget all of it</button></details>' : '') +
-      '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> (estimate). You can set a spending limit on the website of each service.</p>' +
+      '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> · ' + fmtTok(tokMonth()) + ' tokens. <button type="button" class="btn-text" data-bals>Balance and usage</button></p>' +
       '<div class="btns"><button class="btn-primary" data-ok>Done</button></div>', m => {
       if (m.querySelector('[data-mem]')) m.querySelector('[data-mem]').onclick = e => { lsSet(LS_MEM, []); const d = e.target.closest('details'); if (d) d.remove(); toast('Forgotten.'); };
       m.querySelector('#ch-crows').onclick = e => {
@@ -19246,6 +19427,7 @@
         if (a) { closeModal(); aiModelMenu(a.dataset.conn); }
         else if (r) { const k = r.dataset.rm; if (k === 'anthropic') CH.cfg.key = ''; else delete CH.cfg.keys[k]; provFix(); chSaveCfg(); m.querySelector('#ch-crows').innerHTML = rows(); render(); toast('Key removed from this computer.'); }
       };
+      if (m.querySelector('[data-bals]')) m.querySelector('[data-bals]').onclick = () => { closeModal(); aiBalanceDialog(); };
       m.querySelector('#ai-confirm').onchange = e => { CH.cfg.confirm = e.target.checked; chSaveCfg(); };
       m.querySelector('[data-ok]').onclick = closeModal;
     });
@@ -19264,6 +19446,7 @@
     },
     'ai-settings': () => aiSettingsDialog(),
     'ai-model-menu': () => { if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; } aiModelMenu(); },
+    'ai-balance': () => aiBalanceDialog(),
     'ai-side': () => { CH.cfg.side = CH.cfg.side === false; chSaveCfg(); chPaint(); },
     'ai-setup-prov': el => { CH.setupPid = el.dataset.p; chPaint(); },
     'ai-copy': async el => {
@@ -19282,7 +19465,7 @@
     'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
   });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
-  window.__gcChat = { goalView, CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV };
+  window.__gcChat = { goalView, CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute };
 
   // a chat button on every page (the app's own sidebar has no entry for it)
   (function chFab() {

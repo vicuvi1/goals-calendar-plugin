@@ -67,7 +67,7 @@ function osse(ans) {
       const rq = r.request(), u = rq.url(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, good = /^Bearer (sk-or-good|AIza-good)$/.test(rq.headers().authorization || '');
       if (rq.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       const json = (st, o) => r.fulfill({ status: st, headers: cors, contentType: 'application/json', body: JSON.stringify(o) });
-      if (/\/key$/.test(u)) return json(good ? 200 : 401, { data: {} });
+      if (/\/key$/.test(u)) return json(good ? 200 : 401, { data: { limit: 10, limit_remaining: 7.25, usage: 2.75, usage_monthly: 1.5, limit_reset: 'monthly' } });
       if (/openrouter\.ai\/api\/v1\/models$/.test(u)) return json(200, { data: [
         { id: 'acme/big-pro', name: 'Acme: Big Pro', description: 'A large model for hard planning.', pricing: { prompt: '0.000003', completion: '0.000015' }, supported_parameters: ['tools', 'reasoning'] },
         { id: 'acme/small-flash', name: 'Acme: Small Flash', description: 'Fast and cheap.', pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools'] },
@@ -127,7 +127,7 @@ function osse(ans) {
     ok('thinking shown as a collapsed note, tool shown as a quiet line', await page.locator('.ch-think').count() === 1 && /Looked at all your goals/.test(await page.locator('.ch-tool').first().textContent()));
     ok('cost is counted', await page.evaluate(() => window.__gcChat.CH.chats[0].cost > 0));
     const meta1 = await page.locator('.ch-meta').textContent();
-    ok('under the answer: time, tokens and cost of that answer', await page.locator('.ch-meta').count() === 1 && /\d s/.test(meta1) && /11,100 tokens/.test(meta1) && /10,400 read/.test(meta1) && /700 written/.test(meta1) && /\$0\.0\d+/.test(meta1) && /Opus 5\.5 · 2 steps/.test(meta1), meta1);
+    ok('under the answer: time, tokens and cost of that answer', await page.locator('.ch-meta').count() === 1 && /\d s/.test(meta1) && /11,100 tokens/.test(meta1) && /10,400 read/.test(meta1) && /700 written/.test(meta1) && /\$0\.0\d+/.test(meta1) && /Auto → Opus 5\.5 \(planning or a report\) · 2 steps/.test(meta1), meta1);
     ok('the message sent to the API carries only role and content', reqs[1].body.messages.every(m => Object.keys(m).sort().join() === 'content,role'));
     await shot('2-report');
 
@@ -209,9 +209,24 @@ function osse(ans) {
     ok('new chat shows the suggestions again', await page.locator('.ch-sg').count() === 6);
     // 8b. 2.36.0: model picker, planning tools, questions with buttons, more changes
     await page.evaluate(() => { window.__gcChat.CH.cfg.lean = false; });
+    ok('Auto is the default and the button says so', /Auto · picks the model/.test(await page.locator('#ch-pick').textContent()));
+    const R = await page.evaluate(() => { const r = window.__gcChat.autoRoute; return [r('Help me set up a new goal', null).model, r('add a task: buy milk', null).model, r('Plan my day for today', null).model, r('Write my weekly report', null).model, r('vreau un obiectiv nou pentru examen', null).model, r('yes, do it', { autoLast: 'claude-fable-5-2' }).model, r('mark it done', null).effort, r('Help me set up a new goal', null).effort]; });
+    ok('Auto rules: new goal Fable, small change Haiku, today Sonnet, report Opus, Romanian works, a short reply stays, efforts follow', JSON.stringify(R) === JSON.stringify(['claude-fable-5-2', 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2', 'claude-fable-5-2', 'low', 'high']), JSON.stringify(R));
+    queue.push({ content: [{ type: 'text', text: 'Let us plan it.' }] });
+    await page.fill('#ch-text', 'Help me set up a new goal: run a marathon'); await page.keyboard.press('Enter'); await idle();
+    ok('Auto sends a new goal to Fable 5.2 with Deep thinking, and the line under the answer says so', last().body.model === 'claude-fable-5-2' && last().body.output_config.effort === 'high' && /Auto → Fable 5\.2 \(a new goal or a big plan\)/.test(await page.locator('.ch-meta').last().textContent()));
+    queue.push({ content: [{ type: 'text', text: 'Ok.' }] });
+    await page.fill('#ch-text', 'yes'); await page.keyboard.press('Enter'); await idle();
+    ok('a short reply stays on Fable, and Opus thinking from before is left out of the request', last().body.model === 'claude-fable-5-2' && !last().body.messages.some(m => m.role === 'assistant' && m.content.some(b => b.type === 'thinking' && b.signature === 'sig1')));
+    await page.click('#ch-pick');
+    ok('picker: Auto card first and selected; thinking depth is left to Auto', await page.locator('.ch-mod').first().getAttribute('data-m') === 'auto' && await page.locator('.ch-mod.on[data-m=auto]').count() === 1 && await page.locator('.ch-eff').count() === 0);
+    await shot('12-auto');
+    await page.click('.ch-mod[data-m=claude-opus-5-5]');
+    ok('choosing a model by hand brings the thinking buttons back', await page.locator('.ch-eff').count() === 3);
+    await page.click('.modal [data-x]');
     ok('the model button under the box shows the model', /Opus 5\.5 · Balanced/.test(await page.locator('#ch-pick').textContent()));
     await page.click('#ch-pick');
-    ok('picker: four models, each says what to use it for', await page.locator('.ch-mod').count() === 4 && await page.locator('.ch-mod >> text=Use it for:').count() === 4 && await page.locator('.ch-eff').count() === 3 && /A new big goal/.test(await page.locator('.ch-guide').textContent()));
+    ok('picker: Auto plus four models, each says what to use it for', await page.locator('.ch-mod').count() === 5 && await page.locator('.ch-mod >> text=Use it for:').count() === 4 && await page.locator('.ch-eff').count() === 3 && /A new big goal/.test(await page.locator('.ch-guide').textContent()));
     await shot('7-models');
     await page.click('.ch-mod[data-m=claude-haiku-5-5]'); await page.click('.ch-eff[data-e=low]');
     ok('picker: the choice is marked and kept', await page.locator('.ch-mod.on[data-m=claude-haiku-5-5]').count() === 1 && await page.evaluate(() => JSON.parse(localStorage.getItem('gc_ai_cfg')).model === 'claude-haiku-5-5'));
@@ -283,6 +298,18 @@ function osse(ans) {
     await page.evaluate(() => { window.__gcChat.CH.cfg.confirm = true; });
     ok('every tool has a runner and a valid schema', await page.evaluate(() => { const C = window.__gcChat; return C.AI_TOOLS.every(t => typeof C.AI_RUN[t.name] === 'function' && t.input_schema.type === 'object' && t.description.length > 20); }));
     await page.click('[data-act=ai-new]');
+    // 8b2. 2.38.0: balance for Claude (typed in, counted down) and usage per service
+    ok('without a balance: an "Add balance" button and this month\'s tokens', /Add balance/.test(await page.locator('#ch-balbox').textContent()) && /tokens/.test(await page.locator('#ch-balbox').textContent()) && /Balance/.test(await page.locator('#ch-balchip').textContent()));
+    await page.click('#ch-balchip button');
+    ok('balance dialog explains that Claude does not tell apps the balance', /does not let apps read your balance/.test(await page.locator('.modal').textContent()) && /platform\.claude\.com/.test(await page.locator('.modal').textContent()));
+    await page.fill('[data-bal=anthropic]', '20'); await page.click('[data-balsave=anthropic]');
+    await page.click('.modal [data-x]');
+    ok('typed balance shows in the side card and the header', /≈ \$20\.00 left of \$20\.00/.test(await page.locator('#ch-balbox').textContent()) && /≈ \$20\.00 left/.test(await page.locator('#ch-balchip').textContent()), await page.locator('#ch-balbox').textContent());
+    queue.push({ content: [{ type: 'text', text: 'Counted.' }] });
+    await page.fill('#ch-text', 'count me'); await page.keyboard.press('Enter'); await idle();
+    const bi = await page.evaluate(() => window.__gcChat.balInfo('anthropic'));
+    ok('each answer is taken off the balance, and the answers left are estimated', bi.kind === 'est' && bi.left < 20 && bi.left > 19.9 && bi.answers > 100, JSON.stringify(bi));
+    await shot('11-balance');
     // 8c. 2.36.0: other AI services: OpenRouter and Gemini
     await page.click('#ch-pick'); await page.click('.ch-ptab[data-p=openrouter]');
     ok('a service without a key shows how to connect it', await page.locator('#mm-key').count() === 1 && /openrouter\.ai/.test(await page.locator('.ch-conn').textContent()));
@@ -295,6 +322,10 @@ function osse(ans) {
     ok('search narrows the list and keeps the cursor in the box', await page.locator('.ch-mrow').count() === 1 && await page.evaluate(() => document.activeElement.id === 'mm-q'));
     await shot('10-openrouter');
     await page.click('.ch-mrow');
+    await page.click('.modal [data-x]');
+    await page.waitForFunction(() => /\$7\.25 left/.test(document.getElementById('ch-balchip').textContent));
+    ok('OpenRouter: the real balance comes from the service, with no "≈"', /\$7\.25 left of \$10\.00/.test(await page.locator('#ch-balbox').textContent()) && !/≈/.test(await page.locator('#ch-balchip').textContent()));
+    await page.click('#ch-pick');
     ok('the chosen model is now in use', /Now using: OpenRouter · Acme: Big Pro/.test(await page.locator('.ch-now').textContent()) && /Acme: Big Pro/.test(await page.locator('#ch-pick').textContent()));
     await page.click('.modal [data-x]');
     oq.push({ reasoning: 'Let me look at the goals.', calls: [{ id: 'call:1', name: 'get_overview', input: {} }, { id: 'call_2', name: 'search_tasks', input: { query: 'vocabulary' } }] });
@@ -302,10 +333,10 @@ function osse(ans) {
     await page.fill('#ch-text', 'how many goals do I have'); await page.keyboard.press('Enter'); await idle();
     const o1 = oreqs[0], o2 = oreqs[1];
     ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 27 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
-    ok('system prompt first, then the user message with the time line', o1.body.messages[0].role === 'system' && o1.body.messages[1].role === 'user' && /^Current local time: /.test(o1.body.messages[1].content));
-    const am = o2.body.messages[2];
+    ok('system prompt first, then the user message with the time line', o1.body.messages[0].role === 'system' && o1.body.messages[1].role === 'user' && /^Current local time: /.test(o1.body.messages[o1.body.messages.length - 1].content));
+    const ai2 = o2.body.messages.findIndex(m => m.tool_calls), am = o2.body.messages[ai2];
     ok('the assistant turn goes back whole: both tool calls, arguments joined, reasoning data with its signature', am.role === 'assistant' && am.tool_calls.length === 2 && am.tool_calls[0].id === 'call_1' && am.tool_calls[1].function.arguments === '{"query":"vocabulary"}' && am.reasoning_details[0].text === 'Let me look at the goals.' && am.reasoning_details[0].signature === 'rsig' && am._in === undefined);
-    ok('each tool result goes back as its own tool message', o2.body.messages[3].role === 'tool' && o2.body.messages[3].tool_call_id === 'call_1' && JSON.parse(o2.body.messages[3].content).goals.length === 3 && o2.body.messages[4].tool_call_id === 'call_2');
+    ok('each tool result goes back as its own tool message', o2.body.messages[ai2 + 1].role === 'tool' && o2.body.messages[ai2 + 1].tool_call_id === 'call_1' && JSON.parse(o2.body.messages[ai2 + 1].content).goals.length === 3 && o2.body.messages[ai2 + 2].tool_call_id === 'call_2');
     const metaO = await page.locator('.ch-meta').last().textContent();
     ok('answer shown with the cost the service reported, tokens and model name', /three goals/.test(await page.locator('.ch-thread').textContent()) && /\$0\.0243/.test(metaO) && /6,400 tokens/.test(metaO) && /Acme: Big Pro · 2 steps/.test(metaO), metaO);
     ok('the reasoning is shown as a thought note', await page.locator('.ch-think').count() >= 1);
