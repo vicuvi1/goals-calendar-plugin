@@ -1467,6 +1467,97 @@
     .ch-sugg { grid-template-columns: 1fr; }
     .ch-bub { max-width: 92%; }
   }
+
+/* 2.36.0: cost line, model picker, question buttons */
+.ch-meta{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px dashed var(--divider-color,rgba(128,128,128,.25));font-size:12px;opacity:.75}
+.ch-meta span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ch-meta .ic{width:13px;height:13px}
+.ch-meta i{font-style:normal;opacity:.75}
+.ch-pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--divider-color,rgba(128,128,128,.3));background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ch-pick:hover,.ch-pick:focus-visible{border-color:var(--pri);outline:none}
+.ch-pick .ic{width:14px;height:14px;color:var(--pri)}
+.ch-pick i{font-style:normal;opacity:.6}
+.ch-model{cursor:pointer}
+.ch-mods,.ch-effs{display:grid;gap:6px}
+.ch-modal-w{max-width:560px}
+.ch-effs{grid-template-columns:repeat(3,1fr)}
+.ch-mod,.ch-eff{display:block;text-align:left;border:1.5px solid var(--divider-color,rgba(128,128,128,.3));background:transparent;color:inherit;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+.ch-mod:hover,.ch-eff:hover{border-color:var(--pri)}
+.ch-mod.on,.ch-eff.on{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.ch-mod-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:4px}
+.ch-mod-p{display:block;font-size:12px;opacity:.7;margin-top:3px}
+.ch-tag{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--pri);color:var(--pri-on)}
+.ch-eff b{display:block;margin-bottom:2px}
+.ch-eff span{display:block}
+.ch-guide{margin:10px 0 2px}
+.ch-guide summary{cursor:pointer;font-size:13px}
+.ch-guide table{width:100%;border-collapse:collapse;margin-top:6px;font-size:13px}
+.ch-guide td{padding:4px 6px;border-bottom:1px solid var(--divider-color,rgba(128,128,128,.2))}
+.ch-q{border:1.5px solid var(--pri);border-radius:12px;padding:10px 12px;margin:8px 0}
+.ch-q-t{font-weight:600;margin-bottom:8px}
+.ch-q-o{display:flex;flex-wrap:wrap;gap:8px}
+.ch-q-b{border:1px solid var(--pri);background:transparent;color:inherit;border-radius:999px;padding:7px 14px;font:inherit;cursor:pointer}
+.ch-q-b:hover,.ch-q-b:focus-visible{background:var(--pri);color:var(--pri-on);outline:none}
+.ch-q-h{margin-top:8px}
+.ch-q-a{display:flex;align-items:center;gap:6px}
+.ch-q-a .ic{width:15px;height:15px;color:var(--pri)}
+@media (max-width:640px){.ch-effs{grid-template-columns:1fr}}
+
+/* 2.36.0: other AI services + a calmer chat layout */
+.ch.noside{grid-template-columns:1fr}
+.ch.noside .ch-side{display:none}
+.ch-sidebtn{width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-color-muted);cursor:pointer;padding:0}
+.ch-sidebtn:hover,.ch-sidebtn:focus-visible{background:var(--hover);color:var(--text-color);outline:none}
+.ch-head{padding:8px 12px}
+.ch-thread{max-width:820px;gap:20px}
+.ch-md{line-height:1.6}
+.ch-in{padding:6px 18px 14px}
+.ch-box{flex:1;min-width:0;display:flex;flex-direction:column;border:1.5px solid var(--line);border-radius:18px;background:var(--field);padding:6px 8px 8px 8px;transition:border-color .12s, box-shadow .12s}
+.ch-box:focus-within{border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb, var(--pri) 14%, transparent)}
+.ch-in .ch-box textarea{border:none !important;background:transparent !important;box-shadow:none !important;outline:none !important;min-height:40px;padding:8px 8px 4px;width:100%;box-sizing:border-box}
+.ch-box-b{display:flex;align-items:center;gap:10px}
+.ch-box-b .ch-hint{flex:1;text-align:right;padding:0;margin:0}
+.ch-box-b .ch-send{width:38px;min-height:38px;border-radius:12px}
+.ch-pick{background:var(--surface);max-width:60%}
+.ch-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-empty h2{margin:4px 0 0}
+.ch-sg{align-items:flex-start;padding:13px 14px;border-radius:14px;background:var(--surface);transition:transform .1s, border-color .1s}
+.ch-sg:hover{transform:translateY(-1px)}
+.ch-sg span{display:flex;flex-direction:column;gap:2px}
+.ch-sg i{font-style:normal;font-weight:400;font-size:.78rem;color:var(--text-color-muted)}
+.ch-tools{font-size:.8rem;color:var(--text-color-muted)}
+.ch-tools summary{cursor:pointer;display:inline-flex;gap:6px;align-items:center;list-style:none;font-weight:600}
+.ch-tools summary::-webkit-details-marker{display:none}
+.ch-tools summary::after{content:'▸';opacity:.6}
+.ch-tools[open] summary::after{content:'▾'}
+.ch-tools .ch-tool{margin:5px 0 0 20px}
+.ch-copy{margin-left:auto;border:none;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer;padding:2px 8px;border-radius:8px;opacity:.8}
+.ch-copy:hover,.ch-copy:focus-visible{background:var(--hover);opacity:1;outline:none}
+.ch-ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;margin:6px 0 10px}
+.ch-ptab{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:1.5px solid var(--line);background:transparent;color:inherit;border-radius:12px;padding:8px 10px;font:inherit;cursor:pointer;min-width:0}
+.ch-ptab span{font-size:.72rem;color:var(--text-color-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ch-ptab:hover{border-color:var(--pri)}
+.ch-ptab.on{border-color:var(--pri);background:color-mix(in srgb, var(--pri) 10%, transparent)}
+.ch-okdot{font-style:normal;color:var(--ok)}
+.ch-now{margin:0 0 8px}
+.ch-ppanel{display:flex;flex-direction:column;gap:8px}
+.ch-ppanel input[type=text],.ch-keyrow input[type=text]{font:inherit;color:var(--text-color);background:var(--field);border:1px solid var(--line);border-radius:9px;min-height:36px;padding:6px 10px;outline:none;width:100%;box-sizing:border-box}
+.ch-ppanel input[type=text]:focus{border-color:var(--pri)}
+.ch-conn{display:flex;flex-direction:column;gap:8px}
+.ch-cur{cursor:default}
+.ch-pr{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ch-pr input{width:74px;font:inherit;color:var(--text-color);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
+.ch-mlist{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:4px}
+.ch-mrow{display:grid;grid-template-columns:1fr auto;gap:1px 10px;text-align:left;border:none;background:transparent;color:inherit;font:inherit;border-radius:9px;padding:7px 9px;cursor:pointer}
+.ch-mrow:hover,.ch-mrow:focus-visible{background:var(--hover);outline:none}
+.ch-mrow.on{background:color-mix(in srgb, var(--pri) 12%, transparent)}
+.ch-mrow-p{font-size:.74rem;color:var(--text-color-muted);white-space:nowrap}
+.ch-mrow .small{grid-column:1 / -1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ch-mlist-n{padding:2px 4px}
+.ch-mtip{margin:2px 0 0}
+.ch-crow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ch-crow > div{flex:1;min-width:0}
+@media (max-width:640px){.ch-ptabs{grid-template-columns:1fr 1fr}.ch-box-b .ch-hint{display:none}.ch-pick{max-width:none}}
 </style>
 </head>
 <body>
@@ -2039,7 +2130,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.35.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.36.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -17456,23 +17547,29 @@
   // so the SDK cannot be bundled). The key lives only in this computer's local storage.
   const AI_URL = 'https://api.anthropic.com/v1/messages';
   const AI_MODELS = {
-    'claude-opus-5-5': { name: 'Claude Opus 5.5', note: 'Very smart, quick. Recommended.', inP: 4, outP: 20, cw: 5, cr: 0.2 },
-    'claude-fable-5-2': { name: 'Claude Fable 5.2', note: 'The most capable model. About twice the price.', inP: 8, outP: 40, cw: 10, cr: 0.2 },
-    'claude-sonnet-5-5': { name: 'Claude Sonnet 5.5', note: 'Half the price of Opus, still very good.', inP: 2, outP: 10, cw: 2.5, cr: 0.1 },
+    'claude-fable-5-2': { name: 'Claude Fable 5.2', short: 'Fable 5.2', tag: 'Smartest', note: 'Smartest. For big plans. Costs the most.', best: 'A brand-new big goal from zero, a plan for many months, rethinking everything when life changed, a deep honest review.', not: 'Small questions. It is slow and costly for them.', speed: 'Slowest', typ: 'about $0.20 – $0.60', inP: 8, outP: 40, cw: 10, cr: 0.2 },
+    'claude-opus-5-5': { name: 'Claude Opus 5.5', short: 'Opus 5.5', tag: 'Recommended', note: 'Very smart, quick. Recommended.', best: 'Everyday planning: your week, sub-goals for a goal, a catch-up plan when you fell behind, weekly and monthly reports.', not: '', speed: 'Quick', typ: 'about $0.10 – $0.30', inP: 4, outP: 20, cw: 5, cr: 0.2 },
+    'claude-sonnet-5-5': { name: 'Claude Sonnet 5.5', short: 'Sonnet 5.5', tag: 'Good and cheaper', note: 'Half the price of Opus, still very good.', best: 'Planning one day, adding and moving tasks, questions about one goal, short reports.', not: 'A whole new goal with many parts.', speed: 'Quick', typ: 'about $0.05 – $0.15', inP: 2, outP: 10, cw: 2.5, cr: 0.1 },
+    'claude-haiku-5-5': { name: 'Claude Haiku 5.5', short: 'Haiku 5.5', tag: 'Fastest, almost free', note: 'Fastest and almost free. For tiny jobs only.', best: 'Tiny jobs: add a task, mark things done, "what is on today?".', not: 'Planning, new goals, reports. It makes more mistakes.', speed: 'Fastest', typ: 'under $0.01', inP: 0.1, outP: 0.5, cw: 0.125, cr: 0.01, big: 5, noFallback: true },
   };
+  // which model for which job (shown in the model picker)
+  const AI_GUIDE = [['A new big goal', 'Fable 5.2, thinking Deep'], ['Sub-goals for a goal', 'Opus 5.5'], ['Plan my week / catch up', 'Opus 5.5'], ['Weekly or monthly report', 'Opus 5.5'], ['Plan today', 'Sonnet 5.5'], ['Add, move or finish tasks', 'Sonnet 5.5 or Haiku 5.5']];
   const AI_EFFORT = { low: 'Quick', medium: 'Balanced', high: 'Deep' };
+  const AI_EFFORT_NOTE = { low: 'Short answers and small jobs. Fastest and cheapest.', medium: 'Right for most things.', high: 'Thinks longer. For new goals, big plans and honest reviews. Costs more.' };
   const AI_BETAS = 'server-side-fallback-2026-07-01,thinking-binding-controls-2026-08-01';
-  const LS_CFG = 'gc_ai_cfg', LS_CHATS = 'gc_ai_chats', LS_SPEND = 'gc_ai_spend';
+  const LS_CFG = 'gc_ai_cfg', LS_CHATS = 'gc_ai_chats', LS_SPEND = 'gc_ai_spend', LS_MEM = 'gc_ai_memory';
   const NOW_PREFIX = 'Current local time: ';
-  const WRITE_TOOLS = { create_goal: 1, update_goal: 1, add_milestones: 1, update_milestone: 1, add_tasks: 1, update_tasks: 1, log_progress: 1, add_repeating_task: 1, save_review_note: 1 };
-  const CH = { loaded: false, cfg: null, chats: [], curId: null, busy: false, live: null, abort: null, pending: null, err: '', status: '' };
+  const WRITE_TOOLS = { create_goal: 1, update_goal: 1, add_milestones: 1, update_milestone: 1, add_tasks: 1, update_tasks: 1, log_progress: 1, add_repeating_task: 1, save_review_note: 1, delete_tasks: 1, add_steps: 1, set_day_limits: 1, set_days_off: 1, set_month_plan: 1 };
+  const ALWAYS_ASK = { delete_tasks: 1 }; // cannot be undone: asked even when "ask me first" is off
+  const CH = { loaded: false, cfg: null, chats: [], curId: null, busy: false, live: null, abort: null, pending: null, err: '', status: '', models: {}, setupPid: 'anthropic' };
 
   function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function chLoad() {
     if (CH.loaded) return;
     CH.loaded = true;
-    CH.cfg = Object.assign({ key: '', model: 'claude-opus-5-5', effort: 'medium', confirm: true, lean: false }, lsGet(LS_CFG, {}));
+    CH.cfg = Object.assign({ key: '', model: 'claude-opus-5-5', effort: 'medium', confirm: true, lean: false, prov: 'anthropic', keys: {}, om: {}, customUrl: '', side: true }, lsGet(LS_CFG, {}));
+    if (!CH.cfg.keys || typeof CH.cfg.keys !== 'object') CH.cfg.keys = {}; if (!CH.cfg.om || typeof CH.cfg.om !== 'object') CH.cfg.om = {};
     if (!AI_MODELS[CH.cfg.model]) CH.cfg.model = 'claude-opus-5-5';
     if (!AI_EFFORT[CH.cfg.effort]) CH.cfg.effort = 'medium';
     CH.chats = (lsGet(LS_CHATS, []) || []).filter(c => c && c.id && Array.isArray(c.messages));
@@ -17492,7 +17589,8 @@
   function fmtUsd(v) { return v < 0.01 ? (v > 0 ? '< $0.01' : '$0') : '$' + v.toFixed(v < 1 ? 3 : 2); }
   function costOf(model, u) {
     const p = AI_MODELS[model] || AI_MODELS[CH.cfg.model];
-    return ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6;
+    const k = p.big && (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) > 100000 ? p.big : 1; // long prompts cost more on this model
+    return k * ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6;
   }
 
   // ---------- what Claude sees: compact, plain JSON views of the planner ----------
@@ -17553,6 +17651,7 @@
       daily_limit_min_by_weekday: WD.reduce((o, n, k) => { o[n] = S.set.dayLimits && S.set.dayLimits[k] != null ? S.set.dayLimits[k] : 180; return o; }, {}),
       days_off: (S.set.daysOff || []).filter(x => x && x.to >= S.today).slice(0, 20).map(x => ({ from: x.from, to: x.to, label: x.label || '' })),
       streak_days: sk.n, worked_today: !!sk.today, last_weekly_review: S.set.lastReviewDay || 'never', recent_review_notes: notes,
+      things_to_remember_about_the_user: chMem().map(x => x.t),
       goals: goalProjects().map(goalView),
       archived_goals: archivedProjects().map(p => ({ id: p.id, title: p.title })),
       today_plan: { planned_min: Math.round(dayLoad(S.today)), limit_min: limitFor(S.today), tasks: todayU.map(u => taskView(u.t)) },
@@ -17640,6 +17739,7 @@
     if (i.measure_unit !== undefined) g.measure.unit = String(i.measure_unit).trim();
     if (i.weekly_target !== undefined) g.measure.weekly = Math.max(0, +i.weekly_target || 0);
     if (i.parked !== undefined) g.paused = !!i.parked;
+    if (i.notes !== undefined) g.notes = String(i.notes).slice(0, 8000);
     if (i.completed !== undefined) { g.completed = !!i.completed; if (g.completed) g.completedOn = S.today; else delete g.completedOn; }
     if (i.title && i.title.trim() && i.title.trim() !== p.title) { await API.updateProject(p.id, { title: i.title.trim() }); }
     if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
@@ -17662,6 +17762,7 @@
       if (i.title) m.title = String(i.title).trim() || m.title;
       if (i.date !== undefined) { if (i.date && !validDay(i.date)) throw new Error('date must be YYYY-MM-DD or "".'); m.date = i.date; }
       if (i.reached !== undefined) { if (i.reached) m.done = S.today; else delete m.done; }
+      if (i.note !== undefined) { const n = String(i.note).trim().slice(0, 2000); if (n) m.note = n; else delete m.note; }
     }
     if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
     return { result: { ok: true }, undo: { kind: 'goal', pid: p.id, prev: prev } };
@@ -17679,7 +17780,7 @@
     return { ok: true, created: out.filter(x => !x.error).length, tasks: out };
   }
   async function toolUpdateTasks(i) {
-    const out = [], undo = [];
+    const out = [], undo = [], dirty = {};
     for (const c of (i.changes || []).slice(0, 200)) {
       const t = S.idx[c.task_id];
       if (!t) { out.push({ task_id: c.task_id, error: 'no task with this id' }); continue; }
@@ -17693,10 +17794,24 @@
       if (c.done !== undefined) { upd.isDone = !!c.done; prev.isDone = !!t.isDone; }
       if (c.title) { upd.title = String(c.title).trim(); prev.title = t.title; }
       if (c.minutes !== undefined) { upd.timeEstimate = Math.round(clamp(+c.minutes || 0, 0, 1440) * 60000); prev.timeEstimate = t.timeEstimate || 0; }
-      if (!Object.keys(upd).length) { out.push({ task_id: c.task_id, error: 'nothing to change' }); continue; }
-      try { await API.updateTask(t.id, upd); Object.assign(t, upd); if (upd.isDone) t.doneOn = Date.now(); undo.push({ id: t.id, prev: prev }); out.push({ task_id: t.id, ok: true }); }
+      if (c.notes !== undefined) { upd.notes = String(c.notes).slice(0, 8000); prev.notes = t.notes || ''; }
+      let msSet = null;
+      if (c.milestone_id !== undefined) {
+        const pid = projectOf(t), g = pid && S.goals[pid] ? goal(pid) : null;
+        if (!g) { out.push({ task_id: c.task_id, error: 'this task is not in a goal, so it cannot have a sub-goal' }); continue; }
+        if (c.milestone_id && !g.milestones.some(m => m.id === c.milestone_id)) { out.push({ task_id: c.task_id, error: 'no such sub-goal in the task\'s goal' }); continue; }
+        msSet = { pid: pid, id: c.milestone_id || '' };
+      }
+      if (!Object.keys(upd).length && !msSet) { out.push({ task_id: c.task_id, error: 'nothing to change' }); continue; }
+      try {
+        if (Object.keys(upd).length) { await API.updateTask(t.id, upd); Object.assign(t, upd); if (upd.isDone) t.doneOn = Date.now(); }
+        const it = { id: t.id, prev: prev };
+        if (msSet) { const g = goal(msSet.pid); it.ms = { pid: msSet.pid, prev: g.taskMs[t.id] || '' }; if (msSet.id) g.taskMs[t.id] = msSet.id; else delete g.taskMs[t.id]; dirty[msSet.pid] = 1; }
+        undo.push(it); out.push({ task_id: t.id, ok: true });
+      }
       catch (e) { out.push({ task_id: t.id, error: errMsg(e) }); }
     }
+    for (const pid of Object.keys(dirty)) await saveGoal(pid);
     buildIndex();
     return { result: { changed: undo.length, results: out }, undo: undo.length ? { kind: 'tasks', items: undo } : null };
   }
@@ -17733,6 +17848,199 @@
     return { ok: true, week_start: k };
   }
 
+  // ---------- 2.36.0: planning tools (they only read and calculate; nothing changes) ----------
+  const chNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function chMem() { return (lsGet(LS_MEM, []) || []).filter(x => x && typeof x.t === 'string'); }
+  function toolCalendar(i) {
+    if (!validDay(i.from) || !validDay(i.to) || i.to < i.from) throw new Error('from and to must be YYYY-MM-DD with from <= to.');
+    if (diffDays(i.from, i.to) > 62) throw new Error('Ask for at most 62 days at a time.');
+    const days = [];
+    for (let d = i.from; d <= i.to; d = addDays(d, 1)) {
+      const lim = limitFor(d), pl = Math.round(dayLoad(d)), off = dayOff(d);
+      const o = { day: d, weekday: fmtDay(d, { weekday: 'long' }), limit_min: lim, planned_min: pl, free_min: Math.max(0, lim - pl) };
+      if (off) o.day_off = off.label || true;
+      if (pl > lim && !off) o.over_limit_by_min = pl - lim;
+      o.tasks = unitsOn(d).map(u => taskView(u.t));
+      days.push(o);
+    }
+    return { from: i.from, to: i.to, total_free_min: days.reduce((a, x) => a + x.free_min, 0), days: days };
+  }
+  function toolFeasible(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), st = status(p.id);
+    const until = i.deadline && validDay(i.deadline) ? i.deadline : g.deadline;
+    if (!until) throw new Error('This goal has no deadline. Pass "deadline" to test one.');
+    if (until < S.today) return { deadline: until, verdict: 'the deadline has already passed' };
+    const end = diffDays(S.today, until) > 400 ? addDays(S.today, 400) : until;
+    let cap = 0, other = 0, own = 0, work = 0;
+    for (let d = S.today; d <= end; d = addDays(d, 1)) { const l = limitFor(d); if (l > 0) work++; cap += l; const mine = plannedMinOn(d, p.id); own += mine; other += Math.max(0, dayLoad(d) - mine); }
+    const openU = (S.unitsBy[p.id] || []).filter(u => u.open && !u.arch);
+    const taskMin = openU.reduce((a, u) => a + (u.min || 0), 0), noEst = openU.filter(u => !u.min).length;
+    const acc = estAccuracy(p.id), ratio = acc && acc.ratio > 0 ? acc.ratio : 1;
+    let need = null, basis = '';
+    if (g.measure.type === 'hours') { need = Math.max(0, (st.total - st.value) * 60); basis = 'hours still to track to reach the target'; }
+    else if (g.measure.type === 'count') { const left = Math.max(0, st.total - st.value); if (+i.minutes_per_item > 0) { need = left * +i.minutes_per_item; basis = left + ' left x ' + i.minutes_per_item + ' min each'; } else basis = left + ' ' + unitLabel(g) + ' left; how long one takes is unknown: ask the user, then pass minutes_per_item'; }
+    else { need = taskMin * ratio + noEst * 30; basis = 'open tasks (' + Math.round(taskMin) + ' min estimated' + (ratio !== 1 ? ', x' + rd1(ratio) + ' because tasks here usually take that much longer' : '') + (noEst ? ', plus 30 min for each of ' + noEst + ' tasks without an estimate' : '') + ')'; }
+    if (+i.extra_min > 0) { need = (need || 0) + +i.extra_min; basis += ' plus ' + i.extra_min + ' min of new work'; }
+    const free = Math.max(0, cap - other), weeks = Math.max(1, (diffDays(S.today, end) + 1) / 7);
+    const o = {
+      goal: p.title, deadline: until, days_left: diffDays(S.today, until), working_days_left: work,
+      capacity_min: Math.round(cap), already_planned_for_other_goals_min: Math.round(other), already_planned_for_this_goal_min: Math.round(own),
+      free_for_this_goal_min: Math.round(free), work_needed_min: need == null ? null : Math.round(need), work_needed_basis: basis,
+      needed_per_week_min: need == null ? null : Math.round(need / weeks), real_pace_last_4_weeks_per_week: st.fc ? rd1(st.fc.perWeek) + ' ' + unitLabel(g) : null,
+    };
+    if (end !== until) o.note = 'only the next 400 days were counted';
+    if (need == null) o.verdict = 'unknown: the time needed is not known yet';
+    else if (need <= free * 0.8) o.verdict = 'fits, with ' + Math.round(free - need) + ' min to spare';
+    else if (need <= free) o.verdict = 'fits but tight: only ' + Math.round(free - need) + ' min of buffer (' + Math.round((1 - need / Math.max(1, free)) * 100) + '%)';
+    else o.verdict = 'does not fit: short by ' + Math.round(need - free) + ' min. Options: later deadline, smaller target, higher daily limits, or park another goal.';
+    return o;
+  }
+  function toolPropose(i) {
+    let units, g0 = null;
+    const ok = u => u && u.open && !u.arch && !u.timed;
+    if ((i.task_ids || []).length) units = i.task_ids.map(id => S.unitById[id]).filter(ok);
+    else if (i.goal_id) { const p = needGoal(i.goal_id); g0 = goal(p.id); units = (S.unitsBy[p.id] || []).filter(u => ok(u) && (!u.day || (i.include_overdue && u.day < S.today) || i.include_scheduled)); }
+    else if (i.include_overdue) units = S.units.filter(u => ok(u) && u.day && u.day < S.today);
+    else throw new Error('Give task_ids, or a goal_id, or include_overdue: true.');
+    if (!units.length) return { placements: [], note: 'No matching open tasks without a fixed time.' };
+    const total = units.length; units = units.slice(0, 150);
+    const from = validDay(i.from || '') && i.from >= S.today ? i.from : S.today, until = validDay(i.until || '') && i.until >= from ? i.until : '';
+    const wds = (i.weekdays || []).map(w => WD.indexOf(String(w).toLowerCase())).filter(x => x >= 0);
+    const maxDay = +i.max_min_per_day > 0 ? +i.max_min_per_day : 1e9, fill = clamp(+i.fill_percent || 100, 10, 100) / 100;
+    const load = {}; // the tasks being moved must not count against the day they sit on now
+    units.forEach(u => { if (u.day && u.day >= S.today) { if (!(u.day in load)) load[u.day] = dayLoad(u.day); load[u.day] = Math.max(0, load[u.day] - (u.min || 0)); } });
+    const bound = u => {
+      if (until) return until;
+      const g = u.pid && S.goals[u.pid] ? S.goals[u.pid] : null; if (!g) return addDays(from, 28);
+      const m = g.milestones.find(x => x.id === msOf(g, u.t));
+      return (m && m.date) || g.deadline || addDays(from, 28);
+    };
+    units.sort((a, b) => { const x = bound(a), y = bound(b); return x < y ? -1 : x > y ? 1 : (a.t.created || 0) - (b.t.created || 0); });
+    const plan = makePlan(units, from, bound, { cap: d => Math.floor(Math.min(limitFor(d), maxDay) * fill), skip: wds.length ? d => wds.indexOf(parseDay(d).getDay()) < 0 : null, load: load, pick: (u, chosen) => chosen });
+    const days = {}; plan.forEach(x => { days[x.day] = 1; });
+    const out = {
+      note: 'Nothing was changed. To apply, call update_tasks with these days.',
+      placements: plan.map(x => Object.assign({ task_id: x.u.id, title: x.u.t.title, day: x.day, minutes: Math.round(x.m) }, x.over ? { does_not_fit_within_limit: true } : {}, x.late ? { target_date_already_passed: true } : {})),
+      days_after: Object.keys(days).sort().map(d => ({ day: d, planned_min: Math.round(load[d]), limit_min: limitFor(d) })),
+      did_not_fit: plan.filter(x => x.over).length,
+    };
+    if (total > units.length) out.more_tasks_not_shown = total - units.length;
+    return out;
+  }
+  function toolSearch(i) {
+    const words = chNorm(i.query).split(/\s+/).filter(Boolean); if (!words.length) throw new Error('Give a query.');
+    const list = tasksOf(t => { if (!i.include_done && t.isDone) return false; const s = chNorm(t.title + ' ' + (t.notes || '')); return words.every(w => s.indexOf(w) >= 0); });
+    return { count: list.length, tasks: list.slice(0, 60).map(taskView) };
+  }
+  function toolTask(i) {
+    const t = S.idx[i.task_id]; if (!t) throw new Error('No task with id "' + i.task_id + '".');
+    const o = taskView(t), by = t.timeSpentOnDay || {};
+    if (t.notes) o.notes = String(t.notes).slice(0, 3000);
+    if ((t.subTaskIds || []).length) o.steps = t.subTaskIds.map(id => S.idx[id]).filter(Boolean).map(taskView);
+    const days = Object.keys(by).filter(d => by[d] > 0).sort(); if (days.length) o.tracked_min_by_day = days.slice(-30).reduce((a, d) => { a[d] = Math.round(by[d] / 60000); return a; }, {});
+    if (t.created) o.created_on = logicalDay(t.created);
+    return o;
+  }
+  function toolStats(i) {
+    if (!validDay(i.from) || !validDay(i.to) || i.to < i.from) throw new Error('from and to must be YYYY-MM-DD with from <= to.');
+    if (diffDays(i.from, i.to) > 400) throw new Error('Ask for at most 400 days at a time.');
+    const byGoal = {}, byWd = WD.map(() => ({ min: 0, days: {} })), byWeek = {}, active = {};
+    let done = 0, doneMin = 0, estMin = 0;
+    const name = pid => { const p = pid && projectById(pid); return p ? p.title : 'Inbox / other'; };
+    Object.keys(S.idx).forEach(k => {
+      const t = S.idx[k]; if ((t.subTaskIds || []).length) return;
+      const by = t.timeSpentOnDay || {}, n = name(projectOf(t));
+      Object.keys(by).forEach(d => {
+        if (d < i.from || d > i.to || !(by[d] > 0)) return;
+        const m = by[d] / 60000; byGoal[n] = (byGoal[n] || 0) + m; active[d] = 1;
+        const w = byWd[parseDay(d).getDay()]; w.min += m; w.days[d] = 1;
+        const wk = wkStart(d); byWeek[wk] = (byWeek[wk] || 0) + m;
+      });
+      if (t.isDone && t.doneOn) { const d = logicalDay(t.doneOn); if (d >= i.from && d <= i.to) { done++; if (t.timeEstimate && t.timeSpent) { estMin += t.timeEstimate / 60000; doneMin += t.timeSpent / 60000; } } }
+    });
+    const span = diffDays(i.from, i.to) + 1, tot = Object.keys(byGoal).reduce((a, k) => a + byGoal[k], 0);
+    return {
+      from: i.from, to: i.to, days_in_range: span, active_days: Object.keys(active).length, total_tracked_min: Math.round(tot), tasks_finished: done,
+      average_min_per_active_day: Object.keys(active).length ? Math.round(tot / Object.keys(active).length) : 0,
+      tasks_took_x_times_estimate: estMin > 0 ? rd1(doneMin / estMin) : null,
+      minutes_by_goal: Object.keys(byGoal).sort((a, b) => byGoal[b] - byGoal[a]).map(k => ({ goal: k, minutes: Math.round(byGoal[k]), percent: tot ? Math.round(byGoal[k] / tot * 100) : 0 })),
+      by_weekday: WD.map((n, k) => ({ weekday: n, total_min: Math.round(byWd[k].min), days_worked: Object.keys(byWd[k].days).length, average_min_when_worked: Object.keys(byWd[k].days).length ? Math.round(byWd[k].min / Object.keys(byWd[k].days).length) : 0 })),
+      minutes_by_week: Object.keys(byWeek).sort().map(k => ({ week_start: k, minutes: Math.round(byWeek[k]) })),
+    };
+  }
+  function toolRemember(i) {
+    const t = String(i.note || '').trim().slice(0, 300); if (!t) throw new Error('Empty note.');
+    const a = chMem().filter(x => chNorm(x.t) !== chNorm(t)); a.push({ t: t, at: S.today });
+    lsSet(LS_MEM, a.slice(-40));
+    return { ok: true, notes_now: a.slice(-40).map(x => x.t) };
+  }
+  function toolForget(i) {
+    const q = chNorm(i.text); if (!q) throw new Error('Say which note (some words of it).');
+    const a = chMem(), keep = a.filter(x => chNorm(x.t).indexOf(q) < 0);
+    lsSet(LS_MEM, keep);
+    return { removed: a.length - keep.length, notes_now: keep.map(x => x.t) };
+  }
+  // ---------- 2.36.0: more changes Claude can make ----------
+  async function toolDeleteTasks(i) {
+    if (typeof API.deleteTask !== 'function') throw new Error('This app version cannot delete tasks from here.');
+    const out = [];
+    for (const id of (i.task_ids || []).slice(0, 100)) {
+      const t = S.idx[id];
+      if (!t) { out.push({ task_id: id, error: 'no task with this id' }); continue; }
+      if (t._arch) { out.push({ task_id: id, error: 'archived tasks cannot be deleted' }); continue; }
+      try { await API.deleteTask(id); out.push({ task_id: id, deleted: t.title }); } catch (e) { out.push({ task_id: id, error: errMsg(e) }); }
+    }
+    if (!out.length) throw new Error('No task ids.');
+    return { deleted: out.filter(x => x.deleted).length, results: out };
+  }
+  async function toolAddSteps(i) {
+    const t = S.idx[i.task_id]; if (!t || t._arch) throw new Error('No open task with id "' + i.task_id + '".');
+    if (t.parentId) throw new Error('This is already a step of another task. Steps cannot have steps.');
+    let n = 0;
+    for (const s of (i.steps || []).slice(0, 30)) {
+      const title = String(s.title || '').trim(); if (!title) continue;
+      try { await API.addTask({ title: title, parentId: t.id, projectId: t.projectId || null, timeEstimate: Math.round(clamp(+s.minutes || 0, 0, 1440) * 60000), isIgnoreShortSyntax: true }); n++; } catch (e) { /* keep going */ }
+    }
+    if (!n) throw new Error('No steps could be added.');
+    return { ok: true, steps_added: n };
+  }
+  function setSnap() { return { dayLimits: (S.set.dayLimits || []).slice(), daysOff: JSON.parse(JSON.stringify(S.set.daysOff || [])) }; }
+  async function setRestore(prev) {
+    S.set.dayLimits = prev.dayLimits.slice(); S.set.dailyLimitMin = prev.dayLimits[1]; S.set.weekendLimitMin = prev.dayLimits[6];
+    S.set.daysOff = normDaysOff(prev.daysOff);
+    return saveSettings();
+  }
+  async function toolDayLimits(i) {
+    const prev = setSnap(), lims = prev.dayLimits.slice(); let n = 0;
+    WD.forEach((w, k) => { const v = (i.limits || {})[w]; if (v === undefined) return; if (!(v >= 0 && v <= 1440)) throw new Error(w + ' must be between 0 and 1440 minutes.'); lims[k] = Math.round(v); n++; });
+    if (!n) throw new Error('Give at least one weekday in "limits".');
+    S.set.dayLimits = lims; S.set.dailyLimitMin = lims[1]; S.set.weekendLimitMin = lims[6];
+    if (!(await saveSettings())) { await setRestore(prev); throw new Error('Could not save.'); }
+    return { result: { ok: true, daily_limit_min_by_weekday: WD.reduce((o, w, k) => { o[w] = lims[k]; return o; }, {}) }, undo: { kind: 'set', prev: prev } };
+  }
+  async function toolDaysOff(i) {
+    const prev = setSnap(); let a = prev.daysOff.slice();
+    for (const r of i.remove || []) {
+      if (!validDay(r.from)) throw new Error('remove.from must be YYYY-MM-DD.');
+      const f = r.from, t = validDay(r.to || '') && r.to >= f ? r.to : f, out = [];
+      a.forEach(x => { if (t < x.from || f > x.to) { out.push(x); return; } if (x.from < f) out.push({ from: x.from, to: addDays(f, -1), label: x.label }); if (x.to > t) out.push({ from: addDays(t, 1), to: x.to, label: x.label }); });
+      a = out;
+    }
+    for (const r of i.add || []) { if (!validDay(r.from)) throw new Error('add.from must be YYYY-MM-DD.'); a.push({ from: r.from, to: validDay(r.to || '') && r.to >= r.from ? r.to : r.from, label: r.label || '' }); }
+    if (!(i.add || []).length && !(i.remove || []).length) throw new Error('Nothing to add or remove.');
+    S.set.daysOff = normDaysOff(a);
+    if (!(await saveSettings())) { S.set.daysOff = prev.daysOff; throw new Error('Could not save.'); }
+    return { result: { ok: true, days_off: S.set.daysOff.filter(x => x.to >= S.today) }, undo: { kind: 'set', prev: prev } };
+  }
+  async function toolMonthPlan(i) {
+    const p = needGoal(i.goal_id), g = goal(p.id), prev = JSON.parse(JSON.stringify(g));
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(i.month || '')) throw new Error('month must be YYYY-MM.');
+    const v = Math.max(0, +i.hours || 0); g.monthPlan = g.monthPlan || {};
+    if (v) g.monthPlan[i.month] = v; else delete g.monthPlan[i.month];
+    if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
+    return { result: { ok: true, month_plan: g.monthPlan }, undo: { kind: 'goal', pid: p.id, prev: prev } };
+  }
+
   const S_STR = { type: 'string' }, S_DAY = { type: 'string', description: 'YYYY-MM-DD' };
   const AI_TOOLS = [
     { name: 'get_overview', description: 'Everything at a glance: today, daily limits, every active goal with progress, pace, forecast, problems and sub-goals, today\'s plan, overdue tasks, the planned load and days off of the next 14 days, streak, recent weekly-review notes. Call this first in almost every conversation.', input_schema: { type: 'object', properties: {}, required: [] } },
@@ -17747,21 +18055,38 @@
     }, required: ['title', 'measure'] } },
     { name: 'update_goal', description: 'Change a goal\'s settings. Send only the fields to change.', input_schema: { type: 'object', properties: {
       goal_id: S_STR, title: S_STR, deadline: S_DAY, start_day: S_DAY, why: S_STR, category: S_STR, priority: { type: 'string', enum: ['high', 'medium', 'low'] },
-      measure_type: { type: 'string', enum: ['hours', 'count', 'tasks', 'parts'] }, measure_total: { type: 'number' }, measure_unit: S_STR, weekly_target: { type: 'number' }, parked: { type: 'boolean' }, completed: { type: 'boolean' },
+      measure_type: { type: 'string', enum: ['hours', 'count', 'tasks', 'parts'] }, measure_total: { type: 'number' }, measure_unit: S_STR, weekly_target: { type: 'number' }, parked: { type: 'boolean' }, completed: { type: 'boolean' }, notes: { type: 'string', description: 'the goal\'s free notes (replaces them)' },
     }, required: ['goal_id'] } },
     { name: 'add_milestones', description: 'Add sub-goals (dated checkpoints such as an exam or a stage) to a goal.', input_schema: { type: 'object', properties: { goal_id: S_STR, milestones: { type: 'array', items: { type: 'object', properties: { title: S_STR, date: S_DAY }, required: ['title'] } } }, required: ['goal_id', 'milestones'] } },
-    { name: 'update_milestone', description: 'Rename, re-date, mark reached / not reached, or delete one sub-goal.', input_schema: { type: 'object', properties: { goal_id: S_STR, milestone_id: S_STR, title: S_STR, date: S_DAY, reached: { type: 'boolean' }, delete: { type: 'boolean' } }, required: ['goal_id', 'milestone_id'] } },
+    { name: 'update_milestone', description: 'Rename, re-date, mark reached / not reached, write a note on, or delete one sub-goal.', input_schema: { type: 'object', properties: { goal_id: S_STR, milestone_id: S_STR, title: S_STR, date: S_DAY, reached: { type: 'boolean' }, note: S_STR, delete: { type: 'boolean' } }, required: ['goal_id', 'milestone_id'] } },
     { name: 'add_tasks', description: 'Add tasks to a goal (or "inbox"). Give each a realistic estimate in minutes and a day if it should be scheduled.', input_schema: { type: 'object', properties: { goal_id: S_STR, tasks: { type: 'array', items: { type: 'object', properties: { title: S_STR, minutes: { type: 'number' }, day: { type: 'string', description: 'YYYY-MM-DD or "" for the backlog' }, milestone_id: S_STR }, required: ['title'] } } }, required: ['goal_id', 'tasks'] } },
-    { name: 'update_tasks', description: 'Change many tasks in one call: move to a day ("" removes the day), mark done or not done, rename, change the estimate. Send only the fields to change per task.', input_schema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { task_id: S_STR, day: { type: 'string', description: 'YYYY-MM-DD or ""' }, done: { type: 'boolean' }, title: S_STR, minutes: { type: 'number' } }, required: ['task_id'] } } }, required: ['changes'] } },
+    { name: 'update_tasks', description: 'Change many tasks in one call: move to a day ("" removes the day), mark done or not done, rename, change the estimate, write notes, put under a sub-goal. Send only the fields to change per task.', input_schema: { type: 'object', properties: { changes: { type: 'array', items: { type: 'object', properties: { task_id: S_STR, day: { type: 'string', description: 'YYYY-MM-DD or ""' }, done: { type: 'boolean' }, title: S_STR, minutes: { type: 'number' }, notes: S_STR, milestone_id: { type: 'string', description: 'a sub-goal id of the task\'s goal, or "" for none' } }, required: ['task_id'] } } }, required: ['changes'] } },
     { name: 'log_progress', description: 'For goals measured by a count (e.g. job applications): add (or with a negative amount, remove) to the count for a day.', input_schema: { type: 'object', properties: { goal_id: S_STR, amount: { type: 'integer' }, day: S_DAY }, required: ['goal_id', 'amount'] } },
     { name: 'add_repeating_task', description: 'Create a task that repeats every week on chosen weekdays (e.g. a study block), until the goal deadline unless "until" is given.', input_schema: { type: 'object', properties: { goal_id: S_STR, title: S_STR, minutes: { type: 'number' }, weekdays: { type: 'array', items: { type: 'string', enum: WD } }, start_day: S_DAY, until: S_DAY }, required: ['goal_id', 'title', 'weekdays'] } },
     { name: 'save_review_note', description: 'Save the weekly review notes (what went well, what did not, the plan for next week) and optionally mark the weekly review as done.', input_schema: { type: 'object', properties: { week_start: S_DAY, good: S_STR, bad: S_STR, next: S_STR, mark_review_done: { type: 'boolean' } }, required: [] } },
+    { name: 'get_calendar', description: 'Day by day for a date range (at most 62 days): the limit, the minutes already planned, the free minutes, days off, and every task on that day. Use it before planning a day or a week.', input_schema: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from', 'to'] } },
+    { name: 'check_goal_feasibility', description: 'Does the goal fit before its deadline? Adds up the free time until the deadline (daily limits, days off, minus what other goals already use) and compares it with the work still needed. Call it before you promise a plan, when the user asks "is this realistic?", and to test another deadline (pass deadline) or extra work (pass extra_min). For count goals pass minutes_per_item.', input_schema: { type: 'object', properties: { goal_id: S_STR, deadline: S_DAY, extra_min: { type: 'number' }, minutes_per_item: { type: 'number' } }, required: ['goal_id'] } },
+    { name: 'propose_schedule', description: 'Works out the best day for many tasks at once without changing anything: each task gets the earliest day with room, inside the daily limits, skipping days off, before its sub-goal date or deadline. Give task_ids, or a goal_id (its unscheduled tasks; add include_overdue or include_scheduled to re-plan those too), or only include_overdue for all slipped tasks. Then show the user the result and apply it with update_tasks. Use this instead of placing more than a few tasks by hand.', input_schema: { type: 'object', properties: { task_ids: { type: 'array', items: S_STR }, goal_id: S_STR, include_overdue: { type: 'boolean' }, include_scheduled: { type: 'boolean' }, from: S_DAY, until: S_DAY, weekdays: { type: 'array', items: { type: 'string', enum: WD }, description: 'only use these weekdays' }, max_min_per_day: { type: 'number' }, fill_percent: { type: 'number', description: 'fill days only up to this share of the limit, e.g. 80 to keep a buffer' } }, required: [] } },
+    { name: 'search_tasks', description: 'Find tasks by words in their title or notes (typos in accents do not matter).', input_schema: { type: 'object', properties: { query: S_STR, include_done: { type: 'boolean' } }, required: ['query'] } },
+    { name: 'get_task', description: 'Everything about one task: notes, steps (subtasks), time tracked per day.', input_schema: { type: 'object', properties: { task_id: S_STR }, required: ['task_id'] } },
+    { name: 'get_time_stats', description: 'Totals for a period of up to 400 days: minutes per goal, per weekday (which days the user really works), per week, tasks finished, how far estimates were off. Cheaper than get_activity for long periods and for monthly or yearly reports.', input_schema: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from', 'to'] } },
+    { name: 'delete_tasks', description: 'Delete tasks for good. It cannot be undone, so only when the user clearly asked to delete or remove them.', input_schema: { type: 'object', properties: { task_ids: { type: 'array', items: S_STR } }, required: ['task_ids'] } },
+    { name: 'add_steps', description: 'Break one task into small steps (subtasks), each with minutes.', input_schema: { type: 'object', properties: { task_id: S_STR, steps: { type: 'array', items: { type: 'object', properties: { title: S_STR, minutes: { type: 'number' } }, required: ['title'] } } }, required: ['task_id', 'steps'] } },
+    { name: 'set_day_limits', description: 'Change how many minutes the user wants to work on each weekday. Send only the weekdays to change.', input_schema: { type: 'object', properties: { limits: { type: 'object', properties: WD.reduce((o, w) => { o[w] = { type: 'number' }; return o; }, {}), required: [] } }, required: ['limits'] } },
+    { name: 'set_days_off', description: 'Add days off (holiday, trip, sick) or remove them. Nothing is planned on a day off.', input_schema: { type: 'object', properties: { add: { type: 'array', items: { type: 'object', properties: { from: S_DAY, to: S_DAY, label: S_STR }, required: ['from'] } }, remove: { type: 'array', items: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from'] } } }, required: [] } },
+    { name: 'set_month_plan', description: 'Set how many hours the user plans to give a goal in one month (0 clears it).', input_schema: { type: 'object', properties: { goal_id: S_STR, month: { type: 'string', description: 'YYYY-MM' }, hours: { type: 'number' } }, required: ['goal_id', 'month', 'hours'] } },
+    { name: 'remember', description: 'Keep one short fact about the user for all future chats (it comes back in get_overview). Only lasting things that change how you plan: "prefers mornings", "football every Tuesday evening", "exams are in June". Not tasks, not one-off details.', input_schema: { type: 'object', properties: { note: S_STR }, required: ['note'] } },
+    { name: 'forget', description: 'Remove remembered facts that contain these words.', input_schema: { type: 'object', properties: { text: S_STR }, required: ['text'] } },
+    { name: 'ask_user', description: 'Ask the user one question with 2 to 6 short answers they can click (they can also type their own). Use it when you need a choice before going on: which goal, which option, "looks good / change something". Put the question only here, not also in your text.', input_schema: { type: 'object', properties: { question: S_STR, options: { type: 'array', items: S_STR } }, required: ['question', 'options'] } },
   ];
   const AI_TOOL_DEFS = AI_TOOLS.map(t => Object.assign({}, t, { eager_input_streaming: true }));
   const AI_RUN = {
     get_overview: () => toolOverview(), get_goal: toolGoal, list_tasks: toolTasks, get_activity: toolActivity,
     create_goal: toolCreateGoal, update_goal: toolUpdateGoal, add_milestones: toolAddMilestones, update_milestone: toolUpdateMilestone,
     add_tasks: toolAddTasks, update_tasks: toolUpdateTasks, log_progress: toolLogProgress, add_repeating_task: toolRepeat, save_review_note: toolReviewNote,
+    get_calendar: toolCalendar, check_goal_feasibility: toolFeasible, propose_schedule: toolPropose, search_tasks: toolSearch, get_task: toolTask, get_time_stats: toolStats,
+    delete_tasks: toolDeleteTasks, add_steps: toolAddSteps, set_day_limits: toolDayLimits, set_days_off: toolDaysOff, set_month_plan: toolMonthPlan, remember: toolRemember, forget: toolForget,
+    ask_user: () => { throw new Error('ask_user is answered by the user.'); },
   };
   // inputs stream in without server-side validation, so check them against the schema before running anything
   function validate(schema, v, path) {
@@ -17796,6 +18121,19 @@
     '- Before creating a whole new goal, agree on it with the user: ask the few questions you really need (one or two at a time), say honestly whether it is realistic with the time they have and show the simple maths, then create it with create_goal.',
     '- Be honest and kind. If a goal will not be reached at the current pace, say so with the numbers and offer concrete options (more time per week, a later deadline, a smaller target, dropping something).',
     '- Plans must be concrete: real tasks of 15 to 120 minutes, spread over days within the daily limit, before the sub-goal or deadline they serve.',
+    '- When a question has a few clear answers, ask it with ask_user so the user can click instead of type.',
+    '- Use remember for lasting facts about how the user lives and works, and plan with the facts in things_to_remember_about_the_user.',
+    '- Delete tasks only when the user clearly asked for it.',
+    '',
+    'How to plan well:',
+    '- Work backwards from the deadline: split the goal into 3 to 6 stages, make each stage a sub-goal with a date, then give each sub-goal its tasks. A task belongs to a sub-goal whenever one fits.',
+    '- Check the maths before you promise anything: call check_goal_feasibility. Say the result in one plain sentence ("you need about 6 hours a week and you have 9 free"). If it does not fit, do not create the plan anyway: offer the options.',
+    '- People underestimate. If tasks_took_x_times_estimate is above 1.2, make your estimates that much bigger. Keep about a fifth of every week free (fill_percent 80) for things that go wrong.',
+    '- To put tasks on days, call propose_schedule and then update_tasks with its result. Use get_calendar to see what a day already holds. Do not guess free time.',
+    '- The first task should be small and soon (today or tomorrow), so the user starts. Use add_repeating_task for anything that is a weekly rhythm (study blocks, training).',
+    '- When there is too much for the time available: goals with high priority and near deadlines go first. Say clearly what will not fit and suggest parking it or moving its deadline.',
+    '- For anything big (a new goal, re-planning a week, many moved tasks): first show the plan as a short table, then make the changes. One round of changes, not many small ones.',
+    '- When the user fell behind: look at what slipped and why (get_activity, get_time_stats), then re-plan the slipped tasks with propose_schedule (include_overdue). Do not just push everything to tomorrow.',
     '',
     'How to write:',
     '- The user is not technical and may type quickly with typos. Answer in the language they write in. Use short sentences and plain words. No jargon, no ids, no JSON in your answers.',
@@ -17810,14 +18148,23 @@
     if (!lean) hd['anthropic-beta'] = AI_BETAS;
     return hd;
   }
+  // what goes to the API: only role and content. Thinking written by another model is left out (only its own model can read it).
+  function wire(messages) {
+    const cur = CH.cfg.model;
+    return messages.map(m => {
+      let c = m.content;
+      if (m.role === 'assistant' && m.req && m.req !== cur) { c = c.filter(b => b.type !== 'thinking' && b.type !== 'redacted_thinking'); if (!c.length) c = [{ type: 'text', text: '(no text)' }]; }
+      return { role: m.role, content: c };
+    });
+  }
   function aiBody(messages, lean) {
     const b = {
       model: CH.cfg.model, max_tokens: 64000, stream: true,
-      system: [{ type: 'text', text: AI_SYSTEM }], tools: AI_TOOL_DEFS, messages: messages,
+      system: [{ type: 'text', text: AI_SYSTEM }], tools: AI_TOOL_DEFS, messages: wire(messages),
       thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: CH.cfg.effort },
       cache_control: { type: 'ephemeral' },
     };
-    if (!lean) { b.fallbacks = 'default'; b.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; }
+    if (!lean) { if (!AI_MODELS[CH.cfg.model].noFallback) b.fallbacks = 'default'; b.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' }; }
     return b;
   }
   function friendlyApiError(status, j) {
@@ -17884,6 +18231,164 @@
     return msg;
   }
 
+  // ---------- 2.36.0: other AI services (OpenRouter, Google Gemini, any OpenAI-style address) ----------
+  // They all speak the OpenAI "chat completions" format. The chat keeps one history (Claude-shaped blocks) and
+  // converts it on the way out and back, so tools, approvals and undo work the same with every service.
+  const PROV = {
+    anthropic: { name: 'Claude', by: 'Anthropic', ph: 'sk-ant-…', steps: ['Open <b>platform.claude.com</b> in your browser and sign in (it is separate from claude.ai).', 'If you have a Claude Max plan, you may get monthly API credits: on claude.ai go to Settings → Billing and claim them. Otherwise add credits under Billing.', 'Go to <b>Settings → API keys</b>, press <b>Create key</b> and copy it.', 'Paste it here.'] },
+    openrouter: { name: 'OpenRouter', by: 'many models', url: 'https://openrouter.ai/api/v1', ph: 'sk-or-…', steps: ['Open <b>openrouter.ai</b> in your browser and sign in.', 'Add a few dollars under <b>Credits</b>.', 'Go to <b>Keys</b>, press <b>Create key</b> and copy it.', 'Paste it here. One key gives you Claude, Gemini, GPT and many more.'] },
+    gemini: { name: 'Gemini', by: 'Google', url: 'https://generativelanguage.googleapis.com/v1beta/openai', ph: 'AIza…', steps: ['Open <b>aistudio.google.com</b> in your browser and sign in with your Google account.', 'Press <b>Get API key</b>, then <b>Create API key</b>, and copy it.', 'Paste it here. Prices and any free allowance are shown by Google on that site.'] },
+    custom: { name: 'Other', by: 'any service', ph: 'API key', steps: ['For any other service that offers an "OpenAI-compatible" address.', 'Paste the address (it usually ends in <b>/v1</b>) and the key from that service.'] },
+  };
+  const provId = () => PROV[CH.cfg.prov] ? CH.cfg.prov : 'anthropic';
+  const provKey = pid => pid === 'anthropic' ? CH.cfg.key : (CH.cfg.keys[pid] || '');
+  const provUrl = pid => String(pid === 'custom' ? CH.cfg.customUrl || '' : PROV[pid].url || '').replace(/\/+$/, '');
+  const provModel = pid => CH.cfg.om[pid] || null;
+  const provReady = pid => !!provKey(pid) && (pid === 'anthropic' || (!!(provModel(pid) && provModel(pid).id) && !!provUrl(pid)));
+  const anyReady = () => Object.keys(PROV).some(provReady);
+  function provFix() { if (!provReady(provId())) { const o = Object.keys(PROV).find(provReady); if (o) { CH.cfg.prov = o; chSaveCfg(); } } }
+  function modelLabel() { const p = provId(); if (p === 'anthropic') return AI_MODELS[CH.cfg.model].short; const m = provModel(p); return m ? (m.name || m.id) : PROV[p].name; }
+  const fmtPerM = v => v == null ? '' : v === 0 ? 'free' : '$' + (v < 1 ? +v.toFixed(3) : +v.toFixed(2));
+  async function oaModels(pid) {
+    if (CH.models[pid]) return CH.models[pid];
+    const r = await fetch(provUrl(pid) + '/models', { headers: pid === 'openrouter' ? {} : { authorization: 'Bearer ' + provKey(pid) } });
+    if (!r.ok) throw new Error('Could not load the list of models (' + r.status + '). You can still type a model name.');
+    const j = await r.json(), arr = Array.isArray(j) ? j : (j.data || j.models || []);
+    const num = v => v != null && v !== '' && isFinite(+v) && +v >= 0 ? +v * 1e6 : null;
+    let list = arr.map(x => {
+      const id = String(x.id || x.name || '').replace(/^models\//, ''), pr = x.pricing || {}, sp = x.supported_parameters;
+      return { id: id, name: String((pid === 'openrouter' && x.name) || x.display_name || id), desc: String(x.description || '').slice(0, 200), inP: num(pr.prompt), outP: num(pr.completion), tools: !sp || sp.indexOf('tools') >= 0, reason: !!(sp && sp.indexOf('reasoning') >= 0) };
+    }).filter(x => x.id);
+    if (pid === 'openrouter') list = list.filter(x => x.tools && !/:batch$/.test(x.id));
+    if (pid === 'gemini') list = list.filter(x => /gemini/i.test(x.id) && !/embed|tts|image|audio|live|imagen|veo|banana|aqa|robotics/i.test(x.id));
+    return (CH.models[pid] = list);
+  }
+  async function provTestKey(pid, key, url) {
+    if (pid === 'anthropic') return aiTestKey(key);
+    const base = String(pid === 'custom' ? url : PROV[pid].url).replace(/\/+$/, '');
+    const r = await fetch(base + (pid === 'openrouter' ? '/key' : '/models'), { headers: { authorization: 'Bearer ' + key } });
+    if (r.ok || (pid === 'custom' && r.status === 404)) return ''; // some services have no model list
+    return r.status === 400 || r.status === 401 || r.status === 403 ? PROV[pid].name + ' did not accept this key. Check that you copied all of it.' : PROV[pid].name + ' answered with an error (' + r.status + ').';
+  }
+  async function provSaveKey(pid, input, msgEl, urlInput) {
+    const key = input.value.trim(), url = urlInput ? urlInput.value.trim().replace(/\/+$/, '') : '';
+    if (pid === 'anthropic') return aiSaveKey(input, msgEl);
+    if (key.length < 8) { msgEl.innerHTML = '<span class="danger">That does not look like a key. Paste all of it.</span>'; return false; }
+    if (pid === 'custom' && !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)/.test(url)) { msgEl.innerHTML = '<span class="danger">The address must start with https://</span>'; return false; }
+    msgEl.textContent = 'Checking the key…';
+    let e = '';
+    try { e = await provTestKey(pid, key, url); } catch (err) { e = 'Could not reach ' + PROV[pid].name + ': ' + errMsg(err); }
+    if (e) { msgEl.innerHTML = '<span class="danger">' + h(e) + '</span>'; return false; }
+    CH.cfg.keys[pid] = key; if (pid === 'custom') CH.cfg.customUrl = url;
+    delete CH.models[pid]; chSaveCfg();
+    toast(PROV[pid].name + ' is connected.');
+    return true;
+  }
+  function oaTools() { return AI_TOOLS.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })); }
+  // history -> OpenAI messages. Turns written by this same model go back exactly as they came (some models need their
+  // own hidden reasoning data returned); turns from another model are passed on as plain text only.
+  function oaWire(messages, tag, mid) {
+    const sys = /^anthropic\//.test(mid) ? [{ type: 'text', text: AI_SYSTEM, cache_control: { type: 'ephemeral' } }] : AI_SYSTEM;
+    const out = [{ role: 'system', content: sys }], own = {};
+    const add = (role, text) => { const l = out[out.length - 1]; if (l.role === role && typeof l.content === 'string' && !l.tool_calls && role !== 'system') l.content += '\n\n' + text; else out.push({ role: role, content: text }); };
+    messages.forEach(m => {
+      if (m.role === 'assistant') {
+        if (m.raw && m.req === tag) { (m.raw.tool_calls || []).forEach(c => { own[c.id] = 1; }); out.push(m.raw); return; }
+        const t = m.content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n\n');
+        if (t) add('assistant', t);
+      } else {
+        m.content.forEach(b => { if (b.type === 'tool_result' && own[b.tool_use_id]) out.push({ role: 'tool', tool_call_id: b.tool_use_id, content: typeof b.content === 'string' ? b.content : JSON.stringify(b.content) }); });
+        const t = m.content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n\n');
+        if (t) add('user', t);
+      }
+    });
+    return out;
+  }
+  function oaErr(pid, status, j) {
+    const e = Array.isArray(j) ? j[0] : j, m = (e && e.error && (e.error.message || e.error)) || '', n = PROV[pid].name;
+    if (status === 401 || status === 403) return n + ' did not accept the API key. Check it in the chat settings.';
+    if (status === 402 || /credit|quota|billing/i.test(String(m))) return 'The ' + n + ' account has no credits left, or its limit was reached. ' + String(m).slice(0, 200);
+    if (status === 429) return 'Too many requests right now, or the limit of the ' + n + ' account was reached. Wait a minute and try again.';
+    if (status === 404) return n + ' does not know this model. Choose another one in the model list.';
+    if (status === 413) return 'This chat got too long. Start a new chat.';
+    return n + ' answered with an error (' + status + '): ' + (String(m).slice(0, 300) || 'unknown');
+  }
+  async function oaStream(messages, signal, onDelta) {
+    const pid = provId(), md = provModel(pid), tag = pid + '/' + md.id;
+    let res, plainTry = false;
+    for (let attempt = 0; ; attempt++) {
+      const body = { model: md.id, messages: oaWire(messages, tag, md.id), tools: oaTools(), stream: true };
+      if (pid === 'openrouter') { body.usage = { include: true }; if (md.reason && !md.plain) body.reasoning = { effort: CH.cfg.effort }; }
+      else if (!md.plain) { body.stream_options = { include_usage: true }; if (pid === 'gemini') body.reasoning_effort = CH.cfg.effort; }
+      try { res = await fetch(provUrl(pid) + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + provKey(pid) }, body: JSON.stringify(body), signal: signal }); }
+      catch (e) { if (e && e.name === 'AbortError') throw e; throw new Error('Could not reach ' + PROV[pid].name + '. Check your internet connection. (' + errMsg(e) + ')'); }
+      if (res.ok) { if (plainTry) chSaveCfg(); break; }
+      let j = null; try { j = await res.json(); } catch (e) { /* not json */ }
+      // the model refused an optional setting (thinking depth, usage report): ask once more without them
+      if (res.status === 400 && !md.plain && !plainTry) { md.plain = true; plainTry = true; continue; }
+      if (plainTry) md.plain = false;
+      if ((res.status === 429 || res.status >= 500) && attempt < 2) { CH.status = 'The AI is busy, trying again…'; chPaintLive(); await new Promise(r => setTimeout(r, 2500 * (attempt + 1))); continue; }
+      throw new Error(oaErr(pid, res.status, j));
+    }
+    const msg = { content: [], stop_reason: null, usage: {}, model: md.id, bad: {}, raw: null, usd: null };
+    const calls = [], rd = []; let text = '', think = '', fin = '', usage = null, buf = '';
+    const rebuild = () => {
+      const c = []; if (think) c.push({ type: 'thinking', thinking: think }); if (text) c.push({ type: 'text', text: text });
+      calls.forEach(k => { if (k && k.function.name) c.push({ type: 'tool_use', id: k.id, name: k.function.name, input: k._in || {} }); });
+      msg.content = c;
+    };
+    const handle = chunk => {
+      const data = chunk.split('\n').filter(l => l.indexOf('data:') === 0).map(l => l.slice(5).replace(/^ /, '')).join('\n');
+      if (!data || data === '[DONE]') return;
+      let ev; try { ev = JSON.parse(data); } catch (e) { return; }
+      if (ev.error) throw new Error('The AI stopped with an error: ' + String(ev.error.message || ev.error).slice(0, 300));
+      if (ev.usage) usage = ev.usage;
+      const ch = ev.choices && ev.choices[0]; if (!ch) return;
+      const d = ch.delta || {};
+      if (typeof d.content === 'string') text += d.content;
+      const r = d.reasoning != null ? d.reasoning : d.reasoning_content; if (typeof r === 'string') think += r;
+      (d.reasoning_details || []).forEach(x => { // kept whole: some models must get it back with the next request
+        const o = rd.find(y => y.index === x.index && y.type === x.type && x.index != null);
+        if (!o) { rd.push(JSON.parse(JSON.stringify(x))); return; }
+        Object.keys(x).forEach(k => { if ((k === 'text' || k === 'summary' || k === 'data') && typeof x[k] === 'string' && typeof o[k] === 'string') o[k] += x[k]; else if (x[k] != null) o[k] = x[k]; });
+      });
+      (d.tool_calls || []).forEach(tc => {
+        let k = tc.index != null ? calls[tc.index] : (!tc.id && calls.length ? calls[calls.length - 1] : null);
+        if (!k || (tc.id && k.id && tc.id !== k.id)) { k = { id: '', type: 'function', function: { name: '', arguments: '' } }; if (tc.index != null && !calls[tc.index]) calls[tc.index] = k; else calls.push(k); }
+        if (tc.id) k.id = tc.id;
+        if (tc.function) { if (tc.function.name) k.function.name = tc.function.name; if (typeof tc.function.arguments === 'string') k.function.arguments += tc.function.arguments; }
+        Object.keys(tc).forEach(key => { if (['index', 'id', 'type', 'function'].indexOf(key) < 0) k[key] = tc[key]; }); // e.g. Gemini's thought signature
+      });
+      if (ch.finish_reason) fin = ch.finish_reason;
+      rebuild(); onDelta(msg);
+    };
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      const r = await reader.read(); if (r.done) break;
+      buf += dec.decode(r.value, { stream: true }).replace(/\r/g, '');
+      let k; while ((k = buf.indexOf('\n\n')) >= 0) { const c = buf.slice(0, k); buf = buf.slice(k + 2); handle(c); }
+    }
+    if (buf.trim()) handle(buf);
+    const list = calls.filter(k => k && k.function.name);
+    list.forEach(k => {
+      k.id = String(k.id || 'call_' + uid()).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const a = k.function.arguments;
+      try { k._in = a.trim() ? JSON.parse(a) : {}; if (!k._in || typeof k._in !== 'object' || Array.isArray(k._in)) throw new Error('x'); } catch (e) { k._in = {}; msg.bad[k.id] = a; k.function.arguments = '{}'; }
+    });
+    rebuild();
+    msg.raw = { role: 'assistant', content: text || null };
+    if (list.length) msg.raw.tool_calls = list.map(k => { const o = Object.assign({}, k); delete o._in; return o; });
+    if (rd.length) msg.raw.reasoning_details = rd;
+    msg.stop_reason = fin === 'length' ? 'max_tokens' : list.length ? 'tool_use' : fin === 'content_filter' ? 'refusal' : 'end_turn';
+    if (usage) {
+      msg.usage = { input_tokens: +usage.prompt_tokens || 0, output_tokens: +usage.completion_tokens || 0 };
+      if (typeof usage.cost === 'number') msg.usd = usage.cost;
+      else if (md.inP != null && md.outP != null) msg.usd = (msg.usage.input_tokens * md.inP + msg.usage.output_tokens * md.outP) / 1e6;
+    }
+    msg.tag = tag;
+    return msg;
+  }
+
   // ---------- the conversation loop ----------
   function describeAction(name, i) { try { const L = describeAction0(name, i || {}); return L.length ? L : ['A change']; } catch (e) { return ['A change']; } }
   function describeAction0(name, i) {
@@ -17903,13 +18408,13 @@
       if (i.priority) f.push('priority → ' + h(i.priority)); if (i.category !== undefined) f.push('category → ' + h(i.category));
       if (i.measure_type) f.push('measured by → ' + h(i.measure_type)); if (i.measure_total !== undefined) f.push('target → ' + h(i.measure_total));
       if (i.measure_unit !== undefined) f.push('unit → ' + h(i.measure_unit)); if (i.weekly_target !== undefined) f.push('weekly target → ' + h(i.weekly_target));
-      if (i.parked !== undefined) f.push(i.parked ? 'park it' : 'resume it'); if (i.completed !== undefined) f.push(i.completed ? 'mark as achieved' : 'reopen it');
+      if (i.notes !== undefined) f.push('rewrite its notes'); if (i.parked !== undefined) f.push(i.parked ? 'park it' : 'resume it'); if (i.completed !== undefined) f.push(i.completed ? 'mark as achieved' : 'reopen it');
       L.push('Change goal ' + h(gt(i.goal_id)) + ': ' + (f.join(', ') || 'nothing'));
     } else if (name === 'add_milestones') {
       L.push('Add to ' + h(gt(i.goal_id)) + ':'); (i.milestones || []).forEach(m => L.push('• ' + h(m.title) + (m.date ? ' — ' + h(fmtDay(m.date)) : '')));
     } else if (name === 'update_milestone') {
       const g = S.goals[i.goal_id], m = g && g.milestones.find(x => x.id === i.milestone_id), n = m ? '"' + m.title + '"' : 'a sub-goal';
-      L.push(i.delete ? 'Delete sub-goal ' + h(n) : 'Sub-goal ' + h(n) + ': ' + [i.title ? 'rename to "' + h(i.title) + '"' : '', i.date !== undefined ? 'date → ' + h(i.date ? fmtDay(i.date) : 'none') : '', i.reached !== undefined ? (i.reached ? 'mark reached' : 'mark not reached') : ''].filter(Boolean).join(', '));
+      L.push(i.delete ? 'Delete sub-goal ' + h(n) : 'Sub-goal ' + h(n) + ': ' + [i.title ? 'rename to "' + h(i.title) + '"' : '', i.date !== undefined ? 'date → ' + h(i.date ? fmtDay(i.date) : 'none') : '', i.reached !== undefined ? (i.reached ? 'mark reached' : 'mark not reached') : '', i.note !== undefined ? 'write a note' : ''].filter(Boolean).join(', '));
     } else if (name === 'add_tasks') {
       const ts = i.tasks || [];
       L.push('Add ' + ts.length + ' task' + (ts.length === 1 ? '' : 's') + ' to ' + h(gt(i.goal_id)) + ':');
@@ -17923,6 +18428,8 @@
         if (c.done !== undefined) f.push(c.done ? 'mark done' : 'mark not done');
         if (c.title) f.push('rename to "' + h(c.title) + '"');
         if (c.minutes !== undefined) f.push('estimate ' + fmtMin(c.minutes));
+        if (c.notes !== undefined) f.push('write notes');
+        if (c.milestone_id !== undefined) { const t0 = S.idx[c.task_id], g0 = t0 && S.goals[projectOf(t0)], m0 = g0 && g0.milestones.find(x => x.id === c.milestone_id); f.push(c.milestone_id ? 'put under sub-goal "' + h(m0 ? m0.title : '?') + '"' : 'take out of its sub-goal'); }
         L.push('• ' + h(tt(c.task_id)) + ': ' + f.join(', '));
       });
       if (cs.length > 15) L.push('<span class="muted">…and ' + (cs.length - 15) + ' more</span>');
@@ -17932,22 +18439,40 @@
       L.push('Repeating task <b>' + h(i.title) + '</b>' + (i.minutes ? ' (' + fmtMin(i.minutes) + ')' : '') + ' in ' + h(gt(i.goal_id)) + ' every ' + (i.weekdays || []).map(w => h(w.slice(0, 1).toUpperCase() + w.slice(1, 3))).join(', ') + (i.until ? ' until ' + h(fmtDay(i.until)) : ''));
     } else if (name === 'save_review_note') {
       L.push('Save your weekly review notes' + (i.mark_review_done ? ' and mark the review as done' : ''));
+    } else if (name === 'delete_tasks') {
+      const ids = i.task_ids || [];
+      L.push('<b>Delete ' + ids.length + ' task' + (ids.length === 1 ? '' : 's') + ' for good</b> (cannot be undone):');
+      ids.slice(0, 12).forEach(id => L.push('• ' + h(tt(id)))); if (ids.length > 12) L.push('<span class="muted">…and ' + (ids.length - 12) + ' more</span>');
+    } else if (name === 'add_steps') {
+      const ss = i.steps || [];
+      L.push('Break ' + h(tt(i.task_id)) + ' into ' + ss.length + ' step' + (ss.length === 1 ? '' : 's') + ':');
+      ss.slice(0, 12).forEach(x => L.push('• ' + h(x.title) + (x.minutes ? ' <span class="muted">' + fmtMin(x.minutes) + '</span>' : '')));
+    } else if (name === 'set_day_limits') {
+      const f = WD.filter(w => (i.limits || {})[w] !== undefined).map(w => h(w.slice(0, 1).toUpperCase() + w.slice(1, 3)) + ' ' + fmtMin(i.limits[w]));
+      L.push('Change your daily limits: ' + (f.join(', ') || 'nothing'));
+    } else if (name === 'set_days_off') {
+      const rg = r => h(fmtDay(r.from)) + (r.to && r.to !== r.from ? ' – ' + h(fmtDay(r.to)) : '');
+      (i.add || []).forEach(r => L.push('Day off: ' + rg(r) + (r.label ? ' (' + h(r.label) + ')' : '')));
+      (i.remove || []).forEach(r => L.push('No longer a day off: ' + rg(r)));
+    } else if (name === 'set_month_plan') {
+      L.push('Plan ' + h(i.hours) + ' hours for ' + h(gt(i.goal_id)) + ' in ' + h(i.month));
     }
     return L;
   }
-  const READ_LABEL = { get_overview: 'Looked at all your goals', get_goal: 'Opened a goal', list_tasks: 'Checked your tasks', get_activity: 'Checked what you did' };
+  const READ_LABEL = { get_overview: 'Looked at all your goals', get_goal: 'Opened a goal', list_tasks: 'Checked your tasks', get_activity: 'Checked what you did', get_calendar: 'Looked at your calendar', check_goal_feasibility: 'Checked if it fits in your time', propose_schedule: 'Worked out the best days', search_tasks: 'Searched your tasks', get_task: 'Opened a task', get_time_stats: 'Added up your time', remember: 'Noted for next time', forget: 'Forgot a note' };
   function waitApproval(chat, ids) {
     return new Promise(resolve => { CH.pending = { chatId: chat.id, ids: ids, resolve: resolve }; chPaint(); });
   }
-  async function runTools(chat, msg) {
+  async function runTools(chat, msg, turn) {
     const uses = msg.content.filter(b => b.type === 'tool_use'), results = [];
     const cut = msg.stop_reason === 'max_tokens';
     const writes = uses.filter(u => WRITE_TOOLS[u.name] && !cut && !msg.bad[u.id] && AI_RUN[u.name] && !validate(AI_TOOLS.find(t => t.name === u.name).input_schema, u.input));
     let approved = true;
     if (writes.length) {
       writes.forEach(u => { chat.actions[u.id] = { status: 'pending', lines: describeAction(u.name, u.input) }; });
-      if (CH.cfg.confirm) approved = await waitApproval(chat, writes.map(u => u.id));
-      CH.pending = null;
+      const w0 = Date.now();
+      if (CH.cfg.confirm || writes.some(u => ALWAYS_ASK[u.name])) approved = await waitApproval(chat, writes.map(u => u.id));
+      CH.pending = null; if (turn) turn.wait += Date.now() - w0; // waiting for the user is not Claude's time
     }
     let reloaded = false, wrote = false;
     for (const u of uses) {
@@ -17957,6 +18482,13 @@
       if (msg.bad[u.id] !== undefined) { res({ INVALID_JSON: msg.bad[u.id] }, true); continue; }
       if (!def || !AI_RUN[u.name]) { res('Unknown tool ' + u.name, true); continue; }
       const verr = validate(def.input_schema, u.input); if (verr) { res('Invalid input: ' + verr, true); continue; }
+      if (u.name === 'ask_user') {
+        const w0 = Date.now();
+        const ans = await new Promise(resolve => { CH.pending = { kind: 'choice', chatId: chat.id, ids: [], id: u.id, resolve: resolve }; chPaint(true); });
+        CH.pending = null; if (turn) turn.wait += Date.now() - w0;
+        if (ans == null) res('The user stopped without answering.', true); else res({ answer: ans });
+        chPaint(); continue;
+      }
       if (WRITE_TOOLS[u.name]) {
         const a = chat.actions[u.id];
         if (!approved) { a.status = 'declined'; res('The user declined this change. It was not made.', true); continue; }
@@ -17976,7 +18508,7 @@
   }
   async function aiSend(text) {
     if (CH.busy) return;
-    if (!CH.cfg.key) { aiSettingsDialog(); return; }
+    provFix(); if (!provReady(provId())) { aiModelMenu(); return; }
     text = String(text || '').trim(); if (!text) return;
     let chat = curChat() || newChat();
     const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') }, { type: 'text', text: text }];
@@ -17995,18 +18527,23 @@
     if (chat.title === 'New chat') chat.title = text.length > 48 ? text.slice(0, 46) + '…' : text;
     chat.updated = Date.now(); chSaveChats();
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
+    const turn = { t0: Date.now(), wait: 0, in: 0, out: 0, usd: 0, calls: 0, model: CH.cfg.model }; let lastAi = null;
     chPaint(true);
     try {
-      for (let step = 0; step < 30; step++) {
+      for (let step = 0; step < 40; step++) {
         CH.live = { chatId: chat.id, content: [] }; CH.status = step ? 'Working…' : 'Thinking…'; chPaintLive();
-        const msg = await aiStream(chat.messages, CH.abort.signal, m => { CH.live.content = m.content; CH.status = ''; chPaintLive(); });
-        const usd = costOf(msg.model, msg.usage); chat.cost = (chat.cost || 0) + usd; addSpend(usd);
+        const isA = provId() === 'anthropic';
+        const msg = await (isA ? aiStream : oaStream)(chat.messages, CH.abort.signal, m => { CH.live.content = m.content; CH.status = ''; chPaintLive(); });
+        const usd = isA ? costOf(AI_MODELS[msg.model] ? msg.model : CH.cfg.model, msg.usage) : msg.usd;
+        if (usd != null) { chat.cost = (chat.cost || 0) + usd; addSpend(usd); } else turn.noUsd = true; // this service did not say what it cost
+        const us = msg.usage || {}; turn.calls++; turn.usd += usd || 0; turn.model = isA ? CH.cfg.model : msg.tag; turn.label = modelLabel(); turn.out += us.output_tokens || 0;
+        turn.in += (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
         CH.live = null;
-        if (msg.stop_reason === 'refusal') { CH.err = 'Claude declined to answer this. Try asking in a different way.'; break; }
-        if (msg.content.length) chat.messages.push({ role: 'assistant', content: msg.content });
+        if (msg.stop_reason === 'refusal') { CH.err = 'The AI declined to answer this. Try asking in a different way.'; break; }
+        if (msg.content.length) { lastAi = isA ? { role: 'assistant', content: msg.content, req: CH.cfg.model } : { role: 'assistant', content: msg.content, req: msg.tag, raw: msg.raw }; chat.messages.push(lastAi); }
         chat.updated = Date.now(); chSaveChats(); chPaint();
         if (msg.content.some(b => b.type === 'tool_use')) {
-          const results = await runTools(chat, msg);
+          const results = await runTools(chat, msg, turn);
           chat.messages.push({ role: 'user', content: results }); chSaveChats(); chPaint();
           continue;
         }
@@ -18018,6 +18555,8 @@
       if (!(e && e.name === 'AbortError')) CH.err = errMsg(e);
     }
     if (CH.pending) { CH.pending = null; }
+    // what this answer took: time (without the time spent waiting for the user), tokens and money
+    if (lastAi && turn.calls) lastAi.meta = { ms: Math.max(0, Date.now() - turn.t0 - turn.wait), in: turn.in, out: turn.out, usd: turn.noUsd ? null : turn.usd, calls: turn.calls, model: turn.model, label: turn.label };
     CH.busy = false; CH.abort = null; CH.live = null; CH.status = '';
     chSaveChats(); chPaint();
   }
@@ -18025,7 +18564,15 @@
     const a = chat.actions[id]; if (!a || !a.undo || a.status !== 'done') return;
     const u = a.undo;
     try {
-      if (u.kind === 'tasks') { for (const it of u.items) { if (S.idx[it.id] && !S.idx[it.id]._arch) await API.updateTask(it.id, it.prev); } }
+      if (u.kind === 'tasks') {
+        const dirty = {};
+        for (const it of u.items) {
+          if (S.idx[it.id] && !S.idx[it.id]._arch && Object.keys(it.prev || {}).length) await API.updateTask(it.id, it.prev);
+          if (it.ms && S.goals[it.ms.pid]) { const g = goal(it.ms.pid); if (it.ms.prev) g.taskMs[it.id] = it.ms.prev; else delete g.taskMs[it.id]; dirty[it.ms.pid] = 1; }
+        }
+        for (const pid of Object.keys(dirty)) await saveGoal(pid);
+      }
+      else if (u.kind === 'set') { await setRestore(u.prev); }
       else if (u.kind === 'goal') { S.goals[u.pid] = normGoal(u.prev); await saveGoal(u.pid); if (u.title && projectById(u.pid) && projectById(u.pid).title !== u.title) await API.updateProject(u.pid, { title: u.title }); }
       else if (u.kind === 'ms-add') { const g = goal(u.pid); g.milestones = g.milestones.filter(m => u.ids.indexOf(m.id) < 0); await saveGoal(u.pid); }
       else if (u.kind === 'count') { const g = goal(u.pid); if (u.before) g.log[u.day] = u.before; else delete g.log[u.day]; await saveGoal(u.pid); }
@@ -18072,12 +18619,12 @@
 
   // ---------- chat UI ----------
   const AI_SUGGEST = [
-    ['chart', 'How am I doing on my goals this week?'],
-    ['list', 'Write my weekly report'],
-    ['sun', 'Plan my day for today'],
-    ['alert', 'I fell behind. Help me get back on track'],
-    ['target', 'Help me set up a new goal'],
-    ['sparkles', 'What should I focus on right now?'],
+    ['chart', 'How am I doing on my goals this week?', 'A quick, honest check'],
+    ['calendar', 'Plan my week', 'Tasks spread over the days, inside your limits'],
+    ['sun', 'Plan my day for today', 'What to do first, and what can wait'],
+    ['alert', 'I fell behind. Help me get back on track', 'Re-plans what slipped'],
+    ['target', 'Help me set up a new goal', 'With sub-goals, tasks and a reality check'],
+    ['list', 'Write my weekly report', 'Numbers, what slipped, what is next'],
   ];
   function resultFor(chat, id) {
     for (const m of chat.messages) { if (m.role !== 'user' || !Array.isArray(m.content)) continue; for (const b of m.content) if (b.type === 'tool_result' && b.tool_use_id === id) return b; }
@@ -18086,7 +18633,7 @@
   function actionCard(chat, u) {
     const r0 = resultFor(chat, u.id);
     const a = chat.actions[u.id] || { status: r0 && !r0.is_error ? 'done' : 'failed', lines: describeAction(u.name, u.input) };
-    const pend = CH.pending && CH.pending.chatId === chat.id && CH.pending.ids.indexOf(u.id) >= 0;
+    const pend = CH.pending && !CH.pending.kind && CH.pending.chatId === chat.id && CH.pending.ids.indexOf(u.id) >= 0;
     const st = pend ? 'pending' : a.status === 'pending' ? 'declined' : a.status;
     const lab = { pending: 'Waiting for your OK', done: 'Done', declined: 'Not done', failed: 'Failed', undone: 'Undone' }[st] || st;
     return '<div class="ch-act ' + st + '"><div class="ch-act-h">' + ic(st === 'done' ? 'check' : st === 'pending' ? 'sparkles' : st === 'failed' ? 'alert' : 'x') + ' <span>' + lab + '</span>' +
@@ -18094,37 +18641,61 @@
       '<div class="ch-act-b">' + a.lines.map(l => '<div>' + l + '</div>').join('') + (a.error ? '<div class="danger small">' + h(a.error) + '</div>' : '') + '</div></div>';
   }
   function assistantHtml(chat, content, live) {
-    let s = '', acts = [];
+    let s = '', acts = [], tl = [];
+    // many quiet "looked at…" lines fold into one
+    const flushTl = () => { if (!tl.length) return; s += tl.length >= 3 && !live ? '<details class="ch-tools"><summary>' + ic('check') + ' Checked ' + tl.length + ' things in your planner</summary>' + tl.join('') + '</details>' : tl.join(''); tl = []; };
     const flushActs = () => {
       if (!acts.length) return;
-      const pend = CH.pending && CH.pending.chatId === chat.id && acts.some(u => CH.pending.ids.indexOf(u.id) >= 0);
+      const pend = CH.pending && !CH.pending.kind && CH.pending.chatId === chat.id && acts.some(u => CH.pending.ids.indexOf(u.id) >= 0);
       s += '<div class="ch-acts">' + acts.map(u => actionCard(chat, u)).join('') +
         (pend ? '<div class="ch-ask"><span>Shall I make ' + (acts.length > 1 ? 'these changes' : 'this change') + '?</span><button class="btn-primary" data-act="ai-approve">' + ic('check') + ' Yes, do it</button><button class="btn-text" data-act="ai-decline">No</button></div>' : '') + '</div>';
       acts = [];
     };
     content.forEach(b => {
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && !chat.actions[b.id] && !live) { flushActs(); s += '<div class="ch-tool err">' + ic('alert') + ' A change did not go through. Nothing was changed.</div>'; return; } // input the planner refused
-      if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { acts.push(b); return; }
+      if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { flushTl(); acts.push(b); return; }
       flushActs();
+      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user')) flushTl();
       if (b.type === 'text' && b.text) s += '<div class="ch-md">' + md(b.text) + '</div>';
       else if (b.type === 'thinking' && b.thinking) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
+      else if (b.type === 'tool_use' && b.name === 'ask_user') {
+        const q = b.input && b.input.question; if (!q) return;
+        const r = resultFor(chat, b.id), pend = CH.pending && CH.pending.kind === 'choice' && CH.pending.id === b.id;
+        let ans = ''; if (r && !r.is_error) { try { ans = String(JSON.parse(r.content).answer || ''); } catch (e) { /* ignore */ } }
+        s += '<div class="ch-q"><div class="ch-q-t">' + mdInline(h(q)) + '</div>' +
+          (pend ? '<div class="ch-q-o">' + (b.input.options || []).slice(0, 6).map(o => '<button type="button" class="ch-q-b" data-act="ai-choice" data-v="' + h(o) + '">' + h(o) + '</button>').join('') + '</div><div class="small muted ch-q-h">Or type your own answer below. <button type="button" class="btn-text" data-act="ai-choice-skip">Skip</button></div>'
+            : ans ? '<div class="ch-q-a">' + ic('check') + ' ' + h(ans) + '</div>' : (live ? '' : '<div class="small muted">Not answered</div>')) + '</div>';
+      }
       else if (b.type === 'tool_use') {
         if (WRITE_TOOLS[b.name]) { s += '<div class="ch-tool">' + ic('sliders') + ' Preparing a change…</div>'; return; }
         const r = resultFor(chat, b.id), p = b.input && b.input.goal_id ? projectById(b.input.goal_id) : null;
         const label = b.name === 'get_goal' && p ? 'Opened "' + p.title + '"' : READ_LABEL[b.name] || b.name;
-        s += '<div class="ch-tool' + (r && r.is_error ? ' err' : '') + '">' + ic(r ? (r.is_error ? 'alert' : 'check') : 'clock') + ' ' + h(label) + (r ? '' : '…') + '</div>';
+        tl.push('<div class="ch-tool' + (r && r.is_error ? ' err' : '') + '">' + ic(r ? (r.is_error ? 'alert' : 'check') : 'clock') + ' ' + h(label) + (r ? '' : '…') + '</div>'); return;
       }
     });
     flushActs();
+    flushTl();
     return s;
+  }
+  function fmtDur(ms) { const x = ms / 1000; return x < 60 ? (x < 10 ? x.toFixed(1) : Math.round(x)) + ' s' : Math.floor(x / 60) + ' min ' + Math.round(x % 60) + ' s'; }
+  function fmtUsdX(v) { return !(v > 0) ? '$0' : v < 0.0001 ? '< $0.0001' : '$' + (v < 0.1 ? v.toFixed(4) : v.toFixed(2)); }
+  const fmtNum = n => Math.round(n || 0).toLocaleString('en-US');
+  function metaHtml(x, idx) {
+    const m0 = AI_MODELS[x.model];
+    return '<div class="ch-meta" title="Time is how long Claude worked. Cost is an estimate from the list prices.">' +
+      '<span class="ch-meta-t">' + ic('clock') + ' ' + fmtDur(x.ms) + '</span>' +
+      '<span class="ch-meta-k">' + fmtNum((x.in || 0) + (x.out || 0)) + ' tokens <i>(' + fmtNum(x.in) + ' read · ' + fmtNum(x.out) + ' written)</i></span>' +
+      '<span class="ch-meta-c">' + (x.usd == null ? 'cost not reported' : '<b>' + fmtUsdX(x.usd) + '</b>') + '</span>' +
+      '<span class="ch-meta-m">' + h(x.label || (m0 ? m0.short : x.model)) + (x.calls > 1 ? ' · ' + x.calls + ' steps' : '') + '</span>' +
+      '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">Copy</button></div>';
   }
   function msgsHtml(chat) {
     let s = '', prevAi = false;
-    chat.messages.forEach(m => {
+    chat.messages.forEach((m, idx) => {
       if (m.role === 'user') {
         const t = m.content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n\n');
         if (t) { s += '<div class="ch-row me"><div class="ch-bub">' + h(t).replace(/\n/g, '<br>') + '</div></div>'; prevAi = false; }
-      } else { s += '<div class="ch-row ai' + (prevAi ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + assistantHtml(chat, m.content, false) + '</div></div>'; prevAi = true; }
+      } else { s += '<div class="ch-row ai' + (prevAi ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + assistantHtml(chat, m.content, false) + (m.meta ? metaHtml(m.meta, idx) : '') + '</div></div>'; prevAi = true; }
     });
     s += '<div id="ch-live">' + liveHtml(chat) + '</div>';
     if (CH.err && !CH.busy) s += '<div class="ch-err" role="alert">' + ic('alert') + ' <span>' + h(CH.err) + '</span></div>';
@@ -18138,18 +18709,20 @@
       (CH.status || !body ? '<div class="ch-typing"><span></span><span></span><span></span>' + (CH.status ? ' <em>' + h(CH.status) + '</em>' : '') + '</div>' : '') + '</div></div>';
   }
   function emptyHtml() {
-    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Your AI coach</h2>' +
-      '<p class="muted">It can see all your goals, tasks and time, write reports, plan your days and make changes for you. You approve every change.</p>' +
-      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" data-act="ai-suggest" data-q="' + h(x[1]) + '">' + ic(x[0]) + '<span>' + h(x[1]) + '</span></button>').join('') + '</div></div>';
+    const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
+      '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>' +
+      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" data-act="ai-suggest" data-q="' + h(x[1]) + '">' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span></button>').join('') + '</div></div>';
   }
   function setupHtml() {
-    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Connect Claude</h2>' +
-      '<p class="muted">The chat uses your own Claude API key. You pay Anthropic only for what you use, usually a few cents per question.</p>' +
-      '<ol class="ch-steps"><li>Open <b>platform.claude.com</b> in your browser and sign in (it is separate from claude.ai).</li>' +
-      '<li>If you have a Claude Max plan, you may get monthly API credits: on claude.ai go to Settings → Billing and claim them. Otherwise add credits under Billing.</li>' +
-      '<li>Go to <b>Settings → API keys</b>, press <b>Create key</b> and copy it.</li><li>Paste it here.</li></ol>' +
-      '<div class="ch-keyrow"><input type="password" id="ch-key" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API key" /><button class="btn-primary" data-act="ai-key-save">Connect</button></div>' +
-      '<p class="small muted" id="ch-key-msg" role="status">The key is kept only on this computer and sent only to Anthropic.</p></div>';
+    const pid = PROV[CH.setupPid] ? CH.setupPid : 'anthropic', P = PROV[pid];
+    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Connect an AI</h2>' +
+      '<p class="muted">The chat uses your own key from an AI service. You pay that service only for what you use, usually a few cents per question.</p>' +
+      '<div class="ch-ptabs" role="tablist">' + Object.keys(PROV).map(k => '<button type="button" role="tab" class="ch-ptab' + (k === pid ? ' on' : '') + '" data-act="ai-setup-prov" data-p="' + k + '" aria-selected="' + (k === pid) + '"><b>' + h(PROV[k].name) + '</b><span>' + h(PROV[k].by) + '</span></button>').join('') + '</div>' +
+      '<ol class="ch-steps">' + P.steps.map(x => '<li>' + x + '</li>').join('') + '</ol>' +
+      (pid === 'custom' ? '<div class="ch-keyrow"><input type="text" id="ch-url" placeholder="https://…/v1" aria-label="Address" /></div>' : '') +
+      '<div class="ch-keyrow"><input type="password" id="ch-key" placeholder="' + h(P.ph) + '" autocomplete="off" aria-label="' + h(P.name) + ' API key" /><button class="btn-primary" data-act="ai-key-save">Connect</button></div>' +
+      '<p class="small muted" id="ch-key-msg" role="status">The key is kept only on this computer and sent only to ' + h(pid === 'custom' ? 'that address' : pid === 'anthropic' ? 'Anthropic' : P.name) + '.</p></div>';
   }
   function sideHtml() {
     return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button><div class="ch-list">' +
@@ -18159,9 +18732,10 @@
       '</div><div class="ch-foot small muted">This month: <b>' + fmtUsd(spendMonth()) + '</b><button class="btn-text" data-act="ai-settings">' + ic('sliders') + ' Settings</button></div>';
   }
   function headHtml(chat) {
-    const md0 = AI_MODELS[CH.cfg.model];
-    return '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div><span class="ch-model" data-act="ai-settings" role="button" tabindex="0">' + h(md0.name) + ' · ' + h(AI_EFFORT[CH.cfg.effort]) + '</span>' +
-      (chat && chat.cost ? '<span class="small muted">' + fmtUsd(chat.cost) + '</span>' : '');
+    return '<button type="button" class="ch-sidebtn" data-act="ai-side" aria-label="Show or hide the list of chats" title="Chats">' + ic('list') + '</button>' +
+      '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div>' +
+      (chat && chat.cost ? '<span class="small muted" title="What this chat has cost so far (estimate)">' + fmtUsd(chat.cost) + '</span>' : '') +
+      '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>';
   }
   function renderChat() {
     chLoad();
@@ -18169,9 +18743,9 @@
     if (root) { chPaint(); return; }
     view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
       '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
-      '<form class="ch-in" id="ch-form"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
-      '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></form>' +
-      '<div class="ch-hint small muted">Enter to send · Shift+Enter for a new line</div></section></div>';
+      '<form class="ch-in" id="ch-form"><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
+      '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
+      '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
@@ -18179,23 +18753,32 @@
     chPaint(true);
   }
   function chSubmit() {
+    const ta = document.getElementById('ch-text');
+    if (CH.busy && CH.pending && CH.pending.kind === 'choice') { // a typed answer to Claude's question
+      const v0 = ta ? ta.value.trim() : ''; if (!v0) return;
+      const p = CH.pending; CH.pending = null; ta.value = ''; ta.style.height = 'auto'; p.resolve(v0); chPaint(true); return;
+    }
     if (CH.busy) { if (CH.abort) CH.abort.abort(); if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(false); } return; }
-    const ta = document.getElementById('ch-text'); if (!ta || !ta.value.trim()) return;
+    if (!ta || !ta.value.trim()) return;
     const v = ta.value; ta.value = ''; ta.style.height = 'auto';
     aiSend(v);
   }
   function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
   function chPaint(toBottom) {
     if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
-    const chat = curChat(), box = document.getElementById('ch-msgs');
+    provFix();
+    const chat = curChat(), box = document.getElementById('ch-msgs'), ready = anyReady();
+    document.getElementById('ch-root').classList.toggle('noside', CH.cfg.side === false);
     const stick = toBottom || nearBottom(box);
     document.getElementById('ch-side').innerHTML = sideHtml();
     document.getElementById('ch-head').innerHTML = headHtml(chat);
-    box.innerHTML = !CH.cfg.key ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
+    box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
     const send = document.getElementById('ch-send');
-    send.innerHTML = CH.busy ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
-    send.setAttribute('aria-label', CH.busy ? 'Stop' : 'Send'); send.title = CH.busy ? 'Stop' : 'Send';
-    document.getElementById('ch-text').disabled = !CH.cfg.key;
+    const asking = !!(CH.pending && CH.pending.kind === 'choice');
+    const pk = document.getElementById('ch-pick'); if (pk) { pk.innerHTML = ic('sparkles') + '<span>' + h(modelLabel()) + ' · ' + h(AI_EFFORT[CH.cfg.effort]) + '</span><i>▾</i>'; pk.hidden = !ready; }
+    send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
+    send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
+    document.getElementById('ch-text').disabled = !ready;
     if (stick) box.scrollTop = box.scrollHeight;
   }
   let livePainting = false;
@@ -18227,25 +18810,100 @@
     toast('Claude is connected.');
     return true;
   }
+  // the model picker: one tab per AI service; a service without a key shows how to connect it
+  const MM = { pid: 'anthropic', q: '', list: null, err: '', loading: false };
+  function mmConnect(pid) {
+    const P = PROV[pid];
+    return '<div class="ch-conn"><ol class="ch-steps">' + P.steps.map(x => '<li>' + x + '</li>').join('') + '</ol>' +
+      (pid === 'custom' ? '<input type="text" id="mm-url" placeholder="https://…/v1" aria-label="Address" value="' + h(CH.cfg.customUrl || '') + '" />' : '') +
+      '<div class="ch-keyrow"><input type="password" id="mm-key" placeholder="' + h(P.ph) + '" autocomplete="off" aria-label="' + h(P.name) + ' API key" /><button type="button" class="btn-primary" data-mm="connect">Connect</button></div>' +
+      '<p class="small muted" id="mm-msg" role="status">The key is kept only on this computer and sent only to ' + h(pid === 'custom' ? 'that address' : P.name) + '.</p></div>';
+  }
+  function mmClaude() {
+    const on = provId() === 'anthropic';
+    return '<div class="ch-mods">' + Object.keys(AI_MODELS).map(k => { const m = AI_MODELS[k], sel = on && k === CH.cfg.model; return '<button type="button" class="ch-mod' + (sel ? ' on' : '') + '" data-m="' + k + '" aria-pressed="' + sel + '">' +
+      '<div class="ch-mod-h"><b>' + h(m.name) + '</b><span class="ch-tag">' + h(m.tag) + '</span></div>' +
+      '<div class="small"><b>Use it for:</b> ' + h(m.best) + '</div>' + (m.not ? '<div class="small muted"><b>Not for:</b> ' + h(m.not) + '</div>' : '') + '<span class="ch-mod-p">' + h(m.speed) + ' · ' + h(m.typ) + ' per question</span></button>'; }).join('') + '</div>' +
+      '<details class="ch-guide"><summary>Which one for what?</summary><table>' + AI_GUIDE.map(r => '<tr><td>' + h(r[0]) + '</td><td><b>' + h(r[1]) + '</b></td></tr>').join('') + '</table></details>';
+  }
+  function mmPrice(m) { return m.inP != null && m.outP != null ? (m.inP === 0 && m.outP === 0 ? 'free' : fmtPerM(m.inP) + ' in · ' + fmtPerM(m.outP) + ' out, per million tokens') : ''; }
+  function mmOther(pid) {
+    const cur = provModel(pid), on = provId() === pid, words = chNorm(MM.q).split(/\s+/).filter(Boolean);
+    const all = MM.list || [], hit = all.filter(m => { const s = chNorm(m.id + ' ' + m.name); return words.every(w => s.indexOf(w) >= 0); });
+    let s = cur ? '<div class="ch-mod on ch-cur"><div class="ch-mod-h"><b>' + h(cur.name || cur.id) + '</b><span class="ch-tag">' + (on ? 'In use' : 'Chosen') + '</span></div><div class="small muted">' + h(cur.id) + (mmPrice(cur) ? ' · ' + h(mmPrice(cur)) : '') + '</div>' +
+      (cur.inP == null ? '<div class="ch-pr small">To see what each answer costs, type the price per million tokens: in $<input type="number" min="0" step="0.01" id="mm-in" value="" /> out $<input type="number" min="0" step="0.01" id="mm-out" value="" /><button type="button" class="btn-text" data-mm="price">Save</button></div>' : '') + '</div>' : '';
+    s += '<input type="text" id="mm-q" placeholder="Search ' + (all.length ? all.length + ' models' : 'models') + '… (for example: gemini pro, claude, gpt)" value="' + h(MM.q) + '" aria-label="Search models" />';
+    if (MM.loading) s += '<div class="small muted ch-mlist-n">Loading the list of models…</div>';
+    else if (MM.err) s += '<div class="small ch-mlist-n">' + h(MM.err) + '</div>';
+    if (hit.length) s += '<div class="ch-mlist">' + hit.slice(0, 40).map(m => '<button type="button" class="ch-mrow' + (cur && cur.id === m.id ? ' on' : '') + '" data-pick="' + h(m.id) + '"><b>' + h(m.name) + '</b>' + (mmPrice(m) ? '<span class="ch-mrow-p">' + h(mmPrice(m)) + '</span>' : '') + (m.desc ? '<span class="small muted">' + h(m.desc) + '</span>' : (m.name !== m.id ? '<span class="small muted">' + h(m.id) + '</span>' : '')) + '</button>').join('') + '</div>' + (hit.length > 40 ? '<div class="small muted ch-mlist-n">' + (hit.length - 40) + ' more. Type to narrow it down.</div>' : '');
+    else if (!MM.loading && all.length) s += '<div class="small muted ch-mlist-n">No model with these words.</div>';
+    if (MM.q.trim() && !MM.loading && (!hit.length || pid === 'custom')) s += '<button type="button" class="btn-text" data-mm="useid">Use "' + h(MM.q.trim()) + '" as the model name</button>';
+    s += '<p class="small muted ch-mtip"><b>Tip:</b> for planning and new goals choose a large model (names with Pro, Opus, or the highest number). For tiny jobs a small one (Flash, Mini, Haiku) is enough and much cheaper.</p>';
+    return s;
+  }
+  function mmBody() {
+    const pid = MM.pid, cur = provId();
+    return '<div class="ch-ptabs" role="tablist">' + Object.keys(PROV).map(k => '<button type="button" role="tab" class="ch-ptab' + (k === pid ? ' on' : '') + '" data-p="' + k + '" aria-selected="' + (k === pid) + '"><b>' + h(PROV[k].name) + (provKey(k) ? ' <i class="ch-okdot" title="Connected">✓</i>' : '') + '</b><span>' + h(PROV[k].by) + '</span></button>').join('') + '</div>' +
+      (provReady(cur) ? '<div class="small muted ch-now">Now using: <b>' + h(PROV[cur].name + ' · ' + modelLabel()) + '</b></div>' : '') +
+      '<div class="ch-ppanel">' + (!provKey(pid) ? mmConnect(pid) : pid === 'anthropic' ? mmClaude() : mmOther(pid)) + '</div>' +
+      '<h4>How hard it thinks</h4><div class="ch-effs">' + Object.keys(AI_EFFORT).map(k => '<button type="button" class="ch-eff' + (k === CH.cfg.effort ? ' on' : '') + '" data-e="' + k + '" aria-pressed="' + (k === CH.cfg.effort) + '"><b>' + h(AI_EFFORT[k]) + '</b><span class="small muted">' + h(AI_EFFORT_NOTE[k]) + '</span></button>').join('') + '</div>';
+  }
+  function aiModelMenu(pid) {
+    chLoad();
+    MM.pid = PROV[pid] ? pid : provId(); MM.q = ''; MM.list = null; MM.err = '';
+    openModal('<h3>Choose the AI</h3><p class="small muted">You can switch at any time, even in the middle of a chat. A bigger model plans better but is slower and costs more.</p>' +
+      '<div id="ch-mm"></div><div class="btns"><button class="btn-primary" data-x>Done</button></div>', m => {
+      const box = m.querySelector('#ch-mm');
+      m.classList.add('ch-modal-w');
+      const paint = keep => {
+        const q = box.querySelector('#mm-q'), pos = q && keep ? q.selectionStart : null;
+        box.innerHTML = mmBody();
+        if (pos != null) { const n = box.querySelector('#mm-q'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } }
+      };
+      const load = async () => {
+        const p = MM.pid; MM.list = null; MM.err = '';
+        if (p === 'anthropic' || !provKey(p)) { paint(); return; }
+        MM.loading = true; paint();
+        try { const l = await oaModels(p); if (MM.pid === p) MM.list = l; } catch (e) { if (MM.pid === p) MM.err = errMsg(e); }
+        MM.loading = false; if (MM.pid === p && box.isConnected) paint(true);
+      };
+      const choose = (p, mdl) => { CH.cfg.om[p] = mdl; CH.cfg.prov = p; chSaveCfg(); paint(); chPaint(); };
+      m.querySelector('[data-x]').onclick = closeModal;
+      box.oninput = e => { if (e.target.id === 'mm-q') { MM.q = e.target.value; paint(true); } };
+      box.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'mm-key') { e.preventDefault(); box.querySelector('[data-mm=connect]').click(); } };
+      box.onclick = async e => {
+        const t = e.target, tab = t.closest('[data-p]'), a = t.closest('[data-m]'), ef = t.closest('[data-e]'), pick = t.closest('[data-pick]'), mm = t.closest('[data-mm]');
+        if (tab) { MM.pid = tab.dataset.p; MM.q = ''; load(); return; }
+        if (a) { CH.cfg.model = a.dataset.m; CH.cfg.prov = 'anthropic'; chSaveCfg(); paint(); chPaint(); return; }
+        if (ef) { CH.cfg.effort = ef.dataset.e; chSaveCfg(); paint(true); chPaint(); return; }
+        if (pick) { const x = (MM.list || []).find(y => y.id === pick.dataset.pick); if (x) choose(MM.pid, { id: x.id, name: x.name, inP: x.inP, outP: x.outP, reason: x.reason }); return; }
+        if (!mm) return;
+        if (mm.dataset.mm === 'connect') { if (await provSaveKey(MM.pid, box.querySelector('#mm-key'), box.querySelector('#mm-msg'), box.querySelector('#mm-url'))) { if (MM.pid === 'anthropic') { CH.cfg.prov = 'anthropic'; chSaveCfg(); } chPaint(); load(); } }
+        else if (mm.dataset.mm === 'useid') { const id = MM.q.trim(); MM.q = ''; choose(MM.pid, { id: id, name: id, inP: null, outP: null, reason: false }); }
+        else if (mm.dataset.mm === 'price') { const c = provModel(MM.pid), a1 = box.querySelector('#mm-in').value, b1 = box.querySelector('#mm-out').value; if (c && a1 !== '' && b1 !== '' && +a1 >= 0 && +b1 >= 0) { c.inP = +a1; c.outP = +b1; chSaveCfg(); paint(); } else toast('Type both prices.'); }
+      };
+      load();
+    });
+  }
   function aiSettingsDialog() {
     chLoad();
     const c = CH.cfg;
-    openModal('<h3>AI chat settings</h3>' +
-      '<label class="f">API key<input type="password" id="ai-key" placeholder="' + (c.key ? 'Saved (…' + h(c.key.slice(-4)) + '). Paste a new one to replace it' : 'sk-ant-…') + '" autocomplete="off" /></label>' +
-      '<p class="small muted" id="ai-key-msg">Kept only on this computer. Get one at platform.claude.com → Settings → API keys.</p>' +
-      '<label class="f">Model<select id="ai-model">' + Object.keys(AI_MODELS).map(k => '<option value="' + k + '"' + (k === c.model ? ' selected' : '') + '>' + h(AI_MODELS[k].name + ' — ' + AI_MODELS[k].note) + '</option>').join('') + '</select></label>' +
-      '<label class="f">How hard it thinks<select id="ai-effort">' + Object.keys(AI_EFFORT).map(k => '<option value="' + k + '"' + (k === c.effort ? ' selected' : '') + '>' + h(AI_EFFORT[k]) + (k === 'low' ? ' (fastest, cheapest)' : k === 'medium' ? ' (recommended)' : ' (best for big plans and reports)') + '</option>').join('') + '</select></label>' +
-      '<label class="row small" style="margin:6px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
-      '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> (estimate). Set a spending limit at platform.claude.com → Billing.</p>' +
-      '<div class="btns"><button class="btn-primary" data-ok>Save</button><button class="btn-text" data-x>Cancel</button>' + (c.key ? '<button class="btn-text danger" data-rm style="margin-left:auto">Remove key</button>' : '') + '</div>', m => {
-      m.querySelector('[data-x]').onclick = closeModal;
-      if (m.querySelector('[data-rm]')) m.querySelector('[data-rm]').onclick = () => { CH.cfg.key = ''; chSaveCfg(); closeModal(); render(); toast('Key removed from this computer.'); };
-      m.querySelector('[data-ok]').onclick = async () => {
-        const inp = m.querySelector('#ai-key');
-        if (inp.value.trim() && !(await aiSaveKey(inp, m.querySelector('#ai-key-msg')))) return;
-        CH.cfg.model = m.querySelector('#ai-model').value; CH.cfg.effort = m.querySelector('#ai-effort').value; CH.cfg.confirm = m.querySelector('#ai-confirm').checked;
-        chSaveCfg(); closeModal(); render();
+    const rows = () => Object.keys(PROV).map(k => '<div class="ch-crow"><div><b>' + h(PROV[k].name) + '</b> <span class="small muted">' + h(PROV[k].by) + '</span><div class="small ' + (provKey(k) ? '' : 'muted') + '">' + (provKey(k) ? 'Connected (key ends in ' + h(provKey(k).slice(-4)) + ')' : 'Not connected') + '</div></div>' +
+      '<button type="button" class="btn-text" data-conn="' + k + '">' + (provKey(k) ? 'Models' : 'Connect') + '</button>' + (provKey(k) ? '<button type="button" class="btn-text danger" data-rm="' + k + '">Remove</button>' : '') + '</div>').join('');
+    openModal('<h3>AI chat settings</h3><h4>AI services</h4><div id="ch-crows">' + rows() + '</div>' +
+      '<label class="row small" style="margin:12px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
+      '<p class="small muted">Deleting tasks always asks first.</p>' +
+      (chMem().length ? '<details class="ch-guide"><summary>What it remembers about you (' + chMem().length + ')</summary><ul class="small">' + chMem().map(x => '<li>' + h(x.t) + '</li>').join('') + '</ul><button type="button" class="btn-text danger" data-mem>Forget all of it</button></details>' : '') +
+      '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> (estimate). You can set a spending limit on the website of each service.</p>' +
+      '<div class="btns"><button class="btn-primary" data-ok>Done</button></div>', m => {
+      if (m.querySelector('[data-mem]')) m.querySelector('[data-mem]').onclick = e => { lsSet(LS_MEM, []); const d = e.target.closest('details'); if (d) d.remove(); toast('Forgotten.'); };
+      m.querySelector('#ch-crows').onclick = e => {
+        const a = e.target.closest('[data-conn]'), r = e.target.closest('[data-rm]');
+        if (a) { closeModal(); aiModelMenu(a.dataset.conn); }
+        else if (r) { const k = r.dataset.rm; if (k === 'anthropic') CH.cfg.key = ''; else delete CH.cfg.keys[k]; provFix(); chSaveCfg(); m.querySelector('#ch-crows').innerHTML = rows(); render(); toast('Key removed from this computer.'); }
       };
+      m.querySelector('#ai-confirm').onchange = e => { CH.cfg.confirm = e.target.checked; chSaveCfg(); };
+      m.querySelector('[data-ok]').onclick = closeModal;
     });
   }
   Object.assign(acts, {
@@ -18261,14 +18919,26 @@
       chSaveChats(); chPaint();
     },
     'ai-settings': () => aiSettingsDialog(),
-    'ai-approve': () => { if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },
-    'ai-decline': () => { if (CH.pending) { const p = CH.pending; CH.pending = null; p.resolve(false); chPaint(); } },
+    'ai-model-menu': () => { if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; } aiModelMenu(); },
+    'ai-side': () => { CH.cfg.side = CH.cfg.side === false; chSaveCfg(); chPaint(); },
+    'ai-setup-prov': el => { CH.setupPid = el.dataset.p; chPaint(); },
+    'ai-copy': async el => {
+      const c = curChat(), m = c && c.messages[+el.dataset.i]; if (!m) return;
+      const t = m.content.filter(b => b.type === 'text' && b.text).map(b => b.text).join('\n\n');
+      let ok = false;
+      try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { try { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); ok = document.execCommand('copy'); a.remove(); } catch (e2) { /* ignore */ } }
+      toast(ok ? 'Copied.' : 'Could not copy here. Select the text and copy it by hand.');
+    },
+    'ai-choice': el => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve(el.dataset.v); chPaint(true); } },
+    'ai-choice-skip': () => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve('(The user skipped this question. Choose what seems best, or go on without it.)'); chPaint(true); } },
+    'ai-approve': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },
+    'ai-decline': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(false); chPaint(); } },
     'ai-undo': el => { const c = curChat(); if (c) aiUndo(c, el.dataset.id); },
-    'ai-key-save': async () => { const ok = await aiSaveKey(document.getElementById('ch-key'), document.getElementById('ch-key-msg')); if (ok) chPaint(); },
+    'ai-key-save': async () => { const pid = PROV[CH.setupPid] ? CH.setupPid : 'anthropic'; const ok = await provSaveKey(pid, document.getElementById('ch-key'), document.getElementById('ch-key-msg'), document.getElementById('ch-url')); if (ok) { if (pid === 'anthropic') { CH.cfg.prov = 'anthropic'; chSaveCfg(); } chPaint(); if (pid !== 'anthropic') aiModelMenu(pid); } },
     'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
   });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
-  window.__gcChat = { goalView, CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody };
+  window.__gcChat = { goalView, CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV };
 
   // a chat button on every page (the app's own sidebar has no entry for it)
   (function chFab() {

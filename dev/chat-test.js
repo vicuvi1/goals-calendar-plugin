@@ -11,9 +11,9 @@ const page0 = dark => plugin.replace('<head>', '<head><style>:root{--card-bg:' +
   ';--c-primary:#5b8def;--c-contrast:#fff;--divider-color:rgba(128,128,128,.25);--is-dark-theme:' + (dark ? 1 : 0) + '}body{background:' + (dark ? '#1b1e23' : '#f3f4f6') + '}</style><script>' + mock + '</script>');
 
 // turn a scripted answer into the server-sent events the real API streams
-function sse(ans) {
+function sse(ans, model) {
   const ev = [], push = o => ev.push('event: ' + o.type + '\ndata: ' + JSON.stringify(o) + '\n\n');
-  push({ type: 'message_start', message: { id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], usage: { input_tokens: 1200, cache_read_input_tokens: 4000, output_tokens: 1 } } });
+  push({ type: 'message_start', message: { id: 'msg_test', type: 'message', role: 'assistant', model: model || 'claude-opus-5-5', content: [], usage: { input_tokens: 1200, cache_read_input_tokens: 4000, output_tokens: 1 } } });
   ans.content.forEach((b, i) => {
     const chunks = (s, n) => s.match(new RegExp('[\\s\\S]{1,' + n + '}', 'g')) || [''];
     if (b.type === 'text') { push({ type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } }); chunks(b.text, 17).forEach(c => push({ type: 'content_block_delta', index: i, delta: { type: 'text_delta', text: c } })); }
@@ -23,6 +23,22 @@ function sse(ans) {
   });
   push({ type: 'message_delta', delta: { stop_reason: ans.stop_reason || (ans.content.some(b => b.type === 'tool_use') ? 'tool_use' : 'end_turn') }, usage: { output_tokens: 350 } });
   push({ type: 'message_stop' });
+  return ev.join('');
+}
+
+// the same for services that speak the OpenAI format (OpenRouter, Gemini)
+function osse(ans) {
+  const ev = [], push = o => ev.push('data: ' + JSON.stringify(o) + '\n\n'), d = (delta, fin) => push({ id: 'gen', choices: [{ index: 0, delta, finish_reason: fin || null }] });
+  if (ans.reasoning) { d({ role: 'assistant', reasoning: ans.reasoning.slice(0, 5), reasoning_details: [{ type: 'reasoning.text', text: ans.reasoning.slice(0, 5), index: 0, format: 'x' }] }); d({ reasoning: ans.reasoning.slice(5), reasoning_details: [{ type: 'reasoning.text', text: ans.reasoning.slice(5), signature: 'rsig', index: 0 }] }); }
+  if (ans.text) (ans.text.match(/[\s\S]{1,13}/g) || []).forEach(c => d({ content: c }));
+  (ans.calls || []).forEach((c, i) => {
+    const args = JSON.stringify(c.input);
+    if (ans.whole) d({ tool_calls: [Object.assign({ index: 0, id: c.id, type: 'function', function: { name: c.name, arguments: args } }, c.extra || {})] });
+    else { d({ tool_calls: [{ index: i, id: c.id, type: 'function', function: { name: c.name, arguments: '' } }] }); (args.match(/[\s\S]{1,7}/g) || []).forEach(x => d({ tool_calls: [{ index: i, function: { arguments: x } }] })); }
+  });
+  d({}, (ans.calls || []).length ? 'tool_calls' : 'stop');
+  push({ id: 'gen', choices: [], usage: Object.assign({ prompt_tokens: 3000, completion_tokens: 200 }, ans.cost != null ? { cost: ans.cost } : {}) });
+  ev.push('data: [DONE]\n\n');
   return ev.join('');
 }
 
@@ -44,8 +60,30 @@ function sse(ans) {
       const ans = queue.shift();
       if (!ans) return r.fulfill({ status: 500, headers: cors, contentType: 'application/json', body: '{"error":{"message":"test queue empty"}}' });
       if (ans.status) return r.fulfill({ status: ans.status, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: { message: ans.message } }) });
-      return r.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'text/event-stream' }, cors), body: sse(ans) });
+      return r.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'text/event-stream' }, cors), body: sse(ans, body.model) });
     });
+    const oq = [], oreqs = [];
+    const other = async r => {
+      const rq = r.request(), u = rq.url(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, good = /^Bearer (sk-or-good|AIza-good)$/.test(rq.headers().authorization || '');
+      if (rq.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      const json = (st, o) => r.fulfill({ status: st, headers: cors, contentType: 'application/json', body: JSON.stringify(o) });
+      if (/\/key$/.test(u)) return json(good ? 200 : 401, { data: {} });
+      if (/openrouter\.ai\/api\/v1\/models$/.test(u)) return json(200, { data: [
+        { id: 'acme/big-pro', name: 'Acme: Big Pro', description: 'A large model for hard planning.', pricing: { prompt: '0.000003', completion: '0.000015' }, supported_parameters: ['tools', 'reasoning'] },
+        { id: 'acme/small-flash', name: 'Acme: Small Flash', description: 'Fast and cheap.', pricing: { prompt: '0', completion: '0' }, supported_parameters: ['tools'] },
+        { id: 'acme/big-pro:batch', name: 'Acme: Big Pro (batch)', pricing: { prompt: '0.000001', completion: '0.000005' }, supported_parameters: ['tools'] },
+        { id: 'acme/no-tools', name: 'Acme: No Tools', pricing: { prompt: '0.000001', completion: '0.000001' }, supported_parameters: ['temperature'] }] });
+      if (/googleapis\.com\/v1beta\/openai\/models$/.test(u)) return good ? json(200, { object: 'list', data: [{ id: 'models/gemini-9-pro', object: 'model' }, { id: 'models/gemini-embedding-1', object: 'model' }, { id: 'models/veo-3', object: 'model' }] }) : json(400, [{ error: { code: 400, message: 'Please pass a valid API key' } }]);
+      if (/\/chat\/completions$/.test(u)) {
+        oreqs.push({ url: u, body: JSON.parse(rq.postData()), headers: rq.headers() });
+        const ans = oq.shift(); if (!ans) return json(500, { error: { message: 'test queue empty' } });
+        if (ans.status) return json(ans.status, { error: { message: ans.message } });
+        return r.fulfill({ status: 200, headers: Object.assign({ 'content-type': 'text/event-stream' }, cors), body: osse(ans) });
+      }
+      return json(404, {});
+    };
+    await page.route('https://openrouter.ai/**', other);
+    await page.route('https://generativelanguage.googleapis.com/**', other);
     await page.goto('http://plugin.test/');
     await page.waitForSelector('.tab.active');
     const day = n => page.evaluate(k => { const x = new Date(); x.setDate(x.getDate() + k); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }, n);
@@ -77,7 +115,7 @@ function sse(ans) {
     ok('headers: key, version, browser access, betas', h1['x-api-key'] === 'sk-ant-good' && h1['anthropic-version'] === '2026-10-21' && h1['anthropic-dangerous-direct-browser-access'] === 'true' && /server-side-fallback-2026-07-01/.test(h1['anthropic-beta']));
     const b1 = reqs[0].body;
     ok('body: model, adaptive thinking, effort, fallbacks, caching, stream', b1.model === 'claude-opus-5-5' && b1.thinking.type === 'adaptive' && b1.output_config.effort === 'medium' && b1.fallbacks === 'default' && b1.cache_control.type === 'ephemeral' && b1.stream === true && b1.tool_choice === undefined);
-    ok('13 tools, all with eager input streaming', b1.tools.length === 13 && b1.tools.every(t => t.eager_input_streaming === true));
+    ok('27 tools, all with eager input streaming', b1.tools.length === 27 && b1.tools.every(t => t.eager_input_streaming === true));
     ok('first user message carries the current time', /^Current local time: /.test(b1.messages[0].content[0].text));
     const m2 = reqs[1].body.messages;
     ok('assistant turn echoed back unchanged (thinking + signature + tool_use)', m2[1].role === 'assistant' && m2[1].content[0].type === 'thinking' && m2[1].content[0].signature === 'sig1' && m2[1].content[1].id === 'tu1' && JSON.stringify(m2[1].content[1].input) === '{}');
@@ -88,6 +126,9 @@ function sse(ans) {
     ok('model text cannot inject HTML', await page.locator('.ch-md script').count() === 0);
     ok('thinking shown as a collapsed note, tool shown as a quiet line', await page.locator('.ch-think').count() === 1 && /Looked at all your goals/.test(await page.locator('.ch-tool').first().textContent()));
     ok('cost is counted', await page.evaluate(() => window.__gcChat.CH.chats[0].cost > 0));
+    const meta1 = await page.locator('.ch-meta').textContent();
+    ok('under the answer: time, tokens and cost of that answer', await page.locator('.ch-meta').count() === 1 && /\d s/.test(meta1) && /11,100 tokens/.test(meta1) && /10,400 read/.test(meta1) && /700 written/.test(meta1) && /\$0\.0\d+/.test(meta1) && /Opus 5\.5 · 2 steps/.test(meta1), meta1);
+    ok('the message sent to the API carries only role and content', reqs[1].body.messages.every(m => Object.keys(m).sort().join() === 'content,role'));
     await shot('2-report');
 
     // 2. changes: preview card, approve, undo
@@ -166,6 +207,139 @@ function sse(ans) {
     ok('chat survives a reload', await page.locator('.ch-it').count() === 1 && await page.locator('.ch-row.me').count() >= 6);
     await page.click('[data-act=ai-new]');
     ok('new chat shows the suggestions again', await page.locator('.ch-sg').count() === 6);
+    // 8b. 2.36.0: model picker, planning tools, questions with buttons, more changes
+    await page.evaluate(() => { window.__gcChat.CH.cfg.lean = false; });
+    ok('the model button under the box shows the model', /Opus 5\.5 · Balanced/.test(await page.locator('#ch-pick').textContent()));
+    await page.click('#ch-pick');
+    ok('picker: four models, each says what to use it for', await page.locator('.ch-mod').count() === 4 && await page.locator('.ch-mod >> text=Use it for:').count() === 4 && await page.locator('.ch-eff').count() === 3 && /A new big goal/.test(await page.locator('.ch-guide').textContent()));
+    await shot('7-models');
+    await page.click('.ch-mod[data-m=claude-haiku-5-5]'); await page.click('.ch-eff[data-e=low]');
+    ok('picker: the choice is marked and kept', await page.locator('.ch-mod.on[data-m=claude-haiku-5-5]').count() === 1 && await page.evaluate(() => JSON.parse(localStorage.getItem('gc_ai_cfg')).model === 'claude-haiku-5-5'));
+    await page.click('.modal [data-x]');
+    queue.push({ content: [{ type: 'thinking', thinking: 'quick', signature: 'sigH' }, { type: 'text', text: 'Hi.' }] });
+    await page.fill('#ch-text', 'hi'); await page.keyboard.press('Enter'); await idle();
+    ok('Haiku: right model and effort, no server fallback asked for', last().body.model === 'claude-haiku-5-5' && last().body.output_config.effort === 'low' && last().body.fallbacks === undefined && !!last().body.thinking.block_binding);
+    ok('Haiku answer is priced with Haiku prices', await page.evaluate(() => { const C = window.__gcChat, m = C.CH.chats[0].messages; const x = m[m.length - 1].meta; return x.model === 'claude-haiku-5-5' && x.usd > 0 && x.usd < 0.001; }));
+    await page.click('#ch-pick'); await page.click('.ch-mod[data-m=claude-opus-5-5]'); await page.click('.ch-eff[data-e=medium]'); await page.click('.modal [data-x]');
+    const d0 = await day(0), d13 = await day(13), d30 = await day(-30);
+    queue.push({ content: [
+      { type: 'tool_use', id: 'n1', name: 'get_calendar', input: { from: d0, to: d13 } },
+      { type: 'tool_use', id: 'n2', name: 'check_goal_feasibility', input: { goal_id: 'es' } },
+      { type: 'tool_use', id: 'n3', name: 'propose_schedule', input: { goal_id: 'es', include_scheduled: true, fill_percent: 80 } },
+      { type: 'tool_use', id: 'n4', name: 'search_tasks', input: { query: 'VOCABULARY' } },
+      { type: 'tool_use', id: 'n5', name: 'get_time_stats', input: { from: d30, to: d0 } },
+      { type: 'tool_use', id: 'n6', name: 'remember', input: { note: 'Prefers to study in the morning' } },
+      { type: 'tool_use', id: 'n7', name: 'get_task', input: { task_id: 't3' } },
+    ] });
+    queue.push({ content: [{ type: 'tool_use', id: 'n8', name: 'ask_user', input: { question: 'Which week should I plan?', options: ['This week', 'Next week'] } }] });
+    queue.push({ content: [{ type: 'text', text: 'Fine, next week it is.' }] });
+    await page.fill('#ch-text', 'plan my week'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.ch-q-b');
+    const rq1 = reqs[reqs.length - 1], rr = results(rq1), J = k => JSON.parse(rr[k].content);
+    ok('switching back to Opus: fallback asked again, the other model\'s thinking is left out', rq1.body.model === 'claude-opus-5-5' && rq1.body.fallbacks === 'default' && !rq1.body.messages.some(m => m.role === 'assistant' && m.content.some(b => b.signature === 'sigH')));
+    ok('seven planning tools answered without errors', rr.length === 7 && rr.every(r => !r.is_error), JSON.stringify(rr.filter(r => r.is_error)));
+    ok('calendar: 14 days with limit, planned and free minutes', J(0).days.length === 14 && J(0).days.every(x => x.limit_min >= 0 && x.free_min >= 0 && Array.isArray(x.tasks)) && J(0).total_free_min > 0);
+    ok('feasibility: capacity, work needed and a verdict', J(1).capacity_min > 0 && typeof J(1).verdict === 'string' && J(1).work_needed_min != null, JSON.stringify(J(1)));
+    ok('schedule proposal: every task gets a day from today on, nothing is changed', J(2).placements.length > 0 && J(2).placements.every(x => x.day >= d0 && x.task_id) && /Nothing was changed/.test(J(2).note), JSON.stringify(J(2)).slice(0, 300));
+    ok('proposal respects the 80% fill', J(2).days_after.every(x => x.planned_min <= x.limit_min * 0.8 + 1 || J(2).did_not_fit > 0), JSON.stringify(J(2).days_after));
+    ok('search ignores upper and lower case', J(3).count >= 1 && /ocabulary/.test(J(3).tasks[0].title));
+    ok('time stats: by goal and by weekday', Array.isArray(J(4).minutes_by_goal) && J(4).by_weekday.length === 7);
+    ok('a remembered fact is stored on this computer and comes back in the overview', J(5).ok && await page.evaluate(() => window.__gcChat.toolOverview().things_to_remember_about_the_user[0] === 'Prefers to study in the morning'));
+    ok('question card with two buttons; the send button is not a stop button', await page.locator('.ch-q-b').count() === 2 && await page.locator('#ch-send').getAttribute('aria-label') === 'Send');
+    await shot('8-question');
+    await page.click('.ch-q-b >> nth=1'); await idle();
+    ok('the clicked answer goes back to Claude and is shown', JSON.parse(results(last())[0].content).answer === 'Next week' && /Next week/.test(await page.locator('.ch-q-a').textContent()));
+    await shot('9-planning');
+    // a typed answer works too
+    queue.push({ content: [{ type: 'tool_use', id: 'n9', name: 'ask_user', input: { question: 'Morning or evening?', options: ['Morning', 'Evening'] } }] });
+    queue.push({ content: [{ type: 'text', text: 'Ok.' }] });
+    await page.fill('#ch-text', 'again'); await page.keyboard.press('Enter'); await page.waitForSelector('.ch-q-b');
+    await page.fill('#ch-text', 'at lunch'); await page.keyboard.press('Enter'); await idle();
+    ok('a typed answer to a question goes back as the answer', JSON.parse(results(last())[0].content).answer === 'at lunch');
+    // settings changes with undo
+    queue.push({ content: [{ type: 'tool_use', id: 'n10', name: 'set_day_limits', input: { limits: { monday: 240, sunday: 0 } } }, { type: 'tool_use', id: 'n11', name: 'set_days_off', input: { add: [{ from: await day(20), to: await day(22), label: 'Trip' }] } }, { type: 'tool_use', id: 'n12', name: 'add_steps', input: { task_id: 't3', steps: [{ title: 'Step one', minutes: 10 }, { title: 'Step two', minutes: 15 }] } }, { type: 'tool_use', id: 'n13', name: 'update_tasks', input: { changes: [{ task_id: 't3', notes: 'Use the red deck' }] } }] });
+    queue.push({ content: [{ type: 'text', text: 'Changed.' }] });
+    const lim0 = await page.evaluate(() => window.__gcChat.toolOverview().daily_limit_min_by_weekday.monday);
+    await page.fill('#ch-text', 'more time on monday, trip in 3 weeks'); await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-act=ai-approve]');
+    const pv = await page.locator('.ch-acts').last().textContent();
+    ok('previews in plain words: limits, day off, steps, notes', /daily limits: Sun 0m|daily limits:.*Mon 4h/.test(pv) && /Day off:.*Trip/.test(pv) && /into 2 steps/.test(pv) && /write notes/.test(pv), pv);
+    await page.click('[data-act=ai-approve]'); await idle();
+    const ov2 = await page.evaluate(() => window.__gcChat.toolOverview());
+    ok('limits and day off are saved', ov2.daily_limit_min_by_weekday.monday === 240 && ov2.daily_limit_min_by_weekday.sunday === 0 && ov2.days_off.some(x => x.label === 'Trip'), JSON.stringify(ov2.days_off));
+    ok('steps and notes are on the task', await page.evaluate(async () => { const ts = await window.PluginAPI.getTasks(); return ts.filter(t => t.parentId === 't3').length === 2 && ts.find(t => t.id === 't3').notes === 'Use the red deck'; }));
+    await page.click('.ch-act:has-text("daily limits") [data-act=ai-undo]'); await page.waitForFunction(m => window.__gcChat.toolOverview().daily_limit_min_by_weekday.monday === m, lim0);
+    ok('undo puts the old limits back', true);
+    // deleting always asks, even with "ask me first" off
+    await page.evaluate(() => { window.__gcChat.CH.cfg.confirm = false; });
+    const n0 = await page.evaluate(async () => (await window.PluginAPI.getTasks()).length);
+    queue.push({ content: [{ type: 'tool_use', id: 'n14', name: 'delete_tasks', input: { task_ids: ['t3'] } }] });
+    queue.push({ content: [{ type: 'text', text: 'Left it.' }] });
+    await page.fill('#ch-text', 'delete the vocab task'); await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-act=ai-decline]');
+    ok('delete asks first even when asking is switched off, and says it cannot be undone', /cannot be undone/.test(await page.locator('.ch-acts').last().textContent()));
+    await page.click('[data-act=ai-decline]'); await idle();
+    ok('declined delete removes nothing', await page.evaluate(async () => (await window.PluginAPI.getTasks()).length) === n0 && results(last())[0].is_error === true);
+    await page.evaluate(() => { window.__gcChat.CH.cfg.confirm = true; });
+    ok('every tool has a runner and a valid schema', await page.evaluate(() => { const C = window.__gcChat; return C.AI_TOOLS.every(t => typeof C.AI_RUN[t.name] === 'function' && t.input_schema.type === 'object' && t.description.length > 20); }));
+    await page.click('[data-act=ai-new]');
+    // 8c. 2.36.0: other AI services: OpenRouter and Gemini
+    await page.click('#ch-pick'); await page.click('.ch-ptab[data-p=openrouter]');
+    ok('a service without a key shows how to connect it', await page.locator('#mm-key').count() === 1 && /openrouter\.ai/.test(await page.locator('.ch-conn').textContent()));
+    await page.fill('#mm-key', 'sk-or-wrong'); await page.click('[data-mm=connect]');
+    await page.waitForFunction(() => /did not accept/.test(document.getElementById('mm-msg').textContent));
+    await page.fill('#mm-key', 'sk-or-good'); await page.click('[data-mm=connect]');
+    await page.waitForSelector('.ch-mrow');
+    ok('OpenRouter: the model list is loaded live; models without tools and batch copies are left out', await page.locator('.ch-mrow').count() === 2 && /\$3 in · \$15 out/.test(await page.locator('.ch-mrow').first().textContent()) && /free/.test(await page.locator('.ch-mrow').nth(1).textContent()));
+    await page.fill('#mm-q', 'big PRO');
+    ok('search narrows the list and keeps the cursor in the box', await page.locator('.ch-mrow').count() === 1 && await page.evaluate(() => document.activeElement.id === 'mm-q'));
+    await shot('10-openrouter');
+    await page.click('.ch-mrow');
+    ok('the chosen model is now in use', /Now using: OpenRouter · Acme: Big Pro/.test(await page.locator('.ch-now').textContent()) && /Acme: Big Pro/.test(await page.locator('#ch-pick').textContent()));
+    await page.click('.modal [data-x]');
+    oq.push({ reasoning: 'Let me look at the goals.', calls: [{ id: 'call:1', name: 'get_overview', input: {} }, { id: 'call_2', name: 'search_tasks', input: { query: 'vocabulary' } }] });
+    oq.push({ text: 'You have **three goals**. All fine.', cost: 0.0123 });
+    await page.fill('#ch-text', 'how many goals do I have'); await page.keyboard.press('Enter'); await idle();
+    const o1 = oreqs[0], o2 = oreqs[1];
+    ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 27 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
+    ok('system prompt first, then the user message with the time line', o1.body.messages[0].role === 'system' && o1.body.messages[1].role === 'user' && /^Current local time: /.test(o1.body.messages[1].content));
+    const am = o2.body.messages[2];
+    ok('the assistant turn goes back whole: both tool calls, arguments joined, reasoning data with its signature', am.role === 'assistant' && am.tool_calls.length === 2 && am.tool_calls[0].id === 'call_1' && am.tool_calls[1].function.arguments === '{"query":"vocabulary"}' && am.reasoning_details[0].text === 'Let me look at the goals.' && am.reasoning_details[0].signature === 'rsig' && am._in === undefined);
+    ok('each tool result goes back as its own tool message', o2.body.messages[3].role === 'tool' && o2.body.messages[3].tool_call_id === 'call_1' && JSON.parse(o2.body.messages[3].content).goals.length === 3 && o2.body.messages[4].tool_call_id === 'call_2');
+    const metaO = await page.locator('.ch-meta').last().textContent();
+    ok('answer shown with the cost the service reported, tokens and model name', /three goals/.test(await page.locator('.ch-thread').textContent()) && /\$0\.0243/.test(metaO) && /6,400 tokens/.test(metaO) && /Acme: Big Pro · 2 steps/.test(metaO), metaO);
+    ok('the reasoning is shown as a thought note', await page.locator('.ch-think').count() >= 1);
+    // Gemini: a call arrives whole with Google's extra data, which must go back untouched; no price is reported
+    await page.click('#ch-pick'); await page.click('.ch-ptab[data-p=gemini]');
+    await page.fill('#mm-key', 'AIza-good'); await page.click('[data-mm=connect]'); await page.waitForSelector('.ch-mrow');
+    ok('Gemini: only chat models are listed', await page.locator('.ch-mrow').count() === 1 && /gemini-9-pro/.test(await page.locator('.ch-mrow').textContent()));
+    await page.click('.ch-mrow'); await page.click('.modal [data-x]');
+    oq.push({ whole: true, calls: [{ id: 'g1', name: 'get_calendar', input: { from: d0, to: d0 }, extra: { extra_content: { google: { thought_signature: 'GSIG' } } } }] });
+    oq.push({ text: 'Today is light.' });
+    await page.fill('#ch-text', 'and today?'); await page.keyboard.press('Enter'); await idle();
+    const g1 = oreqs[oreqs.length - 2], g2 = oreqs[oreqs.length - 1];
+    ok('Gemini request: Google address, key, model, thinking depth, usage asked', /generativelanguage\.googleapis\.com\/v1beta\/openai\/chat\/completions$/.test(g1.url) && g1.headers.authorization === 'Bearer AIza-good' && g1.body.model === 'gemini-9-pro' && g1.body.reasoning_effort === 'medium' && g1.body.stream_options.include_usage === true);
+    ok('turns written by another model are passed on as plain text only', g1.body.messages.every(m => m.role !== 'tool' && !m.tool_calls) && g1.body.messages.some(m => m.role === 'assistant' && /three goals/.test(m.content)));
+    const gm = g2.body.messages[g2.body.messages.length - 2];
+    ok('Gemini\'s own call goes back with its thought signature', gm.tool_calls[0].extra_content.google.thought_signature === 'GSIG' && g2.body.messages[g2.body.messages.length - 1].role === 'tool');
+    ok('no price from the service: the line says so instead of inventing one', /cost not reported/.test(await page.locator('.ch-meta').last().textContent()));
+    // an optional setting is refused once: asked again without it
+    oq.push({ status: 400, message: 'Unknown parameter reasoning_effort' }); oq.push({ text: 'Ok then.' });
+    await page.fill('#ch-text', 'thanks'); await page.keyboard.press('Enter'); await idle();
+    ok('a refused extra setting is dropped and the answer still comes', oreqs[oreqs.length - 1].body.reasoning_effort === undefined && /Ok then/.test(await page.locator('.ch-thread').textContent()));
+    // back to Claude in the same chat
+    await page.click('#ch-pick'); await page.click('.ch-ptab[data-p=anthropic]'); await page.click('.ch-mod[data-m=claude-sonnet-5-5]'); await page.click('.modal [data-x]');
+    queue.push({ content: [{ type: 'text', text: 'Back with Claude.' }] });
+    await page.fill('#ch-text', 'one more'); await page.keyboard.press('Enter'); await idle();
+    const cb = last().body;
+    ok('back to Claude: a clean history (role + content only, no foreign reasoning, every tool call answered)', cb.model === 'claude-sonnet-5-5' && cb.messages.every(m => Object.keys(m).sort().join() === 'content,role') && !cb.messages.some(m => m.content.some(b => b.type === 'thinking')) && cb.messages.every((m, i) => m.role !== 'assistant' || m.content.filter(b => b.type === 'tool_use').every(u => cb.messages[i + 1].content.some(b => b.type === 'tool_result' && b.tool_use_id === u.id))));
+    await page.click('[data-act=ai-settings]');
+    ok('settings list the three connected services', await page.locator('.ch-crow').count() === 4 && await page.locator('.ch-crow [data-rm]').count() === 3);
+    await page.click('.modal [data-ok]');
+    await page.click('[data-act=ai-side]');
+    ok('the list of chats can be hidden', !(await page.locator('#ch-side').isVisible()));
+    await page.click('[data-act=ai-side]');
+    await page.click('.ch-side [data-act=ai-new]');
     // 9. typing with real keys is not taken by the page's keyboard shortcuts
     await page.click('#ch-text'); await page.keyboard.type('n g t ? / d 1 2 hello', { delay: 5 });
     ok('typed text stays in the box and the page did not move', await page.inputValue('#ch-text') === 'n g t ? / d 1 2 hello' && await page.locator('#ch-root').count() === 1 && await page.locator('.modal').count() === 0);
