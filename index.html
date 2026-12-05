@@ -1560,8 +1560,11 @@
 .ch-attn-t{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .ch-attn-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-attn-t i{font-style:normal;font-size:.8rem;color:var(--text-color-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-attn-s{font-weight:700;color:#c2410c}
-.ch-attn-s.off{color:#b91c1c}
+.ch-attn-s{font-weight:700;color:var(--amber)}
+.ch-attn-s.off{color:var(--danger)}
+:root[data-dark="1"] .ch-attn-s{color:#fdba74}
+:root[data-dark="1"] .ch-attn-s.off{color:#fca5a5}
+:root[data-dark="1"] .ch-flow.warn .ic{color:#fdba74}
 .ch-attn-b{flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 12px;font-size:.8rem;background:transparent!important;color:var(--pri)!important;border:1px solid var(--pri)!important;box-shadow:none!important}
 .ch-attn-b:hover{background:var(--pri)!important;color:var(--pri-on)!important}
 .ch-empty{max-width:900px}
@@ -1587,6 +1590,62 @@
 .ch-nx:hover .ic,.ch-nx:focus-visible .ic{color:var(--pri-on)}
 
 .ch-scrim{display:none}
+
+/* 2.42.0: try again, copy, jump to the newest message, wide tables */
+.ch-main{position:relative}
+.ch-retry,.ch-copy{display:inline-flex;align-items:center;gap:4px}
+.ch-retry .ic,.ch-copy .ic{width:13px;height:13px}
+.ch-retry{margin-left:auto;background:none;border:none;color:var(--text-color-muted);font:inherit;font-size:inherit;cursor:pointer;padding:2px 6px;border-radius:6px}
+.ch-retry:hover,.ch-retry:focus-visible{color:var(--pri);background:var(--hover);outline:none}
+.ch-retry + .ch-copy{margin-left:0}
+.ch-mact{margin-left:auto;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.ch-mact .ch-retry,.ch-mact .ch-copy{margin-left:0}
+.ch-down{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--text-color);box-shadow:0 4px 16px rgba(0,0,0,.15);cursor:pointer}
+.ch-down[hidden]{display:none}
+.ch-down .ic{width:16px;height:16px;transform:rotate(90deg)}
+.ch-down:hover{border-color:var(--pri);color:var(--pri)}
+.ch-md table{display:block;overflow-x:auto;max-width:100%}
+
+/* 2.43.0: sources, goal cards, long chat, @ picker, search, rename */
+.ch-src{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 2px;font-size:.8rem}
+.ch-src>span{display:inline-flex;align-items:center;gap:4px;color:var(--text-color-muted);font-weight:600}
+.ch-src .ic{width:13px;height:13px}
+.ch-src a{display:inline-flex;align-items:center;gap:5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 9px 2px 3px;color:inherit;text-decoration:none;background:var(--surface)}
+.ch-src a b{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:50%;background:var(--hover);font-size:.68rem}
+.ch-src a:hover{border-color:var(--pri)}
+.ch-gc{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--gc,var(--pri));border-radius:12px;background:var(--surface);cursor:pointer;max-width:520px;transition:transform .1s}
+.ch-gc:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--gc,var(--pri)) 50%,var(--line))}
+.ch-gc-h{display:flex;align-items:center;gap:8px;min-width:0}
+.ch-gc-h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ch-gc-d{flex:none;width:9px;height:9px;border-radius:50%;background:var(--gc,var(--pri))}
+.ch-gc-p{margin-left:auto;font-weight:800}
+.ch-gc-bar{position:relative;display:block;height:8px;border-radius:99px;background:var(--hover);overflow:visible}
+.ch-gc-bar i{display:block;height:100%;border-radius:99px;background:var(--gc,var(--pri))}
+.ch-gc-bar em{position:absolute;top:-3px;width:2px;height:14px;margin-left:-1px;background:var(--text-color);opacity:.55;border-radius:2px}
+.ch-gc-n{font-size:.8rem;color:var(--text-color-muted)}
+.ch-long{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));background:color-mix(in srgb,var(--amber) 9%,var(--surface));border-radius:12px;font-size:.85rem}
+.ch-long .ic{width:15px;height:15px;color:var(--amber);flex:none}
+.ch-long span{flex:1;min-width:0}
+.ch-long .btn-primary{flex:none;padding:5px 12px;font-size:.82rem}
+.ch-box{position:relative}
+.ch-at{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.ch-at[hidden]{display:none}
+.ch-at-h{padding:2px 8px 4px}
+.ch-at-i{display:flex;align-items:center;gap:8px;text-align:left;border:none;background:transparent;color:inherit;font:inherit;padding:7px 8px;border-radius:8px;cursor:pointer}
+.ch-at-i b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ch-at-i.on,.ch-at-i:hover{background:var(--hover)}
+.ch-atbtn{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text-color-muted);font:inherit;font-weight:700;cursor:pointer}
+.ch-atbtn:hover{border-color:var(--pri);color:var(--pri)}
+.ch-find{display:flex;align-items:center;gap:6px;margin:8px 0 2px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--field,transparent)}
+.ch-find .ic{width:14px;height:14px;color:var(--text-color-muted);flex:none}
+.ch-find input{flex:1;min-width:0;border:none!important;background:transparent!important;box-shadow:none!important;outline:none;font:inherit;font-size:.85rem;padding:7px 0;color:inherit}
+.ch-it[hidden],.ch-grp[hidden]{display:none}
+button.ch-title{display:inline-flex;align-items:center;gap:6px;min-width:0;border:none;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:3px 6px;margin-left:-6px;border-radius:8px;text-align:left}
+button.ch-title .ic{width:13px;height:13px;opacity:0;color:var(--text-color-muted);flex:none}
+button.ch-title:hover{background:var(--hover)}
+button.ch-title:hover .ic,button.ch-title:focus-visible .ic{opacity:1}
+.ch-title-in{font:inherit;font-weight:700;width:100%;max-width:420px;border:1px solid var(--pri);border-radius:8px;padding:3px 8px;background:var(--surface);color:inherit;outline:none}
+@media (max-width:800px){.ch-long{flex-wrap:wrap}.ch-long span{flex-basis:calc(100% - 30px)}.ch-atbtn{display:none}}
 /* 2.41.1: phone layout. The chat takes the screen; the list of chats slides over it */
 .ch-flow{white-space:nowrap;flex:none}
 #ch-text::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1797,7 +1856,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   const CARD_SORTS = ['attention', 'priority', 'deadline', 'mine'];
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","pin":"<path d=\"M9 3h6l-1 6 4 4H6l4-4z\"/><path d=\"M12 13v8\"/>"};
+  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","pin":"<path d=\"M9 3h6l-1 6 4 4H6l4-4z\"/><path d=\"M12 13v8\"/>","copy":"<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/>","pencil":"<path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13 7l4 4\"/>"};
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function ring(pct, color, size) {
     size = size || 54; const r = (size - 8) / 2, c = 2 * Math.PI * r, m = size / 2;
@@ -2322,7 +2381,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.42.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.44.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18173,7 +18232,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     CH.chats = list;
   }
   function curChat() { return CH.chats.find(c => c.id === CH.curId) || null; }
-  function newChat() { const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
+  function newChat() {
+    // 2.42.1: an empty chat is used again instead of adding another "New chat" to the list
+    CH.chats = CH.chats.filter(x => x.messages.length || x.id === CH.curId);
+    const empty = CH.chats.find(x => !x.messages.length); if (empty) { CH.chats = [empty].concat(CH.chats.filter(x => x !== empty)); CH.curId = empty.id; empty.updated = Date.now(); return empty; }
+    const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
   function spendMonth() { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) ? s.usd || 0 : 0; }
   // spend per service: this month (usd, tokens) and in total (to count a balance down from the day it was typed in)
   function addSpend(usd, pid, tok) {
@@ -18192,7 +18255,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   function costOf(model, u) {
     const p = AI_MODELS[model] || AI_MODELS[curModel()];
     const k = p.big && (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) > 100000 ? p.big : 1; // long prompts cost more on this model
-    return k * ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6;
+    return k * ((u.input_tokens || 0) * p.inP + (u.cache_creation_input_tokens || 0) * p.cw + (u.cache_read_input_tokens || 0) * p.cr + (u.output_tokens || 0) * p.outP) / 1e6 +
+      ((u.server_tool_use && u.server_tool_use.web_search_requests) || 0) * 0.01; // a web search costs about a cent
   }
 
 
@@ -18760,9 +18824,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '- Delete tasks only when the user clearly asked for it.',
     '',
     'Be a proactive coach:',
-    '- You are the user\'s coach and tutor, not only an answer machine. In a new chat, look at get_overview before you answer. Every time, also look at the bigger picture: if a goal is behind, a deadline or sub-goal is near, tasks are overdue, or a day is overloaded, say it in one short honest line, even when they asked about something else ("By the way, math is behind: you need about 18 h a week and did 1.7 h.").',
+    '- You are the user\'s coach and tutor, not only an answer machine. The first message of a chat carries a planner snapshot: use it to answer quick questions without tools, and call get_overview or other tools when you need details, ids or anything that may have changed. Every time, also look at the bigger picture: if a goal is behind, a deadline or sub-goal is near, tasks are overdue, or a day is overloaded, say it in one short honest line, even when they asked about something else ("By the way, math is behind: you need about 18 h a week and did 1.7 h.").',
     '- When you need facts from the user to help well (priorities, free time, what blocks them, what they prefer), ask with ask_questions instead of guessing, and say in one line why ("so I can plan this properly").',
     '- End almost every answer with 2 to 4 next steps the user can click: each on its own line at the very end, starting with "→ ", written as the user\'s own short words (under 60 characters), concrete and about their real goals, the most useful first. Examples: "→ Plan the next step for Spanish", "→ Help me catch up on math", "→ Set my priorities for this week". Leave them out only while you wait for answers to ask_user or ask_questions.',
+    '- When you talk about how one goal stands, put [[goal:GOAL_ID]] on its own line (its real id): the user sees a live card with its progress bar and status. At most 3 cards per answer, and do not repeat the numbers the card already shows.',
+    '- You can search the web (web_search) when it really helps and the planner cannot tell: good learning resources, how an exam works, how long something usually takes, tips. At most 2 searches per answer; keep it short and practical.',
     '- You can look at everything in the planner at any time. Change things only when the user asked for a change, or picked a next step that clearly asks for one. Otherwise offer the change as a next step. Never change things on your own just because it seems useful.',
     '',
     'How to plan well:',
@@ -18794,13 +18860,17 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     return messages.map(m => {
       let c = m.content;
       if (m.role === 'assistant' && m.req && m.req !== cur) { c = c.filter(b => b.type !== 'thinking' && b.type !== 'redacted_thinking'); if (!c.length) c = [{ type: 'text', text: '(no text)' }]; }
+      if (m.role === 'assistant' && !webOn() && c.some(b => b.type === 'server_tool_use' || b.type === 'web_search_tool_result')) { c = c.filter(b => b.type !== 'server_tool_use' && b.type !== 'web_search_tool_result').map(b => b.type === 'text' && b.citations ? { type: 'text', text: b.text } : b); if (!c.length) c = [{ type: 'text', text: '(no text)' }]; }
       return { role: m.role, content: c };
     });
   }
+  // 2.43.0: Claude may search the web (the basic version: no container to carry between requests)
+  const WEB_TOOL = { type: 'web_search_20250305', name: 'web_search', max_uses: 3 };
+  const webOn = () => CH.cfg.web !== false && !CH.noWeb;
   function aiBody(messages, lean) {
     const b = {
       model: curModel(), max_tokens: 64000, stream: true,
-      system: [{ type: 'text', text: AI_SYSTEM }], tools: AI_TOOL_DEFS, messages: wire(messages),
+      system: [{ type: 'text', text: AI_SYSTEM }], tools: webOn() ? AI_TOOL_DEFS.concat([WEB_TOOL]) : AI_TOOL_DEFS, messages: wire(messages),
       thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: curEffort() },
       cache_control: { type: 'ephemeral' },
     };
@@ -18828,6 +18898,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       const m = (j && j.error && j.error.message) || '';
       // an optional beta feature was refused: carry on without the extras
       if (res.status === 400 && !lean && /beta|fallback|block_binding|prefix_mismatch/i.test(m)) { CH.cfg.lean = true; chSaveCfg(); continue; }
+      if (res.status === 400 && webOn() && /web.?search|server.?tool/i.test(m)) { CH.noWeb = true; continue; } // web search not open for this key: go on without it
       if ((res.status === 429 || res.status >= 500) && attempt < 2 && !/credit/i.test(m)) { CH.status = 'Claude is busy, trying again…'; chPaintLive(); await new Promise(r => setTimeout(r, 2500 * (attempt + 1))); continue; }
       throw new Error(friendlyApiError(res.status, j));
     }
@@ -18843,7 +18914,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       if (!data) return;
       let ev; try { ev = JSON.parse(data); } catch (e) { return; }
       if (ev.type === 'message_start') { msg.model = ev.message.model || msg.model; Object.assign(msg.usage, ev.message.usage || {}); }
-      else if (ev.type === 'content_block_start') { const b = JSON.parse(JSON.stringify(ev.content_block)); if (b.type === 'tool_use') { raw[ev.index] = ''; b.input = {}; } msg.content[ev.index] = b; }
+      else if (ev.type === 'content_block_start') { const b = JSON.parse(JSON.stringify(ev.content_block)); if (b.type === 'tool_use' || b.type === 'server_tool_use') { raw[ev.index] = ''; b.input = {}; } msg.content[ev.index] = b; }
       else if (ev.type === 'content_block_delta') {
         const b = msg.content[ev.index], d = ev.delta; if (!b) return;
         if (d.type === 'text_delta') b.text = (b.text || '') + d.text;
@@ -18855,6 +18926,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       else if (ev.type === 'content_block_stop') {
         const b = msg.content[ev.index];
         if (b && b.type === 'tool_use') { const s = raw[ev.index]; try { b.input = s.trim() ? JSON.parse(s) : {}; } catch (e) { b.input = {}; bad[b.id] = s; } }
+        else if (b && b.type === 'server_tool_use' && raw[ev.index] != null) { const s = raw[ev.index]; try { if (s.trim()) b.input = JSON.parse(s); } catch (e) { /* keep what came */ } }
       }
       else if (ev.type === 'message_delta') { if (ev.delta) { msg.stop_reason = ev.delta.stop_reason || msg.stop_reason; if (ev.delta.stop_details) msg.stop_details = ev.delta.stop_details; } Object.assign(msg.usage, ev.usage || {}); }
       else if (ev.type === 'error') throw new Error((ev.error && ev.error.type === 'overloaded_error') ? 'Claude is overloaded at the moment. Try again in a minute.' : 'Claude stopped with an error: ' + ((ev.error && ev.error.message) || 'unknown'));
@@ -19149,12 +19221,31 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (wrote) { try { await hardReload(); } catch (e) { /* ignore */ } }
     return results;
   }
-  async function aiSend(text, flow) {
+  // 2.42.0: a short picture of the planner goes along with the first message of each chat (and again on a new day),
+  // so the coach knows where the user stands before any tool call
+  function snapshotText() {
+    const L = [];
+    try {
+      const fm = m => { m = Math.round(m || 0); return m >= 60 ? Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '') : m + 'm'; };
+      const todayU = unitsOn(S.today).filter(u => u.open && !u.arch), od = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today), sk = chStreak();
+      L.push('Today: planned ' + fm(dayLoad(S.today)) + ' of a ' + fm(limitFor(S.today)) + ' limit' + (dayOff(S.today) ? ' (a day off)' : '') + '; ' + todayU.length + ' open task' + (todayU.length === 1 ? '' : 's') + (todayU.length ? ' (' + todayU.slice(0, 5).map(u => '"' + String(u.t.title).slice(0, 50) + '"').join(', ') + (todayU.length > 5 ? ', …' : '') + ')' : '') + '; ' + od.length + ' overdue; streak ' + sk.n + ' day' + (sk.n === 1 ? '' : 's') + '.');
+      goalProjects().slice(0, 14).forEach(p => {
+        const st = status(p.id), r = r9Status(st), g = st.g;
+        L.push('Goal "' + String(p.title).slice(0, 60) + '" (id ' + p.id + '): ' + r.label + ', ' + r9Num(st) + (g.deadline ? '; deadline ' + g.deadline : '; no end date') + (g.priority ? '; priority ' + g.priority : '') + '.');
+      });
+      const mem = chMem().map(x => x.t).slice(0, 8); if (mem.length) L.push('Remember: ' + mem.join(' | '));
+    } catch (e) { return ''; }
+    const t = L.join('\n'); return t ? 'Planner snapshot (current; call tools for details and task ids):\n' + t.slice(0, 2400) : '';
+  }
+  async function aiSend(text, flow, retry) {
     if (CH.busy) return;
     provFix(); if (!provReady(provId())) { aiModelMenu(); return; }
     text = String(text || '').trim(); if (!text) return;
     let chat = curChat() || newChat();
-    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (flow && flow.guide ? '\n' + flow.guide : '') }, { type: 'text', text: text }];
+    if (!retry) {
+    let snap = ''; if (chat.snapDay !== S.today) { snap = snapshotText(); if (snap) chat.snapDay = S.today; }
+    if (chat.carry && !chat.messages.length) snap += '\nThis chat continues an earlier one ("' + chat.carry.from + '"). What was said there, shortened:\n' + chat.carry.text;
+    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (snap ? '\n' + snap : '') + (flow && flow.guide ? '\n' + flow.guide : '') }, { type: 'text', text: text }];
     chat.notes = [];
     let last = chat.messages[chat.messages.length - 1];
     // a turn that was interrupted before its tool calls were answered must still get an answer for each call
@@ -19168,6 +19259,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     }
     if (last && last.role === 'user') last.content = last.content.concat(content); else chat.messages.push({ role: 'user', content: content });
     if (chat.title === 'New chat') chat.title = text.length > 48 ? text.slice(0, 46) + '…' : text;
+    }
     chat.updated = Date.now(); chSaveChats();
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
     // Auto: pick the model (and how hard it thinks) for this message; the whole answer then stays on that model
@@ -19186,6 +19278,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
         const us = msg.usage || {}; turn.calls++; turn.usd += usd || 0; turn.model = isA ? curModel() : msg.tag; turn.label = modelLabel(); turn.out += us.output_tokens || 0;
         turn.in += (us.input_tokens || 0) + (us.cache_creation_input_tokens || 0) + (us.cache_read_input_tokens || 0);
         CH.live = null;
+        if (msg.stop_reason === 'pause_turn' && (turn.pauses = (turn.pauses || 0) + 1) <= 4) continue; // a long web search: let it go on
         if (msg.stop_reason === 'refusal') { CH.err = 'The AI declined to answer this. Try asking in a different way.'; break; }
         if (msg.content.length) { lastAi = isA ? { role: 'assistant', content: msg.content, req: curModel() } : { role: 'assistant', content: msg.content, req: msg.tag, raw: msg.raw }; chat.messages.push(lastAi); }
         chat.updated = Date.now(); chSaveChats(); chPaint();
@@ -19315,6 +19408,17 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<button type="button" class="btn-primary ch-attn-b" data-act="ai-fix" data-id="' + h(x.p.id) + '">' + ic('sparkles') + ' Fix it</button></div>').join('') +
       (b.length > 3 ? '<div class="small muted ch-attn-more">and ' + (b.length - 3) + ' more</div>' : '') + '</div>';
   }
+  // 2.43.0: a long chat gets slow and costly: offer to go on in a new chat that carries a short summary
+  function chLong(chat) { if (!chat || CH.busy) return false; const m = chat.messages, lm = [...m].reverse().find(x => x.meta); return m.length > 44 || !!(lm && lm.meta.in / Math.max(1, lm.meta.calls || 1) > 70000); }
+  function carryText(chat) {
+    const out = [];
+    chat.messages.forEach(m => {
+      const t = m.content.filter(b => b.type === 'text' && b.text && b.text.indexOf(NOW_PREFIX) !== 0).map(b => splitNext(b.text).body).join(' ').replace(/\s+/g, ' ').trim();
+      if (t) out.push((m.role === 'user' ? 'User: ' : 'You: ') + t.slice(0, m.role === 'user' ? 200 : 420));
+    });
+    const keep = out.length > 12 ? out.slice(0, 2).concat(['(…)'], out.slice(-10)) : out;
+    return keep.join('\n').slice(-4200);
+  }
   function flowsHtml() {
     const eve = new Date().getHours() >= 17, b = behindList()[0];
     return Object.keys(AI_FLOWS).map(k => '<button type="button" class="ch-flow' + (k === 'checkin' && eve ? ' hot' : '') + '" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join('') +
@@ -19336,6 +19440,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function assistantHtml(chat, content, live) {
     let s = '', acts = [], tl = [];
+    const srcs = []; content.forEach(b => { if (b.type === 'text' && Array.isArray(b.citations)) b.citations.forEach(c => { if (c && c.url && !srcs.some(x => x.url === c.url)) srcs.push({ url: c.url, title: c.title || c.url }); }); });
     // many quiet "looked at…" lines fold into one
     const flushTl = () => { if (!tl.length) return; s += tl.length >= 3 && !live ? '<details class="ch-tools"><summary>' + ic('check') + ' Checked ' + tl.length + ' things in your planner</summary>' + tl.join('') + '</details>' : tl.join(''); tl = []; };
     const flushActs = () => {
@@ -19349,9 +19454,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && !chat.actions[b.id] && !live) { flushActs(); s += '<div class="ch-tool err">' + ic('alert') + ' A change did not go through. Nothing was changed.</div>'; return; } // input the planner refused
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { flushTl(); acts.push(b); return; }
       flushActs();
-      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions')) flushTl();
-      if (b.type === 'text' && b.text) { const sp = splitNext(b.text); if (sp.body.trim()) s += '<div class="ch-md">' + md(sp.body) + '</div>'; if (sp.next.length && !live) s += '<div class="ch-next">' + sp.next.map(x => '<button type="button" class="ch-nx" data-act="ai-suggest" data-q="' + h(x) + '">' + h(x) + ic('right') + '</button>').join('') + '</div>'; }
+      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions') && b.type !== 'server_tool_use' && b.type !== 'web_search_tool_result') flushTl();
+      if (b.type === 'text' && b.text) { const sp = splitNext(b.text); if (sp.body.trim()) s += '<div class="ch-md">' + goalCards(md(sp.body)) + '</div>'; if (sp.next.length && !live) s += '<div class="ch-next">' + sp.next.map(x => '<button type="button" class="ch-nx" data-act="ai-suggest" data-q="' + h(x) + '">' + h(x) + ic('right') + '</button>').join('') + '</div>'; }
       else if (b.type === 'thinking' && b.thinking && live) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
+      else if (b.type === 'server_tool_use') { const q = b.input && b.input.query; tl.push('<div class="ch-tool">' + ic('search') + ' ' + (q ? 'Searched the web: “' + h(String(q).slice(0, 80)) + '”' : 'Searched the web') + '</div>'); return; }
+      else if (b.type === 'web_search_tool_result') { const c = b.content; if (c && !Array.isArray(c) && c.error_code) tl.push('<div class="ch-tool err">' + ic('alert') + ' The web search did not work this time</div>'); return; }
       else if (b.type === 'tool_use' && b.name === 'ask_questions') s += formHtml(chat, b, live);
       else if (b.type === 'tool_use' && b.name === 'ask_user') {
         const q = b.input && b.input.question; if (!q) return;
@@ -19370,7 +19477,32 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     });
     flushActs();
     flushTl();
+    if (srcs.length && !live) s += '<div class="ch-src"><span>' + ic('search') + ' Sources</span>' + srcs.slice(0, 6).map((x, k) => { let host = ''; try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch (e) { /* ignore */ } return /^https?:/i.test(x.url) ? '<a href="' + h(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + h(x.title) + '"><b>' + (k + 1) + '</b>' + h(host || x.title) + '</a>' : ''; }).join('') + '</div>';
     return s;
+  }
+  // 2.42.0: try the last answer again (the changes it already made stay)
+  async function aiRetry() {
+    const chat = curChat(); if (!chat || CH.busy) return;
+    const vis = m => m.role === 'user' && m.content.some(b => b.type === 'text' && b.text && b.text.indexOf(NOW_PREFIX) !== 0);
+    let L = -1; for (let i = chat.messages.length - 1; i >= 0; i--) if (vis(chat.messages[i])) { L = i; break; }
+    if (L < 0) return;
+    const gone = chat.messages.slice(L + 1), done = gone.some(m => m.role === 'assistant' && m.content.some(b => b.type === 'tool_use' && chat.actions[b.id] && chat.actions[b.id].status === 'done'));
+    if (done && !(await confirmBox('Try again', 'This answer already made changes. They stay; only the answer is written again.'))) return;
+    gone.forEach(m => m.role === 'assistant' && m.content.forEach(b => { if (b.type === 'tool_use' && chat.actions[b.id] && chat.actions[b.id].status !== 'done') delete chat.actions[b.id]; }));
+    chat.messages = chat.messages.slice(0, L + 1);
+    const t = chat.messages[L].content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n');
+    chSaveChats(); aiSend(t, null, true);
+  }
+  // 2.43.0: [[goal:ID]] in an answer becomes a live card with the goal's real progress
+  function goalCards(html) {
+    return html.replace(/\[\[goal:\s*([^\]\s]+)\s*\]\]/g, (all, id) => {
+      const p = goalProjects().find(x => x.id === id); if (!p) return '';
+      const st = status(id), r = r9Status(st), pct = Math.max(0, Math.min(100, Math.round(st.pct || 0))), ex = st.expected != null && !st.ongoing ? Math.max(0, Math.min(100, Math.round(st.expected))) : null;
+      return '<span class="ch-gc" role="button" tabindex="0" data-act="open-goal" data-id="' + h(id) + '" style="--gc:' + h(colorOf(id)) + '" title="Open this goal">' +
+        '<span class="ch-gc-h"><span class="ch-gc-d"></span><b>' + h(p.title) + '</b><span class="badge ' + r.cls + '">' + h(r.label) + '</span><span class="ch-gc-p">' + pct + '%</span></span>' +
+        '<span class="ch-gc-bar"><i style="width:' + pct + '%"></i>' + (ex != null ? '<em style="left:' + ex + '%" title="Where the plan says you should be: ' + ex + '%"></em>' : '') + '</span>' +
+        '<span class="ch-gc-n">' + h(r9Num(st)) + '</span></span>';
+    });
   }
   // 2.41.0: next steps the coach offers: lines at the end of an answer that start with "→ " become buttons
   function splitNext(text) {
@@ -19425,7 +19557,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<span class="ch-meta-k">' + fmtNum((x.in || 0) + (x.out || 0)) + ' tokens <i>(' + fmtNum(x.in) + ' read · ' + fmtNum(x.out) + ' written)</i></span>' +
       '<span class="ch-meta-c">' + (x.usd == null ? 'cost not reported' : '<b>' + fmtUsdX(x.usd) + '</b>') + '</span>' +
       '<span class="ch-meta-m"' + (x.why ? ' title="Auto chose it: ' + h(x.why) + '"' : '') + '>' + h(x.label || (m0 ? m0.short : x.model)) + (x.why ? ' <i>(' + h(x.why) + ')</i>' : '') + (x.calls > 1 ? ' · ' + x.calls + ' steps' : '') + '</span>' +
-      '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">Copy</button></div>';
+      '<span class="ch-mact"><button type="button" class="ch-retry" data-act="ai-retry" title="Write this answer again">' + ic('repeat') + ' Try again</button>' +
+      '<button type="button" class="ch-copy" data-act="ai-copy" data-i="' + idx + '" title="Copy this answer">' + ic('copy') + ' Copy</button></span></div>';
   }
   function msgsHtml(chat) {
     let s = '', prevAi = false;
@@ -19462,6 +19595,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function emptyHtml() {
     const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', eve = hr >= 17 || hr < 3;
+    const cc = curChat();
+    if (cc && cc.carry) return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Let\'s go on.</h2><p class="muted">This chat continues “' + h(cc.carry.from) + '”. I remember the main points, so just say what is next.</p></div>';
     return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
       (eve || behindList().length ? '' : '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>') +
       (eve ? '<button type="button" class="ch-ci" data-act="ai-flow" data-f="checkin"><span class="ch-ci-i">' + ic('check') + '</span><span class="ch-ci-t"><b>Time for your check-in</b><i>Tell me what you did today. I tick off tasks, update your goals and move what is left.</i></span><span class="ch-ci-go">Start ' + ic('right') + '</span></button>' : '') +
@@ -19571,14 +19706,16 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const it = c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + h(c.title) + '</div>' +
       '<div class="ch-it-m small muted">' + (c.cost ? fmtUsd(c.cost) : '&nbsp;') + '</div>' +
       '<button class="ch-del" data-act="ai-del" data-id="' + h(c.id) + '" aria-label="Delete chat" title="Delete chat">' + ic('x') + '</button></div>';
-    return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button><div class="ch-list">' +
+    return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button>' +
+      (CH.chats.length > 3 ? '<div class="ch-find">' + ic('search') + '<input type="search" id="ch-find" placeholder="Search chats" aria-label="Search chats" value="' + h(CH.find || '') + '" /></div>' : '') +
+      '<div class="ch-list">' +
       (CH.chats.length ? groups.filter(g => g[1].length).map(g => '<div class="ch-grp">' + g[0] + '</div>' + g[1].map(it).join('')).join('') : '<div class="small muted ch-none">No chats yet. Your conversations will be kept here.</div>') +
       '</div>' + (anyReady() ? '<div id="ch-balbox">' + balCard() + '</div>' : '') +
       '<div class="ch-foot"><button class="btn-text" data-act="ai-settings">' + ic('sliders') + ' Settings</button></div>';
   }
   function headHtml(chat) {
     return '<button type="button" class="ch-sidebtn" data-act="ai-side" aria-label="Show or hide the list of chats" title="Chats">' + ic('list') + '</button>' +
-      '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div>' +
+      (chat && chat.messages.length ? '<button type="button" class="ch-title" data-act="ai-rename" title="Rename this chat">' + h(chat.title) + ic('pencil') + '</button>' : '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div>') +
       (chat && chat.cost ? '<span class="small muted ch-chatcost" title="What this chat has cost so far">This chat ' + fmtUsd(chat.cost) + '</span>' : '') +
       '<span id="ch-balchip">' + balChip() + '</span>' +
       '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>';
@@ -19589,13 +19726,25 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const root = document.getElementById('ch-root');
     if (root) { chPaint(); return; }
     view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><div class="ch-scrim" data-act="ai-side" aria-hidden="true"></div><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
-      '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
+      '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div><button type="button" class="ch-down" id="ch-down" data-act="ai-down" title="Go to the newest message" aria-label="Go to the newest message" hidden>' + ic('right') + '</button>' +
       '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
-      '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
+      '<div class="ch-at" id="ch-at" hidden></div>' +
+      '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><button type="button" class="ch-atbtn" data-act="ai-at" title="Pick a goal to talk about" aria-label="Pick a goal">@</button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
       '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
+    const ph = () => { ta.placeholder = chPhone() ? 'Ask or tell me what to change…' : 'Ask about your goals, or tell me what to change…'; }; ph();
+    try { window.matchMedia('(max-width: 800px)').addEventListener('change', ph); } catch (e) { /* ignore */ }
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
-    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
+    ta.addEventListener('keydown', e => {
+      if (CH.at && !document.getElementById('ch-at').hidden) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); CH.at.i = (CH.at.i + (e.key === 'ArrowDown' ? 1 : -1) + CH.at.list.length) % CH.at.list.length; atMenu(); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); atPick(CH.at.list[CH.at.i]); return; }
+        if (e.key === 'Escape') { e.preventDefault(); CH.at = null; document.getElementById('ch-at').hidden = true; return; }
+      }
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); }
+    });
+    ta.addEventListener('input', () => atMenu()); ta.addEventListener('click', () => atMenu()); ta.addEventListener('blur', () => setTimeout(() => { const b = document.getElementById('ch-at'); if (b && document.activeElement !== ta) { b.hidden = true; CH.at = null; } }, 150));
+    document.getElementById('ch-msgs').addEventListener('scroll', chDownBtn, { passive: true });
     document.getElementById('ch-msgs').addEventListener('keydown', e => { if (e.target && e.target.id === 'ch-fo-in' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); formNext(); } });
     document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
     chPaint(true);
@@ -19625,6 +19774,33 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const v = ta.value; ta.value = ''; ta.style.height = 'auto';
     aiSend(v);
   }
+  function chFind() {
+    const inp = document.getElementById('ch-find'); if (!inp) return;
+    const run = () => { CH.find = inp.value; const q = inp.value.trim().toLowerCase(), side = document.getElementById('ch-side');
+      side.querySelectorAll('.ch-it').forEach(el => { el.hidden = !!q && el.textContent.toLowerCase().indexOf(q) < 0; });
+      side.querySelectorAll('.ch-grp').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('ch-grp')) { if (n.classList.contains('ch-it') && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; }); };
+    inp.oninput = run; inp.onkeydown = e => e.stopPropagation(); run();
+  }
+  function chDownBtn() { const b = document.getElementById('ch-msgs'), d = document.getElementById('ch-down'); if (b && d) d.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 240 || !!b.querySelector('.ch-empty'); }
+  // 2.43.0: type @ to pick a goal by name
+  function atQuery() { const t = document.getElementById('ch-text'); if (!t) return null; const pre = t.value.slice(0, t.selectionStart || 0), m = /(^|\s)@([^@\n]{0,30})$/.exec(pre); return m ? { q: m[2], start: pre.length - m[2].length - 1 } : null; }
+  function atMenu() {
+    const box = document.getElementById('ch-at'); let q = atQuery(); if (!box) return;
+    const list = q ? goalProjects().filter(p => p.title.toLowerCase().indexOf(q.q.toLowerCase().trim()) >= 0).slice(0, 6) : [];
+    if (CH.atSkip != null && document.getElementById('ch-text').value.length < CH.atSkipEnd) CH.atSkip = null;
+    if (q && q.start === CH.atSkip && document.getElementById('ch-text').value.charAt(q.start) === '@') q = null;
+    if (!q || !list.length) { box.hidden = true; box.innerHTML = ''; CH.at = null; return; }
+    CH.at = { list: list.map(p => p.id), i: Math.min(CH.at ? CH.at.i : 0, list.length - 1), start: q.start };
+    box.innerHTML = '<div class="ch-at-h small muted">Pick a goal</div>' + list.map((p, k) => { const r = r9Status(status(p.id)); return '<button type="button" class="ch-at-i' + (k === CH.at.i ? ' on' : '') + '" data-at="' + h(p.id) + '" style="--gc:' + h(colorOf(p.id)) + '"><span class="ch-gc-d"></span><b>' + h(p.title) + '</b><span class="small muted">' + h(r.label) + '</span></button>'; }).join('');
+    box.hidden = false;
+    box.querySelectorAll('[data-at]').forEach(b => { b.onmousedown = e => { e.preventDefault(); atPick(b.dataset.at); }; });
+  }
+  function atPick(id) {
+    const t = document.getElementById('ch-text'), p = projectById(id), q = atQuery(); if (!t || !p || !q) return;
+    const end = t.selectionStart || 0, ins = '@' + p.title + ' ';
+    t.value = t.value.slice(0, q.start) + ins + t.value.slice(end); const c = q.start + ins.length; t.setSelectionRange(c, c); t.focus();
+    CH.at = null; CH.atSkip = q.start; CH.atSkipEnd = c - 1; atMenu(); t.dispatchEvent(new Event('input'));
+  }
   function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
   function chPaint(toBottom) {
     if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
@@ -19633,16 +19809,19 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     document.getElementById('ch-root').classList.toggle('noside', CH.cfg.side === false);
     document.getElementById('ch-root').classList.toggle('mside', !!CH.mside);
     const stick = toBottom || nearBottom(box);
-    document.getElementById('ch-side').innerHTML = sideHtml();
+    document.getElementById('ch-side').innerHTML = sideHtml(); chFind();
     document.getElementById('ch-head').innerHTML = headHtml(chat);
     box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
     const send = document.getElementById('ch-send');
     const asking = !!(CH.pending && (CH.pending.kind === 'choice' || CH.pending.kind === 'form'));
-    const fl = document.getElementById('ch-flows'); if (fl) { fl.innerHTML = ready && chat && chat.messages.length && !CH.busy ? flowsHtml() : ''; }
+    const fl = document.getElementById('ch-flows'); if (fl) { fl.innerHTML = (ready && chLong(chat) ? '<div class="ch-long">' + ic('alert') + '<span>This chat is long, so answers get slower and cost more.</span><button type="button" class="btn-primary" data-act="ai-carry">Continue in a new chat</button></div>' : '') + (ready && chat && chat.messages.length && !CH.busy ? flowsHtml() : ''); }
     const pk = document.getElementById('ch-pick'); if (pk) { pk.innerHTML = ic('sparkles') + '<span>' + (provId() === 'anthropic' && CH.cfg.model === 'auto' && !CH.route ? 'Auto · picks the model' : h(modelLabel()) + ' · ' + h(AI_EFFORT[curEffort()])) + '</span><i>▾</i>'; pk.hidden = !ready; }
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
     document.getElementById('ch-text').disabled = !ready;
+    const rt = box.querySelectorAll('.ch-retry'); for (let i = 0; i < rt.length - 1; i++) rt[i].remove();
+    if (rt.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || rt[rt.length - 1].closest('.ch-row') !== rows[rows.length - 1]) rt[rt.length - 1].remove(); }
+    chDownBtn();
     const nx = box.querySelectorAll('.ch-next'); for (let i = 0; i < nx.length - 1; i++) nx[i].remove();
     if (nx.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || nx[nx.length - 1].closest('.ch-row') !== rows[rows.length - 1]) nx[nx.length - 1].remove(); }
     if (box.querySelector('.ch-empty')) box.scrollTop = 0; else if (stick) box.scrollTop = box.scrollHeight;
@@ -19761,6 +19940,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<button type="button" class="btn-text" data-conn="' + k + '">' + (provKey(k) ? 'Models' : 'Connect') + '</button>' + (provKey(k) ? '<button type="button" class="btn-text danger" data-rm="' + k + '">Remove</button>' : '') + '</div>').join('');
     openModal('<h3>AI chat settings</h3><h4>AI services</h4><div id="ch-crows">' + rows() + '</div>' +
       '<label class="row small" style="margin:12px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
+      '<label class="row small" style="margin:4px 0"><input type="checkbox" id="ai-web"' + (c.web !== false ? ' checked' : '') + ' /> Let Claude search the web when it helps (about $0.01 a search)</label>' +
       '<p class="small muted">Deleting tasks always asks first.</p>' +
       (chMem().length ? '<details class="ch-guide"><summary>What it remembers about you (' + chMem().length + ')</summary><ul class="small">' + chMem().map(x => '<li>' + h(x.t) + '</li>').join('') + '</ul><button type="button" class="btn-text danger" data-mem>Forget all of it</button></details>' : '') +
       '<p class="small muted">Spent this month: <b>' + fmtUsd(spendMonth()) + '</b> · ' + fmtTok(tokMonth()) + ' tokens. <button type="button" class="btn-text" data-bals>Balance and usage</button></p>' +
@@ -19773,6 +19953,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       };
       if (m.querySelector('[data-bals]')) m.querySelector('[data-bals]').onclick = () => { closeModal(); aiBalanceDialog(); };
       m.querySelector('#ai-confirm').onchange = e => { CH.cfg.confirm = e.target.checked; chSaveCfg(); };
+      m.querySelector('#ai-web').onchange = e => { CH.cfg.web = e.target.checked; CH.noWeb = false; chSaveCfg(); };
       m.querySelector('[data-ok]').onclick = closeModal;
     });
   }
@@ -19811,6 +19992,17 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     'ai-fo-back': () => { const P = CH.pending; if (!P || P.kind !== 'form' || !P.i) return; P.i--; P.sel = P.qs[P.i].multi && P.ans[P.i] ? String(P.ans[P.i]).split(', ') : []; chPaint(); },
     'ai-fo-skip': () => formAdvance(''),
     'ai-fix': el => startFix(el.dataset.id),
+    'ai-retry': () => aiRetry(),
+    'ai-carry': () => { const old = curChat(); if (!old || CH.busy) return; const c = newChat(); c.carry = { from: old.title, text: carryText(old) }; c.title = ('Continued: ' + old.title.replace(/^Continued: /, '')).slice(0, 60); chSaveChats(); chPaint(true); const t = document.getElementById('ch-text'); if (t) t.focus(); },
+    'ai-rename': () => {
+      const c = curChat(), el = document.querySelector('.ch-title'); if (!c || !el || el.querySelector('input')) return;
+      el.innerHTML = '<input type="text" class="ch-title-in" maxlength="80" aria-label="Chat name" />'; const inp = el.querySelector('input'); inp.value = c.title; inp.focus(); inp.select();
+      let done = false; const save = ok => { if (done) return; done = true; const v = inp.value.trim(); if (ok && v) { c.title = v; chSaveChats(); } chPaint(); };
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(true); } else if (e.key === 'Escape') { e.preventDefault(); save(false); } e.stopPropagation(); });
+      inp.addEventListener('blur', () => save(true));
+    },
+    'ai-at': () => { const t = document.getElementById('ch-text'); if (!t || t.disabled) return; const p = t.selectionStart || t.value.length, pre = t.value.slice(0, p); t.value = pre + (pre && !/\s$/.test(pre) ? ' @' : '@') + t.value.slice(p); const q = t.value.indexOf('@', p) + 1; t.focus(); t.setSelectionRange(q, q); atMenu(); },
+    'ai-down': () => { const b = document.getElementById('ch-msgs'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); },
     'ai-flow': el => { if (CH.busy) return; const f = AI_FLOWS[el.dataset.f]; if (!f) return; if (!curChat()) newChat(); aiSend(f.q, f); },
     'ai-choice-skip': () => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve('(The user skipped this question. Choose what seems best, or go on without it.)'); chPaint(true); } },
     'ai-approve': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },

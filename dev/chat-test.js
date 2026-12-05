@@ -18,6 +18,9 @@ function sse(ans, model) {
     const chunks = (s, n) => s.match(new RegExp('[\\s\\S]{1,' + n + '}', 'g')) || [''];
     if (b.type === 'text') { push({ type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } }); chunks(b.text, 17).forEach(c => push({ type: 'content_block_delta', index: i, delta: { type: 'text_delta', text: c } })); }
     else if (b.type === 'thinking') { push({ type: 'content_block_start', index: i, content_block: { type: 'thinking', thinking: '', signature: '' } }); chunks(b.thinking, 11).forEach(c => push({ type: 'content_block_delta', index: i, delta: { type: 'thinking_delta', thinking: c } })); push({ type: 'content_block_delta', index: i, delta: { type: 'signature_delta', signature: b.signature } }); }
+    else if (b.type === 'server_tool_use') { push({ type: 'content_block_start', index: i, content_block: { type: 'server_tool_use', id: b.id, name: b.name, input: {} } }); push({ type: 'content_block_delta', index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } }); }
+    else if (b.type === 'web_search_tool_result') { push({ type: 'content_block_start', index: i, content_block: b }); }
+    else if (b.type === 'cited') { push({ type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } }); push({ type: 'content_block_delta', index: i, delta: { type: 'citations_delta', citation: b.citation } }); push({ type: 'content_block_delta', index: i, delta: { type: 'text_delta', text: b.text } }); }
     else if (b.type === 'tool_use') { push({ type: 'content_block_start', index: i, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } }); chunks(b.raw !== undefined ? b.raw : JSON.stringify(b.input), 9).forEach(c => push({ type: 'content_block_delta', index: i, delta: { type: 'input_json_delta', partial_json: c } })); }
     push({ type: 'content_block_stop', index: i });
   });
@@ -115,7 +118,7 @@ function osse(ans) {
     ok('headers: key, version, browser access, betas', h1['x-api-key'] === 'sk-ant-good' && h1['anthropic-version'] === '2026-10-21' && h1['anthropic-dangerous-direct-browser-access'] === 'true' && /server-side-fallback-2026-07-01/.test(h1['anthropic-beta']));
     const b1 = reqs[0].body;
     ok('body: model, adaptive thinking, effort, fallbacks, caching, stream', b1.model === 'claude-opus-5-5' && b1.thinking.type === 'adaptive' && b1.output_config.effort === 'medium' && b1.fallbacks === 'default' && b1.cache_control.type === 'ephemeral' && b1.stream === true && b1.tool_choice === undefined);
-    ok('28 tools, all with eager input streaming', b1.tools.length === 28 && b1.tools.every(t => t.eager_input_streaming === true));
+    ok('28 tools with eager input streaming, plus web search', b1.tools.length === 29 && b1.tools.filter(t => t.type !== 'web_search_20250305').every(t => t.eager_input_streaming === true) && b1.tools.some(t => t.type === 'web_search_20250305' && t.max_uses === 3));
     ok('first user message carries the current time', /^Current local time: /.test(b1.messages[0].content[0].text));
     const m2 = reqs[1].body.messages;
     ok('assistant turn echoed back unchanged (thinking + signature + tool_use)', m2[1].role === 'assistant' && m2[1].content[0].type === 'thinking' && m2[1].content[0].signature === 'sig1' && m2[1].content[1].id === 'tu1' && JSON.stringify(m2[1].content[1].input) === '{}');
@@ -316,6 +319,80 @@ function osse(ans) {
     await page.click('.ch-nx >> nth=1'); await idle();
     ok('a click sends it as your message; old buttons go away', /Help me catch up on math/.test(await page.locator('.ch-bub').last().textContent()) && await page.locator('.ch-nx').count() === 0);
     ok('the coach is told to be proactive and to change only when asked', /Be a proactive coach/.test(last().body.system[0].text || JSON.stringify(last().body.system)) && /Change things only when the user asked/.test(JSON.stringify(last().body.system)));
+    // evening: the check-in card on the start screen (look only)
+    if (shots) {
+      const evBack = await page.evaluate(() => window.__gcChat.CH.curId);
+      await page.evaluate(() => { window.__realHours = Date.prototype.getHours; Date.prototype.getHours = function () { return 19; }; });
+      await page.click('[data-act=ai-new]:visible'); await page.waitForSelector('.ch-ci'); await shot('17-evening');
+      await page.evaluate(() => { Date.prototype.getHours = window.__realHours; });
+      if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible');
+      await page.click('.ch-it[data-id="' + evBack + '"]'); await page.waitForTimeout(200);
+    }
+    // 2.42.0: planner snapshot, try again, jump to the newest message
+    {
+      const firstUser = c => c.messages.find(m => m.role === 'user');
+      const cj = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId));
+      const snapTxt = firstUser(cj).content[0].text;
+      ok('the first message of a chat carries a planner snapshot with goals and today', /Planner snapshot/.test(snapTxt) && /Goal "/.test(snapTxt) && /Today: planned/.test(snapTxt), snapTxt.slice(0, 200));
+      const nSnap = cj.messages.filter(m => m.role === 'user' && m.content.some(b => b.type === 'text' && /Planner snapshot/.test(b.text))).length;
+      ok('only once per chat and day', nSnap === 1, nSnap);
+      queue.push({ content: [{ type: 'text', text: 'Second try answer.' }] });
+      const nReq = reqs.length, nMsg = cj.messages.length;
+      await page.click('[data-act=ai-retry]'); await idle();
+      const cj2 = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId));
+      ok('Try again writes the last answer again, without a new message from you', reqs.length === nReq + 1 && cj2.messages.length === nMsg && /Second try answer/.test(await page.locator('.ch-md').last().textContent()) && last().body.messages[last().body.messages.length - 1].role === 'user');
+      ok('only the last answer has Try again', await page.locator('.ch-retry').count() === 1);
+      await page.evaluate(() => { const b = document.getElementById('ch-msgs'); b.scrollTop = 0; b.dispatchEvent(new Event('scroll')); });
+      const longChat = await page.evaluate(() => { const b = document.getElementById('ch-msgs'); return b.scrollHeight - b.clientHeight > 240; });
+      await shot('16-down');
+      if (longChat) { ok('scrolled up: a button jumps to the newest message', await page.locator('#ch-down').isVisible()); await page.click('#ch-down'); await page.waitForTimeout(700); ok('the button goes away at the bottom', await page.locator('#ch-down').isHidden()); }
+    }
+    // 2.43.0: web search with sources, live goal cards, @ picker, long chats, search and rename
+    {
+      const gid = await page.evaluate(() => window.__gcChat.behindList()[0].p.id);
+      queue.push({ content: [
+        { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'best way to learn spanish fast' } },
+        { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [{ type: 'web_search_result', url: 'https://example.org/spanish', title: 'Learn Spanish', encrypted_content: 'x' }] },
+        { type: 'cited', text: 'Short daily practice works best.', citation: { type: 'web_search_result_location', url: 'https://example.org/spanish', title: 'Learn Spanish', cited_text: 'daily', encrypted_index: 'y' } },
+        { type: 'text', text: '\n\n[[goal:' + gid + ']]\n\nThat goal needs a push.' }] });
+      await page.fill('#ch-text', 'tips for spanish?'); await page.keyboard.press('Enter'); await idle();
+      await shot('17-web');
+      ok('web search shows as a quiet line with the query', /Searched the web: “best way to learn spanish fast”/.test(await page.locator('.ch-thread').textContent()));
+      ok('sources are listed as links under the answer', await page.locator('.ch-src a[href="https://example.org/spanish"]').count() === 1);
+      ok('[[goal:ID]] becomes a live goal card with a progress bar', await page.locator('.ch-gc').count() === 1 && await page.locator('.ch-gc .ch-gc-bar i').count() === 1 && !/\[\[goal/.test(await page.locator('.ch-thread').textContent()));
+      queue.push({ content: [{ type: 'text', text: 'Ok.' }] });
+      await page.fill('#ch-text', 'more'); await page.keyboard.press('Enter'); await idle();
+      const back = last().body.messages.find(m => m.role === 'assistant' && m.content.some(b => b.type === 'server_tool_use'));
+      ok('the search goes back to Claude unchanged (search, results, cited text)', !!back && back.content.some(b => b.type === 'web_search_tool_result') && back.content.some(b => b.type === 'text' && Array.isArray(b.citations)));
+      // @ picker
+      await page.click('#ch-text'); await page.fill('#ch-text', ''); await page.keyboard.type('help with @');
+      await page.waitForSelector('#ch-at:not([hidden])');
+      const nAt = await page.locator('.ch-at-i').count();
+      await page.keyboard.press('Enter');
+      const tv = await page.inputValue('#ch-text');
+      ok('typing @ lists goals; Enter puts the goal name in', nAt >= 2 && /^help with @.+ $/.test(tv) && await page.locator('#ch-at').isHidden(), tv + ' n=' + nAt + ' hidden=' + await page.locator('#ch-at').isHidden());
+      await page.fill('#ch-text', '');
+      // rename
+      await page.click('button.ch-title'); await page.fill('.ch-title-in', 'My Spanish chat'); await page.keyboard.press('Enter');
+      ok('a chat can be renamed from its title', (await page.locator('.ch-title').textContent()).trim() === 'My Spanish chat' && await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId).title === 'My Spanish chat'));
+      // search
+      await page.evaluate(() => { const C = window.__gcChat.CH; for (let k = 0; k < 4; k++) C.chats.push({ id: 'pad' + k, title: 'Other chat ' + k, messages: [{ role: 'user', content: [{ type: 'text', text: 'x' }] }], updated: Date.now() - 1e6 }); });
+      await page.click('[data-act=ai-side]:visible'); if ((+process.env.VW || 1360) > 800) await page.click('[data-act=ai-side]:visible');
+      await page.fill('#ch-find', 'spanish chat');
+      ok('searching the list shows only matching chats', await page.locator('.ch-it:visible').count() === 1);
+      await page.fill('#ch-find', '');
+      if ((+process.env.VW || 1360) <= 800) await page.locator('.ch-scrim').dispatchEvent('click');
+      // long chat
+      await page.evaluate(() => { const c = window.__gcChat.CH.chats.find(x => x.id === window.__gcChat.CH.curId); while (c.messages.length < 46) c.messages.push({ role: 'user', content: [{ type: 'text', text: 'pad' }] }, { role: 'assistant', content: [{ type: 'text', text: 'pad answer' }] }); window.__gcChat.CH.curId = c.id; });
+      await page.click('[data-act=ai-side]:visible'); if ((+process.env.VW || 1360) > 800) await page.click('[data-act=ai-side]:visible'); else await page.locator('.ch-scrim').dispatchEvent('click');
+      await page.waitForSelector('.ch-long');
+      await shot('18-long');
+      await page.click('[data-act=ai-carry]'); await page.waitForTimeout(150);
+      ok('Continue in a new chat: a fresh chat that says it continues the old one', /continues “My Spanish chat”/.test(await page.locator('.ch-empty').textContent()));
+      queue.push({ content: [{ type: 'text', text: 'Going on.' }] });
+      await page.fill('#ch-text', 'next?'); await page.keyboard.press('Enter'); await idle();
+            ok('the new chat carries a short summary of the old one', /continues an earlier one \("My Spanish chat"\)/.test(last().body.messages[0].content[0].text) && /\nUser: .+\n/.test(last().body.messages[0].content[0].text) && /\(…\)/.test(last().body.messages[0].content[0].text));
+    }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
     await page.click('#ch-flows [data-f=checkin]'); await idle();
