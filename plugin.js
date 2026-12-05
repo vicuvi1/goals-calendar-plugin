@@ -39,7 +39,10 @@ PluginAPI.registerMenuEntry({
     var out = [], r = set && set.reminders;
     if (!r || !r.on) return out;
     var day = dayOf(now), m = now.getHours() * 60 + now.getMinutes();
-    var mine = tasks.filter(function (t) { return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[t.projectId]; });
+    var byId = {}; tasks.forEach(function (t) { byId[t.id] = t; });
+    // a subtask may carry no project of its own: it belongs to its parent's goal
+    function pidOf(t) { return t.projectId || (t.parentId && byId[t.parentId] ? byId[t.parentId].projectId : null); }
+    var mine = tasks.filter(function (t) { return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[pidOf(t)]; });
     var open = mine.filter(function (t) { return !t.isDone; });
     var today = open.filter(function (t) { return t.dueDay === day; });
     var overdue = open.filter(function (t) { return t.dueDay && t.dueDay < day; });

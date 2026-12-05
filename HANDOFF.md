@@ -58,6 +58,7 @@ Every Super Productivity project is a goal. Tabs: Today, Goals, Calendar, Week (
 ## How to test and preview (tools in `dev\`)
 
 - `smoke2.js`: behaviour test with jsdom and a mock PluginAPI. Needs `npm i jsdom` in the folder you run it from. Run: `node smoke2.js C:/Users/victo/goals-calendar-plugin/index.html`. Expect `ERRORS []` and the FAIL-LOAD line saying the store is untouched.
+- `ai-plan-test.js`: "Plan a goal with an AI" (the parser against messy AI answers, the dialog, creation that fails half-way) plus the other 2.13.1 fixes. Run: `node dev/ai-plan-test.js` (jsdom must be resolvable, e.g. via `NODE_PATH`). Expect `ALL OK`. `today-test.js`, `recover-test.js` and `reminder-test.js` end with `ALL OK` / `ALL PASS` too.
 - `harness.js` + `mock-api.js` + `shots.ps1`: builds a standalone preview page (theme variables taken from the app's scss, sample goals) and takes screenshots with headless Chrome into `dev\shots\`. Run `& .\dev\shots.ps1` (optionally `-Only today-light,goals-dark`), then Read the PNGs to look at them. The preview's colours are an approximation of the real app theme.
 - `cdp.js`: tiny CDP client (`node cdp.js eval "<js>"`, `node cdp.js setfile "<css selector>" "<path>"`) for a running app started with `--remote-debugging-port=9333`.
 - Repack after changes: zip `manifest.json`, `plugin.js`, `index.html`, `icon.svg` flat into `C:\Users\victo\Desktop\goals-calendar-plugin.zip` and bump `version` in the manifest.

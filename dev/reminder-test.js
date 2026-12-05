@@ -24,4 +24,7 @@ ok('weekly review reminder after 7 days', r.length === 1 && /weekly review/.test
 ok('reminders off means silence', decide(at(9, 5), { reminders: { on: false, morning: '09:00', evening: '20:00' } }, [T({ dueDay: D })], {}).length === 0);
 ok('parked or archived goals are ignored', decide(at(9, 5), set, [T({ dueDay: D })], { p1: 1 }).length === 0);
 ok('a parent task with subtasks is not counted', decide(at(9, 5), set, [T({ dueDay: D, subTaskIds: ['x'] })], {}).length === 0);
+ok('subtasks of a parked goal are ignored too', decide(at(9, 5), set, [T({ id: 'par', dueDay: D, subTaskIds: ['s'] }), T({ id: 's', parentId: 'par', projectId: null, dueDay: D })], { p1: 1 }).length === 0);
+r = decide(at(9, 5), set, [T({ id: 'par', dueDay: D, subTaskIds: ['s'] }), T({ id: 's', parentId: 'par', projectId: null, dueDay: D, title: 'Sub' })], {});
+ok('subtasks of an active goal still count', r.length === 1 && /Sub/.test(r[0].body), r);
 console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);

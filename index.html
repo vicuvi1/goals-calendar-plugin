@@ -623,7 +623,7 @@
   function wkStart(s) { const d = parseDay(s); d.setDate(d.getDate() - ((d.getDay() - S.set.weekStart + 7) % 7)); return localDay(d); }
   function weekRange(s) { const a = wkStart(s); return [a, addDays(a, 6)]; }
   function logicalDay(ts) { return localDay(new Date(ts - (S.dayDiff || 0))); }
-  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2100; }
+  function validDay(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2100 && localDay(parseDay(v)) === v; }
   function fmtMin(m) { m = Math.round(m); if (m <= 0) return '0m'; const hh = Math.floor(m / 60), r = m % 60; return hh ? hh + 'h' + (r ? ' ' + r + 'm' : '') : r + 'm'; }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
   function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -873,7 +873,7 @@
   }
   async function loadData() {
     // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
-    S.dataOk = false;
+    // S.dataOk stays as it was until everything is read: a failed background refresh keeps the data already loaded, and saving keeps working.
     const rawSet = await API.loadSyncedData('settings');
     const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
     const goals = {}, broken = {};
@@ -942,7 +942,7 @@
       try {
         await reloadTasks(full);
         let changed = false;
-        if (dataPending) { dataPending = false; await loadData(); changed = true; }
+        if (dataPending) { dataPending = false; try { await loadData(); } catch (e) { dataPending = true; throw e; } changed = true; }
         const sg = signature();
         if (sg !== S.sig) { S.sig = sg; changed = true; }
         if (changed && !busy()) render();
@@ -952,7 +952,7 @@
   async function hardReload() {
     await reloadTasks(true); S.sig = signature(); render();
   }
-  window.__gcTest = { reload: () => hardReload(), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
+  window.__gcTest = { reload: () => hardReload(), parseAiPlan: t => parseAiPlan(t), aiPrompt: () => aiPrompt(), validDay: v => validDay(v), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
 
   // ---------- mutations ----------
   function schedTarget(u) { return u; }
@@ -978,10 +978,10 @@
     } catch (e) { toast('Could not reschedule: ' + errMsg(e)); return false; }
   }
   async function setDone(id, isDone) {
-    const t = S.idx[id]; if (!t) return;
-    if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return; }
-    try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); }
-    catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
+    const t = S.idx[id]; if (!t) return false;
+    if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return false; }
+    try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); return true; }
+    catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); return false; }
   }
   async function logTime(id, minutes) {
     const t = S.idx[id]; if (!t) return;
@@ -1875,44 +1875,142 @@
       '- 3 to 5 milestones, all dated before the deadline.',
       '- 10 to 25 tasks, each a concrete action of 15 to 120 minutes. Give a "day" only to tasks in the first two weeks, with at most ' + S.set.dailyLimitMin + ' minutes on a weekday and ' + S.set.weekendLimitMin + ' minutes on a weekend day. Use "" for the others.',
       '- "milestone" must be exactly one of the milestone titles, or "".',
+      '- "minutes", "total" and "weekly" are plain numbers, not text. Every date is written YYYY-MM-DD and no date is before today.',
       '- Talk to me in the language I use, but keep the JSON keys in English.',
       '',
       'Start now with your first question.'
     ].join('\n');
   }
-  function parseAiPlan(text) {
-    const a = text.indexOf('{'), b = text.lastIndexOf('}');
-    if (a < 0 || b <= a) throw new Error('I could not find the plan. Paste the whole last answer of the AI, including the part in curly brackets { }.');
-    let o;
-    try { o = JSON.parse(text.slice(a, b + 1).replace(/[“”]/g, '"')); } catch (e) { throw new Error('The plan is damaged or cut off. Ask the AI: "write the final JSON again, complete".'); }
-    if (o && o.goal && typeof o.goal === 'object') o = o.goal;
-    const str = v => typeof v === 'string' ? v.trim() : '';
-    const title = str(o.title); if (!title) throw new Error('The plan has no goal title.');
-    const m = o.measure && typeof o.measure === 'object' ? o.measure : {};
-    const type = ['hours', 'count', 'tasks'].indexOf(m.type) >= 0 ? m.type : 'tasks';
-    const num = v => { v = +v; return isFinite(v) && v > 0 ? v : 0; };
-    const milestones = (Array.isArray(o.milestones) ? o.milestones : []).filter(x => x && str(x.title)).slice(0, 20).map(x => ({ id: uid(), title: str(x.title), date: validDay(str(x.date)) ? str(x.date) : '' }));
-    const tasks = (Array.isArray(o.tasks) ? o.tasks : []).filter(x => x && str(x.title)).slice(0, 200).map(x => {
-      const ms = milestones.find(k => k.title.toLowerCase() === str(x.milestone).toLowerCase());
-      return { title: str(x.title), minutes: clamp(num(x.minutes), 0, 600), day: validDay(str(x.day)) && str(x.day) >= S.today ? str(x.day) : '', ms: ms ? ms.id : '' };
-    });
-    return { title: title, why: str(o.why), deadline: validDay(str(o.deadline)) ? str(o.deadline) : '', measure: { type: type, total: type === 'tasks' ? 0 : num(m.total), unit: type === 'count' ? str(m.unit) : '', weekly: num(m.weekly) }, category: str(o.category).slice(0, 30), priority: ({ high: 1, medium: 2, low: 3 })[str(o.priority).toLowerCase()] || 2, milestones: milestones, tasks: tasks };
+  // Reads one { ... } block starting at text[at]. It knows about texts in quotes, so a bracket inside a text does not
+  // confuse it, and it repairs what AI chats often do to JSON: curly or single quotes around a text, comments,
+  // a comma before a closing bracket, a line break inside a text. Quotes inside a text are left alone.
+  // Returns { raw, json, end } (the block as written, the repaired block, where it ends) or null if it never closes.
+  function aiBlock(text, at, budget) {
+    const CLOSE = { '"': '"', '“': '”“"', '”': '”“"', '‘': '’‘', '’': '’‘', "'": "'" };
+    let out = '', depth = 0, i = at, prev = '', comma = -1; // comma: where in out a comma waits to see what follows it
+    while (i < text.length) {
+      const c = text[i];
+      if (--budget.n < 0) return null; // a huge or hostile paste must not freeze the page
+      if (CLOSE[c] && (c === '"' || /[{[,:]/.test(prev))) {
+        let s = '', j = i + 1;
+        for (; j < text.length; j++) {
+          const d = text[j];
+          if (d === '\\') { s += d + (text[j + 1] || ''); j++; continue; }
+          if (c === '"' ? d === '"' : (CLOSE[c].indexOf(d) >= 0 && /^\s*(?:[,:}\]]|$)/.test(text.slice(j + 1, j + 30)))) break;
+          s += d === '"' ? '\\"' : d === '\n' ? '\\n' : d === '\r' ? '' : d === '\t' ? '\\t' : d;
+        }
+        if (j >= text.length) return null;
+        budget.n -= j - i;
+        out += '"' + s + '"'; prev = '"'; comma = -1; i = j + 1; continue;
+      }
+      if (c === '\u00a0' || c === '\u200b' || c === '\ufeff') { out += ' '; i++; continue; }
+      if (c === '/' && text[i + 1] === '/') { const e = text.indexOf('\n', i); i = e < 0 ? text.length : e; continue; }
+      if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 2; continue; }
+      if (c === '{' || c === '[') depth++;
+      else if (c === '}' || c === ']') {
+        if (comma >= 0) out = out.slice(0, comma) + out.slice(comma + 1);
+        depth--;
+        if (depth <= 0) return { raw: text.slice(at, i + 1), json: out + c, end: i + 1 };
+      }
+      if (!/\s/.test(c)) { prev = c; comma = c === ',' ? out.length : -1; }
+      out += c; i++;
+    }
+    return null;
   }
+  // "45", 45, "90 min", "1h30", "1.5 h", "2 hours", "1:30" -> minutes
+  function aiMinutes(v) {
+    if (typeof v === 'number') return v;
+    const s = String(v == null ? '' : v).toLowerCase().replace(',', '.').trim();
+    let m = /^(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\s*(?:(\d+)\s*(?:m(?:in(?:utes?|s)?)?)?)?$/.exec(s); if (m) return m[1] * 60 + (+m[2] || 0);
+    m = /^(\d+):(\d{2})$/.exec(s); if (m) return m[1] * 60 + +m[2];
+    m = /^(\d+(?:\.\d+)?)\s*(?:m(?:in(?:utes?|s)?)?)?$/.exec(s); return m ? +m[1] : 0;
+  }
+  // Pure, so it can be tested. Takes whatever the user pasted and returns a clean plan, or throws a message for the user.
+  function parseAiPlan(text) {
+    text = String(text == null ? '' : text).slice(0, 300000);
+    // The answer may hold text around the plan, an earlier draft, or brackets in the chat text: take the last block that is a plan.
+    let o = null, untitled = false, cut = false, inner = 0;
+    const budget = { n: 5000000 };
+    for (let i = text.indexOf('{'); i >= 0 && budget.n > 0;) {
+      const b = aiBlock(text, i, budget); let x = null;
+      if (b) { try { x = JSON.parse(b.raw); } catch (e) { try { x = JSON.parse(b.json); } catch (e2) { x = null; } } } else { cut = true; inner = text.length; }
+      if (x && !x.title && x.goal && typeof x.goal === 'object') x = x.goal;
+      else if (x && !x.title && x.plan && typeof x.plan === 'object') x = x.plan;
+      const top = i >= inner, titled = !!x && !Array.isArray(x) && typeof x.title === 'string' && !!x.title.trim();
+      // a block inside a damaged block could be a single milestone or task, so there it must look like a whole plan
+      if (titled && (top || 'tasks' in x || 'milestones' in x || 'measure' in x || 'deadline' in x)) { o = x; i = text.indexOf('{', b.end); continue; }
+      if (x && top) untitled = true;
+      if (b) inner = Math.max(inner, b.end);
+      i = text.indexOf('{', i + 1);
+    }
+    if (!o) {
+      if (text.indexOf('{') < 0) throw new Error('I could not find the plan. Paste the whole last answer of the AI, including the part in curly brackets { }.');
+      if (untitled && !cut) throw new Error('The plan has no goal title.');
+      throw new Error('The plan is damaged or cut off. Ask the AI: "write the final JSON again, complete".');
+    }
+    const str = (v, n) => (typeof v === 'string' ? v : typeof v === 'number' && isFinite(v) ? String(v) : '').replace(/\s+/g, ' ').trim().slice(0, n || 200);
+    const num = v => { if (typeof v === 'string') v = parseFloat(/^\s*\d{1,3}(,\d{3})+(?!\d)/.test(v) ? v.replace(/,/g, '') : v.replace(',', '.')); v = +v; return isFinite(v) && v > 0 ? Math.min(v, 1000000) : 0; };
+    const dayOf = v => { const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|[T ])/.exec(str(v)), s = m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; return validDay(s) ? s : ''; };
+    const list = v => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ? { title: x } : x)).filter(x => x && typeof x === 'object' && str(x.title));
+    const n = (k, one, many) => k + ' ' + (k === 1 ? one : many), notes = [];
+    const title = str(o.title, 120);
+    if (title === 'short name of the goal') throw new Error('This is the example from the prompt, not the answer. Paste the final plan the AI wrote for you.');
+    const m = o.measure && typeof o.measure === 'object' ? o.measure : {};
+    const mt = str(m.type).toLowerCase(), type = ['hours', 'count', 'tasks'].indexOf(mt) >= 0 ? mt : 'tasks';
+    const deadline = dayOf(o.deadline);
+    if (deadline && deadline < S.today) notes.push('The deadline is already in the past.');
+    const allMs = list(o.milestones), allTasks = list(o.tasks);
+    if (allMs.length > 20) notes.push('Only the first 20 milestones are used.');
+    if (allTasks.length > 200) notes.push('Only the first 200 tasks are used.');
+    const milestones = allMs.slice(0, 20).map(x => ({ id: uid(), title: str(x.title, 120), date: dayOf(x.date) }));
+    const tasks = allTasks.slice(0, 200).map(x => {
+      const want = str(x.milestone, 120).toLowerCase(), ms = want ? milestones.find(k => k.title.toLowerCase() === want) : null, d = dayOf(x.day);
+      return { title: str(x.title), minutes: Math.round(clamp(num(aiMinutes(x.minutes)), 0, 600)), day: d >= S.today ? d : '', ms: ms ? ms.id : '', dropped: !!str(x.day) && !(d >= S.today) };
+    });
+    let k = milestones.filter(x => !x.date).length; if (k) notes.push(n(k, 'milestone has', 'milestones have') + ' no date I can read.');
+    k = milestones.filter(x => x.date && x.date < S.today).length; if (k) notes.push(n(k, 'milestone is', 'milestones are') + ' dated in the past.');
+    k = deadline ? milestones.filter(x => x.date > deadline).length : 0; if (k) notes.push(n(k, 'milestone is', 'milestones are') + ' dated after the deadline.');
+    k = tasks.filter(x => x.dropped).length; if (k) notes.push(n(k, 'task has', 'tasks have') + ' a day that is in the past or not a date, so ' + (k === 1 ? 'it goes' : 'they go') + ' to the backlog.');
+    k = deadline ? tasks.filter(x => x.day > deadline).length : 0; if (k) notes.push(n(k, 'task is', 'tasks are') + ' planned after the deadline.');
+    if (!tasks.length) notes.push('The plan has no tasks. You can add them on the goal page.');
+    tasks.forEach(x => { delete x.dropped; });
+    return { title: title, why: str(o.why, 500), deadline: deadline, measure: { type: type, total: type === 'tasks' ? 0 : num(m.total), unit: type === 'count' ? str(m.unit, 30) : '', weekly: num(m.weekly) }, category: str(o.category, 30),
+      priority: ({ high: 1, medium: 2, low: 3, 1: 1, 2: 2, 3: 3 })[str(o.priority).toLowerCase()] || 2, milestones: milestones, tasks: tasks, notes: notes };
+  }
+  // Creates the project, then the goal, then the tasks. What already exists is remembered on the plan itself,
+  // so trying again after an error continues where it stopped instead of creating everything a second time.
+  let aiBusy = false;
   async function createAiGoal(pl) {
-    const color = COLORS[goalProjects().length % COLORS.length];
+    if (aiBusy) return { ok: false, msg: 'A goal is still being created. Wait a moment.' };
+    aiBusy = true;
     try {
-      const pid = await API.addProject({ title: pl.title });
-      await loadActive(); buildIndex();
-      const p = projectById(pid);
-      if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); } catch (e2) { /* colour is optional */ } }
-      S.goals[pid] = normGoal({ deadline: pl.deadline, why: pl.why, startDay: S.today, measure: pl.measure, milestones: pl.milestones, category: pl.category, priority: pl.priority });
-      if (!(await saveGoal(pid))) return;
-      let n = 0;
-      for (const t of pl.tasks) { if (await createTask({ title: t.title, projectId: pid, minutes: t.minutes, dueDay: t.day, milestoneId: t.ms, quiet: true })) n++; }
-      await hardReload();
-      S.tab = 'goals'; S.openGoalId = pid; render();
-      toast('Goal created with ' + pl.milestones.length + ' milestone' + (pl.milestones.length === 1 ? '' : 's') + ' and ' + n + ' task' + (n === 1 ? '' : 's') + '.');
-    } catch (err) { toast('Could not create the goal: ' + errMsg(err)); }
+      if (!pl.pid) {
+        const id = await API.addProject({ title: pl.title });
+        if (!id) throw new Error('the app did not confirm the new project');
+        pl.pid = id;
+      }
+      const pid = pl.pid;
+      if (!pl.saved) {
+        await loadActive(); buildIndex();
+        const p = projectById(pid), color = COLORS[goalProjects().filter(x => x.id !== pid).length % COLORS.length];
+        if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); p.theme = Object.assign({}, p.theme, { primary: color }); } catch (e2) { /* colour is optional */ } }
+        S.goals[pid] = normGoal({ deadline: pl.deadline, why: pl.why, startDay: S.today, measure: pl.measure, milestones: pl.milestones, category: pl.category, priority: pl.priority });
+        if (!(await saveGoal(pid))) throw new Error('the plan could not be saved');
+        pl.saved = true;
+      }
+      let failed = 0;
+      for (const t of pl.tasks) {
+        if (t.id) continue;
+        const id = await createTask({ title: t.title, projectId: pid, minutes: t.minutes, dueDay: t.day, milestoneId: t.ms, quiet: true });
+        if (id) t.id = id; else failed++;
+      }
+      if (failed) throw new Error(failed + ' of ' + pl.tasks.length + ' tasks could not be added');
+      try { await reloadTasks(true); S.sig = signature(); } catch (e) { /* everything exists; the next refresh shows it */ }
+      return { ok: true };
+    } catch (err) {
+      if (pl.pid) { try { await reloadTasks(true); S.sig = signature(); render(); } catch (e) { /* ignore */ } }
+      return { ok: false, msg: errMsg(err) };
+    } finally { aiBusy = false; }
   }
   function aiDialog() {
     if (!API.addProject) { toast('Your Super Productivity version cannot create projects from here.'); return; }
@@ -1922,10 +2020,11 @@
       '<div class="btns" style="margin-top:8px"><button class="btn-primary" data-copy>' + ic('list') + ' Copy prompt</button><span class="small muted" id="ai-copied" role="status"></span></div>' +
       '<div class="ai-step" style="margin-top:18px"><b>2. Paste the AI\'s final answer here</b> (the part in curly brackets { }).</div>' +
       '<textarea id="ai-in" rows="6" placeholder="Paste the final plan here…" aria-label="Final plan from the AI"></textarea>' +
-      '<div id="ai-prev"></div>' +
+      '<div id="ai-prev"></div><div id="ai-err"></div>' +
       '<div class="btns"><button class="btn-primary" data-check>Check the plan</button><button class="btn-text" data-x>Close</button></div>', m => {
-      const prev = m.querySelector('#ai-prev'), pr = m.querySelector('#ai-prompt');
-      let plan = null;
+      const prev = m.querySelector('#ai-prev'), pr = m.querySelector('#ai-prompt'), inp = m.querySelector('#ai-in'), btn = m.querySelector('[data-check]');
+      const fail = msg => { m.querySelector('#ai-err').innerHTML = msg ? '<p class="danger small" role="alert">' + h(msg) + '</p>' : ''; };
+      let plan = null, creating = false;
       m.querySelector('[data-x]').onclick = closeModal;
       pr.onfocus = () => pr.select();
       m.querySelector('[data-copy]').onclick = async () => {
@@ -1933,10 +2032,29 @@
         try { await navigator.clipboard.writeText(pr.value); ok = true; } catch (e) { try { pr.focus(); pr.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
         m.querySelector('#ai-copied').textContent = ok ? 'Copied. Now paste it into the AI chat.' : 'Could not copy automatically. The text is selected: press Ctrl+C.';
       };
-      m.querySelector('#ai-in').oninput = () => { plan = null; prev.innerHTML = ''; m.querySelector('[data-check]').textContent = 'Check the plan'; };
-      m.querySelector('[data-check]').onclick = () => {
-        if (plan) { const pl = plan; closeModal(); createAiGoal(pl); return; }
-        try { plan = parseAiPlan(m.querySelector('#ai-in').value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
+      inp.oninput = () => { if (creating) return; plan = null; prev.innerHTML = ''; fail(''); btn.textContent = 'Check the plan'; };
+      btn.onclick = async () => {
+        if (creating) return;
+        if (plan) {
+          const pl = plan;
+          creating = true; btn.disabled = true; inp.readOnly = true; btn.textContent = 'Creating the goal…'; fail('');
+          const r = await createAiGoal(pl);
+          creating = false;
+          const open = modalRoot.contains(m);
+          if (r.ok) {
+            if (open) closeModal();
+            S.tab = 'goals'; S.openGoalId = pl.pid; render();
+            toast('Goal created with ' + pl.milestones.length + ' milestone' + (pl.milestones.length === 1 ? '' : 's') + ' and ' + pl.tasks.length + ' task' + (pl.tasks.length === 1 ? '' : 's') + '.');
+            return;
+          }
+          const msg = (pl.pid ? 'The goal was created, but not all of it: ' : 'Could not create the goal: ') + r.msg + '.';
+          if (!open) { toast(msg); return; }
+          btn.disabled = false; inp.readOnly = false; btn.textContent = pl.pid ? 'Try again' : 'Create this goal';
+          fail(msg + (pl.pid ? ' Press "Try again" to add only what is missing.' : ''));
+          return;
+        }
+        fail('');
+        try { plan = parseAiPlan(inp.value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
         const g = plan.measure, dated = plan.tasks.filter(t => t.day).length;
         prev.innerHTML = '<div class="fc yes"><div class="fc-h">' + ic('check') + ' Plan understood</div>' +
           '<div><b>' + h(plan.title) + '</b>' + (plan.why ? '<br>' + h(plan.why) : '') + '</div>' +
@@ -1944,8 +2062,9 @@
           '<div>Target: <b>' + (g.type === 'tasks' ? 'finish all tasks' : g.total + ' ' + h(g.type === 'hours' ? 'hours' : (g.unit || 'done'))) + '</b>' + (g.weekly ? ' · ' + g.weekly + ' per week' : '') + '</div>' +
           '<div>' + plan.milestones.length + ' milestone' + (plan.milestones.length === 1 ? '' : 's') + (plan.milestones.length ? ': ' + plan.milestones.map(x => h(x.title)).join(', ') : '') + '</div>' +
           '<div>' + plan.tasks.length + ' task' + (plan.tasks.length === 1 ? '' : 's') + ' (' + dated + ' with a day, the rest go to the backlog)</div></div>' +
-          (!plan.deadline || (g.type !== 'tasks' && !g.total) ? '<p class="warn">' + ic('alert') + ' The plan has no ' + (!plan.deadline ? 'deadline' : 'target number') + ', so there will be no forecast until you add it in the goal settings.</p>' : '');
-        m.querySelector('[data-check]').textContent = 'Create this goal';
+          (!plan.deadline || (g.type !== 'tasks' && !g.total) ? '<p class="warn">' + ic('alert') + ' The plan has no ' + (!plan.deadline ? 'deadline' : 'target number') + ', so there will be no forecast until you add it in the goal settings.</p>' : '') +
+          plan.notes.map(x => '<p class="warn">' + ic('alert') + ' ' + h(x) + '</p>').join('');
+        btn.textContent = 'Create this goal';
       };
     });
   }
@@ -1959,7 +2078,7 @@
     if (rate > 0 && remaining > 0) {
       const d = addDays(S.today, Math.min(3650, Math.ceil(remaining / rate)));
       if (!g.deadline || d > g.deadline) out.push({ k: 'deadline', title: 'Give it more time', value: d,
-        text: 'Keep working as you do now (' + r(perWeek) + ' ' + ul + ' per week) and move the deadline to <b>' + h(fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b>' + (g.deadline && daysLeft >= 0 ? ', ' + diffDays(g.deadline, d) + ' days later than now' : '') + '.', btn: 'Move the deadline' });
+        text: 'Keep working as you do now (' + r(perWeek) + ' ' + h(ul) + ' per week) and move the deadline to <b>' + h(fmtDay(d, { month: 'short', day: 'numeric', year: 'numeric' })) + '</b>' + (g.deadline && daysLeft >= 0 ? ', ' + diffDays(g.deadline, d) + ' days later than now' : '') + '.', btn: 'Move the deadline' });
     } else if (remaining > 0) {
       out.push({ k: 'none', title: 'Give it more time', text: 'There is no pace to calculate from: nothing was recorded in the last ' + win + ' days. A later deadline alone would not help; the work has to start first.' });
     }
@@ -1995,7 +2114,7 @@
         const o = ro.options[+b.dataset.rc], old = { deadline: g.deadline, total: g.measure.total, weekly: g.measure.weekly };
         if (o.k === 'deadline') g.deadline = o.value; else if (o.k === 'target') g.measure.total = o.value; else if (o.k === 'weekly') g.measure.weekly = o.value;
         closeModal();
-        if (await saveGoal(pid)) { render(); toast(o.k === 'deadline' ? 'Deadline moved.' : o.k === 'target' ? 'Target lowered.' : 'Weekly target set.', { label: 'Undo', fn: async () => { g.deadline = old.deadline; g.measure.total = old.total; g.measure.weekly = old.weekly; if (await saveGoal(pid)) render(); } }); }
+        if (await saveGoal(pid)) { render(); toast(o.k === 'deadline' ? 'Deadline moved.' : o.k === 'target' ? 'Target lowered.' : 'Weekly target set.', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.deadline = old.deadline; gg.measure.total = old.total; gg.measure.weekly = old.weekly; if (await saveGoal(pid)) render(); } }); }
       }; });
     });
   }
@@ -2214,12 +2333,12 @@
     'goal-done': el => completeGoal(el.dataset.id),
     'goal-menu': el => goalMenu(el.dataset.id),
     'goal-log': el => logGoalDialog(el.dataset.id),
-    'task-done': async el => { const id = el.dataset.id, t = S.idx[id]; if (!t) return; await setDone(id, true); toast('Done: "' + t.title + '".', { label: 'Undo', fn: () => setDone(id, false) }); },
+    'task-done': async el => { const id = el.dataset.id, t = S.idx[id]; if (!t) return; if (!(await setDone(id, true))) return; toast('Done: "' + t.title + '".', { label: 'Undo', fn: () => setDone(id, false) }); },
     'ms-done': async el => {
       const pid = el.dataset.pid, g = goal(pid), m = g.milestones.find(x => x.id === el.dataset.id); if (!m) return;
       const was = m.done || '';
       if (was) delete m.done; else m.done = S.today;
-      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
+      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { const mm = goal(pid).milestones.find(x => x.id === m.id); if (mm) delete mm.done; if (await saveGoal(pid)) render(); } }); }
     },
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
