@@ -30,7 +30,9 @@ const api = { getTasks: async () => tasks, getArchivedTasks: async () => [], get
   ok('dialog lists three options', doc.querySelectorAll('.modal .rc').length === 3, doc.querySelectorAll('.modal .rc').length);
   doc.querySelector('.modal [data-rc="0"]').click(); await new Promise(r => setTimeout(r, 200));
   ok('deadline saved', JSON.parse(store.goal_g).deadline === day(72), JSON.parse(store.goal_g).deadline);
-  ok('goal is on course afterwards', /On course/.test(doc.querySelector('.fc-h').textContent), doc.querySelector('.fc-h').textContent);
+  // round 6: a card shows only its most important line, so "On course" may give way to another note (e.g. nothing planned); what matters is that it is no longer off course
+  { const card = doc.querySelector('.goal-card[data-id=g]') || doc.body, fh = doc.querySelector('.fc-h');
+    ok('goal is on course afterwards', !/Off course/.test(card.textContent) && (!fh || /On course/.test(fh.textContent)), fh ? fh.textContent : card.textContent.slice(0, 200)); }
   ok('button gone once on course', !doc.querySelector('[data-act=recover]'));
   doc.querySelector('.toast button').click(); await new Promise(r => setTimeout(r, 200));
   ok('undo restores the old deadline', JSON.parse(store.goal_g).deadline === day(28), JSON.parse(store.goal_g).deadline);

@@ -43,7 +43,7 @@
     getDayContext: async () => ({ todayStr: day(0), startOfNextDayDiffMs: 0 }),
     loadSyncedData: async k => store[k] || null, persistDataSynced: async (s, k) => { store[k] = s; },
     updateTask: async (id, u) => { Object.assign(tasks.find(t => t.id === id), u); },
-    addTask: async o => { const t = T(o.title, o.projectId, { dueDay: o.dueDay, timeEstimate: o.timeEstimate }); tasks.push(t); return t.id; },
+    addTask: async o => { const t = T(o.title, o.projectId, { dueDay: o.dueDay, timeEstimate: o.timeEstimate }); if (o.parentId) { const par = tasks.find(x => x.id === o.parentId); if (par) { t.parentId = par.id; par.subTaskIds = (par.subTaskIds || []).concat([t.id]); } } tasks.push(t); return t.id; },
     addProject: async o => { const id = 'p' + projects.length; projects.push({ id, title: o.title, theme: { primary: '#607d8b' } }); return id; },
     updateProject: async (id, u) => { Object.assign(projects.find(p => p.id === id), u); },
     addTaskRepeatCfg: async () => 'rc', startTracking: async () => {}, registerHook: () => Promise.resolve(), Hooks: {},

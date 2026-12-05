@@ -1,4 +1,4 @@
-// Checks the Today page actions added in 2.11.0. usage: node today-test.js <index.html>
+// Checks the Today page actions added in 2.11.0 (round 9: deadlines list on Today, goal actions on the Goals cards). usage: node today-test.js <index.html>
 const { JSDOM } = require('jsdom'); const fs = require('fs');
 const html = fs.readFileSync(process.argv[2], 'utf8');
 const d = new Date(); const day = n => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
@@ -25,76 +25,61 @@ const api = {
   let fail = 0; const ok = (name, c, extra) => { if (!c) fail++; console.log((c ? 'ok   ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); };
   const G = k => JSON.parse(store[k]);
   await wait(300);
-  const titles = () => qa('.gd .gd-title').map(x => x.textContent);
-  ok('two goal cards, high priority first', titles().join('|') === 'Second job|Maths', titles().join('|'));
-  ok('each card has Goal completed', qa('.gd [data-act=goal-done]').length === 2);
-  ok('hours goal has Log time, tasks goal not', qa('.gd [data-act=goal-log]').length === 1);
-
-  // sort by deadline / progress is saved
-  q('[data-act=tv-sort][data-k=progress]').click(); await wait(40);
-  ok('sort saved', G('settings').todayView.sort === 'progress' && !!q('[data-act=tv-sort][data-k=progress].on'));
-  q('[data-act=tv-compact]').click(); await wait(40);
-  ok('compact on', !!q('.gd-grid.compact') && G('settings').todayView.compact === true);
-
-  // tick the next task from the card: stays on Today, does not open the goal
-  q('.gd [data-act=task-done][data-id=e]').click(); await wait(60);
-  ok('task ticked from card', tasks.find(t => t.id === 'e').isDone === true && !!q('.gd-grid'));
-  ok('tasks goal now shows target reached', /Target reached/.test(q('.gd[data-id=p2]').textContent) && !!q('.gd[data-id=p2] .btn-primary[data-act=goal-done]'));
-
-  // start timer from card
-  q('.gd[data-id=p1] [data-act=track]').click(); await wait(30);
-  ok('timer started on next maths task', calls.some(c => c[0] === 'track' && c[1] === 'a'));
-
-  // goal completed + undo + again
-  q('.gd[data-id=p2] [data-act=goal-done]').click(); await wait(60);
-  ok('goal completed saved with date', G('goal_p2').completed === true && G('goal_p2').completedOn === day(0));
-  ok('card gone, listed as completed', !q('.gd[data-id=p2]') && /Second job/.test((q('.ach') || {}).textContent || ''));
+  // round 9 T1/T2: Today has no goal cards; the right side is one deadlines list with ticks.
+  // The goal actions (Goal completed, More menu, Add time) are checked on the Goals page cards.
+  const rows = () => qa('.r9-dl .r9-dr');
+  ok('Today shows no goal cards', !q('.gd') && !q('.gd-grid'));
+  ok('deadlines list: sub-goal, then the two final deadlines, nearest first', rows().map(r => r.dataset.id).join(',') === 'p1,p2,p1' && /Test AM/.test(rows()[0].textContent), rows().map(r => r.textContent).join(' | '));
+  ok('deadlines list: a sub-goal has a tick, a final deadline has a Goal completed tick', !!rows()[0].querySelector('[data-act=ms-done]') && !!rows()[1].querySelector('[data-act=goal-done]'));
+  rows()[0].querySelector('[data-act=ms-done]').click(); await wait(60);
+  ok('milestone ticked and removed from the list', G('goal_p1').milestones[0].done === day(0) && rows().length === 2);
+  rows()[0].querySelector('[data-act=goal-done]').click(); await wait(60);
+  ok('the tick on a final deadline completes the goal, with the date', G('goal_p2').completed === true && G('goal_p2').completedOn === day(0) && rows().length === 1);
   q('#toast-root button').click(); await wait(60);
-  ok('undo brings it back', G('goal_p2').completed === false && !!q('.gd[data-id=p2]'));
-  q('.gd[data-id=p2] [data-act=goal-done]').click(); await wait(60);
-  q('.ach [data-act=toggle-complete]').click(); await wait(60);
-  ok('Reopen from the completed list', G('goal_p2').completed === false && !G('goal_p2').completedOn);
+  ok('undo brings it back', G('goal_p2').completed === false && rows().length === 2);
 
-  // milestone tick
-  ok('milestone in deadlines strip', qa('.dl').length === 3 && !!q('.dl-ok'), 'cards ' + qa('.dl').length);
-  q('.dl-ok').click(); await wait(60);
-  ok('milestone ticked and removed from strip', G('goal_p1').milestones[0].done === day(0) && qa('.dl').length === 2);
+  // Goals page: calm cards with one row of buttons
+  q('[data-tab=goals]').click(); await wait(60);
+  const card = pid => q('.goal-card[data-id=' + pid + ']');
+  // round 12 G6: the card itself (ring, title) opens the goal; no separate Open button
+  ok('each card has Goal completed and More in one row, the card opens the goal', ['p1', 'p2'].every(pid => ['goal-done', 'goal-menu'].every(a => !!card(pid).querySelector('.r9-acts [data-act=' + a + ']')) && card(pid).dataset.act === 'open-goal' && !card(pid).querySelector('.r9-acts [data-act=open-goal]')));
+  card('p2').querySelector('[data-act=goal-done]').click(); await wait(60);
+  ok('goal completed from its card', G('goal_p2').completed === true);
+  card('p2').querySelector('[data-act=toggle-complete]').click(); await wait(60);
+  ok('Reopen from the card', G('goal_p2').completed === false && !G('goal_p2').completedOn);
 
-  // add task for a goal from its card
-  q('.gd[data-id=p1] [data-act=add-day]').click(); await wait(60);
-  ok('add-task dialog preselects the goal', q('#ad-goal').value === 'p1');
-  q('#ad-title').value = 'Extra maths'; ev(q('#ad-form'), 'submit'); await wait(150);
-  ok('task added to that goal today', calls.some(c => c[0] === 'add' && c[1] === 'Extra maths' && c[2] === 'p1' && c[3] === day(0)));
-
-  // log time
-  q('.gd[data-id=p1] [data-act=goal-log]').click(); await wait(60);
-  ok('log dialog picks next task', q('#lg-task').value === 'a');
-  q('[data-m="45"]').click(); await wait(80);
-  ok('45 min logged', tasks.find(t => t.id === 'a').timeSpent === 45 * 60000, String(tasks.find(t => t.id === 'a').timeSpent));
-  ok('progress shows hours', /0\.8 \/ 110 h/.test(q('.gd[data-id=p1]').textContent), q('.gd[data-id=p1] .gd-line').textContent);
-
-  // more menu: change deadline + priority, add checkpoint
-  q('.gd[data-id=p1] [data-act=goal-menu]').click(); await wait(60);
+  // more menu: change deadline + priority, add checkpoint, add time, park
+  card('p1').querySelector('[data-act=goal-menu]').click(); await wait(60);
   q('#gm-dl').value = day(50); q('#gm-pri').value = '1'; q('#gm-week').value = '20'; ev(q('#gm-form'), 'submit'); await wait(80);
   ok('deadline, priority, weekly saved', G('goal_p1').deadline === day(50) && G('goal_p1').priority === 1 && G('goal_p1').measure.weekly === 20 && G('goal_p1').measure.total === 110);
-  q('.gd[data-id=p1] [data-act=goal-menu]').click(); await wait(60);
+  card('p1').querySelector('[data-act=goal-menu]').click(); await wait(60);
   q('#gm-ms-t').value = 'Mock exam'; q('#gm-ms-d').value = day(6); ev(q('#gm-ms'), 'submit'); await wait(80);
-  ok('checkpoint added and shown', G('goal_p1').milestones.length === 2 && /Mock exam/.test(q('.dl-strip').textContent));
-  q('.gd[data-id=p1] [data-act=goal-menu]').click(); await wait(60);
+  ok('checkpoint added', G('goal_p1').milestones.length === 2);
+  card('p1').querySelector('[data-act=goal-menu]').click(); await wait(60);
+  q('#modal-root [data-k=log]').click(); await wait(60);
+  ok('add time dialog lists the goal tasks', !!q('#mt-task option[value=a]'));
+  q('#mt-task').value = 'a'; ev(q('#mt-task'), 'change');
+  q('[data-m="45"]').click(); ev(q('#mt-form'), 'submit'); await wait(150);
+  ok('45 min logged', tasks.find(t => t.id === 'a').timeSpent === 45 * 60000, String(tasks.find(t => t.id === 'a').timeSpent));
+  ok('progress shows hours on the card', /0\.8 \/ 110 h/.test(card('p1').textContent), card('p1').textContent);
+  card('p1').querySelector('[data-act=goal-menu]').click(); await wait(60);
   q('[data-k=park]').click(); await wait(80);
-  ok('park from menu, shown as parked with Resume', G('goal_p1').paused === true && !q('.gd[data-id=p1]') && !!q('.ach [data-act=toggle-park]'));
-  q('.ach [data-act=toggle-park]').click(); await wait(80);
-  ok('resume', G('goal_p1').paused === false && !!q('.gd[data-id=p1]'));
+  ok('park from menu: the badge says Paused', G('goal_p1').paused === true && /Paused/.test(card('p1').querySelector('.badge').textContent));
+  card('p1').querySelector('[data-act=goal-menu]').click(); await wait(60);
+  q('[data-k=park]').click(); await wait(80);
+  ok('resume', G('goal_p1').paused === false);
 
-  // customize: hide deadlines
+  // Today: the new checkpoint is in the list; customize can hide the list
+  q('[data-tab=today]').click(); await wait(60);
+  ok('checkpoint shown in the deadlines list', /Mock exam/.test(q('.r9-dl').textContent));
   q('[data-act=tv-custom]').click(); await wait(60);
   q('[data-h=dl]').checked = false; q('[data-s]').click(); await wait(80);
-  ok('deadlines hidden', !q('.dl-strip') && G('settings').todayView.hide.dl === true);
-
-  // clicking the card body still opens the goal
-  q('.gd[data-id=p1] .gd-pct').click(); await wait(60);
-  ok('card click opens goal page', !!q('#g-summary'));
-  ok('milestone tick visible on goal page', !!q('.ms-done-on'));
+  ok('deadlines hidden', !q('.r9-dl') && G('settings').todayView.hide.dl === true);
+  q('[data-act=tv-custom]').click(); await wait(60);
+  q('[data-h=dl]').checked = true; q('[data-s]').click(); await wait(80);
+  // clicking a deadline row opens the goal
+  q('.r9-dl .r9-dr[data-id=p1] .r9-dm').click(); await wait(60);
+  ok('deadline row click opens the goal page', !!q('#g-summary'));
   ok('no script errors', errs.length === 0, errs.join(' | '));
   console.log(fail ? fail + ' FAILED' : 'ALL OK'); process.exit(fail ? 1 : 0);
 })();

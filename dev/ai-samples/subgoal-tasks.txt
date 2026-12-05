@@ -1,0 +1,6 @@
+PLAN v2 subgoal-tasks
+TASK: 2026-12-14 | 25 min | List the 6 lessons | Atestare AM
+TASK: 2026-12-15 | 50 min | Lesson 1: limits | Atestare AM
+TASK: 2026-12-17 | 50 min | Lesson 2: continuity | Atestare AM
+TASK: - | 40 min | Formula sheet | Atestare AM
+END PLAN

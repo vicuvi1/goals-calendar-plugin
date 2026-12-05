@@ -1,0 +1,9 @@
+Goal: Run 5 km by 2027-02-15
+Weekly target: 3 hours a week
+Priority: low
+Milestones:
+1. 2 km without stopping (2027-01-10)
+2. 5 km (2027-02-15)
+Tasks for the first two weeks:
+- Monday, 2026-12-14 (20 min): Walk and jog
+- 2026-12-16 – Easy run (30 min)

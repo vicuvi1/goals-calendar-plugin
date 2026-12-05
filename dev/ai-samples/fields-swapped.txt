@@ -1,0 +1,4 @@
+PLAN v2 next-2-weeks
+TASK: Read chapter 4 | 45 min | 2026-12-14 | Chapters 1-5 read
+TASK: 30 min | 2026-12-15 | Exercises 4.1-4.6 | Chapters 1-5 read
+END PLAN
