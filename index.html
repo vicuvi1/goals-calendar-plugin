@@ -1668,6 +1668,31 @@
 .ch-budget .ic{width:13px;height:13px;color:#d97706}
 .ch-gsugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 @media (hover:none){.ch-star{opacity:.7}}
+/* 2.47.0: cheer strip, habit tip, weekly review card, side chat */
+.ch-cheer{display:flex;align-items:center;gap:10px;margin:0 auto;padding:8px 14px;border-radius:12px;background:color-mix(in srgb,#e0a100 13%,transparent);font-size:.86rem;text-align:left}
+.ch-cheer>.ic{color:#e0a100;flex:none;width:20px;height:20px}
+.ch-ch-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.ch-ch-bs{display:flex;flex-wrap:wrap;gap:2px 12px}
+.ch-ch-b b{font-size:1rem}
+.ch-ch-t i{font-style:normal;color:var(--text-color-muted);font-size:.8rem}
+.ch-habit{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;width:100%;box-sizing:border-box;padding:10px 14px;border:1px dashed var(--line);border-radius:12px;text-align:left;font-size:.86rem}
+.ch-habit>.ic{color:var(--pri);flex:none}
+.ch-habit .ch-ch-t{flex:1;min-width:170px}
+.ch-habit-b{display:flex;gap:6px;flex-wrap:wrap}
+.ch-dock{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:42vw;z-index:45;background:var(--surface);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.12);padding:8px;display:flex;flex-direction:column;box-sizing:border-box}
+.ch-dock[hidden]{display:none}
+body.gc-docked{padding-right:min(420px,42vw)}
+.ch-dock .ch{display:flex;flex:1;height:auto;min-height:0}
+.ch-dock .ch-main{flex:1;min-width:0;border:none;border-radius:0;height:auto}
+.ch-dock .ch-side,.ch-dock .ch-scrim,.ch-dock .ch-head [data-act=ai-side],.ch-dock .ch-chatcost,.ch-dock #ch-balchip,.ch-dock .ch-hint{display:none!important}
+.ch-dock .ch-sugg{grid-template-columns:1fr}
+.ch-dock .ch-bub{max-width:92%}
+.ch-dock .ch-flows{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ch-dock .ch-flows .ch-flow{flex:none}
+.ch-dock .ch-gpin span:not(.dot){max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-dock .ch-gpin i{display:none}
+.ch-dock .ch-empty h2{font-size:1.15rem}
+@media print{.ch-dock{display:none}body.gc-docked{padding-right:0}}
 /* 2.45.0: attachments, edit, voice */
 .ch-att{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}
 .ch-att[hidden]{display:none}
@@ -1957,6 +1982,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   ICONS.clip = '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>';
   ICONS.file = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>';
   ICONS.star = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
+  ICONS.dock = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>';
+  ICONS.expand = '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>';
   ICONS.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function ring(pct, color, size) {
@@ -2482,7 +2509,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.46.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.47.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18676,14 +18703,15 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (!until) throw new Error('This goal has no deadline. Pass "deadline" to test one.');
     if (until < S.today) return { deadline: until, verdict: 'the deadline has already passed' };
     const end = diffDays(S.today, until) > 400 ? addDays(S.today, 400) : until;
+    const xd = Math.max(0, Math.min(600, +i.extra_min_per_day || 0)), pz = (Array.isArray(i.pause_goal_ids) ? i.pause_goal_ids : []).filter(x => x !== p.id && projectById(x)), tg = +i.target > 0 ? +i.target : 0;
     let cap = 0, other = 0, own = 0, work = 0;
-    for (let d = S.today; d <= end; d = addDays(d, 1)) { const l = limitFor(d); if (l > 0) work++; cap += l; const mine = plannedMinOn(d, p.id); own += mine; other += Math.max(0, dayLoad(d) - mine); }
+    for (let d = S.today; d <= end; d = addDays(d, 1)) { let l = limitFor(d); if (l > 0) { work++; l += xd; } cap += l; const mine = plannedMinOn(d, p.id), pzm = pz.reduce((a, x) => a + plannedMinOn(d, x), 0); own += mine; other += Math.max(0, dayLoad(d) - mine - pzm); }
     const openU = (S.unitsBy[p.id] || []).filter(u => u.open && !u.arch);
     const taskMin = openU.reduce((a, u) => a + (u.min || 0), 0), noEst = openU.filter(u => !u.min).length;
     const acc = estAccuracy(p.id), ratio = acc && acc.ratio > 0 ? acc.ratio : 1;
     let need = null, basis = '';
-    if (g.measure.type === 'hours') { need = Math.max(0, (st.total - st.value) * 60); basis = 'hours still to track to reach the target'; }
-    else if (g.measure.type === 'count') { const left = Math.max(0, st.total - st.value); if (+i.minutes_per_item > 0) { need = left * +i.minutes_per_item; basis = left + ' left x ' + i.minutes_per_item + ' min each'; } else basis = left + ' ' + unitLabel(g) + ' left; how long one takes is unknown: ask the user, then pass minutes_per_item'; }
+    if (g.measure.type === 'hours') { need = Math.max(0, ((tg || st.total) - st.value) * 60); basis = 'hours still to track to reach the target'; }
+    else if (g.measure.type === 'count') { const left = Math.max(0, (tg || st.total) - st.value); if (+i.minutes_per_item > 0) { need = left * +i.minutes_per_item; basis = left + ' left x ' + i.minutes_per_item + ' min each'; } else basis = left + ' ' + unitLabel(g) + ' left; how long one takes is unknown: ask the user, then pass minutes_per_item'; }
     else { need = taskMin * ratio + noEst * 30; basis = 'open tasks (' + Math.round(taskMin) + ' min estimated' + (ratio !== 1 ? ', x' + rd1(ratio) + ' because tasks here usually take that much longer' : '') + (noEst ? ', plus 30 min for each of ' + noEst + ' tasks without an estimate' : '') + ')'; }
     if (+i.extra_min > 0) { need = (need || 0) + +i.extra_min; basis += ' plus ' + i.extra_min + ' min of new work'; }
     const free = Math.max(0, cap - other), weeks = Math.max(1, (diffDays(S.today, end) + 1) / 7);
@@ -18694,6 +18722,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       needed_per_week_min: need == null ? null : Math.round(need / weeks), real_pace_last_4_weeks_per_week: st.fc ? rd1(st.fc.perWeek) + ' ' + unitLabel(g) : null,
     };
     if (end !== until) o.note = 'only the next 400 days were counted';
+    const sc = []; if (i.deadline && validDay(i.deadline) && i.deadline !== g.deadline) sc.push('deadline ' + until); if (xd) sc.push(xd + ' more min on each working day'); if (pz.length) sc.push('paused: ' + pz.map(x => projectById(x).title).join(', ')); if (tg && (g.measure.type === 'hours' || g.measure.type === 'count')) sc.push('target ' + tg); if (+i.extra_min > 0) sc.push(i.extra_min + ' min of new work');
+    if (sc.length) o.what_if = sc.join('; ');
     if (need == null) o.verdict = 'unknown: the time needed is not known yet';
     else if (need <= free * 0.8) o.verdict = 'fits, with ' + Math.round(free - need) + ' min to spare';
     else if (need <= free) o.verdict = 'fits but tight: only ' + Math.round(free - need) + ' min of buffer (' + Math.round((1 - need / Math.max(1, free)) * 100) + '%)';
@@ -18870,7 +18900,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     { name: 'add_repeating_task', description: 'Create a task that repeats every week on chosen weekdays (e.g. a study block), until the goal deadline unless "until" is given.', input_schema: { type: 'object', properties: { goal_id: S_STR, title: S_STR, minutes: { type: 'number' }, weekdays: { type: 'array', items: { type: 'string', enum: WD } }, start_day: S_DAY, until: S_DAY }, required: ['goal_id', 'title', 'weekdays'] } },
     { name: 'save_review_note', description: 'Save the weekly review notes (what went well, what did not, the plan for next week) and optionally mark the weekly review as done.', input_schema: { type: 'object', properties: { week_start: S_DAY, good: S_STR, bad: S_STR, next: S_STR, mark_review_done: { type: 'boolean' } }, required: [] } },
     { name: 'get_calendar', description: 'Day by day for a date range (at most 62 days): the limit, the minutes already planned, the free minutes, days off, and every task on that day. Use it before planning a day or a week.', input_schema: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from', 'to'] } },
-    { name: 'check_goal_feasibility', description: 'Does the goal fit before its deadline? Adds up the free time until the deadline (daily limits, days off, minus what other goals already use) and compares it with the work still needed. Call it before you promise a plan, when the user asks "is this realistic?", and to test another deadline (pass deadline) or extra work (pass extra_min). For count goals pass minutes_per_item.', input_schema: { type: 'object', properties: { goal_id: S_STR, deadline: S_DAY, extra_min: { type: 'number' }, minutes_per_item: { type: 'number' } }, required: ['goal_id'] } },
+    { name: 'check_goal_feasibility', description: 'Does the goal fit before its deadline? Adds up the free time until the deadline (daily limits, days off, minus what other goals already use) and compares it with the work still needed. Call it before you promise a plan, when the user asks "is this realistic?", and to test another deadline (pass deadline) or extra work (pass extra_min). For count goals pass minutes_per_item. For "what if…?" questions also pass extra_min_per_day (more time on each working day), pause_goal_ids (other goals put on hold, so their planned time is freed) or target (a smaller or bigger total for hours or count goals); call it once as it is and once with the change, and compare.', input_schema: { type: 'object', properties: { goal_id: S_STR, deadline: S_DAY, extra_min: { type: 'number' }, minutes_per_item: { type: 'number' }, extra_min_per_day: { type: 'number' }, pause_goal_ids: { type: 'array', items: S_STR }, target: { type: 'number' } }, required: ['goal_id'] } },
     { name: 'propose_schedule', description: 'Works out the best day for many tasks at once without changing anything: each task gets the earliest day with room, inside the daily limits, skipping days off, before its sub-goal date or deadline. Give task_ids, or a goal_id (its unscheduled tasks; add include_overdue or include_scheduled to re-plan those too), or only include_overdue for all slipped tasks. Then show the user the result and apply it with update_tasks. Use this instead of placing more than a few tasks by hand.', input_schema: { type: 'object', properties: { task_ids: { type: 'array', items: S_STR }, goal_id: S_STR, include_overdue: { type: 'boolean' }, include_scheduled: { type: 'boolean' }, from: S_DAY, until: S_DAY, weekdays: { type: 'array', items: { type: 'string', enum: WD }, description: 'only use these weekdays' }, max_min_per_day: { type: 'number' }, fill_percent: { type: 'number', description: 'fill days only up to this share of the limit, e.g. 80 to keep a buffer' } }, required: [] } },
     { name: 'search_tasks', description: 'Find tasks by words in their title or notes (typos in accents do not matter).', input_schema: { type: 'object', properties: { query: S_STR, include_done: { type: 'boolean' } }, required: ['query'] } },
     { name: 'get_task', description: 'Everything about one task: notes, steps (subtasks), time tracked per day.', input_schema: { type: 'object', properties: { task_id: S_STR }, required: ['task_id'] } },
@@ -18940,6 +18970,9 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '- End almost every answer with 2 to 4 next steps the user can click: each on its own line at the very end, starting with "→ ", written as the user\'s own short words (under 60 characters), concrete and about their real goals, the most useful first. Examples: "→ Plan the next step for Spanish", "→ Help me catch up on math", "→ Set my priorities for this week". Leave them out only while you wait for answers to ask_user or ask_questions.',
     '- When you talk about how one goal stands, put [[goal:GOAL_ID]] on its own line (its real id): the user sees a live card with its progress bar and status. At most 3 cards per answer, and do not repeat the numbers the card already shows.',
     '- When you suggest new tasks or a schedule over several days (a week plan, a catch-up plan, tasks for a sub-goal, moving many tasks), use propose_plan: the user sees it on a small calendar, unticks or moves items and presses Apply. Then say in one or two lines what the plan does. Use add_tasks or update_tasks directly only for a plain, specific change the user asked for ("add a task to call Ana tomorrow").',
+    '- Cheer real progress when you see it (a streak, a finished sub-goal, a good week) in one short, warm line. Never invent wins, and do not overdo it.',
+    '- Use the habits in the snapshot when you plan: more on the days they usually work, little or nothing on the days they rarely work.',
+    '- For "what if…?" questions (a later deadline, more time a day, pausing another goal, a smaller target), call check_goal_feasibility as it is and with the change, and compare them in a short table. Change nothing until they ask.',
     '- The user can attach photos (a timetable, a syllabus page, an exam schedule, a screenshot), PDFs and text files. Read them carefully. When they show dates, exams, topics or tasks, say briefly what you found and offer to turn it into goals, sub-goals and tasks; change nothing before the user says yes.',
     '- You can search the web (web_search) when it really helps and the planner cannot tell: good learning resources, how an exam works, how long something usually takes, tips. At most 2 searches per answer; keep it short and practical.',
     '- You can look at everything in the planner at any time. Change things only when the user asked for a change, or picked a next step that clearly asks for one. Otherwise offer the change as a next step. Never change things on your own just because it seems useful.',
@@ -19367,6 +19400,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
         const st = status(p.id), r = r9Status(st), g = st.g;
         L.push('Goal "' + String(p.title).slice(0, 60) + '" (id ' + p.id + '): ' + r.label + ', ' + r9Num(st) + (g.deadline ? '; deadline ' + g.deadline : '; no end date') + (g.priority ? '; priority ' + g.priority : '') + '.');
       });
+      const ci = cheerInfo(); if (ci.done) L.push('Tasks done this week: ' + ci.done + '.');
+      const hb = habitInfo(); if (hb && (hb.best.length || hb.rare.length)) L.push('Habits (last 8 weeks): ' + (hb.best.length ? 'works most on ' + hb.best.map(k => WDN[k]).join(' and ') : '') + (hb.best.length && hb.rare.length ? '; ' : '') + (hb.rare.length ? 'rarely works on ' + hb.rare.map(k => WDN[k]).join(' and ') : '') + '.');
       const mem = chMem().map(x => x.t).slice(0, 8); if (mem.length) L.push('Remember: ' + mem.join(' | '));
     } catch (e) { return ''; }
     const t = L.join('\n'); return t ? 'Planner snapshot (current; call tools for details and task ids):\n' + t.slice(0, 2400) : '';
@@ -19516,6 +19551,10 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       guide: 'Guided start: get back on track. Look at what slipped (get_overview, get_activity). Ask one ask_questions round: what got in the way (multi: no time, too tired, the plan was too big, forgot, something else) and what to do with the slipped tasks (spread over the next days, move the deadline, make it smaller, drop some). Then re-plan with propose_schedule (include_overdue), show it, and ask before changing anything.' },
     improve: { ic: 'sliders', label: 'Improve a goal', q: 'Help me improve one of my goals', sub: 'Better sub-goals, tasks or deadline, after a few questions', model: 'claude-opus-5-5', effort: 'medium', why: 'improving a goal',
       guide: 'Guided start: improve one goal. Call get_overview, then ask_questions: which goal (the options are their goals, each with how it stands) and what to improve (multi: clearer sub-goals, better tasks, a realistic deadline, a weekly rhythm, less work). Then look at it with get_goal, show the changes you suggest as a short list, and ask before making them.' },
+    whatif: { ic: 'sliders', label: 'What if…?', q: 'What if…? Try a change to one of my goals', sub: 'See what a later deadline, more time or a paused goal would do', model: 'claude-opus-5-5', effort: 'medium', why: 'trying a what-if',
+      guide: 'Guided start: what if. Call get_overview, then ask_questions right away with 2 questions: which goal (the options are their goals, each with its deadline and how it stands) and which change to try (multi: a later deadline, more minutes a day, pause another goal, a smaller target). If needed, a second short round for the amount (e.g. 2 weeks later, 30 more minutes a day). Then call check_goal_feasibility once as it is now and once per change, and show a short comparison table (now vs. each change: fits or not, minutes to spare or short, needed per week). Say which is the smallest change that works. Change nothing: offer to apply the best one as a next step.' },
+    review: { ic: 'chart', label: 'Weekly review', q: 'Weekly review', sub: 'We look back at the week together and plan the next one', model: 'claude-opus-5-5', effort: 'medium', why: 'the weekly review', hide: true,
+      guide: 'Guided start: weekly review. 1) Look first: get_activity for the last 7 days, get_overview, and get_calendar for the next 7 days. 2) Write a short review: the wins first (streak, finished tasks and sub-goals, hours), then what slipped and the likely reason, with up to 3 [[goal:ID]] cards. Cheer real progress in one line. 3) Call ask_questions with 2 or 3 questions: how the week felt (great, ok, hard), what got in the way (multi), and what matters most next week (multi, their goals). 4) Then use propose_plan for the next week, lighter if the week was hard. 5) Save the lessons with save_review_note, and remember a lasting preference if you learned one.' },
   };
   const AI_SUGGEST = [
     ['chart', 'How am I doing on my goals this week?', 'A quick, honest check'],
@@ -19537,13 +19576,112 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     return { q: 'Fix my goal "' + p.title + '"', model: 'claude-opus-5-5', effort: 'medium', why: 'fixing a goal that is behind',
       guide: 'Guided start: fix the goal "' + p.title + '" (goal_id ' + pid + '). Its status is ' + s.label + ': ' + r9Num(st) + (st.reasons && st.reasons.length ? '. Reasons: ' + st.reasons.slice(0, 3).join('; ') : '') + '. Do not ask questions first. 1) Look: get_goal, get_activity and check_goal_feasibility for this goal. 2) Choose the best fix (spread the slipped tasks over the next free days with propose_schedule include_overdue, more time per week, a later deadline, a smaller target, or dropping tasks that do not matter) and explain it in 3 to 5 short lines with the numbers before and after, plus one other option in one line. 3) Make the changes of the best fix right away, in one round, so the user approves them with one click. Ask a question only when no fix fits without their choice.' };
   }
-  function startFix(pid) {
-    const f = fixFlow(pid); if (!f) return;
-    if (S.tab !== 'chat') { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+  function startFix(pid) { startFlow(fixFlow(pid)); }
+  // 2.47.0: open the chat where the user likes it: beside the page on a wide screen, or as its own page
+  function chatShow() {
+    chLoad(); if (S.tab === 'chat' || dockOn()) return;
+    if (CH.cfg.dock === 'side' && dockOpen()) return;
+    S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+  }
+  function startFlow(f) {
+    if (!f) return; chatShow();
     setTimeout(() => { if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; } if (!anyReady()) { chPaint(); return; } const c = curChat(); if (!c || c.messages.length) newChat(); aiSend(f.q, f); }, 0);
   }
+  // ---------- 2.47.0: weekly review, deadline rescue, cheering, habits ----------
+  const WDN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function reviewDue() {
+    const wd = parseDay(S.today).getDay(), hr = new Date().getHours(), last = S.set.lastReviewDay || '';
+    if (!(wd === 0 || (wd === 1 && hr < 14) || (wd === 6 && hr >= 17))) return false;
+    if (last && last <= S.today && diffDays(last, S.today) < 5) return false;
+    return CH.cfg.revSkip !== S.today;
+  }
+  function reviewCard() {
+    return '<button type="button" class="ch-ci rev" data-act="ai-flow" data-f="review"><span class="ch-ci-i">' + ic('chart') + '</span><span class="ch-ci-t"><b>Time for your weekly review</b><i>About 10 minutes: we look back at the week, cheer what went well and plan the next one.</i></span><span class="ch-ci-go">Start ' + ic('right') + '</span></button>';
+  }
+  function rescueList() {
+    const out = [];
+    goalProjects().forEach(p => {
+      const st = status(p.id), g = st.g, s = r9Status(st);
+      if (g.completed || g.paused || s.k === 'done' || s.k === 'paused') return;
+      const openU = (S.unitsBy[p.id] || []).filter(u => u.open && !u.arch);
+      if (g.deadline && g.deadline >= S.today && diffDays(S.today, g.deadline) <= 14 && (s.k === 'off' || s.k === 'behind')) { out.push({ p, st, s, ms: null, day: g.deadline, left: diffDays(S.today, g.deadline), open: openU.length }); return; }
+      (g.milestones || []).forEach(m => {
+        if (m.done || !m.date || m.date < S.today || diffDays(S.today, m.date) > 7) return;
+        const mine = openU.filter(u => msOf(g, u.t) === m.id); if (!mine.length) return;
+        const need = mine.reduce((a, u) => a + (u.min || 30), 0); let cap = 0; for (let d = S.today; d <= m.date; d = addDays(d, 1)) cap += limitFor(d);
+        if (need > cap * 0.5 || mine.some(u => u.day && u.day < S.today)) out.push({ p, st, s, ms: m, day: m.date, left: diffDays(S.today, m.date), open: mine.length });
+      });
+    });
+    return out.sort((a, b) => a.day.localeCompare(b.day)).slice(0, 3);
+  }
+  function rescueFlow(pid, msId) {
+    const p = projectById(pid); if (!p) return null; const g = goal(pid), m = msId ? (g.milestones || []).find(x => x.id === msId) : null;
+    const day = m ? m.date : g.deadline; if (!day) return null;
+    const name = m ? 'the sub-goal "' + m.title + '" of "' + p.title + '"' : 'the goal "' + p.title + '"', left = diffDays(S.today, day);
+    return { q: 'Rescue "' + (m ? m.title : p.title) + '" before ' + fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' }), model: 'claude-opus-5-5', effort: 'medium', why: 'a deadline rescue',
+      guide: 'Guided start: deadline rescue for ' + name + ' (goal_id ' + pid + (m ? ', milestone_id ' + m.id : '') + '), due ' + day + ' (' + (left <= 0 ? 'today' : left + ' days left') + '). Do not ask questions first. 1) Look: get_goal, list_tasks for this goal (open ones), get_calendar until the due day, and check_goal_feasibility' + (m ? ' with deadline ' + day : '') + '. 2) Decide what is truly needed to finish on time: the must-do tasks first, what can be made smaller, what can be dropped or moved after the deadline. 3) Show a day-by-day rescue plan with propose_plan (only days up to ' + day + '; respect daily limits and days off). 4) In 2 or 3 short lines say why this works, and give plan B as next steps (move the deadline, a smaller target, or pause another goal for these days).' };
+  }
+  function rescueHtml() {
+    const L = rescueList(); if (!L.length) return '';
+    const due = x => x.left <= 0 ? 'due today' : x.left === 1 ? 'due tomorrow' : 'due in ' + x.left + ' days';
+    return '<div class="ch-attn ch-resc"><div class="ch-sec">' + ic('flag') + ' Deadline coming</div>' + L.map(x =>
+      '<div class="ch-attn-r" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="ch-attn-d"></span><span class="ch-attn-t"><b>' + h(x.ms ? x.ms.title : x.p.title) + '</b><i>' + (x.ms ? h(x.p.title) + ' · ' : '<span class="ch-attn-s ' + x.s.k + '">' + h(x.s.label) + '</span> ') + h(due(x)) + (x.open ? ' · ' + x.open + ' open task' + (x.open > 1 ? 's' : '') : '') + '</i></span>' +
+      '<button type="button" class="btn-primary ch-attn-b" data-act="ai-rescue" data-id="' + h(x.p.id) + '" data-ms="' + h(x.ms ? x.ms.id : '') + '">' + ic('sparkles') + ' Rescue</button></div>').join('') + '</div>';
+  }
+  function cheerInfo() {
+    const sk = chStreak(), wr = weekRange(S.today); let done = 0;
+    goalProjects().forEach(p => (S.leaves[p.id] || []).forEach(t => { if (t.isDone && t.doneOn) { const d = logicalDay(t.doneOn); if (d >= wr[0] && d <= wr[1]) done++; } }));
+    return { streak: sk.n, today: sk.today, done };
+  }
+  function cheerHtml() {
+    const c = cheerInfo(); if (c.streak < 2 && c.done < 3) return '';
+    const bits = [];
+    if (c.streak >= 2) bits.push('<span class="ch-ch-b"><b>' + c.streak + '</b> days in a row</span>');
+    if (c.done) bits.push('<span class="ch-ch-b"><b>' + c.done + '</b> task' + (c.done > 1 ? 's' : '') + ' done this week</span>');
+    const line = c.streak >= 7 ? 'A whole week without a break. That is how big goals get done.' : c.streak >= 2 ? (c.today ? 'Today already counts. Keep the chain going.' : 'Do one small thing today to keep the chain going.') : 'Good week so far.';
+    return '<div class="ch-cheer" role="status">' + ic('trophy') + '<span class="ch-ch-t"><span class="ch-ch-bs">' + bits.join('') + '</span><i>' + h(line) + '</i></span></div>';
+  }
+  function habitInfo() {
+    const act = {}; goalProjects().forEach(p => Object.assign(act, activeDays(p.id)));
+    const from = addDays(S.today, -56), days = Object.keys(act).filter(d => d < S.today && d >= from).sort();
+    if (!days.length || diffDays(days[0], S.today) < 28) return null;
+    const cnt = [0, 0, 0, 0, 0, 0, 0], tot = [0, 0, 0, 0, 0, 0, 0];
+    for (let d = days[0]; d < S.today; d = addDays(d, 1)) { const w = parseDay(d).getDay(); tot[w]++; if (act[d]) cnt[w]++; }
+    const rate = cnt.map((c, k) => tot[k] ? c / tot[k] : 0), avg = rate.reduce((a, b) => a + b, 0) / 7, all = [0, 1, 2, 3, 4, 5, 6];
+    return { rate, best: all.filter(k => rate[k] >= 0.5).sort((a, b) => rate[b] - rate[a]).slice(0, 2), rare: avg >= 0.35 ? all.filter(k => tot[k] >= 4 && rate[k] <= 0.15) : [] };
+  }
+  function habitTip() {
+    const H = habitInfo(); if (!H) return null; const no = CH.cfg.habitNo || {}, lims = S.set.dayLimits || [];
+    const w = H.rare.find(k => !no[k] && (lims[k] == null ? 180 : lims[k]) > 0); return w == null ? null : { w, name: WDN[w] };
+  }
+  function habitHtml() {
+    const t = habitTip(); if (!t) return '';
+    return '<div class="ch-habit">' + ic('calendar') + '<span class="ch-ch-t"><b>You rarely work on ' + t.name + 's.</b><i>Keep ' + t.name + 's free, so the planner stops putting tasks there?</i></span><span class="ch-habit-b"><button type="button" class="btn-primary" data-act="ai-habit-yes" data-w="' + t.w + '">Keep them free</button><button type="button" class="btn-text" data-act="ai-habit-no" data-w="' + t.w + '">No, thanks</button></span></div>';
+  }
+  // ---------- 2.47.0: the chat beside any page (wide screens) ----------
+  function dockOk() { return window.innerWidth >= 1100; }
+  function dockEl() { return document.getElementById('ch-dock'); }
+  function dockOn() { const d = dockEl(); return !!(d && !d.hidden && d.querySelector('#ch-root')); }
+  function fabSync() { const f = document.getElementById('ch-fab'); if (f) f.hidden = S.tab === 'chat' || S.loading || !!S.error || dockOn(); }
+  function dockOpen() {
+    chLoad(); if (S.tab === 'chat' || !dockOk() || S.loading || S.error) return false;
+    if (dockOn()) return true;
+    let d = dockEl();
+    if (!d) {
+      d = document.createElement('aside'); d.id = 'ch-dock'; d.className = 'ch-dock'; d.setAttribute('aria-label', 'AI chat'); d.hidden = true; document.body.appendChild(d);
+      d.addEventListener('click', e => { if (e.target.closest('input,select,textarea,label,summary')) return; const el = e.target.closest('[data-act]'); if (!el || !d.contains(el)) return; const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); } });
+    }
+    d.hidden = false; document.body.classList.add('gc-docked'); CH.cfg.dockOpen = true; chSaveCfg();
+    renderChat(d); fabSync(); return true;
+  }
+  function dockClose(keep) {
+    const d = dockEl(); if (!d || d.hidden) return;
+    if (CH.rec) micStop(); d.innerHTML = ''; d.hidden = true; document.body.classList.remove('gc-docked');
+    if (!keep) { CH.cfg.dockOpen = false; chSaveCfg(); } fabSync();
+  }
+  window.addEventListener('resize', () => { if (!CH.loaded) return; if (dockOn() && !dockOk()) dockClose(true); else if (!dockOn() && S.tab !== 'chat' && CH.cfg.dockOpen && CH.cfg.dock === 'side' && dockOk()) dockOpen(); });
   function attnHtml() {
-    const b = behindList(); if (!b.length) return '';
+    const rs = rescueList().map(x => x.p.id), b = behindList().filter(x => rs.indexOf(x.p.id) < 0); if (!b.length) return '';
     return '<div class="ch-attn"><div class="ch-sec">' + ic('alert') + ' Needs attention</div>' + b.slice(0, 3).map(x =>
       '<div class="ch-attn-r" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="ch-attn-d"></span><span class="ch-attn-t"><b>' + h(x.p.title) + '</b><i><span class="ch-attn-s ' + x.s.k + '">' + h(x.s.label) + '</span> ' + h(r9Num(x.st)) + '</i></span>' +
       '<button type="button" class="btn-primary ch-attn-b" data-act="ai-fix" data-id="' + h(x.p.id) + '">' + ic('sparkles') + ' Fix it</button></div>').join('') +
@@ -19562,7 +19700,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function flowsHtml() {
     const eve = new Date().getHours() >= 17, b = behindList()[0];
-    return Object.keys(AI_FLOWS).map(k => '<button type="button" class="ch-flow' + (k === 'checkin' && eve ? ' hot' : '') + '" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join('') +
+    return Object.keys(AI_FLOWS).filter(k => !AI_FLOWS[k].hide || (k === 'review' && reviewDue())).map(k => '<button type="button" class="ch-flow' + (k === 'checkin' && eve ? ' hot' : '') + '" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join('') +
       (b ? '<button type="button" class="ch-flow warn" data-act="ai-fix" data-id="' + h(b.p.id) + '" title="' + h(b.s.label + ': ' + r9Num(b.st)) + '">' + ic('alert') + 'Fix "' + h(b.p.title.length > 22 ? b.p.title.slice(0, 21) + '…' : b.p.title) + '"</button>' : '');
   }
   function resultFor(chat, id) {
@@ -19812,10 +19950,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (gp && !cc.carry) return '<div class="ch-empty"><div class="ch-hello">' + ic('target') + '</div><h2>Let\'s talk about ' + h(gp.title) + '.</h2>' + goalCards('[[goal:' + gp.id + ']]') +
       '<div class="ch-gsugg">' + ['What should I do this week for it?', 'Am I on track? Be honest.', 'Break the next sub-goal into tasks.', 'What is the smallest next step?'].map(q => '<button type="button" class="ch-qr" data-act="ai-suggest" data-q="' + h(q) + '">' + h(q) + '</button>').join('') + '</div></div>';
     if (cc && cc.carry) return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Let\'s go on.</h2><p class="muted">This chat continues “' + h(cc.carry.from) + '”. I remember the main points, so just say what is next.</p></div>';
-    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
-      (eve || behindList().length ? '' : '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>') +
-      (eve ? '<button type="button" class="ch-ci" data-act="ai-flow" data-f="checkin"><span class="ch-ci-i">' + ic('check') + '</span><span class="ch-ci-t"><b>Time for your check-in</b><i>Tell me what you did today. I tick off tasks, update your goals and move what is left.</i></span><span class="ch-ci-go">Start ' + ic('right') + '</span></button>' : '') +
-      attnHtml() +
+    const rv = reviewDue(), rs = rescueHtml();
+    return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' + cheerHtml() +
+      (eve || rv || rs || behindList().length ? '' : '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>') +
+      (rv ? reviewCard() : eve ? '<button type="button" class="ch-ci" data-act="ai-flow" data-f="checkin"><span class="ch-ci-i">' + ic('check') + '</span><span class="ch-ci-t"><b>Time for your check-in</b><i>Tell me what you did today. I tick off tasks, update your goals and move what is left.</i></span><span class="ch-ci-go">Start ' + ic('right') + '</span></button>' : '') +
+      rs + habitHtml() + attnHtml() +
       '<div class="ch-sec">' + ic('sparkles') + ' Start with</div>' +
       '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" ' + (x[3] ? 'data-act="ai-flow" data-f="' + x[3] + '"' : 'data-act="ai-suggest" data-q="' + h(x[1]) + '"') + '>' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span>' + (x[3] ? '<em class="ch-guided">Guided</em>' : '') + '</button>').join('') + '</div></div>';
   }
@@ -19936,14 +20075,16 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       goalPinHtml(chat) +
       (chat && chat.cost ? '<span class="small muted ch-chatcost" title="What this chat has cost so far">This chat ' + fmtUsd(chat.cost) + '</span>' : '') +
       '<span id="ch-balchip">' + balChip() + '</span>' +
-      '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>';
+      '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>' +
+      (dockOn() ? '<button type="button" class="ch-sidebtn" data-act="ai-dock-full" aria-label="Open the chat as a full page" title="Open as a full page">' + ic('expand') + '</button><button type="button" class="ch-sidebtn" data-act="ai-dock-x" aria-label="Close the side chat" title="Close">' + ic('x') + '</button>'
+        : dockOk() ? '<button type="button" class="ch-sidebtn ch-dockbtn" data-act="ai-dock" aria-label="Keep the chat open beside other pages" title="Keep the chat beside other pages">' + ic('dock') + '</button>' : '');
   }
-  function renderChat() {
+  function renderChat(into) {
     chLoad();
     if (provKey('openrouter')) orBalance(false);
     const root = document.getElementById('ch-root');
     if (root) { chPaint(); return; }
-    view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><div class="ch-scrim" data-act="ai-side" aria-hidden="true"></div><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
+    (into || view).innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><div class="ch-scrim" data-act="ai-side" aria-hidden="true"></div><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
       '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div><button type="button" class="ch-down" id="ch-down" data-act="ai-down" title="Go to the newest message" aria-label="Go to the newest message" hidden>' + ic('right') + '</button>' +
       '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><div class="ch-dropnote">Drop to attach</div><div class="ch-att" id="ch-att" hidden></div><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
       '<div class="ch-at" id="ch-at" hidden></div>' +
@@ -20062,7 +20203,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function goalChat(pid, text) {
     const p = pid ? projectById(pid) : null;
-    if (S.tab !== 'chat') { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+    chatShow();
     setTimeout(() => {
       chLoad(); if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; }
       let c = p ? CH.chats.find(x => x.goal === pid && !x.carry) : null;
@@ -20201,7 +20342,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 140; }
   function chPaint(toBottom) {
-    if (S.tab !== 'chat' || !document.getElementById('ch-root')) return;
+    if (!document.getElementById('ch-root') || (S.tab !== 'chat' && !dockOn())) return;
     provFix(); if (provId() === 'openrouter') orBalance(false);
     const chat = curChat(), box = document.getElementById('ch-msgs'), ready = anyReady();
     document.getElementById('ch-root').classList.toggle('noside', CH.cfg.side === false);
@@ -20402,6 +20543,15 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     'ai-fo-back': () => { const P = CH.pending; if (!P || P.kind !== 'form' || !P.i) return; P.i--; P.sel = P.qs[P.i].multi && P.ans[P.i] ? String(P.ans[P.i]).split(', ') : []; chPaint(); },
     'ai-fo-skip': () => formAdvance(''),
     'ai-fix': el => startFix(el.dataset.id),
+    'ai-rescue': el => startFlow(rescueFlow(el.dataset.id, el.dataset.ms)),
+    'ai-habit-yes': async el => {
+      const w = +el.dataset.w;
+      try { const r = await toolDayLimits({ limits: { [WD[w]]: 0 } }), prev = r.undo.prev; CH.cfg.habitNo = Object.assign({}, CH.cfg.habitNo, { [w]: 1 }); chSaveCfg(); chPaint(); toast(WDN[w] + 's are kept free now.', { label: 'Undo', fn: async () => { await setRestore(prev); chPaint(); } }); } catch (e) { toast(errMsg(e)); }
+    },
+    'ai-habit-no': el => { CH.cfg.habitNo = Object.assign({}, CH.cfg.habitNo, { [+el.dataset.w]: 1 }); chSaveCfg(); chPaint(); },
+    'ai-dock': () => { CH.cfg.dock = 'side'; CH.cfg.dockOpen = true; chSaveCfg(); S.tab = CH.lastTab && CH.lastTab !== 'chat' ? CH.lastTab : 'today'; S.openGoalId = null; render(); },
+    'ai-dock-full': () => { CH.cfg.dock = ''; dockClose(true); CH.cfg.dockOpen = false; chSaveCfg(); acts['open-chat'](); },
+    'ai-dock-x': () => dockClose(false),
     'ai-retry': () => aiRetry(),
     'ai-carry': () => { const old = curChat(); if (!old || CH.busy) return; const c = newChat(); c.carry = { from: old.title, text: carryText(old) }; c.title = ('Continued: ' + old.title.replace(/^Continued: /, '')).slice(0, 60); chSaveChats(); chPaint(true); const t = document.getElementById('ch-text'); if (t) t.focus(); },
     'ai-rename': () => {
@@ -20437,14 +20587,14 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
   });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
-  window.__gcChat = { goalView, CH, behindList, startFix, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute, goalChat, costCheck, r11gMenuHtml };
+  window.__gcChat = { goalView, CH, behindList, startFix, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute, goalChat, costCheck, r11gMenuHtml, rescueList, reviewDue, cheerInfo, habitInfo, hardReload, dockOn };
 
   // a chat button on every page (the app's own sidebar has no entry for it)
   (function chFab() {
     const b = document.createElement('button');
     b.id = 'ch-fab'; b.type = 'button'; b.className = 'ch-fab'; b.setAttribute('aria-label', 'Open the AI chat'); b.title = 'AI chat';
     b.innerHTML = ic('sparkles') + '<span>Ask AI</span>';
-    b.onclick = () => { acts['open-chat'](); const t = document.getElementById('ch-text'); if (t && !t.disabled) t.focus(); };
+    b.onclick = () => { chLoad(); if (!(CH.cfg.dock === 'side' && dockOpen())) acts['open-chat'](); const t = document.getElementById('ch-text'); if (t && !t.disabled) t.focus(); };
     document.body.appendChild(b);
   })();
   // 2.40.0: the chat uses the whole page. Inside the app, its title bar goes away while the chat is open
@@ -20458,7 +20608,12 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     } catch (e) { /* not the same origin: leave the app as it is */ }
   }
   window.addEventListener('pagehide', () => hostFull(false));
-  render = (orig => function () { const r = orig.apply(null, arguments); if (S.tab !== 'chat' && CH.rec) micStop(); const f = document.getElementById('ch-fab'); if (f) f.hidden = S.tab === 'chat' || S.loading || !!S.error; hostFull(S.tab === 'chat' && !S.loading && !S.error); return r; })(render);
+  render = (orig => function () {
+    if (S.tab === 'chat' && dockOn()) dockClose(true);
+    const r = orig.apply(null, arguments); if (S.tab !== 'chat') CH.lastTab = S.tab;
+    if (S.tab !== 'chat' && CH.rec && !dockOn()) micStop();
+    try { chLoad(); if (S.tab !== 'chat' && CH.cfg.dockOpen && CH.cfg.dock === 'side' && !dockOn()) dockOpen(); } catch (e) { /* ignore */ }
+    fabSync(); hostFull(S.tab === 'chat' && !S.loading && !S.error); return r; })(render);
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();

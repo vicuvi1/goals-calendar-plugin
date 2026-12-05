@@ -311,7 +311,7 @@ function osse(ans) {
     const fa = JSON.parse(results(last())[0].content).answers;
     ok('answers go back to the AI together', fa.length === 2 && fa[0].answer === 'Pass an exam' && fa[1].answer === 'Mon, Sat, evenings only', JSON.stringify(fa));
     ok('answered form shows a short summary', await page.locator('.ch-fa').count() === 2 && /Mon, Sat, evenings only/.test(await page.locator('.ch-form.done').textContent()));
-    ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows [data-act=ai-flow]').count() === 6);
+    ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows [data-act=ai-flow]').count() === 7 + (await page.evaluate(() => window.__gcChat.reviewDue()) ? 1 : 0));
     await shot('14-form-done');
     // 2.41.0: the coach ends with next steps as buttons
     queue.push({ content: [{ type: 'text', text: 'Spanish is fine. By the way, math is behind.\n\n→ Plan the next step for Spanish\n→ **Help me catch up on math**\n→ Not now' }] });
@@ -522,6 +522,66 @@ function osse(ans) {
       await page.click('[data-act=ai-ask-go]'); await idle();
       ok('"Send anyway" sends it', (await page.locator('.ch-ai').last().textContent()).includes('Sent anyway.'));
       await page.evaluate(m => { const C = window.__gcChat.CH; C.cfg.budget = 0; C.cfg.model = m; }, keepModel);
+    }
+    // 2.47.0: deadline rescue, cheering, habits, weekly review, what if, chat beside any page
+    {
+      const G = () => window.__gcChat;
+      await page.click('[data-act=ai-new]:visible').catch(async () => { await page.click('[data-act=ai-side]:visible'); await page.click('[data-act=ai-new]:visible'); });
+      if ((+process.env.VW || 1360) <= 800 && await page.locator('.ch-scrim').isVisible()) await page.locator('.ch-scrim').dispatchEvent('click');
+      // a goal due in 4 days that is behind, and 7 weeks of work on every day but one weekday
+      const oldJob = await page.evaluate(() => JSON.parse(window.__gcChat.toolGoal ? '""' : '""'));
+      const rareW = await page.evaluate(async d5 => {
+        window.__oldDl = await window.PluginAPI.loadSyncedData('goal_job').then(x => JSON.parse(x).deadline); await window.__gcChat.AI_RUN.update_goal({ goal_id: 'job', deadline: d5 });
+        const pad = n => String(n).padStart(2, '0'), ds = x => x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
+        const rare = (new Date().getDay() + 3) % 7, o = {};
+        for (let k = 1; k <= 50; k++) { const x = new Date(); x.setDate(x.getDate() - k); if (x.getDay() !== rare) o[ds(x)] = 1800000; }
+        const id = await window.PluginAPI.addTask({ title: 'Daily Spanish practice', projectId: 'es' }); await window.PluginAPI.updateTask(id, { timeSpentOnDay: o, timeSpent: Object.keys(o).length * 1800000 });
+        await window.__gcChat.hardReload(); return rare;
+      }, await day(4));
+      await page.click('[data-act=ai-new]:visible').catch(() => {}); await page.evaluate(() => window.__gcChat.CH.cfg && 0); await page.waitForTimeout(150);
+      if ((+process.env.VW || 1360) <= 800 && await page.locator('.ch-scrim').isVisible()) await page.locator('.ch-scrim').dispatchEvent('click');
+      const rdbg = await page.evaluate(() => JSON.stringify(window.__gcChat.rescueList().map(x => [x.p.id, x.s.k, x.left])) + ' ' + JSON.stringify(window.__gcChat.behindList().map(x => [x.p.id, x.s.k, x.st.g.deadline])));
+      ok('rescue: a goal due soon that is behind shows under "Deadline coming"', await page.locator('.ch-resc .ch-attn-r').count() >= 1 && /Get a second job/.test(await page.locator('.ch-resc').textContent()) && /due in 4 days/.test(await page.locator('.ch-resc').textContent()), rdbg);
+      ok('rescue: the same goal is not listed twice under "Needs attention"', !(await page.locator('.ch-attn:not(.ch-resc)').count()) || !/Get a second job/.test(await page.locator('.ch-attn:not(.ch-resc)').textContent()));
+      const ci = await page.evaluate(() => window.__gcChat.cheerInfo());
+      ok('cheer: the streak shows at the top when there is one', ci.streak >= 2 ? /days in a row/.test(await page.locator('.ch-cheer').textContent()) : await page.locator('.ch-cheer').count() === (ci.done >= 3 ? 1 : 0), JSON.stringify(ci));
+      const WN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][rareW];
+      ok('habits: a weekday with almost no work is noticed', await page.locator('.ch-habit').count() === 1 && (await page.locator('.ch-habit').textContent()).includes('rarely work on ' + WN + 's'));
+      const rv = await page.evaluate(() => window.__gcChat.reviewDue());
+      ok('weekly review: the card shows only at the end or start of the week', (await page.locator('.ch-ci.rev').count() === 1) === rv);
+      await shot('25-start-cards');
+      await page.click('[data-act=ai-habit-yes]'); await page.waitForTimeout(300);
+      ok('habits: "Keep them free" sets that day to 0 and the tip goes away', await page.evaluate(() => JSON.parse(localStorage.getItem('gc_ai_cfg')).habitNo) && await page.locator('.ch-habit').count() === 0 && /kept free/.test(await page.locator('.toast, [role=status]').allTextContents().then(a => a.join(' '))));
+      queue.push({ content: [{ type: 'text', text: 'Here is a rescue plan.' }] });
+      await page.click('.ch-resc [data-act=ai-rescue] >> nth=0'); await page.waitForTimeout(150); await idle();
+      const rb = last().body, rt = rb.messages[rb.messages.length - 1].content[0].text;
+      ok('rescue: one click starts a rescue with hidden steps, on Opus', rb.model === 'claude-opus-5-5' && /Guided start: deadline rescue for the goal "Get a second job" \(goal_id job\)/.test(rt) && /propose_plan/.test(rt) && /^Rescue "Get a second job" before /.test(await page.locator('.ch-bub').last().textContent()));
+      const snap = rt;
+      ok('the AI is told the habits and the week so far', new RegExp('Habits \\(last 8 weeks\\): .*rarely works on ' + WN).test(JSON.stringify(rb.messages)), JSON.stringify(rb.messages).slice(0, 1500));
+      // what if
+      const wi = await page.evaluate(async () => { const R = window.__gcChat.AI_RUN.check_goal_feasibility; const a = await R({ goal_id: 'es' }), b = await R({ goal_id: 'es', extra_min_per_day: 30, pause_goal_ids: ['ex'], target: 100 }); return [a.result || a, b.result || b]; });
+      ok('what if: more time a day and a paused goal free more time; a smaller target needs less', wi[1].free_for_this_goal_min > wi[0].free_for_this_goal_min && wi[1].work_needed_min < wi[0].work_needed_min && /30 more min.*paused: Pass exams with a 10.*target 100/.test(wi[1].what_if) && !wi[0].what_if, JSON.stringify(wi[1]));
+      ok('what if: a guided "What if…?" button', await page.locator('#ch-flows [data-f=whatif]').count() === 1);
+      await page.evaluate(() => window.__gcChat.AI_RUN.update_goal({ goal_id: 'job', deadline: window.__oldDl }));
+      // the chat beside any page
+      if ((+process.env.VW || 1360) >= 1100) {
+        await page.click('[data-act=ai-dock]');
+        await page.waitForSelector('#ch-dock #ch-root');
+        ok('side chat: the chat moves beside the page you were on', await page.locator('#view #ch-root').count() === 0 && await page.locator('#ch-dock').isVisible() && await page.evaluate(() => document.body.classList.contains('gc-docked')) && !(await page.locator('#ch-fab').isVisible()));
+        queue.push({ content: [{ type: 'text', text: 'Answer in the side chat.' }] });
+        await page.fill('#ch-text', 'Hello from the side'); await page.keyboard.press('Enter'); await idle();
+        ok('side chat: you can talk to the AI there', (await page.locator('#ch-dock .ch-ai').last().textContent()).includes('Answer in the side chat.'));
+        await page.click('.tabs [data-tab=goals]'); await page.waitForTimeout(200);
+        ok('side chat: it stays open when you change page', await page.locator('#ch-dock #ch-root').count() === 1 && (await page.locator('#ch-dock .ch-ai').last().textContent()).includes('Answer in the side chat.'));
+        await shot('26-side-chat');
+        await page.click('#ch-dock [data-act=ai-dock-x]');
+        ok('side chat: X closes it and the chat button comes back', await page.locator('#ch-dock').isHidden() && await page.evaluate(() => !document.body.classList.contains('gc-docked')) && await page.locator('#ch-fab').isVisible());
+        await page.click('#ch-fab'); await page.waitForSelector('#ch-dock #ch-root');
+        ok('side chat: the chat button opens it beside the page again', await page.locator('#ch-dock').isVisible());
+        await page.click('#ch-dock [data-act=ai-dock-full]'); await page.waitForTimeout(200);
+        ok('side chat: "full page" opens the normal chat page', await page.locator('#view #ch-root').count() === 1 && await page.locator('#ch-dock').isHidden() && (await page.locator('.ch-ai').last().textContent()).includes('Answer in the side chat.'));
+      } else ok('phone: no side chat button', await page.locator('[data-act=ai-dock]').count() === 0);
+      ok('no script errors so far', errs.length === 0, errs.join(' | '));
     }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
