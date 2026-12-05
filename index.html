@@ -17550,7 +17550,7 @@
     const notes = Object.keys(S.set.reviewNotes || {}).sort().slice(-4).map(k => Object.assign({ week_start: k }, S.set.reviewNotes[k]));
     return {
       today: S.today, weekday: fmtDay(S.today, { weekday: 'long' }), this_week: { start: wr[0], end: wr[1] },
-      daily_limit_min_by_weekday: WD.reduce((o, n, k) => { o[n] = S.set.dayLimits && S.set.dayLimits[k] != null ? S.set.dayLimits[k] : (k === 0 || k === 6 ? S.set.weekendLimitMin : S.set.dailyLimitMin); return o; }, {}),
+      daily_limit_min_by_weekday: WD.reduce((o, n, k) => { o[n] = S.set.dayLimits && S.set.dayLimits[k] != null ? S.set.dayLimits[k] : 180; return o; }, {}),
       days_off: (S.set.daysOff || []).filter(x => x && x.to >= S.today).slice(0, 20).map(x => ({ from: x.from, to: x.to, label: x.label || '' })),
       streak_days: sk.n, worked_today: !!sk.today, last_weekly_review: S.set.lastReviewDay || 'never', recent_review_notes: notes,
       goals: goalProjects().map(goalView),
