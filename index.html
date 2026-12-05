@@ -1610,6 +1610,64 @@
 .ch-down:hover{border-color:var(--pri);color:var(--pri)}
 .ch-md table{display:block;overflow-x:auto;max-width:100%}
 
+/* 2.46.0: plan card, goal chats, quick replies, pins, budget */
+.ch-pl{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:10px}
+.ch-pl-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ch-pl-h b{font-size:1rem}
+.ch-pl-wk{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.ch-pl-d{border:1px solid var(--line);border-radius:10px;padding:5px;min-height:74px;display:flex;flex-direction:column;gap:4px;background:var(--bg,transparent)}
+.ch-pl-d.today{border-color:var(--pri)}
+.ch-pl-d.over{outline:2px dashed var(--pri);outline-offset:1px}
+.ch-pl-d small{font-size:.72rem;font-weight:700;color:var(--text-color-muted)}
+.ch-pl-c{font-size:.74rem;line-height:1.25;border-radius:6px;padding:3px 5px;background:color-mix(in srgb,var(--gc,var(--pri)) 22%,var(--surface));border-left:3px solid var(--gc,var(--pri));cursor:grab;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-pl-c.off{opacity:.38;text-decoration:line-through}
+.ch-pl-rows{display:flex;flex-direction:column}
+.ch-pl-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.ch-pl-r:first-child{border-top:0}
+.ch-pl-ck{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);background:transparent;display:grid;place-items:center;cursor:pointer;padding:0;color:transparent}
+.ch-pl-ck[aria-pressed="true"]{background:var(--pri);border-color:var(--pri);color:var(--pri-on)}
+.ch-pl-ck .ic{width:14px;height:14px}
+.ch-pl-t{display:flex;flex-direction:column;min-width:0}
+.ch-pl-t b{font-weight:600;font-size:.88rem;overflow-wrap:anywhere}
+.ch-pl-t i{font-style:normal;font-size:.76rem;color:var(--text-color-muted);display:block}
+.ch-pl-t i .dot{width:7px;height:7px;border-radius:50%;background:var(--gc,var(--pri));display:inline-block;margin-right:5px;vertical-align:1px}
+.ch-pl-r.off .ch-pl-t{opacity:.5}
+.ch-pl-day{font:inherit;font-size:.8rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;padding:4px 6px;max-width:132px}
+.ch-pl-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ch-pl-f .small{flex:1 1 160px}
+.ch-pl-done{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--text-color-muted)}
+.ch-pl-done .ic{color:var(--pri)}
+.ch-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.ch-qr{font:inherit;font-size:.78rem;font-weight:600;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:999px;padding:5px 11px;cursor:pointer}
+.ch-qr:hover,.ch-qr:focus-visible{border-color:var(--pri);color:var(--pri);outline:none}
+.ch-qr.go{background:var(--pri);border-color:var(--pri);color:var(--pri-on)}
+.ch-gpin{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:999px;padding:4px 10px;font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;flex:none}
+.ch-gpin .dot{width:8px;height:8px;border-radius:50%;background:var(--gc,var(--pri));flex:none}
+.ch-gpin span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ch-gpin i{font-style:normal;color:var(--text-color-muted);font-weight:500;white-space:nowrap}
+.ch-gpin .ic{width:13px;height:13px;color:var(--text-color-muted)}
+.ch-gpin.add{color:var(--text-color-muted);font-weight:500}
+.ch-gpin:hover{border-color:var(--pri)}
+.ch-glist{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.ch-glist button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer}
+.ch-glist button:hover,.ch-glist button.on{border-color:var(--pri)}
+.ch-glist .dot{width:10px;height:10px;border-radius:50%;background:var(--gc,var(--pri));flex:none}
+.ch-glist b{flex:1;font-weight:600}
+.ch-it-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--gc)}
+.ch-it:has(.ch-star){padding-right:56px}
+.ch-star{position:absolute;right:30px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:grid;place-items:center;border:none;background:transparent;color:var(--text-color-muted);cursor:pointer;opacity:0;padding:0;border-radius:6px}
+.ch-star .ic{width:14px;height:14px}
+.ch-it:hover .ch-star,.ch-star:focus-visible,.ch-star.on{opacity:1}
+.ch-star.on{color:#e0a100}
+.ch-star.on .ic{fill:currentColor}
+.ch-ask2{border:1px solid color-mix(in srgb,var(--pri) 40%,var(--line));background:color-mix(in srgb,var(--pri) 7%,var(--surface));border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.ch-ask2.warn{border-color:color-mix(in srgb,#d97706 45%,var(--line));background:color-mix(in srgb,#d97706 8%,var(--surface))}
+.ch-ask2 q{display:block;font-size:.85rem;color:var(--text-color-muted);quotes:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-ask2 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.ch-budget{font-size:.78rem;color:var(--text-color-muted);display:flex;align-items:center;gap:6px;flex-basis:100%}
+.ch-budget .ic{width:13px;height:13px;color:#d97706}
+.ch-gsugg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+@media (hover:none){.ch-star{opacity:.7}}
 /* 2.45.0: attachments, edit, voice */
 .ch-att{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}
 .ch-att[hidden]{display:none}
@@ -1898,6 +1956,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // 2.45.0
   ICONS.clip = '<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>';
   ICONS.file = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>';
+  ICONS.star = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>';
   ICONS.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function ring(pct, color, size) {
@@ -2423,7 +2482,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.45.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.46.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -11286,7 +11345,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (page === 'move') return head + it('back', 'Back', 'left') + sep + it('mv-today', 'Today', 'sun') + it('mv-tom', 'Tomorrow', 'calendar') +
       it('mv-week', 'Next week · ' + fmtDay(addDays(wkStart(S.today), 7), { weekday: 'short', day: 'numeric' }), 'calendar') + it('mv-pick', 'Pick a date…', 'calendar') + it('mv-none', 'Backlog (no day)', 'inbox');
     if (page === 'pick') return head + '<form class="r10-pick" id="r10-pickf"><label class="f">Day<input type="date" id="r10-pd" value="' + h(ownDay(t) || S.today) + '" /></label><button class="btn-primary" type="submit">Move</button></form>' + it('back', 'Back', 'left');
-    return head + it('edit', 'Edit…', 'edit', arch, lock) +
+    return head + it('edit', 'Edit…', 'edit', arch, lock) + it('askai', 'Ask AI about it', 'sparkles') +
       it('done', t.isDone ? 'Reopen' : 'Mark done', 'check', arch || (!t.isDone && openKids.length > 0), lock || (!t.isDone && openKids.length ? 'Finish its sub-tasks first' : '')) +
       (!t.isDone && API.startTracking ? it('focus', 'Start focus', 'play', arch, lock) : '') + sep +
       it('move', 'Move to', 'calendar', arch, lock) + (arch || t.isDone ? '' : it('pin', apPinned(id) ? 'Unpin from its day' : 'Pin to its day', 'pin', false, 'The autopilot never moves a pinned task (key P)')) /* round 14 G4 */ + it('dup', 'Duplicate', 'copy') + it('goal', 'Move to another goal…', 'target', arch || !!(t.parentId && S.idx[t.parentId]), lock || (t.parentId ? 'A sub-task stays with its parent task' : '')) +
@@ -11339,7 +11398,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (k === 'back') { r10Draw('main', 'move'); return; }
     if (k === 'mv-pick') { r10Draw('pick'); return; }
     closePop();
-    if (k === 'edit') r10EditDialog(id);
+    if (k === 'askai') { const pp = projectOf(t); goalChat(pp && pp !== INBOX_ID && S.goals[pp] ? pp : '', 'Help me with the task "' + t.title + '": '); }
+    else if (k === 'edit') r10EditDialog(id);
     else if (k === 'goal') r10EditDialog(id, '#r10-goal');
     else if (k === 'done') r6DoneToggle(id, !t.isDone);
     else if (k === 'focus') { const u = S.unitById[id]; track(u ? trackIdOf(u) : id); }
@@ -12571,7 +12631,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   function r11gGroup(label, items) { items = items.filter(Boolean); return items.length ? '<div class="r11g-grp" role="group" aria-label="' + h(label) + '"><div class="r11g-gl">' + h(label) + '</div>' + items.join('') + '</div>' : ''; }
   function r11gMenuHtml(pid) {
     const g = goal(pid), live = !g.completed, onList = S.tab === 'goals' && !S.openGoalId;
-    return '<div class="r11g-top">' + r11gItem('open', 'target', 'Open the full goal page') + r11gItem('task', 'plus', 'Add a task for today') + r11gItem('log', 'clock', 'Add time I worked') + '</div>' +
+    return '<div class="r11g-top">' + r11gItem('open', 'target', 'Open the full goal page') + r11gItem('askai', 'sparkles', 'Ask AI about this goal') + r11gItem('task', 'plus', 'Add a task for today') + r11gItem('log', 'clock', 'Add time I worked') + '</div>' +
       r11gGroup('Plan', [r11gItem('plan', 'sparkles', 'Plan the open tasks for me'), r11gItem('next', 'calendar', 'Schedule the next step'),
         live && !g.paused ? r11gItem('focus', 'pin', focusPid() === pid ? 'Stop focusing on it today' : 'Make it today\'s focus') : '', r11gItem('cont', 'fwd', 'Continue this goal…')]) +
       r11gGroup('Time', [g.deadline && live ? r11gItem('whatif', 'calendar', 'Try another deadline') : '', live ? r11gItem('r6shift', 'calendar', 'Move all dates') : '',
@@ -12600,7 +12660,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       m.classList.add('r11g-m');
       m.querySelector('[data-x]').onclick = closeModal;
       const el = { dataset: { id: pid } };
-      const run = Object.assign({ done: () => completeGoal(pid), reopen: () => acts['toggle-complete'](el), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid),
+      const run = Object.assign({ askai: () => goalChat(pid, ''), done: () => completeGoal(pid), reopen: () => acts['toggle-complete'](el), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid),
         next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el), copy: () => copyGoalDialog(pid), focus: () => setFocus(pid), mvl: () => moveGoal(pid, -1), mvr: () => moveGoal(pid, 1),
         tpl: () => saveTemplateDialog(pid), whatif: () => whatIfDialog(pid), print: () => printGoal(pid), cont: () => r10ReviewDialog(pid), pause: () => fxPauseDialog(pid), notes: () => r11gOpenNotes(pid) }, r6MenuRun(pid));
       const items = [...m.querySelectorAll('.r11g-mi')];
@@ -18268,7 +18328,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function chSaveCfg() { lsSet(LS_CFG, CH.cfg); }
   function chSaveChats() {
-    CH.chats.sort((a, b) => b.updated - a.updated);
+    CH.chats.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.updated - a.updated);
     let list = CH.chats.slice(0, 40);
     while (list.length && !lsSet(LS_CHATS, list)) list = list.slice(0, list.length - 1); // storage full: drop the oldest
     CH.chats = list;
@@ -18503,6 +18563,14 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     }
     if (!(await saveGoal(p.id))) throw new Error('Could not save the goal.');
     return { result: { ok: true }, undo: { kind: 'goal', pid: p.id, prev: prev } };
+  }
+  // 2.46.0: a plan the user approves on a small calendar (nothing changes here)
+  async function toolProposePlan(i) {
+    const items = (i.items || []).slice(0, 40), bad = [];
+    items.forEach((x, k) => { if (x.task_id && !S.idx[x.task_id]) bad.push('item ' + (k + 1) + ': no task with id ' + x.task_id); else if (!x.task_id && !String(x.title || '').trim()) bad.push('item ' + (k + 1) + ': give a title or a task_id'); if (x.day && !validDay(x.day)) bad.push('item ' + (k + 1) + ': day must be YYYY-MM-DD'); if (x.goal_id && x.goal_id !== 'inbox' && !projectById(x.goal_id)) bad.push('item ' + (k + 1) + ': no goal ' + x.goal_id); });
+    if (!items.length) throw new Error('Give at least one item.');
+    if (bad.length) throw new Error(bad.slice(0, 5).join('; '));
+    return { shown: true, items: items.length, note: 'The user now sees this plan and decides. Do not add or move these tasks yourself.' };
   }
   async function toolAddTasks(i) {
     const gid = i.goal_id && i.goal_id !== 'inbox' ? needGoal(i.goal_id).id : null, g = gid ? goal(gid) : null, out = [];
@@ -18812,6 +18880,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     { name: 'set_day_limits', description: 'Change how many minutes the user wants to work on each weekday. Send only the weekdays to change.', input_schema: { type: 'object', properties: { limits: { type: 'object', properties: WD.reduce((o, w) => { o[w] = { type: 'number' }; return o; }, {}), required: [] } }, required: ['limits'] } },
     { name: 'set_days_off', description: 'Add days off (holiday, trip, sick) or remove them. Nothing is planned on a day off.', input_schema: { type: 'object', properties: { add: { type: 'array', items: { type: 'object', properties: { from: S_DAY, to: S_DAY, label: S_STR }, required: ['from'] } }, remove: { type: 'array', items: { type: 'object', properties: { from: S_DAY, to: S_DAY }, required: ['from'] } } }, required: [] } },
     { name: 'set_month_plan', description: 'Set how many hours the user plans to give a goal in one month (0 clears it).', input_schema: { type: 'object', properties: { goal_id: S_STR, month: { type: 'string', description: 'YYYY-MM' }, hours: { type: 'number' } }, required: ['goal_id', 'month', 'hours'] } },
+    { name: 'propose_plan', description: 'Show the user a plan to approve: new tasks and moves of existing tasks, each with a day. It appears as a small calendar with a checklist; the user can untick items, change days and press Apply. Nothing changes until they do; you are told in their next message what they applied. Do not also call add_tasks or update_tasks for the same items.', input_schema: { type: 'object', properties: { title: { type: 'string', description: 'A short name, e.g. "Your week for Spanish"' }, items: { type: 'array', items: { type: 'object', properties: { task_id: { type: 'string', description: 'To move an existing task' }, title: { type: 'string', description: 'For a new task' }, goal_id: S_STR, milestone_id: S_STR, minutes: { type: 'number' }, day: { type: 'string', description: 'YYYY-MM-DD, or "" for no day' } } } } }, required: ['items'] } },
     { name: 'remember', description: 'Keep one short fact about the user for all future chats (it comes back in get_overview). Only lasting things that change how you plan: "prefers mornings", "football every Tuesday evening", "exams are in June". Not tasks, not one-off details.', input_schema: { type: 'object', properties: { note: S_STR }, required: ['note'] } },
     { name: 'forget', description: 'Remove remembered facts that contain these words.', input_schema: { type: 'object', properties: { text: S_STR }, required: ['text'] } },
     { name: 'ask_questions', description: 'Ask the user 1 to 4 questions at once, shown as a small form they click through, one question at a time. Each question has 2 to 6 answers to click, each with a short description; set "multi": true when they may pick several. They can always write their own answer or skip. Use it to interview the user before building a goal, a plan or a review, instead of asking in your text. Give each question a 1-2 word "header" (e.g. "Deadline"). Put the questions only here, not also in your text, and wait for the answers.', input_schema: { type: 'object', properties: { questions: { type: 'array', items: { type: 'object', properties: { question: S_STR, header: S_STR, options: { type: 'array', items: { type: 'object', properties: { label: S_STR, description: S_STR }, required: ['label'] } }, multi: { type: 'boolean' } }, required: ['question', 'options'] } } }, required: ['questions'] } },
@@ -18823,7 +18892,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     create_goal: toolCreateGoal, update_goal: toolUpdateGoal, add_milestones: toolAddMilestones, update_milestone: toolUpdateMilestone,
     add_tasks: toolAddTasks, update_tasks: toolUpdateTasks, log_progress: toolLogProgress, add_repeating_task: toolRepeat, save_review_note: toolReviewNote,
     get_calendar: toolCalendar, check_goal_feasibility: toolFeasible, propose_schedule: toolPropose, search_tasks: toolSearch, get_task: toolTask, get_time_stats: toolStats,
-    delete_tasks: toolDeleteTasks, add_steps: toolAddSteps, set_day_limits: toolDayLimits, set_days_off: toolDaysOff, set_month_plan: toolMonthPlan, remember: toolRemember, forget: toolForget,
+    delete_tasks: toolDeleteTasks, add_steps: toolAddSteps, set_day_limits: toolDayLimits, set_days_off: toolDaysOff, set_month_plan: toolMonthPlan, remember: toolRemember, forget: toolForget, propose_plan: toolProposePlan,
     ask_user: () => { throw new Error('ask_user is answered by the user.'); },
     ask_questions: () => { throw new Error('ask_questions is answered by the user.'); },
   };
@@ -18870,6 +18939,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '- When you need facts from the user to help well (priorities, free time, what blocks them, what they prefer), ask with ask_questions instead of guessing, and say in one line why ("so I can plan this properly").',
     '- End almost every answer with 2 to 4 next steps the user can click: each on its own line at the very end, starting with "→ ", written as the user\'s own short words (under 60 characters), concrete and about their real goals, the most useful first. Examples: "→ Plan the next step for Spanish", "→ Help me catch up on math", "→ Set my priorities for this week". Leave them out only while you wait for answers to ask_user or ask_questions.',
     '- When you talk about how one goal stands, put [[goal:GOAL_ID]] on its own line (its real id): the user sees a live card with its progress bar and status. At most 3 cards per answer, and do not repeat the numbers the card already shows.',
+    '- When you suggest new tasks or a schedule over several days (a week plan, a catch-up plan, tasks for a sub-goal, moving many tasks), use propose_plan: the user sees it on a small calendar, unticks or moves items and presses Apply. Then say in one or two lines what the plan does. Use add_tasks or update_tasks directly only for a plain, specific change the user asked for ("add a task to call Ana tomorrow").',
     '- The user can attach photos (a timetable, a syllabus page, an exam schedule, a screenshot), PDFs and text files. Read them carefully. When they show dates, exams, topics or tasks, say briefly what you found and offer to turn it into goals, sub-goals and tasks; change nothing before the user says yes.',
     '- You can search the web (web_search) when it really helps and the planner cannot tell: good learning resources, how an exam works, how long something usually takes, tips. At most 2 searches per answer; keep it short and practical.',
     '- You can look at everything in the planner at any time. Change things only when the user asked for a change, or picked a next step that clearly asks for one. Otherwise offer the change as a next step. Never change things on your own just because it seems useful.',
@@ -19301,17 +19371,20 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     } catch (e) { return ''; }
     const t = L.join('\n'); return t ? 'Planner snapshot (current; call tools for details and task ids):\n' + t.slice(0, 2400) : '';
   }
-  async function aiSend(text, flow, retry, atts) {
+  async function aiSend(text, flow, retry, atts, go) {
     if (CH.busy) return;
     provFix(); if (!provReady(provId())) { aiModelMenu(); return; }
     text = String(text || '').trim(); atts = atts || [];
     if (!text && atts.length) text = atts.length > 1 ? 'Have a look at these files.' : 'Have a look at this file.';
     if (!text) return;
     let chat = curChat() || newChat();
+    // 2.46.0: the monthly budget and a price check before a big job
+    if (!go) { const a = costCheck(text, flow, chat); if (a) { CH.ask = Object.assign(a, { chatId: chat.id, text, flow, retry, atts }); chPaint(true); return; } }
+    CH.ask = null;
     if (!retry) {
     let snap = ''; if (chat.snapDay !== S.today) { snap = snapshotText(); if (snap) chat.snapDay = S.today; }
     if (chat.carry && !chat.messages.length) snap += '\nThis chat continues an earlier one ("' + chat.carry.from + '"). What was said there, shortened:\n' + chat.carry.text;
-    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (snap ? '\n' + snap : '') + (flow && flow.guide ? '\n' + flow.guide : '') }].concat(atts.map(attBlock), [{ type: 'text', text: text }]);
+    const content = [{ type: 'text', text: nowLine() + (chat.notes.length ? '\nSince your last message: ' + chat.notes.join(' ') : '') + (snap ? '\n' + snap : '') + (flow && flow.guide ? '\n' + flow.guide : '') + goalLine(chat) }].concat(atts.map(attBlock), [{ type: 'text', text: text }]);
     chat.notes = [];
     let last = chat.messages[chat.messages.length - 1];
     // a turn that was interrupted before its tool calls were answered must still get an answer for each call
@@ -19330,6 +19403,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     CH.busy = true; CH.err = ''; CH.status = ''; CH.abort = new AbortController();
     // Auto: pick the model (and how hard it thinks) for this message; the whole answer then stays on that model
     CH.route = provId() === 'anthropic' && CH.cfg.model === 'auto' ? (flow && flow.model ? { model: flow.model, effort: flow.effort, why: flow.why } : autoRoute(text, chat)) : null;
+    if (CH.route && budgetNear() && /fable|opus/.test(CH.route.model)) CH.route = { model: 'claude-sonnet-5-5', effort: CH.route.effort, why: 'near your monthly budget' };
+    if (go && go.model && provId() === 'anthropic') CH.route = { model: go.model, effort: (CH.route && CH.route.effort) || curEffort(), why: 'the cheaper one, as you chose' };
     if (CH.route) chat.autoLast = CH.route.model;
     const turn = { t0: Date.now(), wait: 0, in: 0, out: 0, usd: 0, calls: 0, model: curModel() }; let lastAi = null;
     chPaint(true);
@@ -19504,6 +19579,72 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       (st === 'done' && a.undo ? '<button class="btn-text ch-undo" data-act="ai-undo" data-id="' + h(u.id) + '">Undo</button>' : '') + '</div>' +
       '<div class="ch-act-b">' + a.lines.map(l => '<div>' + l + '</div>').join('') + (a.error ? '<div class="danger small">' + h(a.error) + '</div>' : '') + '</div></div>';
   }
+  // ---------- 2.46.0: the plan card ----------
+  function planState(chat, b) {
+    chat.plans = chat.plans || {};
+    let P = chat.plans[b.id];
+    if (!P) { const it = (b.input && b.input.items) || []; P = chat.plans[b.id] = { sel: it.map(() => true), day: it.map(x => x.day || ''), status: 'open' }; }
+    return P;
+  }
+  function planItem(x) {
+    const t = x.task_id ? S.idx[x.task_id] : null, pid = t ? projectOf(t) : x.goal_id && x.goal_id !== 'inbox' ? x.goal_id : '';
+    return { t, title: t ? t.title : String(x.title || ''), pid, min: x.minutes != null ? +x.minutes || 0 : t ? Math.round((+t.timeEstimate || 0) / 60000) : 0, from: t ? ownDay(t) || '' : null };
+  }
+  function planHtml(chat, b, live) {
+    const items = (b.input && b.input.items) || [];
+    if (live || !items.length) return '<div class="ch-tool">' + ic('calendar') + ' Preparing a plan…</div>';
+    const r = resultFor(chat, b.id); if (r && r.is_error) return '<div class="ch-tool err">' + ic('alert') + ' The plan could not be shown.</div>';
+    const P = planState(chat, b), I = items.map(planItem), title = (b.input.title || 'A plan for you').slice(0, 80);
+    const n = P.sel.filter(Boolean).length, mins = I.reduce((a, x, k) => a + (P.sel[k] ? x.min : 0), 0);
+    const dl = d => d ? fmtDay(d, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No day';
+    if (P.status !== 'open') return '<div class="ch-pl"><div class="ch-pl-h"><b>' + h(title) + '</b></div><div class="ch-pl-done">' + ic(P.status === 'applied' ? 'check' : 'x') + ' ' + h(P.status === 'applied' ? P.msg || 'Applied.' : 'You left this plan out.') + '</div></div>';
+    const days = [...new Set(P.day.filter(Boolean))].sort();
+    let grid = '';
+    if (days.length) {
+      const a = days[0] < S.today ? days[0] : S.today, z = days[days.length - 1], span = Math.round((parseDay(z) - parseDay(a)) / 864e5);
+      if (span <= 13) {
+        const cols = []; for (let d = a; d <= z; d = addDays(d, 1)) cols.push(d);
+        grid = '<div class="ch-pl-wk">' + cols.map(d => '<div class="ch-pl-d' + (d === S.today ? ' today' : '') + '" data-pday="' + d + '" data-pid="' + h(b.id) + '"><small>' + h(fmtDay(d, { weekday: 'short', day: 'numeric' })) + '</small>' +
+          I.map((x, k) => P.day[k] === d ? '<span class="ch-pl-c' + (P.sel[k] ? '' : ' off') + '" draggable="true" data-pid="' + h(b.id) + '" data-k="' + k + '" style="--gc:' + h(x.pid ? colorOf(x.pid) : 'var(--pri)') + '" title="' + h(x.title + (x.min ? ' · ' + fmtMin(x.min) : '')) + '">' + h(x.title) + '</span>' : '').join('') + '</div>').join('') + '</div>';
+      }
+    }
+    const opts = (cur) => { const o = ['']; for (let k = 0; k < 28; k++) o.push(addDays(S.today, k)); if (cur && o.indexOf(cur) < 0) o.push(cur); return o.map(d => '<option value="' + d + '"' + (d === cur ? ' selected' : '') + '>' + h(dl(d)) + '</option>').join(''); };
+    const rows = I.map((x, k) => '<div class="ch-pl-r' + (P.sel[k] ? '' : ' off') + '" style="--gc:' + h(x.pid ? colorOf(x.pid) : 'var(--pri)') + '"><button type="button" class="ch-pl-ck" data-act="ai-plan-tick" data-id="' + h(b.id) + '" data-k="' + k + '" aria-pressed="' + !!P.sel[k] + '" aria-label="Keep ' + h(x.title) + '">' + ic('check') + '</button>' +
+      '<span class="ch-pl-t"><b>' + h(x.title) + '</b><i>' + (x.pid ? '<span class="dot"></span>' + h((projectById(x.pid) || {}).title || '') : 'Inbox') + (x.min ? ' · ' + fmtMin(x.min) : '') + (x.t ? ' · ' + (x.from ? 'now ' + h(dl(x.from)) : 'now without a day') : ' · new') + '</i></span>' +
+      '<select class="ch-pl-day" data-pid="' + h(b.id) + '" data-k="' + k + '" aria-label="Day for ' + h(x.title) + '">' + opts(P.day[k]) + '</select></div>').join('');
+    return '<div class="ch-pl"><div class="ch-pl-h"><b>' + h(title) + '</b><span class="small muted">' + n + ' of ' + I.length + ' · ' + fmtMin(mins) + '</span></div>' + grid + '<div class="ch-pl-rows">' + rows + '</div>' +
+      '<div class="ch-pl-f"><span class="small muted">' + (grid ? 'Drag a task to another day, or change it in the list.' : 'Untick what you do not want.') + '</span><button type="button" class="btn-text" data-act="ai-plan-no" data-id="' + h(b.id) + '">Not now</button><button type="button" class="btn-primary" data-act="ai-plan-go" data-id="' + h(b.id) + '"' + (n ? '' : ' disabled') + '>' + ic('check') + ' Apply ' + n + '</button></div></div>';
+  }
+  function planFind(chat, id) { for (const m of chat.messages) if (m.role === 'assistant') { const b = m.content.find(x => x.type === 'tool_use' && x.id === id); if (b) return b; } return null; }
+  async function planApply(id) {
+    const chat = curChat(); if (!chat) return; const b = planFind(chat, id); if (!b) return;
+    const P = planState(chat, b); if (P.status !== 'open' || P.busy) return; P.busy = true;
+    const items = b.input.items || [], add = {}, moves = []; let skip = 0;
+    items.forEach((x, k) => {
+      if (!P.sel[k]) { skip++; return; }
+      if (x.task_id && S.idx[x.task_id]) moves.push({ task_id: x.task_id, day: P.day[k] || '' });
+      else if (x.title) { const g = x.goal_id && x.goal_id !== 'inbox' && projectById(x.goal_id) ? x.goal_id : 'inbox'; (add[g] = add[g] || []).push({ title: x.title, minutes: x.minutes || 0, day: P.day[k] || '', milestone_id: x.milestone_id || '' }); }
+    });
+    let na = 0, nm = 0, err = '';
+    try {
+      for (const g of Object.keys(add)) { const r = await toolAddTasks({ goal_id: g, tasks: add[g] }); na += r.created || 0; }
+      if (moves.length) { const r = await toolUpdateTasks({ changes: moves }); nm += (r.result && r.result.changed) || 0; }
+    } catch (e) { err = errMsg(e); }
+    P.busy = false; P.status = 'applied';
+    P.msg = [na ? 'Added ' + na + (na > 1 ? ' tasks' : ' task') : '', nm ? 'moved ' + nm : '', skip ? 'left out ' + skip : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()) + '.' + (err ? ' Something failed: ' + err : '');
+    chat.notes.push('The user applied your plan "' + (b.input.title || 'plan') + '": ' + P.msg);
+    try { await hardReload(); } catch (e) { /* ignore */ }
+    chSaveChats(); chPaint(); toast(P.msg);
+  }
+  function planWire() {
+    const box = document.getElementById('ch-msgs'); if (!box || box._plan) return; box._plan = true;
+    const set = (pid, k, day) => { const c = curChat(); const b = c && planFind(c, pid); if (!b) return; planState(c, b).day[k] = day; chSaveChats(); chPaint(); };
+    box.addEventListener('change', e => { const s = e.target.closest('.ch-pl-day'); if (s) set(s.dataset.pid, +s.dataset.k, s.value); });
+    box.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.ch-pl-c'); if (!c) return; e.dataTransfer.setData('text/plain', c.dataset.pid + '|' + c.dataset.k); e.dataTransfer.effectAllowed = 'move'; });
+    box.addEventListener('dragover', e => { const d = e.target.closest && e.target.closest('.ch-pl-d'); if (!d) return; e.preventDefault(); box.querySelectorAll('.ch-pl-d.over').forEach(x => x !== d && x.classList.remove('over')); d.classList.add('over'); });
+    box.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('.ch-pl-d'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
+    box.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('.ch-pl-d'); if (!d) return; e.preventDefault(); const v = (e.dataTransfer.getData('text/plain') || '').split('|'); if (v[0] === d.dataset.pid) set(v[0], +v[1], d.dataset.pday); });
+  }
   function assistantHtml(chat, content, live) {
     let s = '', acts = [], tl = [];
     const srcs = []; content.forEach(b => { if (b.type === 'text' && Array.isArray(b.citations)) b.citations.forEach(c => { if (c && c.url && !srcs.some(x => x.url === c.url)) srcs.push({ url: c.url, title: c.title || c.url }); }); });
@@ -19520,12 +19661,13 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && !chat.actions[b.id] && !live) { flushActs(); s += '<div class="ch-tool err">' + ic('alert') + ' A change did not go through. Nothing was changed.</div>'; return; } // input the planner refused
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { flushTl(); acts.push(b); return; }
       flushActs();
-      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions') && b.type !== 'server_tool_use' && b.type !== 'web_search_tool_result') flushTl();
+      if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions' && b.name !== 'propose_plan') && b.type !== 'server_tool_use' && b.type !== 'web_search_tool_result') flushTl();
       if (b.type === 'text' && b.text) { const sp = splitNext(b.text); if (sp.body.trim()) s += '<div class="ch-md">' + goalCards(md(sp.body)) + '</div>'; if (sp.next.length && !live) s += '<div class="ch-next">' + sp.next.map(x => '<button type="button" class="ch-nx" data-act="ai-suggest" data-q="' + h(x) + '">' + h(x) + ic('right') + '</button>').join('') + '</div>'; }
       else if (b.type === 'thinking' && b.thinking && live) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
       else if (b.type === 'server_tool_use') { const q = b.input && b.input.query; tl.push('<div class="ch-tool">' + ic('search') + ' ' + (q ? 'Searched the web: “' + h(String(q).slice(0, 80)) + '”' : 'Searched the web') + '</div>'); return; }
       else if (b.type === 'web_search_tool_result') { const c = b.content; if (c && !Array.isArray(c) && c.error_code) tl.push('<div class="ch-tool err">' + ic('alert') + ' The web search did not work this time</div>'); return; }
       else if (b.type === 'tool_use' && b.name === 'ask_questions') s += formHtml(chat, b, live);
+      else if (b.type === 'tool_use' && b.name === 'propose_plan') s += planHtml(chat, b, live);
       else if (b.type === 'tool_use' && b.name === 'ask_user') {
         const q = b.input && b.input.question; if (!q) return;
         const r = resultFor(chat, b.id), pend = CH.pending && CH.pending.kind === 'choice' && CH.pending.id === b.id;
@@ -19556,8 +19698,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (done && !(await confirmBox('Try again', 'This answer already made changes. They stay; only the answer is written again.'))) return;
     gone.forEach(m => m.role === 'assistant' && m.content.forEach(b => { if (b.type === 'tool_use' && chat.actions[b.id] && chat.actions[b.id].status !== 'done') delete chat.actions[b.id]; }));
     chat.messages = chat.messages.slice(0, L + 1);
-    const t = chat.messages[L].content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n');
-    chSaveChats(); aiSend(t, null, true);
+    const t = chat.messages[L].content.filter(b => b.type === 'text' && !b.att && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n');
+    chSaveChats(); aiSend(t, null, true, null, { model: '' });
   }
   // 2.43.0: [[goal:ID]] in an answer becomes a live card with the goal's real progress
   function goalCards(html) {
@@ -19571,6 +19713,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     });
   }
   // 2.41.0: next steps the coach offers: lines at the end of an answer that start with "→ " become buttons
+  const QUICK = [['Shorter', 'Say that shorter.'], ['More detail', 'Give me more detail.'], ['Explain why', 'Explain why.'], ['Do it', 'Yes, do it.']];
   function splitNext(text) {
     const lines = String(text).split('\n'), next = [];
     let k = lines.length - 1;
@@ -19651,6 +19794,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       }
     });
     s += '<div id="ch-live">' + liveHtml(chat) + '</div>';
+    if (CH.ask && CH.ask.chatId === chat.id) s += askHtml();
     if (CH.err && !CH.busy) s += '<div class="ch-err" role="alert">' + ic('alert') + ' <span>' + h(CH.err) + '</span></div>';
     return s;
   }
@@ -19664,6 +19808,9 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   function emptyHtml() {
     const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', eve = hr >= 17 || hr < 3;
     const cc = curChat();
+    const gp = cc && cc.goal ? projectById(cc.goal) : null;
+    if (gp && !cc.carry) return '<div class="ch-empty"><div class="ch-hello">' + ic('target') + '</div><h2>Let\'s talk about ' + h(gp.title) + '.</h2>' + goalCards('[[goal:' + gp.id + ']]') +
+      '<div class="ch-gsugg">' + ['What should I do this week for it?', 'Am I on track? Be honest.', 'Break the next sub-goal into tasks.', 'What is the smallest next step?'].map(q => '<button type="button" class="ch-qr" data-act="ai-suggest" data-q="' + h(q) + '">' + h(q) + '</button>').join('') + '</div></div>';
     if (cc && cc.carry) return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>Let\'s go on.</h2><p class="muted">This chat continues “' + h(cc.carry.from) + '”. I remember the main points, so just say what is next.</p></div>';
     return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
       (eve || behindList().length ? '' : '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>') +
@@ -19770,8 +19917,10 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   function sideHtml() {
     const today = S.today, yest = addDays(S.today, -1), wk = addDays(S.today, -7), groups = [['Today', []], ['Yesterday', []], ['Last 7 days', []], ['Earlier', []]];
-    CH.chats.forEach(c => { const d = localDay(new Date(c.updated)); groups[d >= today ? 0 : d === yest ? 1 : d > wk ? 2 : 3][1].push(c); });
-    const it = c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + h(c.title) + '</div>' +
+    groups.unshift(['Pinned', []]);
+    CH.chats.forEach(c => { const d = localDay(new Date(c.updated)); groups[c.pin ? 0 : d >= today ? 1 : d === yest ? 2 : d > wk ? 3 : 4][1].push(c); });
+    const it = c => '<div class="ch-it' + (c.id === CH.curId ? ' on' : '') + '" data-act="ai-open" data-id="' + h(c.id) + '" role="button" tabindex="0"><div class="ch-it-t">' + (c.goal && projectById(c.goal) ? '<span class="ch-it-dot" style="--gc:' + h(colorOf(c.goal)) + '"></span>' : '') + h(c.title) + '</div>' +
+      '<button class="ch-star' + (c.pin ? ' on' : '') + '" data-act="ai-pin" data-id="' + h(c.id) + '" aria-label="' + (c.pin ? 'Unpin' : 'Pin') + ' chat" aria-pressed="' + !!c.pin + '" title="' + (c.pin ? 'Unpin' : 'Keep at the top') + '">' + ic('star') + '</button>' +
       '<div class="ch-it-m small muted">' + (c.cost ? fmtUsd(c.cost) : '&nbsp;') + '</div>' +
       '<button class="ch-del" data-act="ai-del" data-id="' + h(c.id) + '" aria-label="Delete chat" title="Delete chat">' + ic('x') + '</button></div>';
     return '<button class="btn-primary ch-new" data-act="ai-new">' + ic('plus') + ' New chat</button>' +
@@ -19784,6 +19933,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   function headHtml(chat) {
     return '<button type="button" class="ch-sidebtn" data-act="ai-side" aria-label="Show or hide the list of chats" title="Chats">' + ic('list') + '</button>' +
       (chat && chat.messages.length ? '<button type="button" class="ch-title" data-act="ai-rename" title="Rename this chat">' + h(chat.title) + ic('pencil') + '</button>' : '<div class="ch-title">' + h(chat ? chat.title : 'New chat') + '</div>') +
+      goalPinHtml(chat) +
       (chat && chat.cost ? '<span class="small muted ch-chatcost" title="What this chat has cost so far">This chat ' + fmtUsd(chat.cost) + '</span>' : '') +
       '<span id="ch-balchip">' + balChip() + '</span>' +
       '<button type="button" class="ch-sidebtn" data-act="ai-new" aria-label="New chat" title="New chat">' + ic('plus') + '</button>';
@@ -19824,7 +19974,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     chr.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
     chr.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; chr.classList.remove('drop'); } });
     chr.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN = 0; chr.classList.remove('drop'); attAdd(e.dataTransfer.files); });
-    attPaint(); micUi();
+    attPaint(); micUi(); planWire();
     chPaint(true);
   }
   // 2.41.1: on a phone the list of chats is a panel over the chat, opened with the list button
@@ -19905,6 +20055,63 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const box = document.getElementById('ch-att'); if (!box) return;
     box.innerHTML = CH.att.map(a => attChip(a, true)).join(''); box.hidden = !CH.att.length;
   }
+  // ---------- 2.46.0: one chat per goal ----------
+  function goalLine(chat) {
+    const p = chat && chat.goal ? projectById(chat.goal) : null; if (!p) return '';
+    const st = status(p.id); return '\nThis chat is about the goal "' + p.title + '" (goal_id ' + p.id + '; ' + r9Status(st).label + ': ' + r9Num(st) + '). Keep to this goal unless the user asks about something else.';
+  }
+  function goalChat(pid, text) {
+    const p = pid ? projectById(pid) : null;
+    if (S.tab !== 'chat') { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+    setTimeout(() => {
+      chLoad(); if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; }
+      let c = p ? CH.chats.find(x => x.goal === pid && !x.carry) : null;
+      if (c) CH.curId = c.id; else { c = curChat(); if (!c || c.messages.length) c = newChat(); if (p) { c.goal = pid; c.title = p.title; } chSaveChats(); }
+      CH.mside = false; CH.err = ''; chPaint(true);
+      const ta = document.getElementById('ch-text'); if (ta && text) { ta.value = text; ta.dispatchEvent(new Event('input')); try { ta.focus(); ta.setSelectionRange(text.length, text.length); } catch (e) { /* ignore */ } }
+    }, 0);
+  }
+  function goalPinMenu() {
+    const c = curChat(); if (!c) return;
+    openModal('<h3>Pin this chat to a goal</h3><p class="small muted">The AI then keeps to that goal, and the goal\'s menu opens this chat.</p><div class="ch-glist">' +
+      goalProjects().map(p => '<button type="button" data-g="' + h(p.id) + '" style="--gc:' + h(colorOf(p.id)) + '"' + (c.goal === p.id ? ' class="on"' : '') + '><span class="dot"></span><b>' + h(p.title) + '</b><span class="small muted">' + h(r9Status(status(p.id)).label) + '</span></button>').join('') +
+      '</div><div class="btns">' + (c.goal ? '<button class="btn-text" data-g="">Unpin</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { c.goal = b.dataset.g || ''; if (c.goal && (!c.messages.length || c.title === 'New chat')) c.title = projectById(c.goal).title; chSaveChats(); closeModal(); chPaint(); }; });
+    });
+  }
+  function goalPinHtml(chat) {
+    const p = chat && chat.goal ? projectById(chat.goal) : null;
+    if (!p) return chat ? '<button type="button" class="ch-gpin add" data-act="ai-goal-pin" title="Keep this chat about one goal">' + ic('target') + '<span>Goal</span></button>' : '';
+    return '<button type="button" class="ch-gpin" data-act="ai-goal-pin" style="--gc:' + h(colorOf(p.id)) + '" title="This chat is about this goal. Click to change."><span class="dot"></span><span>' + h(p.title) + '</span><i>' + h(r9Status(status(p.id)).label) + '</i></button>';
+  }
+  // ---------- 2.46.0: monthly budget and a price check before big jobs ----------
+  const COST_GUESS = { 'claude-fable-5-2': 0.16, 'claude-opus-5-5': 0.07, 'claude-sonnet-5-5': 0.03, 'claude-haiku-5-5': 0.006 };
+  function costGuess(model) {
+    const v = []; CH.chats.forEach(c => c.messages.forEach(m => { if (m.meta && m.meta.model === model && m.meta.usd > 0) v.push(m.meta.usd); }));
+    if (v.length < 3) return COST_GUESS[model] || 0.05;
+    v.sort((a, b) => a - b); return v[Math.floor(v.length * 0.6)];
+  }
+  const budget = () => +CH.cfg.budget || 0;
+  const budgetNear = () => budget() > 0 && spendMonth() >= budget() * 0.8;
+  function costCheck(text, flow, chat) {
+    if (budget() > 0 && spendMonth() >= budget()) return { kind: 'budget' };
+    if (provId() !== 'anthropic') return null;
+    const lim = CH.cfg.askOver == null ? 0.1 : +CH.cfg.askOver; if (!lim) return null;
+    let r = CH.cfg.model === 'auto' ? (flow && flow.model ? { model: flow.model } : autoRoute(text, chat)) : { model: CH.cfg.model };
+    if (CH.cfg.model === 'auto' && budgetNear() && /fable|opus/.test(r.model)) r = { model: 'claude-sonnet-5-5' };
+    const est = costGuess(r.model); if (est < lim) return null;
+    return { kind: 'cost', model: r.model, est, cheap: /sonnet|haiku/.test(r.model) || costGuess('claude-sonnet-5-5') >= est ? '' : 'claude-sonnet-5-5' };
+  }
+  function askHtml() {
+    const A = CH.ask; if (!A) return '';
+    const q = '<q>“' + h(A.text.length > 120 ? A.text.slice(0, 118) + '…' : A.text) + '”</q>';
+    if (A.kind === 'budget') return '<div class="ch-ask2 warn" role="alert"><b>You reached your budget of ' + fmtUsd(budget()) + ' for this month.</b>' + q + '<span class="small muted">Spent so far: ' + fmtUsd(spendMonth()) + '. You can still send it, or raise the budget in Settings.</span><div class="btns"><button class="btn-primary" data-act="ai-ask-go">Send anyway</button><button class="btn-text" data-act="ai-settings">Change the budget</button><button class="btn-text" data-act="ai-ask-no">Not now</button></div></div>';
+    const M = AI_MODELS[A.model] || {};
+    return '<div class="ch-ask2"><b>This looks like a bigger job for ' + h(M.short || A.model) + ': about ' + fmtUsd(A.est) + '.</b>' + q +
+      '<div class="btns"><button class="btn-primary" data-act="ai-ask-go">Go on</button>' + (A.cheap ? '<button class="btn-text" data-act="ai-ask-cheap">Use ' + h(AI_MODELS[A.cheap].short) + ' (about ' + fmtUsd(costGuess(A.cheap)) + ')</button>' : '') + '<button class="btn-text" data-act="ai-ask-no">Not now</button><button class="btn-text small" data-act="ai-ask-never">Don\'t ask again</button></div></div>';
+  }
+  function askGo(model) { const A = CH.ask; if (!A) return; CH.ask = null; aiSend(A.text, A.flow, A.retry, A.atts, { model: model || '' }); }
   // ---------- 2.45.0: voice typing ----------
   function micLang() { return CH.cfg.micLang || (/^ro/i.test(navigator.language || '') ? 'ro-RO' : 'en-US'); }
   function micOk() { return !CH.micOff && !!bd2Speech(); }
@@ -20002,7 +20209,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const stick = toBottom || nearBottom(box);
     document.getElementById('ch-side').innerHTML = sideHtml(); chFind();
     document.getElementById('ch-head').innerHTML = headHtml(chat);
-    box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
+    box.innerHTML = !ready ? setupHtml() : chat && (chat.messages.length || CH.busy || (CH.ask && CH.ask.chatId === chat.id)) ? '<div class="ch-thread">' + msgsHtml(chat) + '</div>' : emptyHtml();
     const send = document.getElementById('ch-send');
     const asking = !!(CH.pending && (CH.pending.kind === 'choice' || CH.pending.kind === 'form'));
     const fl = document.getElementById('ch-flows'); if (fl) { fl.innerHTML = (ready && chLong(chat) ? '<div class="ch-long">' + ic('alert') + '<span>This chat is long, so answers get slower and cost more.</span><button type="button" class="btn-primary" data-act="ai-carry">Continue in a new chat</button></div>' : '') + (ready && chat && chat.messages.length && !CH.busy ? flowsHtml() : ''); }
@@ -20014,6 +20221,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (rt.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || rt[rt.length - 1].closest('.ch-row') !== rows[rows.length - 1]) rt[rt.length - 1].remove(); }
     chDownBtn();
     const nx = box.querySelectorAll('.ch-next'); for (let i = 0; i < nx.length - 1; i++) nx[i].remove();
+    // 2.46.0: quick replies under the last answer
+    if (!CH.busy && chat && chat.messages.length && !CH.ask) {
+      const lastRow = [...box.querySelectorAll('.ch-row')].pop();
+      if (lastRow && lastRow.classList.contains('ai')) { const ai = lastRow.querySelector('.ch-ai'); if (ai && !box.querySelector('.ch-pl .btn-primary') && !ai.querySelector('.ch-q-o, .ch-fo')) ai.insertAdjacentHTML('beforeend', '<div class="ch-quick">' + QUICK.map((q, k) => '<button type="button" class="ch-qr' + (k === 3 ? ' go' : '') + '" data-act="ai-suggest" data-q="' + h(q[1]) + '">' + h(q[0]) + '</button>').join('') + '</div>'); }
+    }
     if (nx.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || nx[nx.length - 1].closest('.ch-row') !== rows[rows.length - 1]) nx[nx.length - 1].remove(); }
     if (box.querySelector('.ch-empty')) box.scrollTop = 0; else if (stick) box.scrollTop = box.scrollHeight;
   }
@@ -20132,6 +20344,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     openModal('<h3>AI chat settings</h3><h4>AI services</h4><div id="ch-crows">' + rows() + '</div>' +
       '<label class="row small" style="margin:12px 0 4px"><input type="checkbox" id="ai-confirm"' + (c.confirm ? ' checked' : '') + ' /> Ask me before it changes anything</label>' +
       '<label class="row small" style="margin:4px 0"><input type="checkbox" id="ai-web"' + (c.web !== false ? ' checked' : '') + ' /> Let Claude search the web when it helps (about $0.01 a search)</label>' +
+      '<label class="row small" style="margin:4px 0;gap:8px;flex-wrap:wrap">Monthly budget <select id="ai-budget">' + [0, 2, 5, 10, 20, 50].map(v => '<option value="' + v + '"' + ((+c.budget || 0) === v ? ' selected' : '') + '>' + (v ? '$' + v : 'No limit') + '</option>').join('') + '</select><span class="muted">Near it, Auto uses cheaper models; at it, the chat asks first.</span></label>' +
+      '<label class="row small" style="margin:4px 0;gap:8px;flex-wrap:wrap">Ask me before a message that may cost more than <select id="ai-askover">' + [[0, 'Never ask'], [0.03, '$0.03'], [0.05, '$0.05'], [0.1, '$0.10'], [0.25, '$0.25']].map(v => '<option value="' + v[0] + '"' + ((c.askOver == null ? 0.1 : +c.askOver) === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select></label>' +
       (bd2Speech() ? '<label class="row small" style="margin:4px 0;gap:8px">Voice typing language <select id="ai-mic-lang"><option value="en-US"' + (micLang() === 'en-US' ? ' selected' : '') + '>English</option><option value="ro-RO"' + (micLang() === 'ro-RO' ? ' selected' : '') + '>Română</option></select></label>' : '') +
       '<p class="small muted">Deleting tasks always asks first.</p>' +
       (chMem().length ? '<details class="ch-guide"><summary>What it remembers about you (' + chMem().length + ')</summary><ul class="small">' + chMem().map((x, k) => '<li>' + h(x.t) + '<button type="button" class="ch-memx" data-memx="' + k + '" title="Forget this" aria-label="Forget: ' + h(x.t) + '">' + ic('x') + '</button></li>').join('') + '</ul><button type="button" class="btn-text danger" data-mem>Forget all of it</button></details>' : '') +
@@ -20147,6 +20361,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       };
       if (m.querySelector('[data-bals]')) m.querySelector('[data-bals]').onclick = () => { closeModal(); aiBalanceDialog(); };
       m.querySelector('#ai-confirm').onchange = e => { CH.cfg.confirm = e.target.checked; chSaveCfg(); };
+      m.querySelector('#ai-budget').onchange = e => { CH.cfg.budget = +e.target.value || 0; chSaveCfg(); chPaint(); };
+      m.querySelector('#ai-askover').onchange = e => { CH.cfg.askOver = +e.target.value || 0; chSaveCfg(); };
       m.querySelector('#ai-web').onchange = e => { CH.cfg.web = e.target.checked; CH.noWeb = false; chSaveCfg(); };
       m.querySelector('[data-ok]').onclick = closeModal;
     });
@@ -20195,6 +20411,15 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(true); } else if (e.key === 'Escape') { e.preventDefault(); save(false); } e.stopPropagation(); });
       inp.addEventListener('blur', () => save(true));
     },
+    'ai-plan-tick': el => { const c = curChat(), b = c && planFind(c, el.dataset.id); if (!b) return; const P = planState(c, b); if (P.status !== 'open') return; P.sel[+el.dataset.k] = !P.sel[+el.dataset.k]; chSaveChats(); chPaint(); },
+    'ai-plan-go': el => planApply(el.dataset.id),
+    'ai-plan-no': el => { const c = curChat(), b = c && planFind(c, el.dataset.id); if (!b) return; planState(c, b).status = 'dismissed'; c.notes.push('The user left out your plan "' + ((b.input && b.input.title) || 'plan') + '". Nothing was added or moved.'); chSaveChats(); chPaint(); },
+    'ai-goal-pin': () => goalPinMenu(),
+    'ai-pin': el => { const c = CH.chats.find(x => x.id === el.dataset.id); if (!c) return; c.pin = !c.pin; chSaveChats(); chPaint(); },
+    'ai-ask-go': () => askGo(''),
+    'ai-ask-cheap': () => askGo(CH.ask && CH.ask.cheap),
+    'ai-ask-no': () => { const A = CH.ask; CH.ask = null; const ta = document.getElementById('ch-text'); if (A && ta && !ta.value) { ta.value = A.text; ta.dispatchEvent(new Event('input')); } if (A && A.atts && A.atts.length) { CH.att = A.atts; attPaint(); } chPaint(); },
+    'ai-ask-never': () => { CH.cfg.askOver = 0; chSaveCfg(); askGo(''); toast('It will not ask again. You can turn it back on in the chat settings.'); },
     'ai-clip': () => { const f = document.getElementById('ch-file'); if (f) f.click(); },
     'ai-att-x': el => { CH.att = CH.att.filter(a => a.id !== el.dataset.id); attPaint(); },
     'ai-mic': () => { if (CH.rec) { micStop(); return; } if (bd2Get(BD2.PREFS).micOk) micStart(); else micAsk(); },
@@ -20212,7 +20437,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
   });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
-  window.__gcChat = { goalView, CH, behindList, startFix, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute };
+  window.__gcChat = { goalView, CH, behindList, startFix, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute, goalChat, costCheck, r11gMenuHtml };
 
   // a chat button on every page (the app's own sidebar has no entry for it)
   (function chFab() {

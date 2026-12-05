@@ -75,7 +75,7 @@ const api = {
   card('es').querySelector('[data-act=goal-menu]').click(); await wait(60);
   ok('G1 the More menu is a one-column list, not the old grid', !!q('.modal .r11g-menu') && !q('.modal .gm-grid'));
   const keys = qa('.modal .r11g-mi').map(b => b.dataset.k);
-  ok('G1 the three most used on top: Open, Add a task for today, Add time', qa('.modal .r11g-top .r11g-mi').map(b => b.dataset.k).join() === 'open,task,log' && keys.slice(0, 3).join() === 'open,task,log', keys.join());
+  ok('G1 the three most used on top: Open, Ask AI, Add a task for today, Add time', qa('.modal .r11g-top .r11g-mi').map(b => b.dataset.k).join() === 'open,askai,task,log' && keys.slice(0, 4).join() === 'open,askai,task,log', keys.join());
   ok('G1 four labelled groups: Plan · Time · Goal · Export', qa('.modal .r11g-gl').map(txt).join(' · ') === 'Plan · Time · Goal · Export', qa('.modal .r11g-gl').map(txt).join());
   const old = ['done', 'open', 'task', 'log', 'plan', 'next', 'focus', 'mvl', 'mvr', 'park', 'arch', 'copy', 'tpl', 'whatif', 'print', 'r6shift', 'r6doc'];
   ok('G1 the same actions, nothing removed (17 old ones)', old.every(k => keys.indexOf(k) >= 0), old.filter(k => keys.indexOf(k) < 0).join());

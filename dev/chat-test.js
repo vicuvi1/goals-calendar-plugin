@@ -110,6 +110,7 @@ function osse(ans) {
     await page.waitForSelector('.ch-sugg');
     ok('good key connects and shows suggestions', await page.locator('.ch-sg').count() === 6);
     await shot('1-empty');
+    await page.evaluate(() => { window.__gcChat.CH.cfg.askOver = 0; });
 
     // 1. a question: Claude reads the overview, then answers with a report
     queue.push({ content: [{ type: 'thinking', thinking: 'The user asks how the week is going. I should look at the goals first.', signature: 'sig1' }, { type: 'tool_use', id: 'tu1', name: 'get_overview', input: {} }] });
@@ -120,7 +121,7 @@ function osse(ans) {
     ok('headers: key, version, browser access, betas', h1['x-api-key'] === 'sk-ant-good' && h1['anthropic-version'] === '2026-10-21' && h1['anthropic-dangerous-direct-browser-access'] === 'true' && /server-side-fallback-2026-07-01/.test(h1['anthropic-beta']));
     const b1 = reqs[0].body;
     ok('body: model, adaptive thinking, effort, fallbacks, caching, stream', b1.model === 'claude-opus-5-5' && b1.thinking.type === 'adaptive' && b1.output_config.effort === 'medium' && b1.fallbacks === 'default' && b1.cache_control.type === 'ephemeral' && b1.stream === true && b1.tool_choice === undefined);
-    ok('28 tools with eager input streaming, plus web search', b1.tools.length === 29 && b1.tools.filter(t => t.type !== 'web_search_20250305').every(t => t.eager_input_streaming === true) && b1.tools.some(t => t.type === 'web_search_20250305' && t.max_uses === 3));
+    ok('29 tools with eager input streaming, plus web search', b1.tools.length === 30 && b1.tools.filter(t => t.type !== 'web_search_20250305').every(t => t.eager_input_streaming === true) && b1.tools.some(t => t.type === 'web_search_20250305' && t.max_uses === 3));
     ok('first user message carries the current time', /^Current local time: /.test(b1.messages[0].content[0].text));
     const m2 = reqs[1].body.messages;
     ok('assistant turn echoed back unchanged (thinking + signature + tool_use)', m2[1].role === 'assistant' && m2[1].content[0].type === 'thinking' && m2[1].content[0].signature === 'sig1' && m2[1].content[1].id === 'tu1' && JSON.stringify(m2[1].content[1].input) === '{}');
@@ -445,6 +446,83 @@ function osse(ans) {
       ok('one remembered fact can be forgotten on its own', await page.evaluate(() => JSON.parse(localStorage.getItem('gc_ai_memory')).map(x => x.t).join('|')) === 'Football on Tuesday' && /\(1\)/.test(await page.locator('.ch-guide summary >> text=What it remembers').textContent()));
       await page.click('[data-ok]');
     }
+    // 2.46.0: plan card, quick replies, pins, goal chats, budget and price check
+    {
+      await page.click('[data-act=ai-new]:visible').catch(async () => { await page.click('[data-act=ai-side]:visible'); await page.click('[data-act=ai-new]:visible'); });
+      if ((+process.env.VW || 1360) <= 800 && await page.locator('.ch-scrim').isVisible()) await page.locator('.ch-scrim').dispatchEvent('click');
+      const d1 = await day(1), d2 = await day(2), d3 = await day(3);
+      queue.push({ content: [{ type: 'text', text: 'Here is a plan.' }, { type: 'tool_use', id: 'pp1', name: 'propose_plan', input: { title: 'Exam week', items: [{ title: 'Read chapter 7', goal_id: 'ex', minutes: 45, day: d1 }, { title: 'Flashcards', goal_id: 'es', minutes: 20, day: d2 }, { task_id: 't14', title: 'Maths: chapter 6 exercises', day: d3 }] } }] });
+      queue.push({ content: [{ type: 'text', text: 'Tick what you want and press Apply.' }] });
+      await page.fill('#ch-text', 'Plan my exam week'); await page.keyboard.press('Enter'); await idle();
+      ok('plan card: the plan shows as a list with ticks and a small week', await page.locator('.ch-pl-r').count() === 3 && await page.locator('.ch-pl-wk .ch-pl-c').count() === 3);
+      ok('plan card: nothing was changed yet', await page.evaluate(() => window.PluginAPI.getTasks().then(t => !t.some(x => x.title === 'Read chapter 7'))));
+      ok('plan card: no quick replies while the plan waits', await page.locator('.ch-quick').count() === 0);
+      await shot('21-plan');
+      await page.click('.ch-pl-ck >> nth=1');
+      ok('plan card: unticking a row greys it out and updates the count', await page.locator('.ch-pl-r.off').count() === 1 && /2 of 3/.test(await page.locator('.ch-pl-h').textContent()));
+      const d4 = await day(4);
+      await page.selectOption('.ch-pl-day >> nth=0', d4);
+      ok('plan card: changing the day moves it in the week', await page.locator('.ch-pl-d[data-pday="' + d4 + '"] .ch-pl-c').count() === 1);
+      await page.click('[data-act=ai-plan-go]'); await page.waitForTimeout(400);
+      const tk = await page.evaluate(() => window.PluginAPI.getTasks());
+      const nt = tk.find(x => x.title === 'Read chapter 7'), mv = tk.find(x => x.id === 't14');
+      ok('plan card: Apply adds the ticked new task on its new day and moves the old one', nt && nt.projectId === 'ex' && nt.dueDay === d4 && !tk.some(x => x.title === 'Flashcards') && mv.dueDay === d3, JSON.stringify(nt));
+      ok('plan card: it says what was done and the AI is told', /Added 1 task, moved 1, left out 1/.test(await page.locator('.ch-pl-done').textContent()) && await page.evaluate(() => { const c = window.__gcChat.CH.chats.find(x => x.id === window.__gcChat.CH.curId); return c.notes.some(n => /applied your plan "Exam week"/.test(n)); }));
+      // quick replies
+      ok('quick replies sit under the last answer', await page.locator('.ch-quick .ch-qr').count() === 4);
+      queue.push({ content: [{ type: 'text', text: 'Short version.' }] });
+      await page.click('.ch-qr >> text=Shorter'); await idle();
+      ok('a quick reply sends its words', last().body.messages[last().body.messages.length - 1].content.filter(b => b.type === 'text').pop().text === 'Say that shorter.');
+      // pin a chat with the star
+      if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible');
+      const cid = await page.evaluate(() => window.__gcChat.CH.curId);
+      await page.click('.ch-it[data-id="' + cid + '"] .ch-star', { force: true });
+      ok('the star pins the chat at the top, under "Pinned"', await page.evaluate(() => window.__gcChat.CH.chats[0].pin === true) && /Pinned/.test(await page.locator('#ch-side').textContent()) && await page.locator('.ch-star.on').count() === 1);
+      await shot('22-pinned');
+      await page.click('.ch-it[data-id="' + cid + '"] .ch-star', { force: true });
+      ok('clicking the star again unpins it', await page.locator('.ch-star.on').count() === 0);
+      if ((+process.env.VW || 1360) <= 800 && await page.locator('.ch-scrim').isVisible()) await page.locator('.ch-scrim').dispatchEvent('click');
+      // pin a chat to a goal
+      await page.click('[data-act=ai-goal-pin]:visible');
+      await page.click('.ch-glist [data-g=job]');
+      ok('a chat can be pinned to a goal; the goal shows at the top', await page.locator('.ch-gpin:not(.add)').count() > 0 && /Get a second job/.test(await page.locator('.ch-gpin:visible').first().textContent()));
+      queue.push({ content: [{ type: 'text', text: 'On it.' }] });
+      await page.fill('#ch-text', 'What next?'); await page.keyboard.press('Enter'); await idle();
+      ok('the AI is told which goal the chat is about', /This chat is about the goal "Get a second job"/.test(last().body.messages[last().body.messages.length - 1].content[0].text));
+      // ask AI from a goal's menu and a task's menu
+      ok('goal and task menus have "Ask AI"', await page.evaluate(() => /data-k="askai"|askai/.test(window.__gcChat.r11gMenuHtml('es'))));
+      await page.evaluate(() => window.__gcChat.goalChat('es', '')); await page.waitForTimeout(200);
+      ok('Ask AI on a goal opens a new chat for that goal, with ideas for it', /Reach B2 level in Spanish/.test(await page.locator('.ch-title').textContent()) && await page.locator('.ch-gsugg .ch-qr').count() > 0);
+      await shot('23-goal-chat');
+      const gid = await page.evaluate(() => window.__gcChat.CH.curId);
+      await page.evaluate(() => window.__gcChat.goalChat('job', 'Help me with the task "Apply: 3 retail roles": ')); await page.waitForTimeout(200);
+      ok('Ask AI opens the chat already pinned to that goal, with the task in the box', await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId).goal) === 'job' && /Apply: 3 retail roles/.test(await page.inputValue('#ch-text')));
+      await page.evaluate(() => window.__gcChat.goalChat('es', '')); await page.waitForTimeout(200);
+      ok('the goal\'s chat is found again, not made twice', await page.evaluate(() => window.__gcChat.CH.curId) === gid);
+      await page.fill('#ch-text', '');
+      // price check before a big job
+      await page.evaluate(() => { const C = window.__gcChat.CH; C.cfg.askOver = 0.000001; C.cfg.model = 'claude-fable-5-2'; C.chats.forEach(c => c.messages.forEach(m => { if (m.meta && m.meta.model === 'claude-fable-5-2') m.meta.usd = 0.2; })); });
+      const nreq = await page.evaluate(() => window.__reqs ? window.__reqs.length : 0);
+      const dbg = await page.evaluate(() => JSON.stringify([window.__gcChat.CH.cfg, window.__gcChat.costCheck('Rebuild my whole plan', null, null)]));
+      await page.fill('#ch-text', 'Rebuild my whole plan'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+      ok('a big job asks first, with the price (learned from past answers) and a cheaper choice', await page.locator('.ch-ask2').count() === 1 && /about \$0\.20/.test(await page.locator('.ch-ask2').textContent()) && await page.locator('[data-act=ai-ask-cheap]').count() === 1, dbg);
+      await shot('24-ask');
+      queue.push({ content: [{ type: 'text', text: 'Cheaper answer.' }] });
+      await page.click('[data-act=ai-ask-cheap]'); await idle();
+      ok('the cheaper choice sends it on Sonnet', last().body.model === 'claude-sonnet-5-5' && await page.locator('.ch-ask2').count() === 0);
+      await page.fill('#ch-text', 'Again a big one'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+      await page.click('[data-act=ai-ask-no]');
+      ok('"Not now" puts the words back in the box and sends nothing', await page.inputValue('#ch-text') === 'Again a big one' && await page.locator('.ch-ask2').count() === 0);
+      await page.fill('#ch-text', '');
+      // monthly budget
+      await page.evaluate(() => { const C = window.__gcChat.CH; C.cfg.askOver = 0; C.cfg.budget = 0.0001; });
+      await page.fill('#ch-text', 'Small question'); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+      ok('over the monthly budget, it asks before sending', /reached your budget/.test(await page.locator('.ch-ask2').textContent()));
+      queue.push({ content: [{ type: 'text', text: 'Sent anyway.' }] });
+      await page.click('[data-act=ai-ask-go]'); await idle();
+      ok('"Send anyway" sends it', (await page.locator('.ch-ai').last().textContent()).includes('Sent anyway.'));
+      await page.evaluate(m => { const C = window.__gcChat.CH; C.cfg.budget = 0; C.cfg.model = m; }, keepModel);
+    }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
     await page.click('#ch-flows [data-f=checkin]'); await idle();
@@ -525,7 +603,7 @@ function osse(ans) {
     oq.push({ text: 'You have **three goals**. All fine.', cost: 0.0123 });
     await page.fill('#ch-text', 'how many goals do I have'); await page.keyboard.press('Enter'); await idle();
     const o1 = oreqs[0], o2 = oreqs[1];
-    ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 28 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
+    ok('OpenRouter request: address, key, model, tools in OpenAI form, effort, usage asked', /openrouter\.ai\/api\/v1\/chat\/completions$/.test(o1.url) && o1.headers.authorization === 'Bearer sk-or-good' && o1.body.model === 'acme/big-pro' && o1.body.tools.length === 29 && o1.body.tools[0].type === 'function' && o1.body.tools[0].function.parameters.type === 'object' && o1.body.reasoning.effort === 'medium' && o1.body.usage.include === true && o1.body.stream === true);
     ok('system prompt first, then the user message with the time line', o1.body.messages[0].role === 'system' && o1.body.messages[1].role === 'user' && /^Current local time: /.test(o1.body.messages[o1.body.messages.length - 1].content));
     const ai2 = o2.body.messages.findIndex(m => m.tool_calls), am = o2.body.messages[ai2];
     ok('the assistant turn goes back whole: both tool calls, arguments joined, reasoning data with its signature', am.role === 'assistant' && am.tool_calls.length === 2 && am.tool_calls[0].id === 'call_1' && am.tool_calls[1].function.arguments === '{"query":"vocabulary"}' && am.reasoning_details[0].text === 'Let me look at the goals.' && am.reasoning_details[0].signature === 'rsig' && am._in === undefined);
