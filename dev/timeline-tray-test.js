@@ -290,9 +290,9 @@ const api = {
   // phone
   Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true }); w.localStorage.removeItem('gc_r18_tl'); w.__gcTest.r18.state.mem = {};
   await openGoal('p1');
-  ok('phone: a small goal keeps the line and the tray', !!q('.mt') && qa('.r19-chip').length === 3);
+  ok('phone: a small goal shows the List (round 23), its undated sub-goals in "No date yet"', !q('.mt') && !!q('.r23-pl') && qa('.r19-dp').length === 3);
   await openGoal('p2');
-  ok('phone: a big goal opens in List, with the "No date yet" group', !!q('.r18-list') && !!q('.r19-dp'));
+  ok('phone: a big goal opens in List, with the "No date yet" group', !!q('.r23-pl') && !!q('.r19-dp'));
   Object.defineProperty(w, 'innerWidth', { value: 1024, configurable: true });
 
   ok('no new saved fields', ['p1', 'p2', 'p3'].every(id => Object.keys(G(id)).every(k => !/r19|tray/.test(k)) && G(id).milestones.every(m => Object.keys(m).every(k => ['id', 'title', 'date', 'hours', 'done'].indexOf(k) >= 0))));

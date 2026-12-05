@@ -2130,7 +2130,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.36.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.37.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -8605,12 +8605,13 @@
     const ms = sgSorted(g).filter(m => m.date), notes = r7Notes(g).slice().sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0);
     const nx = g.completed ? null : ms.find(m => !m.done && m.date >= S.today), nDone = g.milestones.filter(m => m.done).length;
     const dense = r18Dense(g), pref = r18Pref(pid, g); // round 18: a goal with many sub-goals gets the Line · List and scale switches
-    let o = '<div class="mt-box' + (pref.v === 'list' ? ' r18-lv' : '') + '" role="group" aria-label="Timeline of the goal, from the start to the deadline" data-pid="' + pidH + '" data-a="' + R.a + '" data-b="' + R.b + '"' +
+    const nw = r23Narrow(); // round 23: a phone shows the List (re-drawn when the width crosses 600 px)
+    let o = '<div class="mt-box' + (pref.v === 'list' ? ' r18-lv' + (nw ? ' r23-nw' : '') : '') + '" role="group" aria-label="Timeline of the goal, from the start to the deadline" data-pid="' + pidH + '" data-nw="' + (nw ? 1 : 0) + '" data-a="' + R.a + '" data-b="' + R.b + '"' +
       (R.k ? ' data-k="' + r18KStr(R.k) + '"' : '') + ' data-w="' + R.w + '">' +
       '<div class="mt-hd"><span class="mt-cnt">Sub-goals ' + (g.milestones.length ? '<b>' + nDone + ' of ' + g.milestones.length + ' done</b>' : '<b>none yet</b>') + '</span><span class="spacer"></span>' +
-      (dense ? r18SwitchHtml(pid, R, pref) : '') +
+      (dense || (nw && ms.length) ? r18SwitchHtml(pid, R, pref) : '') +
       (g.completed ? '' : '<button type="button" class="btn-text" data-act="r7-add" title="Add a sub-goal or a note on a date. You can also click the line.">' + ic('plus') + ' Add to the line</button>') + '</div>';
-    if (pref.v === 'list') return o + r18ListHtml(pid, g, nx) + '</div>';
+    if (pref.v === 'list') return o + (nw ? r23ListHtml(pid, g, nx) : r18ListHtml(pid, g, nx)) + '</div>';
     o += r19TrayHtml(pid, g); // round 19: sub-goals with no date, to drag onto the line
     o += '<div class="mt"><div class="mt-nt' + (notes.length ? ' on' : '') + '">' + notes.map(n => '<button type="button" class="mt-ndl" data-act="r7-note" data-id="' + h(n.id) + '" data-p="' + r7Pos(R, n.date).toFixed(2) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '">' + h(n.text) + '</button>').join('') + '</div><div class="mt-in">' + r10BandsHtml(g, R);
     // stages: the stretch up to each sub-goal, then the last one up to the deadline
@@ -15079,7 +15080,7 @@
     if (!p || !p._r17 || !document.contains(p._r17.el)) return;
     const vw = document.documentElement.clientWidth || window.innerWidth || 400, vh = window.innerHeight || document.documentElement.clientHeight || 700;
     p.classList.remove('r17-below', 'r17-above', 'r17-scroll', 'r17-sheet'); p.style.maxHeight = ''; p.style.removeProperty('--r17-ax');
-    if (vw <= 560) { p.classList.add('r17-sheet'); p.style.left = ''; p.style.top = ''; return; }
+    if (vw < 600) { p.classList.add('r17-sheet'); p.style.left = ''; p.style.top = ''; return; } // round 23: the same 600 px line as the phone timeline
     const holder = p._r17.el.closest('.g-hero') || p._r17.el.closest('.card') || view, tl = p.querySelector('.r17-tl');
     if (tl) tl.style.maxHeight = '';
     const fit = () => r17Fit(r17AnchorRect(p), p.offsetWidth || 380, p.offsetHeight || 300, r17Rect(holder), { left: 8, right: vw - 8, top: 8, bottom: vh - 8 });
@@ -17542,6 +17543,349 @@
     document.head.appendChild(st);
   })();
   window.__gcTest = window.__gcTest || {}; window.__gcTest.r21 = { mode: r21Mode, pick: R21_GOAL };
+  // ==================== round 23: the goal timeline on a phone (X1), plan tomorrow (N1) ====================
+  // X1 A narrow frame (under 600 px, read when the timeline is drawn and again on resize) shows the sub-goals as a List,
+  //    for every goal. The Line / List choice made on a wide screen is remembered there only (round 18, gc_r18_tl); on a
+  //    narrow one a tap on Line lasts for this visit (R23.nv, never stored). The phone list: a thin progress strip (dots,
+  //    today, no labels), rows grouped by phase (round 22: colour, "3 of 4 done") or This week / Later / Done, each row with
+  //    the name, the date with its weekday, "in N days" / done and a done check (40 px+ tap targets), and "+ Add sub-goal"
+  //    (the round 7 add card, with its date field and several names). Cards on the line are a full-width sheet below 600 px.
+  // N1 Plan tomorrow: one screen (Today's row under the list, the Day menu, the last step of Close the day): tomorrow's date
+  //    and limit, what is planned (time and a live load bar against the limit, days off respected), suggestions with a
+  //    one-tap Add (today's unfinished, overdue, the next tasks of goals behind or with a sub-goal due soon, Inbox), the
+  //    order (drag, or ↑ ↓ / Alt+↑ ↓) and the first task. Days go through scheduleUnit, settings through saveSettings; every
+  //    change has an Undo (snapTake / snapRestore, the toast and Ctrl+Z).
+  // New data (optional; old data loads unchanged; older versions ignore it):
+  //   S.set.nextOrder {day, ids[]}  the order picked for tomorrow. Today's own order (S.set.todayOrder, round 7) wins on
+  //   its day; nextOrder is only read when it is for today and Today has no order of its own. Kept separate so planning
+  //   tomorrow never wipes the order of the day still running.
+  const R23 = { nv: {}, rt: 0, NARROW: 600, more: {}, prev: {}, drag: null };
+  ICONS.up = '<path d="M12 19V5M6 11l6-6 6 6"/>';
+  ICONS.down = '<path d="M12 5v14M6 13l6 6 6-6"/>';
+  ICONS.star = '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/>';
+  function r23Narrow() {
+    const w = +window.innerWidth || 0, v = (view && +view.clientWidth) || 0;
+    const W = w > 0 && v > 0 ? Math.min(w, v) : (w || v || 1000);
+    return W < R23.NARROW;
+  }
+  // ---------- X1: the view choice ----------
+  r18Pref = function (pid, g) {
+    const o = r18Prefs()[pid], x = o && typeof o === 'object' ? o : {}, s = x.s === 'win' ? 'win' : 'all';
+    if (r23Narrow()) return { v: R23.nv[pid] === 'line' ? 'line' : 'list', s }; // phone: List; the stored choice is for wide screens
+    return { v: (!g || r18Dense(g)) && x.v === 'list' ? 'list' : 'line', s };
+  };
+  const r23View0 = acts['r18-view'];
+  acts['r18-view'] = el => {
+    if (!r23Narrow()) return r23View0(el);
+    const box = r7Box(el), pid = box ? box.dataset.pid : S.openGoalId; if (!pid || !goal(pid)) return;
+    R23.nv[pid] = el.dataset.v === 'line' ? 'line' : 'list'; // this visit only
+    r18Redraw(pid, r18FKey(el));
+  };
+  function r23Resize() {
+    const nw = r23Narrow() ? '1' : '0';
+    Array.prototype.slice.call(view.querySelectorAll('.mt-box')).forEach(b => { if (b.dataset.nw != null && b.dataset.nw !== nw && goal(b.dataset.pid)) r18Redraw(b.dataset.pid); });
+  }
+  window.addEventListener('resize', () => { clearTimeout(R23.rt); R23.rt = setTimeout(() => { try { r23Resize(); } catch (e) { errLogAdd(e, 'r23 resize'); } }, 130); });
+  // ---------- X1: the phone list ----------
+  // a thin line from the start to the deadline: a dot per dated sub-goal, the part up to today filled, today's mark
+  function r23StripHtml(g, ms, ph) {
+    const R = r7Range(g); if (!R || !ms.length) return '';
+    const pos = d => (clamp(diffDays(R.a, d) / R.span, 0, 1) * 100).toFixed(2) + '%', nx = r18Next(g);
+    const tp = S.today >= R.a && S.today <= R.b ? pos(S.today) : null, dn = ms.filter(m => m.done).length;
+    const lab = 'Progress: ' + dn + ' of ' + ms.length + ' sub-goals done' + (tp ? ', today is ' + Math.round(parseFloat(tp)) + '% of the way to the ' + (g.deadline ? 'deadline' : 'last sub-goal') : '');
+    return '<div class="r23-strip" role="img" aria-label="' + h(lab) + '"><span class="r23-st-tr"></span>' + (tp ? '<span class="r23-st-fill" style="width:' + tp + '"></span>' : '') +
+      ms.map(m => { const q = r22PhaseOf(ph, m.date), c = m.done ? 'done' : m.date < S.today ? 'late' : nx && nx.id === m.id ? 'next' : 'up';
+        return '<span class="r23-dot r23-' + c + '" style="left:' + pos(m.date) + (q ? ';--ph:' + q.col : '') + '"></span>'; }).join('') +
+      (tp ? '<span class="r23-st-today" style="left:' + tp + '"></span>' : '') + '</div>';
+  }
+  function r23Row(pid, g, m, nx) {
+    const it = r18Item(pid, g, m, nx), ro = g.completed;
+    return '<li class="r23-r r23-' + it.cls + '"><button type="button" class="dl-ok r23-ok" data-act="ms-done" data-pid="' + h(pid) + '" data-id="' + h(m.id) + '"' + (ro ? ' disabled' : '') + ' title="' + (m.done ? 'Done. Tap to reopen' : 'Mark this sub-goal done') + '" aria-label="' + (m.done ? 'Done, reopen: ' : 'Mark sub-goal done: ') + h(m.title) + '" aria-pressed="' + !!m.done + '">' + ic('check') + '</button>' +
+      '<button type="button" class="r23-rn" data-act="r7-ms" data-id="' + h(m.id) + '" title="' + h(it.tip + '. Opens the sub-goal') + '"><b>' + h(m.title) + '</b><span>' + (m.date ? h(r7Fdw(m.date)) + ' · ' : '') + '<em>' + h(it.when) + '</em>' + (it.prog && !m.done ? ' · ' + h(it.prog) : '') + '</span></button></li>';
+  }
+  function r23ListHtml(pid, g, nx) {
+    const all = sgSorted(g), dated = all.filter(m => m.date), ph = r22Phases(g, dated), rows = l => '<ul class="r23-ls">' + l.map(m => r23Row(pid, g, m, nx)).join('') + '</ul>';
+    let o = '<div class="r23-pl">' + r23StripHtml(g, dated, ph);
+    if (!all.length) o += '<p class="small muted r23-none">No sub-goals yet. Add the steps on the way, each with its date.</p>';
+    if (ph) {
+      ph.forEach(q => {
+        const l = dated.filter(m => r22PhaseOf(ph, m.date) === q); if (!l.length) return;
+        const dn = l.filter(m => m.done).length;
+        o += '<section class="r23-grp" style="--ph:' + q.col + '"><h5 class="r23-ph"><span class="r23-phn">' + h(q.name || (q.rest ? 'Then' : 'Phase ' + (q.i + 1))) + '</span><span class="r23-phc">' + dn + ' of ' + l.length + ' done</span></h5>' + rows(l) + '</section>';
+      });
+    } else {
+      const we = addDays(wkStart(S.today), 6), now = dated.filter(m => !m.done && m.date <= we), later = dated.filter(m => !m.done && m.date > we), done = dated.filter(m => m.done).reverse();
+      if (now.length) o += '<h5 class="r23-lh">This week</h5>' + rows(now);
+      if (later.length) o += '<h5 class="r23-lh">Later</h5>' + rows(later);
+      if (done.length) o += '<details class="r23-dn"><summary class="r23-lh">Done · ' + done.length + '</summary>' + rows(done) + '</details>';
+    }
+    o += r19ListNoDate(pid, g, nx);
+    if (!g.completed) o += '<button type="button" class="btn-text r23-add" data-act="r23-add">' + ic('plus') + ' Add sub-goal</button>';
+    return o + '</div>';
+  }
+  acts['r23-add'] = el => {
+    const pid = S.openGoalId, g = pid && goal(pid); if (!g || g.completed) return;
+    let d = addDays(S.today, 1); if (g.deadline && g.deadline >= S.today && d > g.deadline) d = g.deadline;
+    r7AddPop(el, d);
+  };
+
+  // ---------- N1: plan tomorrow ----------
+  function r23Tm() { return addDays(S.today, 1); }
+  function r23OrdOk(o, day) { return o && typeof o === 'object' && o.day === day && Array.isArray(o.ids) && o.ids.length ? o.ids : null; }
+  // Today's order (round 7) falls back to the order picked last night
+  const r23TodayOrd0 = r7TodayOrder;
+  r7TodayOrder = function () { return r23TodayOrd0() || r23OrdOk(S.set.nextOrder, S.today); };
+  const r23NormSet0 = r7NormSet;
+  r7NormSet = function (set) {
+    r23NormSet0(set);
+    const o = set.nextOrder; if (o == null) return;
+    if (!o || typeof o !== 'object' || !validDay(o.day) || !Array.isArray(o.ids)) { delete set.nextOrder; return; }
+    set.nextOrder = { day: o.day, ids: o.ids.filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i).slice(0, 300) };
+  };
+  const r23Movable = u => u.open && !u.arch && !u.timed && !(u.kind === 'parent' && u.subs.length && !u.subs.some(x => !x.isDone));
+  function r23Planned() {
+    const tm = r23Tm(), ord = r23OrdOk(S.set.nextOrder, tm) || [], ix = {}; ord.forEach((id, i) => { ix[id] = i; });
+    const tmv = u => u.t.dueWithTime || 0;
+    return S.units.filter(u => u.day === tm && u.open && !u.arch).sort((a, b) => (ix[a.id] != null ? ix[a.id] : 1e6) - (ix[b.id] != null ? ix[b.id] : 1e6) || ((tmv(a) || 9e15) - (tmv(b) || 9e15)) || byDayThenCreated(a, b));
+  }
+  function r23Suggest() {
+    const tm = r23Tm(), seen = {}, out = { today: [], overdue: [], goals: [], inbox: [] };
+    r23Planned().forEach(u => { seen[u.id] = 1; });
+    const add = (k, u, why) => { if (seen[u.id] || !r23Movable(u)) return false; seen[u.id] = 1; out[k].push({ u, why }); return true; };
+    S.units.filter(u => u.day === S.today).sort(byDayThenCreated).forEach(u => add('today', u, 'left from today'));
+    S.units.filter(u => u.day && u.day < S.today).sort(byDayThenCreated).forEach(u => add('overdue', u, 'was ' + fmtDay(u.day, R7MD)));
+    goalProjects().forEach(p => {
+      const g = goal(p.id); if (!g || g.completed || g.paused || p.id === INBOX_ID) return;
+      const st = status(p.id), k = r9Status(st).k, behind = k === 'behind' || k === 'off';
+      const nx = sgNext(g), soonN = nx && nx.date ? diffDays(S.today, nx.date) : null, soon = soonN != null && soonN >= 0 && soonN <= 7;
+      if (!behind && !soon) return;
+      const why = behind ? p.title + ' is behind' : '"' + nx.title + '" ' + r7When(soonN);
+      const cand = (S.unitsBy[p.id] || []).filter(u => !u.day || u.day > tm)
+        .sort((a, b) => ((nx && msOf(g, b.t) === nx.id) - (nx && msOf(g, a.t) === nx.id)) || byDayThenCreated(a, b));
+      let n = 0; cand.forEach(u => { if (n < 2 && add('goals', u, why)) n++; });
+    });
+    inboxUnits().slice().sort(byDayThenCreated).forEach(u => add('inbox', u, 'in your Inbox'));
+    return out;
+  }
+  function r23Meta(u, extra) {
+    const p = u.pid && u.pid !== INBOX_ID ? projectById(u.pid) : null, tm = u.t.dueWithTime ? fmtTime(new Date(u.t.dueWithTime)) : '';
+    return [tm, p ? p.title : '', u.min ? fmtMin(u.min) : 'no estimate', extra || ''].filter(Boolean).join(' · ');
+  }
+  function r23LoadHtml() {
+    const tm = r23Tm(), load = dayLoad(tm), lim = limitFor(tm), off = dayOff(tm), over = !off && load > lim, base = Math.max(lim, load, 1);
+    const txt = off ? 'Tomorrow is a day off' + (off.label ? ' (' + off.label + ')' : '') + '. ' + (load ? fmtMin(load) + ' planned anyway.' : 'Nothing planned.')
+      : fmtMin(load) + ' of ' + fmtMin(lim) + ' planned' + (over ? ' · ' + fmtMin(load - lim) + ' over your limit' : load < lim ? ' · ' + fmtMin(lim - load) + ' free' : ' · full');
+    return '<div class="r23-load' + (over || (off && load) ? ' over' : '') + '"><div class="bar thin" role="progressbar" aria-label="Time planned for tomorrow" aria-valuemin="0" aria-valuemax="' + Math.round(base) + '" aria-valuenow="' + Math.round(load) + '"><div class="fill" style="width:' + clamp(Math.round(load / base * 100), 0, 100) + '%"></div>' +
+      (!off && load > lim ? '<div class="exp" style="left:calc(' + clamp(Math.round(lim / base * 100), 0, 100) + '% - 1px)" title="Your limit"></div>' : '') + '</div>' +
+      '<div class="small r23-lt" aria-live="polite">' + (over || (off && load) ? ic('alert') + ' ' : '') + h(txt) + '</div></div>';
+  }
+  function r23PlannedHtml() {
+    const list = r23Planned(), tm = r23Tm(), ft = S.set.firstTask && S.set.firstTask.day === tm ? S.set.firstTask.id : '';
+    if (!list.length) return '<p class="small muted r23-empty">Nothing planned for tomorrow yet. Add something from the list below.</p>';
+    const mv = list.filter(u => !u.timed);
+    return '<ol class="r23-pls">' + list.map(u => {
+      const i = mv.indexOf(u), first = ft === u.id, t = h(u.t.title);
+      return '<li class="r23-pr' + (first ? ' first' : '') + (u.timed ? ' timed' : '') + '" data-id="' + h(u.id) + '"' + (u.timed ? '' : ' draggable="true"') + ' style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
+        '<button type="button" class="r23-ib r23-first" data-r23="first" data-id="' + h(u.id) + '" aria-pressed="' + first + '" title="' + (first ? 'Tomorrow starts with this. Tap again to unpick' : 'Start tomorrow with this') + '" aria-label="' + (first ? 'First task, unpick: ' : 'Pick as the first task: ') + t + '">' + ic('star') + '</button>' +
+        '<div class="r23-pt"><b>' + t + '</b><span>' + h(r23Meta(u, first ? 'first task' : '')) + '</span></div>' +
+        '<span class="r23-pa">' + (u.timed ? '<span class="small muted r23-fx" title="A fixed time: it keeps its time order">' + ic('clock') + '</span>' :
+          '<button type="button" class="r23-ib" data-r23="up" data-id="' + h(u.id) + '"' + (i <= 0 ? ' disabled' : '') + ' aria-label="Move up: ' + t + '" title="Move up (Alt+↑)">' + ic('up') + '</button>' +
+          '<button type="button" class="r23-ib" data-r23="down" data-id="' + h(u.id) + '"' + (i >= mv.length - 1 ? ' disabled' : '') + ' aria-label="Move down: ' + t + '" title="Move down (Alt+↓)">' + ic('down') + '</button>' +
+          '<button type="button" class="r23-ib" data-r23="rm" data-id="' + h(u.id) + '" aria-label="Not tomorrow: ' + t + '" title="Not tomorrow">' + ic('x') + '</button>') + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  const R23_GRP = [['today', 'Left from today'], ['overdue', 'Overdue'], ['goals', 'Next steps of your goals'], ['inbox', 'Inbox']];
+  function r23SugHtml() {
+    const s = r23Suggest(), any = R23_GRP.some(g => s[g[0]].length);
+    if (!any) return '<p class="small muted r23-empty">Nothing else waits: no unfinished, overdue or Inbox tasks, and your goals are on track.</p>';
+    return R23_GRP.filter(g => s[g[0]].length).map(g => {
+      const l = s[g[0]], cap = R23.more[g[0]] ? l.length : 5;
+      return '<div class="r23-sg" data-g="' + g[0] + '"><h5 class="r23-lh">' + g[1] + ' · ' + l.length + '</h5><ul class="r23-sls">' + l.slice(0, cap).map(x => {
+        const t = h(x.u.t.title);
+        return '<li class="r23-sr" style="--gc:' + h(x.u.pid ? colorOf(x.u.pid) : '#757575') + '"><div class="r23-pt"><b>' + t + '</b><span>' + h(r23Meta(x.u, x.why)) + '</span></div>' +
+          '<button type="button" class="btn-text r23-addt" data-r23="add" data-id="' + h(x.u.id) + '" aria-label="Add to tomorrow: ' + t + '">' + ic('plus') + ' Add to tomorrow</button></li>';
+      }).join('') + '</ul>' + (l.length > cap ? '<button type="button" class="btn-text r23-more" data-r23="more" data-g="' + g[0] + '">Show ' + (l.length - cap) + ' more</button>' : '') + '</div>';
+    }).join('');
+  }
+  function r23Body() {
+    const tm = r23Tm(), lim = limitFor(tm), off = dayOff(tm), n = r23Planned().length;
+    return '<p class="small muted r23-sub">' + h(fmtDay(tm, { weekday: 'long', month: 'long', day: 'numeric' })) + ' · ' + (off ? 'day off' : 'limit ' + fmtMin(lim)) + fxLimitNote(tm) + '</p>' + r23LoadHtml() +
+      '<h4 class="r23-h4">Planned · ' + n + '</h4>' + r23PlannedHtml() +
+      (n ? '<p class="small muted r23-hint">' + ic('star') + ' marks the task tomorrow starts with. Drag a row, or use the arrows, to change the order.</p>' : '') +
+      '<h4 class="r23-h4">Suggestions</h4>' + r23SugHtml();
+  }
+  function r23FocusKey(el) { const a = el || document.activeElement; return a && a.dataset && a.dataset.r23 ? { k: a.dataset.r23, id: a.dataset.id || '', g: a.dataset.g || '', sec: a.closest('.r23-sg') ? a.closest('.r23-sg').dataset.g : '', i: Array.prototype.indexOf.call((a.closest('ul,ol') || { children: [] }).children, a.closest('li')) } : null; }
+  function r23Paint(fk) {
+    const box = modalRoot.querySelector('#r23-body'); if (!box) return;
+    if (fk === undefined) fk = r23FocusKey();
+    box.innerHTML = r23Body();
+    if (!fk) return;
+    let f = Array.prototype.slice.call(box.querySelectorAll('[data-r23]')).find(x => x.dataset.r23 === fk.k && (x.dataset.id || '') === fk.id && !x.disabled);
+    if (!f && fk.k === 'add') { const sec = box.querySelector('.r23-sg[data-g="' + fk.sec + '"]'), b = sec ? sec.querySelectorAll('[data-r23=add]') : []; f = b[Math.min(fk.i, b.length - 1)] || box.querySelector('[data-r23=add]'); }
+    if (!f && fk.id) { const r = box.querySelector('.r23-pr[data-id="' + fk.id + '"]'); f = r && (r.querySelector('[data-r23=' + fk.k + ']:not([disabled])') || r.querySelector('[data-r23=first]')); }
+    if (!f) f = modalRoot.querySelector('[data-r23x=done]');
+    if (f) { try { f.focus(); } catch (e) { /* ignore */ } }
+  }
+  function r23Undo(s, msg) { return { label: 'Undo', fn: async () => { await snapRestore(s); toast(msg || 'Undone.'); r23Paint(null); } }; }
+  async function r23Add(id, fk) {
+    const u = S.unitById[id]; if (!u || !r23Movable(u)) return;
+    const tm = r23Tm(), s = snapTake({ tasks: [id], set: ['nextOrder'] });
+    if (!(await scheduleUnit(id, tm, true))) return;
+    R23.prev[id] = u.day || null;
+    const ord = r23OrdOk(S.set.nextOrder, tm); if (ord && ord.indexOf(id) < 0) { S.set.nextOrder = { day: tm, ids: ord.concat([id]) }; await saveSettings(); }
+    render(); r23Paint(fk);
+    const load = dayLoad(tm), lim = limitFor(tm), off = dayOff(tm);
+    toast('Added "' + u.t.title + '" to tomorrow.' + (off ? ' Tomorrow is a day off.' : load > lim ? ' Tomorrow is now at ' + fmtMin(load) + ', above your ' + fmtMin(lim) + ' limit.' : ''), r23Undo(s, 'Back where it was.'));
+  }
+  async function r23Remove(id, fk) {
+    const u = S.unitById[id]; if (!u || !r23Movable(u)) return;
+    const back = Object.prototype.hasOwnProperty.call(R23.prev, id) ? R23.prev[id] : null, s = snapTake({ tasks: [id] });
+    if (!(await scheduleUnit(id, back, true))) return;
+    delete R23.prev[id]; render(); r23Paint(fk);
+    toast('"' + u.t.title + '" is ' + (back ? 'back on ' + fmtDay(back, R7MD) : 'back in the backlog, without a day') + '.', r23Undo(s, 'Back on tomorrow.'));
+  }
+  async function r23SetOrder(ids, quiet, fk) {
+    const s = snapTake({ set: ['nextOrder'] });
+    S.set.nextOrder = { day: r23Tm(), ids: ids.slice(0, 300) };
+    if (!(await saveSettings())) { await snapRestore(s); r23Paint(); return; }
+    r23Paint(fk); if (!quiet) toast('Order for tomorrow changed.', r23Undo(s, 'Order back as it was.'));
+  }
+  function r23Move(id, dir, fk) {
+    const ids = r23Planned().filter(u => !u.timed).map(u => u.id), i = ids.indexOf(id), j = i + dir; if (i < 0 || j < 0 || j >= ids.length) return;
+    ids.splice(i, 1); ids.splice(j, 0, id); r23SetOrder(ids, false, fk || { k: dir < 0 ? 'up' : 'down', id });
+  }
+  async function r23First(id, fk) {
+    const tm = r23Tm(), s = snapTake({ set: ['firstTask', 'firstTasks'] }), cur = S.set.firstTask && S.set.firstTask.day === tm ? S.set.firstTask.id : '';
+    const on = cur !== id, u = S.unitById[id];
+    S.set.firstTask = on ? { day: tm, id } : null; // as Close the day does
+    const f = S.set.firstTasks;
+    if (f && f.day === tm && Array.isArray(f.ids)) { const ids = f.ids.filter(x => x !== id); if (on) ids.unshift(id); S.set.firstTasks = ids.length ? { day: tm, ids: ids.slice(0, 3) } : null; }
+    if (!(await saveSettings())) { await snapRestore(s); r23Paint(); return; }
+    render(); r23Paint(fk);
+    toast(on ? 'Tomorrow starts with "' + (u ? u.t.title : 'your task') + '".' : 'No first task picked for tomorrow.', r23Undo(s));
+  }
+  function r23Dialog() {
+    R23.more = {};
+    openModal('<h3>Plan tomorrow</h3><div id="r23-body" class="r23-body">' + r23Body() + '</div>' +
+      '<div class="btns r23-btns"><button class="btn-primary" data-r23x="done">Done</button>' + (acts['ap-draft'] ? '<button class="btn-text" data-r23x="ap" title="The autopilot fills tomorrow within its limit; you see it before anything changes">' + ic('sparkles') + ' Fill it for me</button>' : '') + '</div>', m => {
+      m.classList.add('r23-mod');
+      m.querySelector('[data-r23x=done]').onclick = closeModal;
+      const ap = m.querySelector('[data-r23x=ap]'); if (ap) ap.onclick = () => { closeModal(); acts['ap-draft'](); };
+      m.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-r23]'); if (!b || b.disabled || !m.contains(b)) return;
+        e.preventDefault(); const id = b.dataset.id, k = b.dataset.r23, fk = r23FocusKey(b); // the tapped control, also when a click does not focus it
+        const run = p => { b.disabled = true; Promise.resolve(p).catch(err => { toast('Could not change tomorrow: ' + errMsg(err)); r23Paint(); }); };
+        if (k === 'add') run(r23Add(id, fk)); else if (k === 'rm') run(r23Remove(id, fk)); else if (k === 'first') run(r23First(id, fk));
+        else if (k === 'up') r23Move(id, -1); else if (k === 'down') r23Move(id, 1);
+        else if (k === 'more') { R23.more[b.dataset.g] = true; r23Paint({ k: 'add', id: '', sec: b.dataset.g, i: 5 }); }
+      });
+      m.addEventListener('keydown', e => {
+        if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        const r = e.target.closest && e.target.closest('.r23-pr'); if (!r || r.classList.contains('timed')) return;
+        e.preventDefault(); r23Move(r.dataset.id, e.key === 'ArrowUp' ? -1 : 1, r23FocusKey(e.target));
+      });
+      // drag a row to change the order (desktop); the arrows do the same on a phone
+      m.addEventListener('dragstart', e => { const r = e.target.closest && e.target.closest('.r23-pr[draggable=true]'); if (!r) return; R23.drag = r.dataset.id; r.classList.add('r23-dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', R23.drag); } catch (err) { /* ignore */ } });
+      m.addEventListener('dragover', e => {
+        if (!R23.drag) return; const r = e.target.closest && e.target.closest('.r23-pr:not(.timed)');
+        m.querySelectorAll('.r23-ot,.r23-ob').forEach(x => { if (x !== r) x.classList.remove('r23-ot', 'r23-ob'); });
+        if (!r || r.dataset.id === R23.drag) return; e.preventDefault();
+        const bb = r.getBoundingClientRect(), after = bb.height ? e.clientY > bb.top + bb.height / 2 : false; r.classList.toggle('r23-ob', after); r.classList.toggle('r23-ot', !after);
+      });
+      m.addEventListener('drop', e => {
+        if (!R23.drag) return; const id = R23.drag; R23.drag = null; const r = e.target.closest && e.target.closest('.r23-pr:not(.timed)'); if (!r || r.dataset.id === id) return; e.preventDefault();
+        const after = r.classList.contains('r23-ob'), ids = r23Planned().filter(u => !u.timed).map(u => u.id).filter(x => x !== id);
+        let k = ids.indexOf(r.dataset.id); if (k < 0) return; if (after) k++; ids.splice(k, 0, id); r23SetOrder(ids);
+      });
+      m.addEventListener('dragend', () => { R23.drag = null; m.querySelectorAll('.r23-ot,.r23-ob,.r23-dragging').forEach(x => x.classList.remove('r23-ot', 'r23-ob', 'r23-dragging')); });
+    });
+  }
+  acts['r23-plan'] = () => { try { const d = view.querySelector('.r9-day[open]'); if (d) d.open = false; } catch (e) { /* ignore */ } r23Dialog(); };
+  // Close the day: a step near the end (before "Empty your head before sleep", which stays last) closes the day, then opens Plan tomorrow
+  const r23Close0 = closeDayDialog;
+  closeDayDialog = function () {
+    r23Close0.apply(this, arguments);
+    try {
+      const m = modalRoot.querySelector('.modal'); if (!m || m.querySelector('.r23-cd')) return;
+      const btns = m.querySelector(':scope > .btns'), ok = m.querySelector('[data-ok]'), bd = m.querySelector('.bd2-cd'); if (!btns || !ok) return;
+      const bdh = bd && bd.querySelector('h4'), n = bdh ? m.querySelectorAll('h4').length : m.querySelectorAll('h4').length + 1;
+      if (bdh) bdh.textContent = bdh.textContent.replace(/^\d+\./, (n + 1) + '.');
+      (bd || btns).insertAdjacentHTML('beforebegin', '<div class="r23-cd"><h4 style="margin:16px 0 6px">' + n + '. Plan tomorrow</h4><div class="r23-cdr"><span class="small muted">See tomorrow\'s load against its limit, add what is left, set the order.</span>' +
+        '<button type="button" class="btn-text" data-r23cd>' + ic('calendar') + ' Close the day and plan tomorrow</button></div></div>');
+      m.querySelector('[data-r23cd]').onclick = async () => {
+        const fn = ok.onclick; if (typeof fn !== 'function') return;
+        try { await fn.call(ok); } catch (e) { toast('Could not close the day: ' + errMsg(e)); return; }
+        r23Dialog();
+      };
+    } catch (e) { console.warn('goals-calendar: plan tomorrow step failed', errMsg(e)); }
+  };
+  // Today: a quiet row under the list (tomorrow's load and the entry), and an item in the Day menu
+  function r23After() {
+    try {
+      if (S.loading || S.error || !S.dataOk || S.tab !== 'today') return;
+      const mn = view.querySelector('.hero-close .r9-day .r9-menu');
+      if (mn && !mn.querySelector('[data-act="r23-plan"]')) {
+        const cd = mn.querySelector('[data-act="close-day"]'), b = '<button class="btn-text r9-mi" data-act="r23-plan">' + ic('calendar') + ' Plan tomorrow</button>';
+        if (cd) cd.insertAdjacentHTML('afterend', b); else mn.insertAdjacentHTML('afterbegin', b);
+      }
+      const ql = view.querySelector('#ql'), pc = ql && ql.closest('.card');
+      if (pc && !pc.querySelector('.r23-tmr')) {
+        const tm = r23Tm(), n = r23Planned().length, load = dayLoad(tm), lim = limitFor(tm), off = dayOff(tm);
+        pc.insertAdjacentHTML('beforeend', '<div class="r23-tmr"><span class="small muted spacer">' + ic('calendar') + ' Tomorrow, ' + h(fmtDay(tm, { weekday: 'short' })) + ': ' +
+          (n ? n + ' task' + (n === 1 ? '' : 's') + ' · ' + fmtMin(load) + (off ? ' · day off' : ' of ' + fmtMin(lim)) : off ? 'a day off' : 'nothing planned yet') + '</span>' +
+          '<button class="btn-text" data-act="r23-plan">Plan tomorrow</button></div>');
+      }
+    } catch (e) { console.warn('goals-calendar: round 23 Today extras failed', errMsg(e)); }
+  }
+  const r23Render0 = render;
+  render = function () { r23Render0.apply(this, arguments); r23After(); };
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    // X1 phone list
+    '.r23-pl{margin:2px 0 8px}.r23-strip{position:relative;height:18px;margin:6px 8px 4px}' +
+    '.r23-st-tr,.r23-st-fill{position:absolute;left:0;top:8px;height:2px;border-radius:2px;background:color-mix(in srgb,var(--text-color) 16%,transparent)}.r23-st-tr{right:0}.r23-st-fill{background:color-mix(in srgb,var(--gc,var(--pri)) 70%,transparent)}' +
+    '.r23-dot{position:absolute;top:5px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--surface);border:1.5px solid var(--ph,color-mix(in srgb,var(--text-color) 45%,transparent));box-sizing:border-box}' +
+    '.r23-dot.r23-done{background:var(--ph,var(--ok));border-color:var(--ph,var(--ok))}.r23-dot.r23-late{border-color:var(--late,var(--danger))}.r23-dot.r23-next{width:10px;height:10px;top:4px;margin-left:-5px;border-width:2px}' +
+    '.r23-st-today{position:absolute;top:2px;width:2px;height:14px;margin-left:-1px;border-radius:2px;background:var(--text-color)}' +
+    '.r23-lh{margin:12px 0 2px;font-size:.7rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-color-muted)}' +
+    '.r23-dn>summary{cursor:pointer;list-style:none;min-height:40px;display:flex;align-items:center}.r23-dn>summary::-webkit-details-marker{display:none}.r23-dn>summary::before{content:"\\25B8\\00a0\\00a0"}.r23-dn[open]>summary::before{content:"\\25BE\\00a0\\00a0"}' +
+    '.r23-grp{margin-top:10px;border-left:3px solid var(--ph);padding-left:8px}.r23-ph{display:flex;align-items:baseline;gap:8px;margin:0 0 2px;font-size:.78rem;font-weight:700}' +
+    '.r23-phn{color:var(--ph);flex:1;min-width:0;overflow-wrap:anywhere}.r23-phc{font-weight:600;font-size:.74rem;color:var(--text-color-muted);white-space:nowrap;font-variant-numeric:tabular-nums}' +
+    '.r23-ls{list-style:none;margin:0;padding:0}.r23-r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;align-items:center;min-height:44px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}' +
+    '.r23-ls>.r23-r:first-child{border-top:0}' +
+    '.r23-r .r23-ok{position:static;width:40px;height:40px;border:0;background:none;border-radius:50%}' +
+    '.r23-r .r23-ok .ic{width:16px;height:16px;padding:4px;border:1.5px solid var(--line);border-radius:50%;box-sizing:content-box}' +
+    '.r23-r.r23-done .r23-ok .ic{background:var(--ok);border-color:var(--ok);color:#fff}' +
+    '.r23-rn{display:block;min-width:0;min-height:40px;width:100%;padding:4px 6px;margin:0;border:0;background:none;box-shadow:none;text-align:left;border-radius:8px;color:inherit;cursor:pointer;font:inherit}' +
+    '.r23-rn:hover{background:var(--hover)}.r23-rn b{display:block;font-size:.9rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}' +
+    '.r23-rn span{display:block;font-size:.78rem;line-height:1.35;color:var(--text-color-muted)}.r23-rn em{font-style:normal}' +
+    '.r23-r.r23-next em{font-weight:800;color:var(--text-color);background:color-mix(in srgb,var(--gc,var(--pri)) 16%,transparent);padding:0 5px;border-radius:99px}' +
+    '.r23-r.r23-late em{color:var(--late-ink);font-weight:700}.r23-r.r23-done b{color:var(--text-color-muted);font-weight:500}' +
+    '.r23-add{width:100%;min-height:44px;margin-top:10px;justify-content:center;border:1px dashed color-mix(in srgb,var(--text-color) 28%,transparent)}' +
+    '.mt-box.r23-nw .mt-hd [data-act=r7-add]{display:none}.mt-box.r23-nw .r19-lhw{flex-wrap:wrap}.mt-box.r23-nw .r18-r .dl-ok{width:28px;height:28px}' +
+    '.mt-box.r23-nw .mt-hd{flex-wrap:wrap;row-gap:6px}.mt-box.r23-nw .mt-hd .r18-sw button{min-height:34px}' +
+    '@media (max-width:599px){.pop.r17-pop .r17-grid{grid-template-columns:minmax(0,1fr)}.pop.r17-pop.r17-sheet .r17-btns{gap:8px}.pop.r17-pop.r17-sheet .r7-name .ib{min-width:40px;min-height:40px}}' +
+    // N1 plan tomorrow
+    '.modal.r23-mod{max-width:560px}.r23-sub{margin-top:-4px}.r23-h4{margin:16px 0 4px}' +
+    '.r23-load .bar{margin:6px 0 4px}.r23-load.over .fill{background:var(--late,var(--danger))}.r23-load.over .r23-lt{color:var(--late-ink,var(--danger))}.r23-lt .ic{width:14px;height:14px;vertical-align:-2px}' +
+    '.r23-pls,.r23-sls{list-style:none;margin:0;padding:0}' +
+    '.r23-pr,.r23-sr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;min-height:44px;padding:2px 0 2px 8px;border-left:3px solid var(--gc);border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}' +
+    '.r23-sr{grid-template-columns:minmax(0,1fr) auto;padding:4px 0 4px 10px}.r23-pls>li:first-child,.r23-sls>li:first-child{border-top:0}' +
+    '.r23-pt{min-width:0}.r23-pt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-weight:600;font-size:.88rem;line-height:1.3}' +
+    '.r23-pt span{display:block;font-size:.76rem;line-height:1.35;color:var(--text-color-muted)}' +
+    '.r23-pa{display:flex;align-items:center}.r23-ib{width:38px;height:40px;min-height:0;min-width:0;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--text-color-muted);cursor:pointer}' +
+    '.r23-ib:hover:not([disabled]){background:var(--hover);color:var(--text-color)}.r23-ib[disabled]{opacity:.3;cursor:default}.r23-ib .ic{width:16px;height:16px}' +
+    '.r23-first[aria-pressed=true]{color:#f2a900}.r23-first[aria-pressed=true] .ic{fill:currentColor}.r23-pr.first .r23-pt b{color:var(--text-color)}' +
+    '.r23-fx{display:grid;place-items:center;width:38px}.r23-fx .ic{width:15px;height:15px}' +
+    '.r23-pr[draggable=true]{cursor:grab}.r23-dragging{opacity:.5}.r23-ot{box-shadow:inset 0 2px 0 var(--pri)}.r23-ob{box-shadow:inset 0 -2px 0 var(--pri)}' +
+    '.r23-addt{min-height:40px;padding:0 10px;white-space:nowrap;font-size:.8rem}.r23-more{min-height:36px;margin-top:2px}.r23-hint{margin:6px 0 0}.r23-hint .ic{width:13px;height:13px;vertical-align:-2px}' +
+    '.r23-cdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}' +
+    '.r23-tmr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:8px;border-top:1px solid var(--line)}.r23-tmr .ic{width:14px;height:14px;vertical-align:-2px}.r23-tmr .btn-text{min-height:36px}' +
+    '@media (max-width:599px){.modal.r23-mod{padding:16px 14px}.r23-addt{padding:0 8px}.r23-sr{grid-template-columns:minmax(0,1fr)}.r23-sr .r23-addt{justify-self:start;margin-left:-8px}}' +
+    '@media (prefers-reduced-motion:reduce){.r23-load .fill{transition:none}}' +
+    '</style>');
+  window.__gcTest = window.__gcTest || {};
+  window.__gcTest.r23 = { narrow: () => r23Narrow(), suggest: () => { const s = r23Suggest(); const o = {}; Object.keys(s).forEach(k => { o[k] = s[k].map(x => x.u.id); }); return o; }, planned: () => r23Planned().map(u => u.id), open: () => r23Dialog(), state: R23 };
+  // ==================== end of round 23 ====================
   // ---------- AI chat: Claude with read/write tools over the whole planner ----------
   // Talks to the Claude API straight from this iframe with fetch (the plugin is one HTML file with no build step,
   // so the SDK cannot be bundled). The key lives only in this computer's local storage.

@@ -175,14 +175,14 @@ const api = {
   await openGoal('pl');
   ok('a goal past its deadline: no scale switch (Today is outside), List still offered', !q('[data-act=r18-scale]') && !!q('[data-act=r18-view]') && !box().dataset.k);
 
-  // phone: List by default for a goal with many sub-goals (an explicit choice wins)
+  // phone: List for every goal (round 23: under 600 px; a Line chosen on a wide screen stays stored for wide screens)
   Object.defineProperty(w, 'innerWidth', { value: 390, configurable: true });
   await openGoal('p5');
-  ok('phone: List by default', !!q('.r18-list'));
+  ok('phone: List by default', !!q('.r23-pl'));
   await openGoal('p1');
-  ok('phone: a goal where Line was chosen stays on Line', !!q('.mt') && !q('.r18-list'));
+  ok('phone: a goal where Line was chosen on a wide screen shows the List (round 23)', !q('.mt') && !!q('.r23-pl'));
   await openGoal('p3');
-  ok('phone: a small goal keeps the line', !!q('.mt'));
+  ok('phone: a small goal shows the List too (round 23)', !q('.mt') && !!q('.r23-pl'));
   Object.defineProperty(w, 'innerWidth', { value: 1024, configurable: true });
 
   // storage off: the switch still works for this visit
