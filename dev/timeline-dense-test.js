@@ -163,7 +163,8 @@ const api = {
 
   // more than 5 sub-goals, one stage named
   await openGoal('p5');
-  ok('4 more than 5 sub-goals: only the stage the owner named', qa('.mt-sgn').length === 1 && txt('.mt-sgn') === 'Practice tests' && !q('.mt-sgn[data-def]'));
+  // round 22: a named stage on a busy line is a phase: its band runs from the start, and the rest after it is one more band
+  ok('4 more than 5 sub-goals: the stage the owner named is a phase, then the rest (no "STAGE 9" stubs)', txt(qa('.mt-sgn')[0]) === 'Practice tests' && qa('.mt-sgn').length <= 2 && qa('.mt-sgn[data-def]').every(x => x.textContent === 'Then') && !qa('.mt-sgn').some(x => /Stage \d/i.test(x.textContent)), qa('.mt-sgn').map(x => x.textContent));
   q('.mt-sgn').click(); await wait(30);
   ok('4 ...and it can still be renamed', !!q('.pop [data-k=t]') && q('.pop [data-k=t]').value === 'Practice tests');
   key(doc.activeElement, 'Escape'); await wait(30);

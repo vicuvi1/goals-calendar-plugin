@@ -1294,6 +1294,13 @@
   .mt-tk { position: absolute; top: 40px; width: 1px; height: 12px; margin-left: -.5px; background: color-mix(in srgb, var(--text-color) 30%, transparent); }
   .mt-sg { position: absolute; top: 20px; height: 36px; background: color-mix(in srgb, var(--gc, var(--pri)) 6%, transparent); border-left: 1px solid var(--surface); }
   .mt-sg.alt { background: color-mix(in srgb, var(--gc, var(--pri)) 11%, transparent); }
+  .mt-sg.r22-ph { background: color-mix(in srgb, var(--ph) 13%, transparent); border-left: 0; }
+  .mt-sg.r22-ph .mt-sgn { color: color-mix(in srgb, var(--ph) 75%, var(--text-color)); }
+  .r22-div { position: absolute; top: 14px; bottom: 0; width: 0; border-left: 2px dashed color-mix(in srgb, var(--ph) 70%, transparent); z-index: 1; pointer-events: none; }
+  .mt-l.r22-c { border-left: 4px solid var(--ph, var(--line)); }
+  .mt-l.r22-end { background: color-mix(in srgb, var(--ph) 10%, var(--surface)); border-color: color-mix(in srgb, var(--ph) 60%, var(--line)); border-left-width: 4px; }
+  .mt-l.r22-end b::before { content: '⚑ '; color: var(--ph); }
+  .mt-m.r22-end:not(.done) { border-color: var(--ph); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ph) 25%, transparent); }
   .mt-sg.first { border-radius: 9px 0 0 9px; border-left: 0; } .mt-sg.last { border-radius: 0 9px 9px 0; } .mt-sg.first.last { border-radius: 9px; }
   .mt-sgn { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 6px); z-index: 3; min-height: 0; padding: 0 5px; font-size: .64rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 15px; color: var(--text-color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 5px; }
   .mt-sgn:hover { background: var(--hover); color: var(--text-color); }
@@ -1939,7 +1946,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.33.2';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.34.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -8368,6 +8375,19 @@
   }
   function r7Notes(g) { return Array.isArray(g.tlNotes) ? g.tlNotes : []; }
   function r7StageName(g, key, i) { return (g.tlStages && g.tlStages[key]) || 'Stage ' + (i + 1); }
+  // round 22 (phases): on a busy line (more than 5 sub-goals) a sub-goal can end a named phase ("Atestări terminate").
+  // Each phase then gets its own band from the end of the one before, a colour, a divider at its end, and its sub-goals'
+  // cards carry that colour. Saved in the same g.tlStages (key = the sub-goal that ends the phase); nothing new is stored.
+  const R22_COL = ['#7e57c2', '#26a69a', '#ef6c00', '#1e88e5', '#c2185b', '#6d8f1f'];
+  function r22Phases(g, ms) {
+    if (!g.tlStages || ms.length <= 5) return null;
+    const ends = ms.filter(m => g.tlStages[m.id]); if (!ends.length) return null;
+    const out = ends.map((m, i) => ({ key: m.id, end: m.date, name: g.tlStages[m.id], col: R22_COL[i % R22_COL.length], i }));
+    const last = ms[ms.length - 1];
+    if (last.date > out[out.length - 1].end || g.tlStages.end) out.push({ key: 'end', end: null, name: g.tlStages.end || '', col: R22_COL[out.length % R22_COL.length], i: out.length, rest: true });
+    return out;
+  }
+  function r22PhaseOf(ph, date) { if (!ph || !date) return null; return ph.find(p => p.end == null || date <= p.end) || null; }
   // the stretch the line shows: start (or today) to the deadline, widened to fit every sub-goal and note
   function r7Range(g) {
     const ds = g.milestones.filter(m => m.date).map(m => m.date).concat(r7Notes(g).map(n => n.date));
@@ -8410,7 +8430,18 @@
     o += '<div class="mt"><div class="mt-nt' + (notes.length ? ' on' : '') + '">' + notes.map(n => '<button type="button" class="mt-ndl" data-act="r7-note" data-id="' + h(n.id) + '" data-p="' + r7Pos(R, n.date).toFixed(2) + '" style="left:' + P(n.date) + '" title="' + h(n.text + ' · ' + r7Fd(n.date)) + '">' + h(n.text) + '</button>').join('') + '</div><div class="mt-in">' + r10BandsHtml(g, R);
     // stages: the stretch up to each sub-goal, then the last one up to the deadline
     // round 18: every stage only for 5 sub-goals or fewer; with more, only the stages the owner named (no "STAGE 9" stubs)
-    if (ms.length) {
+    const ph = r22Phases(g, ms);
+    if (ph) { // round 22: one band per phase, a divider where each named phase ends
+      let from = 0;
+      ph.forEach((q, i) => {
+        const to = q.end ? r7Pos(R, q.end) : 100; if (to - from <= 0) return;
+        const nm = q.name || (q.rest ? 'Then' : '');
+        o += '<div class="mt-sg r22-ph' + (i === 0 ? ' first' : '') + (i === ph.length - 1 ? ' last' : '') + '" style="left:' + from.toFixed(2) + '%;width:' + (to - from).toFixed(2) + '%;--ph:' + q.col + '">' +
+          '<button type="button" class="mt-sgn" data-act="r7-stage" data-key="' + h(q.key) + '" data-i="' + i + '"' + (q.name ? '' : ' data-def="1"') + ' title="' + h((nm || 'Phase') + '. Click to rename') + '" aria-label="' + h((nm || 'Phase') + ', click to rename') + '">' + h(nm) + '</button></div>';
+        if (q.end) o += '<span class="r22-div" style="left:' + to.toFixed(2) + '%;--ph:' + q.col + '" aria-hidden="true"></span>';
+        from = to;
+      });
+    } else if (ms.length) {
       const bounds = [R.a].concat(ms.map(m => m.date), [R.b]), keys = ms.map(m => m.id).concat(['end']), auto = ms.length <= 5;
       if (!auto) o += '<div class="mt-sg first last" style="left:0;width:100%"></div>';
       keys.forEach((k, i) => {
@@ -8611,7 +8642,8 @@
     const prog = (+m.hours > 0 ? r4r(inf.ms / 3600000) + ' of ' + r4r(m.hours) + ' h' : inf.total ? inf.done + ' of ' + inf.total + ' tasks done' : 'No tasks yet') + (inf.ms && !(+m.hours > 0) ? ' · ' + fmtMin(inf.ms / 60000) + ' tracked' : '') + (nd && !m.done && m.date >= S.today ? ' · needs ' + r7NeedTxt(nd) : '');
     openPop(el, '<form class="pop-f r7-card r17-card" data-id="' + h(m.id) + '" aria-label="' + h('Sub-goal: ' + m.title) + '">' + r17Head('Sub-goal') + // r17: header with a close button, fields in a grid
       '<div class="r17-grid"><label class="f r17-full">Name<input type="text" data-k="t" maxlength="120" value="' + h(m.title) + '" required autocomplete="off" /></label>' +
-      '<label class="f">Date<input type="date" data-k="d" value="' + h(m.date || '') + '" /></label><label class="f">Hours target<input type="number" data-k="h" min="0" step="any" placeholder="none" value="' + (+m.hours > 0 ? h(m.hours) : '') + '" /></label></div>' +
+      '<label class="f">Date<input type="date" data-k="d" value="' + h(m.date || '') + '" /></label><label class="f">Hours target<input type="number" data-k="h" min="0" step="any" placeholder="none" value="' + (+m.hours > 0 ? h(m.hours) : '') + '" /></label>' +
+        '<label class="f r17-full" title="The line splits here: everything up to this sub-goal is one phase, with its own colour">Ends a phase (optional)<input type="text" data-k="ph" maxlength="40" placeholder="Phase name, for example Atestări" value="' + h((g.tlStages && g.tlStages[m.id]) || '') + '" autocomplete="off" /></label></div>' +
       '<div class="small muted r17-prog">' + (m.done ? 'Done' + (validDay(m.done) ? ' on ' + h(r7Fd(m.done)) : '') + ' · ' : '') + h(prog) + '</div>' +
       (ls.length ? '<ul class="r7-tasks r17-tl" aria-label="Tasks of this sub-goal">' + ls.slice(0, 40).map(t => r17TaskRow(t)).join('') + (ls.length > 40 ? '<li class="small muted r17-more">…and ' + (ls.length - 40) + ' more</li>' : '') + '</ul>' : '') +
       '<div class="btns r17-btns"><button class="btn-primary" type="submit">Save</button>' +
@@ -8623,10 +8655,12 @@
       p.querySelector('form').onsubmit = e => {
         e.preventDefault();
         const t = p.querySelector('[data-k=t]').value.trim().slice(0, 120), d = p.querySelector('[data-k=d]').value, hr = r4Num(p.querySelector('[data-k=h]').value, 10000);
+        const phv = p.querySelector('[data-k=ph]').value.trim().slice(0, 40), phOld = (g.tlStages && g.tlStages[m.id]) || ''; // round 22
         if (!t) return; if (d && !validDay(d)) { toast('That date does not look right.'); return; }
         closePop();
-        if (t === m.title && d === (m.date || '') && hr === (+m.hours > 0 ? +m.hours : 0)) return;
-        patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === m.id); if (!x) return; x.title = t; x.date = d; if (hr) x.hours = hr; else delete x.hours; },
+        if (t === m.title && d === (m.date || '') && hr === (+m.hours > 0 ? +m.hours : 0) && phv === phOld) return;
+        patchGoal(pid, gg => { const x = gg.milestones.find(y => y.id === m.id); if (!x) return; x.title = t; x.date = d; if (hr) x.hours = hr; else delete x.hours;
+          if (phv !== phOld) { const o = Object.assign({}, gg.tlStages || {}); if (phv) o[m.id] = phv; else delete o[m.id]; if (Object.keys(o).length) gg.tlStages = o; else delete gg.tlStages; } },
           'Saved "' + t + '".' + (d && g.deadline && d > g.deadline ? ' Heads up: it is after the goal deadline.' : ''));
       };
       p.querySelector('[data-x=done]').onclick = () => { closePop(); sgMark(pid, m.id); };
@@ -15107,7 +15141,8 @@
   }
   const r18ByDate = (a, b) => a.m.date < b.m.date ? -1 : a.m.date > b.m.date ? 1 : 0;
   function r18MarksHtml(pid, g, R, ms, nx) {
-    const W = R.w, pidH = h(pid), ro = g.completed;
+    const W = R.w, pidH = h(pid), ro = g.completed, ph = r22Phases(g, ms); // round 22: phase colours
+    const phSt = m => { const q = r22PhaseOf(ph, m.date); return q ? ';--ph:' + q.col : ''; }, phEnd = m => ph && g.tlStages[m.id] ? ' r22-end' : '';
     const items = ms.map(m => { const it = r18Item(pid, g, m, nx, R); it.day = m.date; return it; }).sort((a, b) => a.x - b.x || r18ByDate(a, b));
     const mk = r18Group(items, R18.MIN).map((gr, gi) => {
       const rep = gr.slice().sort((a, b) => a.pri - b.pri || (a.pri === 3 ? b.x - a.x : a.x - b.x))[0], one = gr.length === 1;
@@ -15127,7 +15162,7 @@
     mk.forEach(k => {
       const pos = (k.x / W * 100).toFixed(2) + '%', it = k.rep, m = it.m;
       if (k.one) {
-        o += '<button type="button" class="mt-m ' + it.cls + '" data-act="r7-ms" data-id="' + h(m.id) + '" data-g="' + k.gi + '" data-date="' + m.date + '" style="left:' + pos + ';--f:' + it.f + '%" title="' + h(it.tip + (ro ? '' : '. Drag it, or use the arrow keys, to change the date')) + '" aria-label="' + h(it.tip + '. Opens the sub-goal' + (ro ? '' : '; arrow keys change the date')) + '">' + (m.done ? ic('check') : '') + '</button>';
+        o += '<button type="button" class="mt-m ' + it.cls + phEnd(m) + '" data-act="r7-ms" data-id="' + h(m.id) + '" data-g="' + k.gi + '" data-date="' + m.date + '" style="left:' + pos + ';--f:' + it.f + '%' + phSt(m) + '" title="' + h(it.tip + (ro ? '' : '. Drag it, or use the arrow keys, to change the date')) + '" aria-label="' + h(it.tip + '. Opens the sub-goal' + (ro ? '' : '; arrow keys change the date')) + '">' + (m.done ? ic('check') : '') + '</button>';
       } else {
         const tip = k.gr.length + ' sub-goals: ' + k.gr.map(i => i.m.title + ' (' + r7Fd(i.m.date) + ', ' + i.when + ')').join('; ');
         o += '<button type="button" class="mt-m r18-gm ' + k.cls + '" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + h(k.gr.map(i => i.m.id).join(',')) + '" style="left:' + pos + '" title="' + h(tip) + '" aria-label="' + h(tip + '. Opens the list') + '"><span class="r18-n">' + k.gr.length + '</span></button>';
@@ -15137,7 +15172,7 @@
       const lt = list.length + ' sub-goals near here: ' + list.map(i => i.m.title + ' (' + r7Fd(i.m.date) + ')').join('; ');
       const top = L.row ? 124 : 66;
       if (L.stem) o += '<span class="mt-stem' + (L.row ? ' r18-s1' : '') + '" data-key="' + h(k.key) + '"' + (k.one ? ' data-id="' + h(m.id) + '"' : '') + ' style="left:' + pos + ';height:' + (top - 56) + 'px"></span>';
-      o += '<div class="mt-l ' + k.cls + (k.one ? '' : ' r18-gl') + (L.stem ? '' : ' r18-tk') + (n > 0 ? ' r18-c' : '') + '" data-key="' + h(k.key) + '"' + (k.one ? ' data-id="' + h(m.id) + '"' : ' data-g="' + k.gi + '"') + ' data-p="' + (k.x / W * 100).toFixed(2) + '" data-row="' + L.row + '" data-l="' + L.l + '" data-w="' + k.base + '" style="left:' + L.l + 'px;top:' + top + 'px' + (L.stem ? '' : ';--tx:' + Math.round(clamp(k.x - L.l, 8, 160)) + 'px') + '">' +
+      o += '<div class="mt-l ' + k.cls + (k.one ? '' : ' r18-gl') + (L.stem ? '' : ' r18-tk') + (n > 0 ? ' r18-c' : '') + (ph ? ' r22-c' + phEnd(m) : '') + '" data-key="' + h(k.key) + '"' + (k.one ? ' data-id="' + h(m.id) + '"' : ' data-g="' + k.gi + '"') + ' data-p="' + (k.x / W * 100).toFixed(2) + '" data-row="' + L.row + '" data-l="' + L.l + '" data-w="' + k.base + '" style="left:' + L.l + 'px;top:' + top + 'px' + (L.stem ? '' : ';--tx:' + Math.round(clamp(k.x - L.l, 8, 160)) + 'px') + phSt(m) + '">' +
         (k.one ? '<button type="button" class="mt-lt" data-act="r7-ms" data-id="' + h(m.id) + '" title="' + h(it.tip) + '">' : '<button type="button" class="mt-lt" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + ids + '" title="' + h(lt + '. Opens the list') + '">') +
         '<b>' + h(m.title) + '</b><span>' + h(k.dates) + ' · <em>' + h(it.when) + '</em></span></button>' +
         (n > 0 ? '<button type="button" class="r18-more" data-act="r18-grp" data-g="' + k.gi + '" data-ids="' + ids + '" title="' + h(lt) + '" aria-label="' + h(n + ' more: ' + lt) + '">+' + n + '</button>' : '') +
