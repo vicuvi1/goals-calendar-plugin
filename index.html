@@ -2167,7 +2167,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.38.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.38.1';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -19087,7 +19087,7 @@
       flushActs();
       if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user')) flushTl();
       if (b.type === 'text' && b.text) s += '<div class="ch-md">' + md(b.text) + '</div>';
-      else if (b.type === 'thinking' && b.thinking) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
+      else if (b.type === 'thinking' && b.thinking && live) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
       else if (b.type === 'tool_use' && b.name === 'ask_user') {
         const q = b.input && b.input.question; if (!q) return;
         const r = resultFor(chat, b.id), pend = CH.pending && CH.pending.kind === 'choice' && CH.pending.id === b.id;
@@ -19125,7 +19125,21 @@
       if (m.role === 'user') {
         const t = m.content.filter(b => b.type === 'text' && b.text.indexOf(NOW_PREFIX) !== 0).map(b => b.text).join('\n\n');
         if (t) { s += '<div class="ch-row me"><div class="ch-bub">' + h(t).replace(/\n/g, '<br>') + '</div></div>'; prevAi = false; }
-      } else { s += '<div class="ch-row ai' + (prevAi ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + assistantHtml(chat, m.content, false) + (m.meta ? metaHtml(m.meta, idx) : '') + '</div></div>'; prevAi = true; }
+      } else {
+        // all the thinking of one answer (it can take many steps) goes in one fold at its top
+        let think = '';
+        if (!prevAi) {
+          const parts = [];
+          for (let j = idx; j < chat.messages.length; j++) {
+            const x = chat.messages[j];
+            if (x.role === 'user') { if (x.content.some(c => c.type === 'text' && c.text && c.text.indexOf(NOW_PREFIX) !== 0)) break; continue; }
+            x.content.forEach(c => { if (c.type === 'thinking' && c.thinking && c.thinking.trim()) parts.push(c.thinking); });
+          }
+          if (parts.length) think = '<details class="ch-think"><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + parts.map(md).join('<hr>') + '</div></details>';
+        }
+        const body = think + assistantHtml(chat, m.content, false) + (m.meta ? metaHtml(m.meta, idx) : '');
+        if (body) { s += '<div class="ch-row ai' + (prevAi ? ' cont' : '') + '"><div class="ch-av">' + ic('sparkles') + '</div><div class="ch-ai">' + body + '</div></div>'; prevAi = true; }
+      }
     });
     s += '<div id="ch-live">' + liveHtml(chat) + '</div>';
     if (CH.err && !CH.busy) s += '<div class="ch-err" role="alert">' + ic('alert') + ' <span>' + h(CH.err) + '</span></div>';
@@ -19273,6 +19287,14 @@
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
     document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
     chPaint(true);
+  }
+  // While Claude waits for an answer to its question, leaving the chat just ends that turn.
+  async function chFree() {
+    if (!CH.busy) return true;
+    if (!(CH.pending && CH.pending.kind === 'choice')) { toast('Wait until the answer is finished, or press Stop (the square button).'); return false; }
+    const p = CH.pending; CH.pending = null; if (CH.abort) CH.abort.abort(); p.resolve(null);
+    for (let i = 0; i < 60 && CH.busy; i++) await new Promise(r => setTimeout(r, 50));
+    return !CH.busy;
   }
   function chSubmit() {
     const ta = document.getElementById('ch-text');
@@ -19434,18 +19456,18 @@
   }
   Object.assign(acts, {
     'ai-suggest': el => { if (!CH.busy) { if (!curChat()) newChat(); aiSend(el.dataset.q); } },
-    'ai-new': () => { if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; } const c = curChat(); if (!c || c.messages.length) newChat(); CH.err = ''; chPaint(); const t = document.getElementById('ch-text'); if (t) t.focus(); },
-    'ai-open': el => { if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; } CH.curId = el.dataset.id; CH.err = ''; chPaint(true); },
+    'ai-new': async () => { if (!(await chFree())) return; const c = curChat(); if (!c || c.messages.length) newChat(); CH.err = ''; chPaint(); const t = document.getElementById('ch-text'); if (t) t.focus(); },
+    'ai-open': async el => { if (!(await chFree())) return; CH.curId = el.dataset.id; CH.err = ''; chPaint(true); },
     'ai-del': async (el, e) => {
       if (e) e.stopPropagation();
-      if (CH.busy) { toast('Wait until Claude has finished, or press Stop.'); return; }
+      if (!(await chFree())) return;
       const c = CH.chats.find(x => x.id === el.dataset.id); if (!c) return;
       if (!(await confirmBox('Delete chat', 'Delete "' + c.title + '"? Changes it made to your goals stay.'))) return;
       CH.chats = CH.chats.filter(x => x !== c); if (CH.curId === c.id) CH.curId = CH.chats.length ? CH.chats[0].id : null;
       chSaveChats(); chPaint();
     },
     'ai-settings': () => aiSettingsDialog(),
-    'ai-model-menu': () => { if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; } aiModelMenu(); },
+    'ai-model-menu': async () => { if (!(await chFree())) return; aiModelMenu(); },
     'ai-balance': () => aiBalanceDialog(),
     'ai-side': () => { CH.cfg.side = CH.cfg.side === false; chSaveCfg(); chPaint(); },
     'ai-setup-prov': el => { CH.setupPid = el.dataset.p; chPaint(); },

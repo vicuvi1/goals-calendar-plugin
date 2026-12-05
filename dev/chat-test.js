@@ -108,7 +108,7 @@ function osse(ans) {
 
     // 1. a question: Claude reads the overview, then answers with a report
     queue.push({ content: [{ type: 'thinking', thinking: 'The user asks how the week is going. I should look at the goals first.', signature: 'sig1' }, { type: 'tool_use', id: 'tu1', name: 'get_overview', input: {} }] });
-    queue.push({ content: [{ type: 'text', text: '## This week\n\nYou are **behind on Spanish** but fine on the rest.\n\n| Goal | Done | Target |\n|---|---|---|\n| Spanish | 1.5 h | 6 h |\n| Second job | 7 | 6 |\n\n- Do the *vocabulary deck* first\n- Then one listening session\n\n1. First\n2. Second <script>alert(1)</script>' }] });
+    queue.push({ content: [{ type: 'thinking', thinking: 'Now I can write the report.', signature: 'sig1b' }, { type: 'text', text: '## This week\n\nYou are **behind on Spanish** but fine on the rest.\n\n| Goal | Done | Target |\n|---|---|---|\n| Spanish | 1.5 h | 6 h |\n| Second job | 7 | 6 |\n\n- Do the *vocabulary deck* first\n- Then one listening session\n\n1. First\n2. Second <script>alert(1)</script>' }] });
     await page.click('.ch-sg >> nth=0'); await idle();
     ok('two requests were made (tool round trip)', reqs.length === 2, reqs.length);
     const h1 = reqs[0].headers;
@@ -124,6 +124,7 @@ function osse(ans) {
     ok('system prompt and earlier messages are identical between requests (cache + thinking stay valid)', JSON.stringify(reqs[0].body.system) === JSON.stringify(reqs[1].body.system) && JSON.stringify(reqs[0].body.tools) === JSON.stringify(reqs[1].body.tools) && JSON.stringify(reqs[0].body.messages[0]) === JSON.stringify(m2[0]));
     ok('answer rendered: table, lists, bold', await page.locator('.ch-md table tr').count() === 3 && await page.locator('.ch-md ul li').count() === 2 && await page.locator('.ch-md ol li').count() === 2 && await page.locator('.ch-md b').count() >= 1);
     ok('model text cannot inject HTML', await page.locator('.ch-md script').count() === 0);
+    ok('thinking of both steps is in one fold at the top', await page.locator('.ch-think').count() === 1 && /look at the goals first[\s\S]*write the report/.test(await page.locator('.ch-think').textContent()));
     ok('thinking shown as a collapsed note, tool shown as a quiet line', await page.locator('.ch-think').count() === 1 && /Looked at all your goals/.test(await page.locator('.ch-tool').first().textContent()));
     ok('cost is counted', await page.evaluate(() => window.__gcChat.CH.chats[0].cost > 0));
     const meta1 = await page.locator('.ch-meta').textContent();
@@ -271,6 +272,14 @@ function osse(ans) {
     await page.fill('#ch-text', 'again'); await page.keyboard.press('Enter'); await page.waitForSelector('.ch-q-b');
     await page.fill('#ch-text', 'at lunch'); await page.keyboard.press('Enter'); await idle();
     ok('a typed answer to a question goes back as the answer', JSON.parse(results(last())[0].content).answer === 'at lunch');
+    // leaving while a question waits: New chat works, the question turn just ends
+    queue.push({ content: [{ type: 'tool_use', id: 'n9b', name: 'ask_user', input: { question: 'Which day?', options: ['Mon', 'Tue'] } }] });
+    const nc0 = await page.evaluate(() => window.__gcChat.CH.chats.length), prevId = await page.evaluate(() => window.__gcChat.CH.curId);
+    await page.fill('#ch-text', 'plan a day'); await page.keyboard.press('Enter'); await page.waitForSelector('.ch-q-b');
+    await page.click('[data-act=ai-new]'); await page.waitForTimeout(400);
+    ok('New chat works while a question waits (no "wait" message)', await page.evaluate(() => !window.__gcChat.CH.busy && !window.__gcChat.CH.pending) && await page.evaluate(() => window.__gcChat.CH.chats.length) === nc0 + 1 && await page.locator('.ch-sg').count() > 0);
+    await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
+    ok('the old chat opens again, the question is marked not answered', await page.evaluate(id => window.__gcChat.CH.curId === id, prevId) && /Not answered/.test(await page.locator('.ch-q').last().textContent()));
     // settings changes with undo
     queue.push({ content: [{ type: 'tool_use', id: 'n10', name: 'set_day_limits', input: { limits: { monday: 240, sunday: 0 } } }, { type: 'tool_use', id: 'n11', name: 'set_days_off', input: { add: [{ from: await day(20), to: await day(22), label: 'Trip' }] } }, { type: 'tool_use', id: 'n12', name: 'add_steps', input: { task_id: 't3', steps: [{ title: 'Step one', minutes: 10 }, { title: 'Step two', minutes: 15 }] } }, { type: 'tool_use', id: 'n13', name: 'update_tasks', input: { changes: [{ task_id: 't3', notes: 'Use the red deck' }] } }] });
     queue.push({ content: [{ type: 'text', text: 'Changed.' }] });
