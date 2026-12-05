@@ -54,6 +54,8 @@ function osse(ans) {
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     const queue = [], reqs = [];
+    // a pretend speech service for voice typing
+    await page.addInitScript(() => { window.webkitSpeechRecognition = class { start() { setTimeout(() => { this.onresult && this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'plan my exams' }], { isFinal: true })] }); setTimeout(() => this.onend && this.onend(), 30); }, 60); } stop() { setTimeout(() => this.onend && this.onend(), 10); } }; window.SpeechRecognition = window.webkitSpeechRecognition; });
     await page.route('http://plugin.test/', r => r.fulfill({ contentType: 'text/html', body: page0(dark) }));
     await page.route('https://api.anthropic.com/**', async r => {
       const rq = r.request(), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
@@ -392,6 +394,56 @@ function osse(ans) {
       queue.push({ content: [{ type: 'text', text: 'Going on.' }] });
       await page.fill('#ch-text', 'next?'); await page.keyboard.press('Enter'); await idle();
             ok('the new chat carries a short summary of the old one', /continues an earlier one \("My Spanish chat"\)/.test(last().body.messages[0].content[0].text) && /\nUser: .+\n/.test(last().body.messages[0].content[0].text) && /\(…\)/.test(last().body.messages[0].content[0].text));
+    }
+    // 2.45.0: attach files, edit the last message, voice typing, forget one memory
+    {
+      await page.click('[data-act=ai-new]:visible').catch(async () => { await page.click('[data-act=ai-side]:visible'); await page.click('[data-act=ai-new]:visible'); });
+      if ((+process.env.VW || 1360) <= 800 && await page.locator('.ch-scrim').isVisible()) await page.locator('.ch-scrim').dispatchEvent('click');
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+      await page.setInputFiles('#ch-file', [{ name: 'timetable.png', mimeType: 'image/png', buffer: png }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Maths exam on Jan 20') }, { name: 'syllabus.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]);
+      await page.waitForSelector('#ch-att .ch-chip');
+      ok('picked files show as chips above the message box', await page.locator('#ch-att .ch-chip').count() === 3 && await page.locator('#ch-att .ch-chip img').count() === 1);
+      await page.click('#ch-att [data-act=ai-att-x] >> nth=2');
+      ok('a chip can be removed', await page.locator('#ch-att .ch-chip').count() === 2);
+      await page.setInputFiles('#ch-file', [{ name: 'syllabus.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 test') }]);
+      await shot('19-attach');
+      queue.push({ content: [{ type: 'text', text: 'I see a timetable and your notes: the maths exam is on Jan 20.' }] });
+      await page.click('#ch-send'); await idle();
+      const um = last().body.messages[last().body.messages.length - 1], kinds = um.content.map(b => b.type).join(',');
+      ok('sending with only files works: picture, text, PDF and a short note go to Claude', /image/.test(kinds) && /document/.test(kinds) && um.content.some(b => b.type === 'image' && b.source.data && b.source.media_type === 'image/png') && um.content.some(b => b.type === 'document' && b.source.data && b.title === 'syllabus.pdf') && um.content.some(b => b.type === 'text' && /^File "notes.txt":\nMaths exam on Jan 20/.test(b.text)) && um.content[um.content.length - 1].text === 'Have a look at these files.', kinds);
+      ok('nothing extra is sent to the API (no file names or pictures for the screen)', !JSON.stringify(last().body.messages).includes('"att"') && !JSON.stringify(last().body.messages).includes('thumb'));
+      ok('your message shows the picture and the file names', await page.locator('.ch-row.me .ch-mfiles img').count() === 1 && await page.locator('.ch-row.me .ch-mfiles .ch-chip').count() === 2);
+      ok('the chat is named after the file', (await page.locator('.ch-title').textContent()).trim() === 'timetable.png');
+      const saved = await page.evaluate(() => localStorage.getItem('gc_ai_chats'));
+      ok('the files themselves are not saved in the chat list (only names and a small picture)', !saved.includes('JVBERi0xLjQgdGVzdA') && saved.includes('timetable.png'));
+      await shot('20-attached');
+      // edit the last message
+      queue.push({ content: [{ type: 'text', text: 'Got it.' }] });
+      await page.fill('#ch-text', 'Plan the exam for me'); await page.keyboard.press('Enter'); await idle();
+      const n0 = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId).messages.length);
+      ok('only your last message has the Edit button', await page.locator('.ch-edit').count() === 1);
+      await page.click('.ch-edit', { force: true });
+      const n1 = await page.evaluate(() => window.__gcChat.CH.chats.find(c => c.id === window.__gcChat.CH.curId).messages.length);
+      ok('Edit puts the message back in the box and takes away it and its answer', await page.inputValue('#ch-text') === 'Plan the exam for me' && n1 === n0 - 2 && !(await page.locator('.ch-thread').textContent()).includes('Got it.'));
+      queue.push({ content: [{ type: 'text', text: 'Here is a plan for the week.' }] });
+      await page.fill('#ch-text', 'Plan the exam week for me'); await page.keyboard.press('Enter'); await idle();
+      const lt = last().body.messages[last().body.messages.length - 1].content.filter(b => b.type === 'text').pop().text;
+      ok('the edited message is sent in its place', lt === 'Plan the exam week for me' && last().body.messages.length === n0 - 1);
+      // voice typing
+      await page.fill('#ch-text', 'Please');
+      await page.click('#ch-mic');
+      ok('the first time, voice typing says the browser hears it', await page.locator('.ch-micask').count() === 1);
+      await page.click('[data-act=ai-mic-ok]'); await page.waitForTimeout(250);
+      ok('what you say is typed in the box', await page.inputValue('#ch-text') === 'Please plan my exams ' && !(await page.locator('#ch-mic').getAttribute('class')).includes(' on'), await page.inputValue('#ch-text'));
+      await page.fill('#ch-text', '');
+      // forget one memory
+      await page.evaluate(() => localStorage.setItem('gc_ai_memory', JSON.stringify([{ t: 'Likes mornings' }, { t: 'Football on Tuesday' }])));
+      if ((+process.env.VW || 1360) <= 800) await page.click('[data-act=ai-side]:visible');
+      await page.click('[data-act=ai-settings]:visible');
+      await page.click('.ch-guide summary >> text=What it remembers');
+      await page.click('[data-memx="0"]');
+      ok('one remembered fact can be forgotten on its own', await page.evaluate(() => JSON.parse(localStorage.getItem('gc_ai_memory')).map(x => x.t).join('|')) === 'Football on Tuesday' && /\(1\)/.test(await page.locator('.ch-guide summary >> text=What it remembers').textContent()));
+      await page.click('[data-ok]');
     }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
