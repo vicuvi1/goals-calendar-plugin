@@ -1542,6 +1542,50 @@
 .ch-fa-q{font-size:.85rem;color:var(--text-color-muted)}
 .ch-fa-a{display:flex;align-items:flex-start;gap:6px;font-weight:600}
 .ch-fa-a .ic{width:15px;height:15px;color:var(--pri);flex:none;margin-top:3px}
+
+/* 2.40.0: check-in, needs attention, a calmer start screen */
+.ch-sec{display:flex;align-items:center;gap:6px;width:100%;margin:18px 0 4px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-color-muted)}
+.ch-sec .ic{width:14px;height:14px;color:var(--pri)}
+.ch-ci{display:flex;align-items:center;gap:12px;width:100%;margin-top:16px;text-align:left;border:1px solid color-mix(in srgb,var(--pri) 45%,var(--line));background:color-mix(in srgb,var(--pri) 8%,var(--surface));color:inherit;border-radius:14px;padding:14px 16px;font:inherit;cursor:pointer;transition:transform .1s}
+.ch-ci:hover{transform:translateY(-1px);border-color:var(--pri)}
+.ch-ci-i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--pri);color:var(--pri-on)}
+.ch-ci-i .ic{width:18px;height:18px}
+.ch-ci-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ch-ci-t i{font-style:normal;font-size:.82rem;color:var(--text-color-muted)}
+.ch-ci-go{flex:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--pri);font-size:.85rem}
+.ch-ci-go .ic{width:15px;height:15px}
+.ch-attn{width:100%;text-align:left}
+.ch-attn-r{display:flex;align-items:center;gap:10px;padding:10px 12px;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ch-attn-d{flex:none;width:10px;height:10px;border-radius:50%;background:var(--gc,var(--pri))}
+.ch-attn-t{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.ch-attn-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-attn-t i{font-style:normal;font-size:.8rem;color:var(--text-color-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-attn-s{font-weight:700;color:#c2410c}
+.ch-attn-s.off{color:#b91c1c}
+.ch-attn-b{flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 12px;font-size:.8rem;background:transparent!important;color:var(--pri)!important;border:1px solid var(--pri)!important;box-shadow:none!important}
+.ch-attn-b:hover{background:var(--pri)!important;color:var(--pri-on)!important}
+.ch-empty{max-width:900px}
+.ch-sugg{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.ch-empty h2{margin-bottom:4px}
+.ch-attn-b .ic{width:14px;height:14px}
+.ch-attn-more{margin-top:6px}
+.ch-sg{position:relative}
+.ch-guided{position:absolute;top:8px;right:10px;font-style:normal;font-size:.64rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--pri);background:color-mix(in srgb,var(--pri) 10%,transparent);border-radius:999px;padding:2px 7px}
+.ch-sg:has(.ch-guided) span{padding-right:54px}
+.ch-flow.hot{border-color:var(--pri);background:var(--pri);color:var(--pri-on)}
+.ch-flow.hot .ic{color:var(--pri-on)}
+.ch-flow.warn{border-color:color-mix(in srgb,#c2410c 50%,var(--line))}
+.ch-flow.warn .ic{color:#c2410c}
+@media (max-width:600px){.ch-ci-go{display:none}.ch-attn-b{padding:6px 9px}}
+
+/* 2.40.0: the chat fills the page */
+html[data-host="1"] .wrap:has(#view.v-chat){max-width:none;padding:8px 10px}
+html[data-host="1"] #view.v-chat{max-width:none}
+html[data-host="1"] .wrap:has(#view.v-chat) .host-foot{display:none}
+@media (min-width:801px){html[data-host="1"] .ch{height:calc(100vh - 16px);min-height:420px}}
+.wrap:has(#view.v-chat){max-width:none}
+#view.v-chat{max-width:none}
+html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980px}
 @media (max-width:640px){.ch-effs{grid-template-columns:1fr}}
 
 /* 2.36.0: other AI services + a calmer chat layout */
@@ -2206,7 +2250,7 @@
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.39.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.40.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -10546,8 +10590,9 @@
     const st = status(pid), s = r9Status(st), fix = s.k === 'behind' || s.k === 'off', rec = fix && recoverOptions(pid).options.length > 0;
     openPop(el, '<div class="pop-h">' + h(s.label) + '</div><div class="r9-pn">' + h(r9Num(st)) + '</div>' +
       (fix && st.reasons.length ? '<div class="r9-pn small muted">' + h(st.reasons.slice(0, 2).join(' · ')) + '</div>' : '') +
-      (fix ? '<div class="btns r9-pb"><button type="button" class="btn-primary" data-r9="fix">' + ic('sparkles') + (rec ? ' Get back on course' : ' Re-plan') + '</button></div>' : ''), m => {
+      (fix ? '<div class="btns r9-pb"><button type="button" class="btn-primary" data-r9="ai">' + ic('sparkles') + ' Fix with AI</button><button type="button" class="btn" data-r9="fix">' + (rec ? 'Get back on course' : 'Re-plan') + '</button></div>' : ''), m => {
       const b = m.querySelector('[data-r9=fix]'); if (b) b.onclick = () => { closePop(); if (rec) recoverDialog(pid); else planGoal(pid); };
+      const a = m.querySelector('[data-r9=ai]'); if (a) a.onclick = () => { closePop(); startFix(pid); };
     });
   }
   // publishToHost: progress[pid].status ('ok' | 'behind' | 'off' | 'notstarted' | 'done' | 'paused'), .label and (G4) .short
@@ -19095,6 +19140,8 @@
   // ---------- chat UI ----------
   // 2.39.0: guided starts. The visible message is short; the steps go along hidden in the first block (it starts with NOW_PREFIX).
   const AI_FLOWS = {
+    checkin: { ic: 'check', label: 'Check-in', q: 'End of day check-in', sub: 'Tell me what you did, and I update your goals', model: 'claude-opus-5-5', effort: 'medium', why: 'the end of day check-in',
+      guide: 'Guided start: end of day check-in for today. 1) Look first: get_calendar for today, list_tasks with status open and from/to today, and get_overview. 2) Call ask_questions right away with up to 4 questions: which of today\'s planned tasks are done (multi; the options are today\'s open tasks, up to 5, plus "None of them"); what else they did today (multi; options like "Worked on <goal>" for their goals, plus "Nothing else"); for a goal measured by a count that they worked on, how many to add (options with numbers); and how the day went (Great, OK, Hard, Bad, each with a short description). 3) If an answer needs one detail (which task, how many), ask one short ask_questions round; otherwise do not ask more. 4) Make all the updates in one round so the user approves them with one click: mark done tasks done (update_tasks), log_progress for count goals, and move today\'s unfinished tasks to the next free days with propose_schedule (inside the daily limits), then update_tasks. Hours are counted by the app\'s timer, so do not invent time. 5) Then a short, warm summary: what got done, which goals moved, and the first thing for tomorrow.' },
     goal: { ic: 'target', label: 'New goal', q: 'Help me build a new goal', sub: 'I ask a few questions, then plan it with you', model: 'claude-fable-5-2', effort: 'high', why: 'a new goal',
       guide: 'Guided start: build a new goal. 1) Call ask_questions right away (no long text first) with up to 4 questions: what the goal is (offer 3 or 4 likely ideas from what you know about the user, or common kinds such as an exam, a skill, money, health), what "done" looks like, the deadline (e.g. in 1 month, 3 months, 6 months, no end date) and how to measure it (hours, a number, tasks, stages). 2) Call get_overview, then a second ask_questions round: hours per week they can give (offer numbers that fit their free time), which days suit them (multi), where they are starting from, and the biggest obstacle (multi). 3) Call check_goal_feasibility, show a short plan table (sub-goals with dates, hours per week) with the honest maths, then ask_user with "Create it", "Change something", "Make it smaller". 4) On yes, create the goal, its sub-goals and the first week of tasks in as few calls as possible.' },
     week: { ic: 'calendar', label: 'Plan my week', q: 'Plan my week', sub: 'I ask what matters, then spread tasks over the days', model: 'claude-opus-5-5', effort: 'medium', why: 'planning a week',
@@ -19110,11 +19157,39 @@
     ['chart', 'How am I doing on my goals this week?', 'A quick, honest check'],
     ['target', AI_FLOWS.goal.q, AI_FLOWS.goal.sub, 'goal'],
     ['calendar', AI_FLOWS.week.q, AI_FLOWS.week.sub, 'week'],
-    ['sun', AI_FLOWS.day.q, AI_FLOWS.day.sub, 'day'],
     ['alert', AI_FLOWS.behind.q, AI_FLOWS.behind.sub, 'behind'],
+    ['check', AI_FLOWS.checkin.q, AI_FLOWS.checkin.sub, 'checkin'],
     ['list', 'Write my weekly report', 'Numbers, what slipped, what is next'],
   ];
-  function flowsHtml() { return Object.keys(AI_FLOWS).map(k => '<button type="button" class="ch-flow" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join(''); }
+  // 2.40.0: goals that are behind, and a one-click fix: the AI looks and proposes the fix itself, the user approves it
+  function behindList() {
+    const rank = { off: 0, behind: 1 };
+    return goalProjects().map(p => ({ p: p, st: status(p.id) })).map(x => Object.assign(x, { s: r9Status(x.st) })).filter(x => x.s.k in rank)
+      .sort((a, b) => rank[a.s.k] - rank[b.s.k] || String(a.st.g.deadline || '9999').localeCompare(String(b.st.g.deadline || '9999')));
+  }
+  function fixFlow(pid) {
+    const p = projectById(pid); if (!p) return null;
+    const st = status(pid), s = r9Status(st);
+    return { q: 'Fix my goal "' + p.title + '"', model: 'claude-opus-5-5', effort: 'medium', why: 'fixing a goal that is behind',
+      guide: 'Guided start: fix the goal "' + p.title + '" (goal_id ' + pid + '). Its status is ' + s.label + ': ' + r9Num(st) + (st.reasons && st.reasons.length ? '. Reasons: ' + st.reasons.slice(0, 3).join('; ') : '') + '. Do not ask questions first. 1) Look: get_goal, get_activity and check_goal_feasibility for this goal. 2) Choose the best fix (spread the slipped tasks over the next free days with propose_schedule include_overdue, more time per week, a later deadline, a smaller target, or dropping tasks that do not matter) and explain it in 3 to 5 short lines with the numbers before and after, plus one other option in one line. 3) Make the changes of the best fix right away, in one round, so the user approves them with one click. Ask a question only when no fix fits without their choice.' };
+  }
+  function startFix(pid) {
+    const f = fixFlow(pid); if (!f) return;
+    if (S.tab !== 'chat') { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+    setTimeout(() => { if (CH.busy) { toast('Wait until the answer is finished, or press Stop.'); return; } if (!anyReady()) { chPaint(); return; } const c = curChat(); if (!c || c.messages.length) newChat(); aiSend(f.q, f); }, 0);
+  }
+  function attnHtml() {
+    const b = behindList(); if (!b.length) return '';
+    return '<div class="ch-attn"><div class="ch-sec">' + ic('alert') + ' Needs attention</div>' + b.slice(0, 3).map(x =>
+      '<div class="ch-attn-r" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="ch-attn-d"></span><span class="ch-attn-t"><b>' + h(x.p.title) + '</b><i><span class="ch-attn-s ' + x.s.k + '">' + h(x.s.label) + '</span> ' + h(r9Num(x.st)) + '</i></span>' +
+      '<button type="button" class="btn-primary ch-attn-b" data-act="ai-fix" data-id="' + h(x.p.id) + '">' + ic('sparkles') + ' Fix it</button></div>').join('') +
+      (b.length > 3 ? '<div class="small muted ch-attn-more">and ' + (b.length - 3) + ' more</div>' : '') + '</div>';
+  }
+  function flowsHtml() {
+    const eve = new Date().getHours() >= 17, b = behindList()[0];
+    return Object.keys(AI_FLOWS).map(k => '<button type="button" class="ch-flow' + (k === 'checkin' && eve ? ' hot' : '') + '" data-act="ai-flow" data-f="' + k + '" title="' + h(AI_FLOWS[k].sub) + '">' + ic(AI_FLOWS[k].ic) + h(AI_FLOWS[k].label) + '</button>').join('') +
+      (b ? '<button type="button" class="ch-flow warn" data-act="ai-fix" data-id="' + h(b.p.id) + '" title="' + h(b.s.label + ': ' + r9Num(b.st)) + '">' + ic('alert') + 'Fix "' + h(b.p.title.length > 22 ? b.p.title.slice(0, 21) + '…' : b.p.title) + '"</button>' : '');
+  }
   function resultFor(chat, id) {
     for (const m of chat.messages) { if (m.role !== 'user' || !Array.isArray(m.content)) continue; for (const b of m.content) if (b.type === 'tool_result' && b.tool_use_id === id) return b; }
     return null;
@@ -19249,10 +19324,13 @@
       (CH.status || !body ? '<div class="ch-typing"><span></span><span></span><span></span>' + (CH.status ? ' <em>' + h(CH.status) + '</em>' : '') + '</div>' : '') + '</div></div>';
   }
   function emptyHtml() {
-    const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const hr = new Date().getHours(), hi = hr < 5 ? 'Still up?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening', eve = hr >= 17 || hr < 3;
     return '<div class="ch-empty"><div class="ch-hello">' + ic('sparkles') + '</div><h2>' + hi + '. What shall we work on?</h2>' +
-      '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>' +
-      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" ' + (x[3] ? 'data-act="ai-flow" data-f="' + x[3] + '"' : 'data-act="ai-suggest" data-q="' + h(x[1]) + '"') + '>' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span></button>').join('') + '</div></div>';
+      (eve || behindList().length ? '' : '<p class="muted">I can see all your goals, tasks and time. I write reports, plan your days and make changes for you. You approve every change.</p>') +
+      (eve ? '<button type="button" class="ch-ci" data-act="ai-flow" data-f="checkin"><span class="ch-ci-i">' + ic('check') + '</span><span class="ch-ci-t"><b>Time for your check-in</b><i>Tell me what you did today. I tick off tasks, update your goals and move what is left.</i></span><span class="ch-ci-go">Start ' + ic('right') + '</span></button>' : '') +
+      attnHtml() +
+      '<div class="ch-sec">' + ic('sparkles') + ' Start with</div>' +
+      '<div class="ch-sugg">' + AI_SUGGEST.map(x => '<button class="ch-sg" ' + (x[3] ? 'data-act="ai-flow" data-f="' + x[3] + '"' : 'data-act="ai-suggest" data-q="' + h(x[1]) + '"') + '>' + ic(x[0]) + '<span><b>' + h(x[1]) + '</b><i>' + h(x[2]) + '</i></span>' + (x[3] ? '<em class="ch-guided">Guided</em>' : '') + '</button>').join('') + '</div></div>';
   }
   function setupHtml() {
     const pid = PROV[CH.setupPid] ? CH.setupPid : 'anthropic', P = PROV[pid];
@@ -19425,7 +19503,7 @@
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
     document.getElementById('ch-text').disabled = !ready;
-    if (stick) box.scrollTop = box.scrollHeight;
+    if (box.querySelector('.ch-empty')) box.scrollTop = 0; else if (stick) box.scrollTop = box.scrollHeight;
   }
   let livePainting = false;
   function chPaintLive() {
@@ -19590,6 +19668,7 @@
     'ai-fo-next': () => formNext(),
     'ai-fo-back': () => { const P = CH.pending; if (!P || P.kind !== 'form' || !P.i) return; P.i--; P.sel = P.qs[P.i].multi && P.ans[P.i] ? String(P.ans[P.i]).split(', ') : []; chPaint(); },
     'ai-fo-skip': () => formAdvance(''),
+    'ai-fix': el => startFix(el.dataset.id),
     'ai-flow': el => { if (CH.busy) return; const f = AI_FLOWS[el.dataset.f]; if (!f) return; if (!curChat()) newChat(); aiSend(f.q, f); },
     'ai-choice-skip': () => { if (CH.pending && CH.pending.kind === 'choice') { const p = CH.pending; CH.pending = null; p.resolve('(The user skipped this question. Choose what seems best, or go on without it.)'); chPaint(true); } },
     'ai-approve': () => { if (CH.pending && !CH.pending.kind) { const p = CH.pending; CH.pending = null; p.resolve(true); chPaint(); } },
@@ -19599,7 +19678,7 @@
     'open-chat': () => { S.tab = 'chat'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
   });
   view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'ch-key') { e.preventDefault(); acts['ai-key-save'](); } });
-  window.__gcChat = { goalView, CH, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute };
+  window.__gcChat = { goalView, CH, behindList, startFix, md, validate, aiStream, runTools, toolOverview, toolGoal, toolTasks, toolActivity, describeAction, AI_TOOLS, aiBody, AI_RUN, AI_MODELS, costOf, oaWire, oaStream, PROV, balInfo, autoRoute };
 
   // a chat button on every page (the app's own sidebar has no entry for it)
   (function chFab() {
@@ -19609,7 +19688,18 @@
     b.onclick = () => { acts['open-chat'](); const t = document.getElementById('ch-text'); if (t && !t.disabled) t.focus(); };
     document.body.appendChild(b);
   })();
-  render = (orig => function () { const r = orig.apply(null, arguments); const f = document.getElementById('ch-fab'); if (f) f.hidden = S.tab === 'chat' || S.loading || !!S.error; return r; })(render);
+  // 2.40.0: the chat uses the whole page. Inside the app, its title bar goes away while the chat is open
+  // (only on the plugin page: the rule asks for the plugin's container, so other pages keep it).
+  function hostFull(on) {
+    if (!HOST.on) return;
+    try {
+      const d = window.parent.document; if (!d || d === document) return;
+      if (!d.getElementById('gc-chat-full-css')) { const st = d.createElement('style'); st.id = 'gc-chat-full-css'; st.textContent = 'body.gc-chat-full:has(.plugin-index-container) .header-wrapper{display:none!important}body.gc-chat-full.isElectron:has(.plugin-index-container) .header-wrapper{display:block!important}body.gc-chat-full.isElectron:has(.plugin-index-container) page-title{visibility:hidden!important}'; d.head.appendChild(st); }
+      d.body.classList.toggle('gc-chat-full', !!on);
+    } catch (e) { /* not the same origin: leave the app as it is */ }
+  }
+  window.addEventListener('pagehide', () => hostFull(false));
+  render = (orig => function () { const r = orig.apply(null, arguments); const f = document.getElementById('ch-fab'); if (f) f.hidden = S.tab === 'chat' || S.loading || !!S.error; hostFull(S.tab === 'chat' && !S.loading && !S.error); return r; })(render);
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();

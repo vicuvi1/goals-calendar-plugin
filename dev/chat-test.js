@@ -304,8 +304,24 @@ function osse(ans) {
     const fa = JSON.parse(results(last())[0].content).answers;
     ok('answers go back to the AI together', fa.length === 2 && fa[0].answer === 'Pass an exam' && fa[1].answer === 'Mon, Sat, evenings only', JSON.stringify(fa));
     ok('answered form shows a short summary', await page.locator('.ch-fa').count() === 2 && /Mon, Sat, evenings only/.test(await page.locator('.ch-form.done').textContent()));
-    ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows .ch-flow').count() === 5);
+    ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows [data-act=ai-flow]').count() === 6);
     await shot('14-form-done');
+    // 2.40.0: check-in and one-click fix
+    queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
+    await page.click('#ch-flows [data-f=checkin]'); await idle();
+    const ci = last().body;
+    ok('check-in: steps go along hidden, the bubble says "End of day check-in"', /Guided start: end of day check-in/.test(ci.messages[ci.messages.length - 1].content[0].text) && (await page.locator('.ch-bub').last().textContent()) === 'End of day check-in');
+    const nBehind = await page.evaluate(() => window.__gcChat.behindList().length);
+    if (nBehind) {
+      await page.click('[data-act=ai-new]'); await page.waitForSelector('.ch-attn-r');
+      ok('start screen lists goals that need attention, each with Fix it', await page.locator('.ch-attn-r').count() === Math.min(3, nBehind) && await page.locator('.ch-attn-b').count() === Math.min(3, nBehind));
+      queue.push({ content: [{ type: 'text', text: 'Here is the fix.' }] });
+      const fid = await page.locator('.ch-attn-b').first().getAttribute('data-id');
+      await page.click('.ch-attn-b >> nth=0'); await page.waitForTimeout(150); await idle();
+      const fx = last().body;
+      ok('Fix it: one click sends the goal with hidden steps, on Opus, no question first', fx.model === 'claude-opus-5-5' && new RegExp('Guided start: fix the goal .*goal_id ' + fid).test(fx.messages[fx.messages.length - 1].content[0].text) && /^Fix my goal "/.test(await page.locator('.ch-bub').last().textContent()));
+      ok('a Fix chip sits with the guided buttons', await page.locator('#ch-flows [data-act=ai-fix]').count() === 1);
+    } else ok('test data has a goal that is behind', false);
     await page.evaluate(m => { window.__gcChat.CH.cfg.model = m; }, keepModel);
     await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
     // settings changes with undo
@@ -414,18 +430,20 @@ function osse(ans) {
     ok('no script errors', errs.length === 0, errs.join(' | '));
     // 10. inside My Productivity (the app passes the page as ?tab= and hides the tab row)
     const hp = await ctx.newPage(); const herrs = []; hp.on('pageerror', e => herrs.push(e.message));
-    await hp.route('http://plugin.test/host', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><iframe src="/" style="border:0;width:100vw;height:100vh"></iframe></body>' }));
+    await hp.route('http://plugin.test/host', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><header class="header-wrapper" style="height:64px;font:600 28px serif;padding:10px">Goals &amp; Calendar</header><div class="plugin-index-container"><iframe src="/" style="border:0;width:100vw;height:calc(100vh - 84px)"></iframe></div></body>' }));
     await hp.route('http://plugin.test/', r => r.fulfill({ contentType: 'text/html', body: page0(dark) }));
     await hp.goto('http://plugin.test/host#/plugins/goals-calendar/index?tab=today');
     const fr = hp.frameLocator('iframe');
     await fr.locator('#ch-fab').click();
     await hp.waitForFunction(() => /tab=chat/.test(location.hash));
     ok('hosted: the chat button opens the chat and the app address follows', await fr.locator('#ch-root').count() === 1);
+    ok('hosted: the app title bar goes away while the chat is open', await hp.locator('.header-wrapper').isHidden());
     await hp.evaluate(() => { history.pushState(null, '', '#/plugins/goals-calendar/index?tab=chat'); });
     await hp.waitForTimeout(700);
     if (shots) await hp.screenshot({ path: path.join(shots, 'chat-5-hosted' + (dark ? '-dark' : '-light') + '.png') });
     await hp.evaluate(() => { history.pushState(null, '', '#/plugins/goals-calendar/index?tab=today'); });
     await fr.locator('#ch-fab').waitFor({ state: 'visible' });
+    ok('hosted: the title bar comes back on other pages', await hp.locator('.header-wrapper').isVisible());
     ok('hosted: a sidebar click away from the chat works, no errors', await fr.locator('#ch-root').count() === 0 && herrs.length === 0, herrs.join(' | '));
     await hp.waitForTimeout(700);
     if (shots) await hp.screenshot({ path: path.join(shots, 'chat-6-today-fab' + (dark ? '-dark' : '-light') + '.png') });
