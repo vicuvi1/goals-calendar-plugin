@@ -1960,7 +1960,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   const INBOX_ID = 'INBOX_PROJECT';
   // Host navigation: My Productivity has one sidebar entry per page and passes the page as ?tab= in its own
   // address. Then this view hides its tab row and keeps that address in step. Elsewhere nothing changes.
-  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'history', 'planner', 'guide', 'settings', 'chat'];
+  const HOST_TABS = ['today', 'goals', 'calendar', 'year', 'review', 'progress', 'history', 'planner', 'guide', 'settings', 'chat', 'month'];
   function hostHash() { try { return window.parent !== window ? String(window.parent.location.hash || '') : ''; } catch (e) { return ''; } }
   function hostTab() { const m = /[?&]tab=([a-z]+)/.exec(hostHash()); return m && HOST_TABS.indexOf(m[1]) >= 0 ? m[1] : null; }
   // 2.19.0: an open goal is part of the address too (&goal=<id>), so the sidebar's "Goals", the browser's Back and a reload all behave
@@ -2509,7 +2509,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.48.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.49.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -3132,6 +3132,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     else if (S.tab === 'history') renderHistory();
     else if (S.tab === 'planner') renderPlanner(); // r8 Part P
     else if (S.tab === 'chat') renderChat(); // AI chat
+    else if (S.tab === 'month') renderMonth(); // 2.49.0: the month in one page
     else renderSettings();
     selApply(); r6After(); r8After(); kbApply(false);
     r9aAfter(); // round 9 A: Today Day menu, "I have time…", "?" tips
@@ -3527,6 +3528,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const g = st.g, ms = sgSorted(g), nx = sgNext(g), nextId = nx ? nx.id : '';
     const openMs = ms.filter(m => !m.done), doneMs = ms.filter(m => m.done), dOpen = !!sgOpenMap()['d' + pid];
     let s = '<div class="card section sg-sec" style="--gc:' + h(colorOf(pid)) + '"><h4>' + ic('milestone') + ' Sub-goals' + (ms.length ? ' <span class="muted small sg-cnt">' + doneMs.length + ' of ' + ms.length + ' done</span>' : '') + '</h4>';
+    if (ms.length >= 2) s += gpHtml(pid, g, ms, nextId);
     if (!ms.length) s += '<div class="muted small" style="margin-bottom:8px">Split the goal into parts, each with a date. For example: a test, then the exam.</div>';
     if (ms.length && !openMs.length && !g.completed) s += '<div class="sg-all">' + ic('trophy') + '<span class="spacer">All sub-goals are done. Mark the whole goal as completed?</span><button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">Goal completed</button></div>';
     if (openMs.length) s += '<div class="sg-grid">' + openMs.map(m => sgCardHtml(pid, g, m, nextId)).join('') + '</div>';
@@ -6015,7 +6017,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   const LK_COVERS = [['band', 'Colour band'], ['soft', 'Soft tint'], ['plain', 'Plain']];
   // the cover at the top of the goal page: big icon or emoji, the name, the status, and the days left as a big number
   function lkCoverHtml(pid, st) {
-    const g = st.g, p = projectById(pid); if (!p || lkCover(g) === 'plain') return '';
+    const g = st.g, p = projectById(pid); if (!p || (lkCover(g) === 'plain' && !g.pic)) return '';
     const em = lkEmoji(g), s = r9Status(st);
     const icn = em ? '<span class="cv-emo">' + h(em) + '</span>' : ic(GOAL_ICONS.indexOf(p.icon) >= 0 ? 'gi_' + p.icon : 'target');
     const big = (n, l) => '<div class="cv-big"><b>' + n + '</b><span>' + l + '</span></div>';
@@ -6025,7 +6027,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     else b = big(Math.round(st.pct || 0) + '%', 'done');
     const sub = '<button type="button" class="cv-pill cv-' + h(s.k) + '" data-act="r9-st" data-id="' + h(pid) + '" aria-haspopup="dialog" title="' + h(st.expected != null && !g.completed && !g.ongoing ? 'Should be at ' + st.expected + '% by today, you are at ' + Math.round(st.pct || 0) + '%.' : 'Why ' + s.label.toLowerCase() + '?') + '">' + h(s.label) + '</button>' + (g.deadline && !g.ongoing ? '<span>until ' + h(fdLong(g.deadline)) + '</span>' : g.ongoing ? '<span>ongoing</span>' : '') +
       (!g.completed && g.deadline && !g.ongoing ? '<span>' + Math.round(st.pct || 0) + '% done</span>' : '');
-    return '<div class="gc-cover cv-' + lkCover(g) + '"><button type="button" class="cv-ic" data-act="goal-look" data-id="' + h(pid) + '" title="Change the colour, icon or emoji" aria-label="Change the look of this goal">' + icn + '</button>' +
+    return '<div class="gc-cover ' + (g.pic ? 'cv-band cv-pic" style="--pic:url(&quot;' + h(g.pic) + '&quot;)' : 'cv-' + lkCover(g)) + '"><button type="button" class="cv-ic" data-act="goal-look" data-id="' + h(pid) + '" title="Change the colour, icon or emoji" aria-label="Change the look of this goal">' + icn + '</button>' +
       '<div class="cv-t"><div class="cv-title">' + h(p.title || '') + '</div><div class="cv-sub">' + sub + '</div></div>' + b +
       '<button type="button" class="cv-edit" data-act="goal-look" data-id="' + h(pid) + '" title="Customize the look" aria-label="Customize the look">' + ic('palette') + '</button></div>';
   }
@@ -6169,7 +6171,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const p = projectById(pid); if (!p) return;
     if (!API.updateProject) { toast('This app version cannot change the colour from here.'); return; }
     let color = colorOf(pid), icon = GOAL_ICONS.indexOf(p.icon) >= 0 ? p.icon : '', iconTouched = false;
-    const g0 = goal(pid); let emoji = lkEmoji(g0), cover = lkCover(g0);
+    const g0 = goal(pid); let emoji = lkEmoji(g0), cover = lkCover(g0), pic = g0.pic || '';
     const hex = /^#[0-9a-f]{6}$/i;
     openModal('<h3>Look of this goal</h3><div class="ci-prev" id="ci-prev"></div>' +
       '<div class="small" style="font-weight:700">Colour</div><div class="swatches" style="margin:6px 0 14px">' + LOOK_COLORS.map(c => '<button type="button" class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>').join('') +
@@ -6180,11 +6182,15 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
         '<input type="text" id="lk-emoji" maxlength="8" placeholder="Type or paste" aria-label="Emoji" value="' + h(emoji) + '" />' + LK_EMOJI.map(e => '<button type="button" class="ci-b" data-e="' + h(e) + '">' + h(e) + '</button>').join('') + '</div>' +
       '<label class="f" style="margin-top:14px">Name in the sidebar<input type="text" id="lk-nav" maxlength="28" placeholder="' + h(String(p.title || '').slice(0, 28)) + '" value="' + h(lkNav(g0)) + '" /></label>' +
       '<div class="small muted">A shorter name so it fits on one line, for example "Math exams". Empty = the full name.</div>' +
+      '<div class="small" style="font-weight:700;margin-top:14px">Picture <span class="muted" style="font-weight:400">(on the goal card and the goal page)</span></div>' +
+        '<div class="pic-row"><div class="pic-prev" id="pic-prev"></div><div class="pic-btns"><label class="btn-text pic-pick">' + ic('plus') + ' <span id="pic-lbl">Choose a picture</span><input type="file" id="pic-file" accept="image/*" hidden /></label><button type="button" class="btn-text" id="pic-rm">Remove</button></div></div>' +
       '<div class="small" style="font-weight:700;margin-top:14px">Goal page header</div><div class="lk-cov" role="group" aria-label="Goal page header">' + LK_COVERS.map(c => '<button type="button" data-cv="' + c[0] + '">' + h(c[1]) + '</button>').join('') + '</div>' +
       '<div class="btns"><button class="btn-primary" data-ok>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
       const draw = () => {
         m.querySelector('#ci-prev').innerHTML = '<span class="gh-ic' + (emoji ? ' gh-emo' : '') + '" style="--gc:' + h(color) + '">' + (emoji ? h(emoji) : icon ? ic('gi_' + icon) : ic('target')) + '</span><span>' + h((m.querySelector('#lk-nav').value.trim()) || p.title || '') + '</span>';
         m.querySelectorAll('[data-cv]').forEach(b => { b.classList.toggle('on', b.dataset.cv === cover); b.setAttribute('aria-pressed', b.dataset.cv === cover ? 'true' : 'false'); });
+        const pp = m.querySelector('#pic-prev'); pp.style.backgroundImage = pic ? 'url("' + pic + '")' : ''; pp.classList.toggle('on', !!pic); pp.innerHTML = pic ? '' : ic('image');
+        m.querySelector('#pic-rm').hidden = !pic; m.querySelector('#pic-lbl').textContent = pic ? 'Change' : 'Choose a picture';
         m.querySelectorAll('[data-e]').forEach(b => b.classList.toggle('on', b.dataset.e === emoji));
         m.querySelectorAll('.sw[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === color.toLowerCase()));
         m.querySelector('.sw-c').classList.toggle('on', !LOOK_COLORS.some(c => c.toLowerCase() === color.toLowerCase()));
@@ -6197,18 +6203,20 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       m.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => { emoji = emoji === b.dataset.e ? '' : b.dataset.e; m.querySelector('#lk-emoji').value = emoji; draw(); }; });
       m.querySelector('#lk-emoji').oninput = e => { emoji = Array.from(e.target.value.trim()).slice(0, 4).join(''); draw(); };
       m.querySelector('#lk-nav').oninput = draw;
+      m.querySelector('#pic-file').onchange = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; const d = await picShrink(f); if (d) { pic = d; draw(); } else toast('That file could not be read as a picture.'); };
+      m.querySelector('#pic-rm').onclick = () => { pic = ''; draw(); };
       m.querySelectorAll('[data-cv]').forEach(b => { b.onclick = () => { cover = b.dataset.cv; draw(); }; });
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-ok]').onclick = async () => {
         const nav = m.querySelector('#lk-nav').value.trim().slice(0, 28);
         closeModal();
         const old = { theme: Object.assign({}, p.theme), icon: p.icon == null ? null : p.icon };
-        const gl = goal(pid), oldG = { emoji: gl.emoji, navName: gl.navName, cover: gl.cover };
-        const setG = async v => { ['emoji', 'navName', 'cover'].forEach(k => { if (v[k] === undefined || v[k] === '') delete gl[k]; else gl[k] = v[k]; }); return saveGoal(pid); };
+        const gl = goal(pid), oldG = { emoji: gl.emoji, navName: gl.navName, cover: gl.cover, pic: gl.pic };
+        const setG = async v => { ['emoji', 'navName', 'cover', 'pic'].forEach(k => { if (v[k] === undefined || v[k] === '') delete gl[k]; else gl[k] = v[k]; }); return saveGoal(pid); };
         const upd = { theme: Object.assign({}, p.theme, { primary: color }) }; if (iconTouched) upd.icon = icon || null;
         const apply = async u => { await API.updateProject(pid, u); p.theme = u.theme; if ('icon' in u) p.icon = u.icon; S.sig = signature(); render(); };
         try {
-          const nv = { emoji: emoji, navName: nav, cover: cover === 'band' ? '' : cover }, same = ['emoji', 'navName', 'cover'].every(k => (nv[k] || '') === (oldG[k] || ''));
+          const nv = { emoji: emoji, navName: nav, cover: cover === 'band' ? '' : cover, pic: pic }, same = ['emoji', 'navName', 'cover', 'pic'].every(k => (nv[k] || '') === (oldG[k] || ''));
           if (!same && !(await setG(nv))) { await setG(oldG); render(); return; }
           await apply(upd);
           toast('Look saved.', { label: 'Undo', fn: async () => { try { if (!same) await setG(oldG); await apply(iconTouched ? old : { theme: old.theme }); } catch (e) { toast('Could not undo: ' + errMsg(e)); } } });
@@ -11039,6 +11047,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const prog = st.ongoing ? r11gCardProg(st) // r11 G4: the weekly target (hours, a number, tasks or times)
       : '<b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + '</b><span class="muted"> · ' + st.pct + '%</span>';
     return '<div class="card goal-card r9-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
+      (g.pic ? '<div class="gc-pic" style="background-image:url(&quot;' + h(g.pic) + '&quot;)" aria-hidden="true"></div>' : '') +
       '<div class="gc-head">' + ring(st.pct, colorOf(p.id), cmp ? 36 : 44) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + (isF ? '<span class="r9-pin" title="Today\'s focus">' + ic('pin') + '</span>' : '') + h(p.title) + '</h3></div>' + badge(st) + '</div>' +
       '<div class="r9-prog"><div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null && live ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
         (st.expected != null && live ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today: ' + st.expected + '%"></div>' : '') + '</div>' +
@@ -17973,7 +17982,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       cmd('Change colour or size', 'look theme compact roomy color accent', () => { S.tab = 'settings'; S.openGoalId = null; render(); const c = view.querySelector('.look-card'); if (c) { try { c.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } r11tFlash(c); } }),
       cmd('Keyboard shortcuts', 'keys help', () => kbHelp()),
       pg('today', 'Today', 'now'), pg('goals', 'Goals', ''), pg('calendar', 'Calendar', 'month'), pg('year', 'Year', 'roadmap heat'), pg('review', 'Week', 'review'), pg('progress', 'Progress', 'stats charts'),
-      pg('planner', 'Planner', 'plan'), pg('chat', 'Chat', 'ai'), pg('history', 'History', 'finished trophy'), pg('guide', 'Guide', 'help'), pg('settings', 'Settings', 'options'),
+      pg('planner', 'Planner', 'plan'), pg('chat', 'Chat', 'ai'), pg('history', 'History', 'finished trophy'), pg('month', 'Month report', 'monthly summary print'), pg('guide', 'Guide', 'help'), pg('settings', 'Settings', 'options'),
     ];
   }
   Object.assign(acts, {
@@ -18003,6 +18012,208 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '.toast .toast-h{opacity:.85;font-weight:500;cursor:pointer;padding:6px 8px;border-radius:6px;text-decoration:underline;text-underline-offset:3px}.toast .toast-h:hover{opacity:1}.uh-list{display:flex;flex-direction:column;max-height:55vh;overflow:auto;margin:4px 0 8px}.uh-r{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--line)}.uh-r:first-child{border-top:none}.uh-t{flex:1;display:flex;flex-direction:column;min-width:0}.uh-t b{font-weight:600;font-size:.9rem}';
     document.head.appendChild(st);
   })();
+  // ---------- 2.49.0: goal picture, goal path, resize tasks in the week, the month in one page ----------
+  ICONS.image = '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 9"/>';
+  // a picture is kept small: at most 720 x 480, as a JPEG, so the goal data stays light (about 30-60 KB)
+  function picShrink(file) {
+    return new Promise(res => {
+      if (!file || !/^image\//.test(file.type || 'image/')) { res(''); return; }
+      const rd = new FileReader();
+      rd.onerror = () => res('');
+      rd.onload = () => {
+        const im = new Image();
+        im.onerror = () => res('');
+        im.onload = () => {
+          try {
+            const k = Math.min(1, 720 / (im.naturalWidth || 1), 480 / (im.naturalHeight || 1));
+            const w = Math.max(1, Math.round(im.naturalWidth * k)), hh = Math.max(1, Math.round(im.naturalHeight * k));
+            const c = document.createElement('canvas'); c.width = w; c.height = hh;
+            const x = c.getContext('2d'); if (!x) { res(''); return; }
+            x.fillStyle = '#fff'; x.fillRect(0, 0, w, hh); x.drawImage(im, 0, 0, w, hh);
+            const d = c.toDataURL('image/jpeg', 0.72); res(/^data:image\//.test(d) ? d : '');
+          } catch (e) { res(''); }
+        };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    });
+  }
+  // the path: start, one stop a sub-goal, the finish; "you are here" sits between the last done stop and the next
+  function gpHtml(pid, g, ms, nextId) {
+    const fd = d => d ? fmtDay(d, { day: 'numeric', month: 'short' }) : 'no date';
+    const nDone = ms.filter(m => m.done).length, here = ms.findIndex(m => !m.done);
+    const stop = (m, i) => {
+      const k = m.done ? 'done' : m.date && m.date < S.today ? 'late' : m.id === nextId ? 'next' : 'up';
+      const tip = m.title + ' · ' + (m.done ? 'done' : m.date ? fmtDay(m.date) + ' (' + sgWhen(m.date) + ')' : 'no date');
+      return (i === here ? '<li class="gp-here" aria-label="You are here"><span>You are here</span></li>' : '') +
+        '<li class="gp-s gp-' + k + '"><button type="button" class="gp-dot" data-act="gp-go" data-id="' + h(m.id) + '" title="' + h(tip) + '" aria-label="' + h(tip) + '">' + (m.done ? ic('check') : String(i + 1)) + '</button>' +
+        '<span class="gp-t" title="' + h(m.title) + '">' + h(m.title) + '</span><span class="gp-d">' + (m.done ? 'done' : h(fd(m.date))) + '</span></li>';
+    };
+    return '<div class="gp" style="--gc:' + h(colorOf(pid)) + '"><ol class="gp-road" aria-label="Path to the goal: ' + nDone + ' of ' + ms.length + ' stops done">' +
+      '<li class="gp-s gp-a"><span class="gp-dot">' + ic('play') + '</span><span class="gp-t">Start</span><span class="gp-d">' + h(g.startDay ? fd(g.startDay) : '') + '</span></li>' +
+      ms.map(stop).join('') +
+      '<li class="gp-s gp-z' + (g.completed ? ' gp-done' : '') + '"><span class="gp-dot">' + ic('flag') + '</span><span class="gp-t">Finish</span><span class="gp-d">' + h(g.deadline && !g.ongoing ? fd(g.deadline) : '') + '</span></li>' +
+      '</ol></div>';
+  }
+  // resize in the week: drag the bottom edge of a task down for more time, up for less (15 min a step)
+  const WK = { drag: null, until: 0 };
+  function wkCan(u) { return u && u.open && !u.arch && !u.timed && !(u.kind === 'parent' && u.subs && u.subs.length); }
+  async function wkSetMin(id, min) {
+    const u = S.unitById[id]; if (!wkCan(u)) return;
+    const was = u.t.timeEstimate || 0, title = u.t.title;
+    try { await API.updateTask(id, { timeEstimate: Math.round(min * 60000) }); } catch (e) { toast('Could not change the time: ' + errMsg(e)); return; }
+    await hardReload();
+    toast('"' + String(title).slice(0, 40) + '" now ' + fmtMin(min) + '.', { label: 'Undo', fn: async () => { try { await API.updateTask(id, { timeEstimate: was }); } catch (e) { /* ignore */ } await hardReload(); } });
+  }
+  function wkDecorate() {
+    if (S.tab !== 'calendar' || S.calMode !== 'week') return;
+    view.querySelectorAll('.grid.week .chip[data-task]').forEach(c => {
+      const u = S.unitById[c.dataset.task]; if (!wkCan(u) || c.querySelector('.chip-rz')) return;
+      c.classList.add('wk-rs');
+      c.innerHTML = '<span class="chip-tt">' + c.innerHTML + '</span><span class="chip-m">' + (u.min ? fmtMin(u.min) : 'no time') + '</span><span class="chip-rz" title="Drag up or down to change the time (or Shift + arrow keys)" aria-hidden="true"></span>';
+      c.setAttribute('aria-description', 'Shift and arrow up or down changes the time by 15 minutes');
+    });
+  }
+  document.addEventListener('pointerdown', e => {
+    const rz = e.target.closest && e.target.closest('.chip-rz'); if (!rz) return;
+    const c = rz.closest('.chip'), u = c && S.unitById[c.dataset.task]; if (!wkCan(u)) return;
+    e.preventDefault(); e.stopPropagation();
+    WK.drag = { c, id: u.id, y: e.clientY, m0: u.min || 0, m: u.min || 0, h0: c.offsetHeight };
+    c.draggable = false; c.classList.add('wk-drag');
+    try { rz.setPointerCapture(e.pointerId); } catch (e2) { /* ignore */ }
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const d = WK.drag; if (!d) return;
+    const steps = Math.round((e.clientY - d.y) / 12);
+    d.m = Math.max(5, Math.min(720, steps ? Math.round((d.m0 + steps * 15) / 15) * 15 || 15 : d.m0));
+    d.c.style.minHeight = Math.max(d.h0, d.h0 + steps * 12) + 'px';
+    const t = d.c.querySelector('.chip-m'); if (t) t.textContent = fmtMin(d.m);
+  }, true);
+  const wkEnd = () => {
+    const d = WK.drag; if (!d) return; WK.drag = null; WK.until = Date.now() + 400;
+    d.c.classList.remove('wk-drag'); d.c.style.minHeight = ''; d.c.draggable = true;
+    if (d.m !== d.m0) wkSetMin(d.id, d.m);
+  };
+  document.addEventListener('pointerup', wkEnd, true);
+  document.addEventListener('pointercancel', wkEnd, true);
+  document.addEventListener('click', e => { if (Date.now() < WK.until && e.target.closest && e.target.closest('.chip')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', e => {
+    if (!e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const c = e.target.closest && e.target.closest('.chip.wk-rs'), u = c && S.unitById[c.dataset.task]; if (!wkCan(u)) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = u.id, m = Math.max(5, Math.min(720, Math.round(((u.min || 0) + (e.key === 'ArrowDown' ? 15 : -15)) / 15) * 15 || 15));
+    if (m !== u.min) wkSetMin(id, m).then(() => { const n = view.querySelector('.chip[data-task="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); if (n) n.focus(); });
+  }, true);
+  // the month in one page
+  function mpRange(anchor) { return r16Range('month', anchor); }
+  function mpData(anchor) {
+    const [a, b] = mpRange(anchor), pids = allGoalProjects().map(p => p.id);
+    const R = r16ReportData(a, b, pids, false);
+    const fin = allGoalProjects().filter(p => { const g = goal(p.id); return g.completed && g.completedOn && g.completedOn >= a && g.completedOn <= b; });
+    const upto = b < S.today ? b : S.today, active = Object.keys(R.per).filter(d => R.per[d] >= 60000 && d >= a && d <= b).length;
+    return { a, b, R, fin, active, upto, past: a <= S.today ? diffDays(a, upto) + 1 : 0 };
+  }
+  function renderMonth() {
+    const anc = S.mpAnchor || S.today, D = mpData(anc), R = D.R, a = D.a;
+    const prev = mpData(addDays(a, -1)), pm = fmtDay(prev.a, { month: 'long' });
+    const name = fmtDay(a, { month: 'long', year: 'numeric' }), isNow = a.slice(0, 7) === S.today.slice(0, 7);
+    const tN = R.gs.reduce((x, g) => x + g.tasks.length, 0), sN = R.gs.reduce((x, g) => x + g.sg.length, 0);
+    const ptN = prev.R.gs.reduce((x, g) => x + g.tasks.length, 0);
+    const dl = (now, was, f) => { if (!was && !now) return ''; const d = now - was; if (Math.abs(d) < 1e-9) return '<span class="mp-dl muted">same as ' + h(pm) + '</span>'; return '<span class="mp-dl ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '−') + h(f(Math.abs(d))) + ' vs ' + h(pm) + '</span>'; };
+    const tile = (big, lbl, extra) => '<div class="mp-tile"><b>' + big + '</b><span>' + lbl + '</span>' + (extra || '') + '</div>';
+    let s = '<div class="mp-page"><div class="mp-head"><button class="btn-text ib" data-act="mp-prev" aria-label="Previous month">' + ic('left') + '</button><h2>' + h(name) + '</h2>' +
+      '<button class="btn-text ib" data-act="mp-next" aria-label="Next month"' + (isNow ? ' disabled' : '') + '>' + ic('right') + '</button>' + (isNow ? '' : '<button class="btn-text" data-act="mp-now">This month</button>') +
+      '<span class="spacer"></span><button class="btn-text mp-noprint" data-act="mp-print">' + ic('list') + ' Print</button><button class="btn-text mp-noprint" data-act="mp-save">' + ic('note') + ' Save a copy</button></div>';
+    s += '<div class="mp-tiles">' +
+      tile(h(fmtMin(R.allMs / 60000)), 'time recorded', dl(R.allMs / 60000, prev.R.allMs / 60000, fmtMin)) +
+      tile(String(tN), 'tasks done', dl(tN, ptN, String)) +
+      tile(String(sN), sN === 1 ? 'sub-goal reached' : 'sub-goals reached') +
+      tile(String(D.fin.length), D.fin.length === 1 ? 'goal finished' : 'goals finished') +
+      tile(D.active + '<small> / ' + (D.past || R.days) + '</small>', 'days with 1 min or more') +
+      tile(R.best ? h(fmtDay(R.best, { weekday: 'short', day: 'numeric' })) : '–', R.best ? 'best day, ' + h(fmtMin(R.per[R.best] / 60000)) : 'no time yet') + '</div>';
+    // the month as squares
+    const first = wkStart(a), maxMs = Math.max(1, ...Object.keys(R.per).map(d => R.per[d]));
+    let cal = '<div class="mp-cal" role="img" aria-label="' + h('Time per day in ' + name) + '">' + Array.from({ length: 7 }, (_, i) => '<i class="mp-dw">' + h(fmtDay(addDays(first, i), { weekday: 'narrow' })) + '</i>').join('');
+    for (let d = first; d <= D.b || diffDays(first, d) % 7; d = addDays(d, 1)) {
+      const inM = d >= a && d <= D.b, ms = inM ? R.per[d] || 0 : 0, lv = ms ? Math.max(14, Math.round(ms / maxMs * 100)) : 0;
+      cal += '<span class="mp-c' + (inM ? '' : ' out') + (d === S.today ? ' now' : '') + (d > S.today ? ' fut' : '') + '" style="--lv:' + lv + '%" title="' + h(fmtDay(d) + (inM ? ': ' + (ms ? fmtMin(ms / 60000) : 'nothing recorded') : '')) + '">' + (inM ? +d.slice(8) : '') + '</span>';
+    }
+    cal += '</div>';
+    const gs = R.gs.filter(x => x.ms > 0 || x.tasks.length || x.sg.length).sort((x, z) => z.ms - x.ms || z.tasks.length - x.tasks.length);
+    const mx = Math.max(1, ...gs.map(x => x.ms));
+    const rows = gs.map(x => {
+      const tg = x.target > 0 ? '<span class="mp-tg ' + (x.val >= x.target ? 'ok' : '') + '">' + Math.round(x.val / x.target * 100) + '% of target</span>' : '';
+      return '<button type="button" class="mp-g" data-act="open-goal" data-id="' + h(x.p.id) + '" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="mp-gt"><span class="dot"></span><b>' + h(x.p.title) + '</b></span>' +
+        '<span class="mp-bar"><i style="width:' + Math.max(x.ms ? 3 : 0, Math.round(x.ms / mx * 100)) + '%"></i></span><span class="mp-gn">' + h(fmtMin(x.ms / 60000)) + '</span>' +
+        '<span class="mp-gx small muted">' + x.tasks.length + ' task' + (x.tasks.length === 1 ? '' : 's') + (x.sg.length ? ' · ' + x.sg.length + ' sub-goal' + (x.sg.length === 1 ? '' : 's') : '') + (tg ? ' · ' + tg : '') + '</span></button>';
+    }).join('');
+    s += '<div class="mp-grid"><div class="card mp-sq"><h4>' + ic('calendar') + ' Day by day</h4>' + cal + '<div class="small muted mp-leg">Darker = more time that day.</div></div>' +
+      '<div class="card mp-gs"><h4>' + ic('target') + ' Goals</h4>' + (rows || '<div class="muted small">No time or tasks on goals this month yet.</div>') + '</div></div>';
+    const wins = [];
+    D.fin.forEach(p => wins.push('<li>' + ic('trophy') + ' <b>' + h(p.title) + '</b> finished <span class="muted">· ' + h(fmtDay(goal(p.id).completedOn, { day: 'numeric', month: 'short' })) + '</span></li>'));
+    R.gs.forEach(x => x.sg.forEach(m => wins.push('<li>' + ic('milestone') + ' ' + h(m.title) + ' <span class="muted">· ' + h(x.p.title) + ', ' + h(fmtDay(m.done, { day: 'numeric', month: 'short' })) + '</span></li>')));
+    s += '<div class="card mp-wins"><h4>' + ic('star') + ' Wins this month</h4>' + (wins.length ? '<ul>' + wins.join('') + '</ul>' : '<div class="muted small">' + (isNow ? 'Sub-goals you reach and goals you finish show up here.' : 'No sub-goals reached or goals finished that month.') + '</div>') + '</div>';
+    view.innerHTML = s + '</div>';
+  }
+  function mpPrint() {
+    const pg = view.querySelector('.mp-page'); if (!pg) return;
+    let root = document.getElementById('print-root');
+    if (!root) { root = document.createElement('div'); root.id = 'print-root'; document.body.appendChild(root); }
+    root.innerHTML = '<div class="mp-page mp-pr">' + pg.innerHTML + '</div>';
+    try { if (typeof window.print !== 'function') throw new Error('no'); window.print(); } catch (e) { toast('Printing is blocked here. Use "Save a copy" and print that file.'); }
+  }
+  Object.assign(acts, {
+    'gp-go': el => { const c = view.querySelector('.sg[data-sg="' + (window.CSS && CSS.escape ? CSS.escape(el.dataset.id) : el.dataset.id) + '"]'); if (c) { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } c.classList.add('gp-flash'); setTimeout(() => c.classList.remove('gp-flash'), 1400); } },
+    'mp-open': () => { if (S.tab === 'review' && S.reviewAnchor) S.mpAnchor = S.reviewAnchor; S.tab = 'month'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
+    'mp-prev': () => { S.mpAnchor = addDays(mpRange(S.mpAnchor || S.today)[0], -1); render(); },
+    'mp-next': () => { const n = addDays(mpRange(S.mpAnchor || S.today)[1], 1); if (n.slice(0, 7) <= S.today.slice(0, 7)) { S.mpAnchor = n.slice(0, 7) === S.today.slice(0, 7) ? S.today : n; render(); } },
+    'mp-now': () => { S.mpAnchor = S.today; render(); },
+    'mp-print': () => mpPrint(),
+    'mp-save': () => { const [a, b] = mpRange(S.mpAnchor || S.today), pids = allGoalProjects().filter(p => spentMs(p.id, a, b) > 0 || !goal(p.id).archived).map(p => p.id); const name = 'Report ' + a.slice(0, 7) + '.html'; if (downloadText(name, r16ReportHtml(a, b, pids, false))) toast('Saved "' + name + '". It stays on this device.'); else toast('This window could not save the file.'); },
+  });
+  render = (orig => function () {
+    const r = orig.apply(null, arguments);
+    try { wkDecorate(); } catch (e) { /* ignore */ }
+    try {
+      if (S.tab === 'review') { const hd = view.querySelector('.cal-head'); if (hd && !hd.querySelector('[data-act=mp-open]')) hd.insertAdjacentHTML('beforeend', '<button class="btn-text" data-act="mp-open" title="The whole month on one page">' + ic('calendar') + ' Month report</button>'); }
+    } catch (e) { /* ignore */ }
+    return r;
+  })(render);
+  (function p49Css() {
+    const st = document.createElement('style');
+    st.textContent = '.pic-row{display:flex;align-items:center;gap:12px;margin:6px 0 4px}.pic-prev{width:120px;height:64px;border-radius:10px;background:var(--hover) center/cover no-repeat;display:grid;place-items:center;color:var(--text-color-muted);flex:none;border:1px dashed var(--line)}.pic-prev.on{border-style:solid}' +
+      '.pic-btns{display:flex;flex-wrap:wrap;gap:4px}.pic-pick{cursor:pointer;display:inline-flex;align-items:center;gap:4px}' +
+      '.r9-card .gc-pic{height:88px;margin:-18px -20px 12px;background:center/cover no-repeat;border-radius:9px 9px 0 0}.r9-card.sz-compact .gc-pic{height:54px;margin-bottom:8px}' +
+      '.gc-cover.cv-pic{background:linear-gradient(90deg,rgba(0,0,0,.66) 0%,rgba(0,0,0,.38) 55%,rgba(0,0,0,.12) 100%),var(--pic) center/cover no-repeat;min-height:150px;text-shadow:0 1px 3px rgba(0,0,0,.4)}' +
+      '.gp{overflow-x:auto;margin:2px -4px 12px;padding:4px 4px 2px}.gp-road{list-style:none;margin:0;padding:0;display:flex;min-width:max-content}' +
+      '.gp-s{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;width:104px;flex:none}' +
+      '.gp-s::before{content:"";position:absolute;top:17px;left:-50%;right:50%;height:4px;background:color-mix(in srgb,var(--gc) 22%,var(--line));z-index:0}.gp-a::before{display:none}' +
+      '.gp-s.gp-done::before,.gp-s.gp-z.gp-done::before{background:var(--gc)}' +
+      '.gp-dot{position:relative;z-index:1;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:inherit;font-weight:700;font-size:.9rem;border:3px solid color-mix(in srgb,var(--gc) 40%,var(--line));background:var(--surface);color:var(--text-color-muted);padding:0;cursor:default}' +
+      'button.gp-dot{cursor:pointer}button.gp-dot:hover{transform:scale(1.08)}.gp-dot .ic{width:17px;height:17px}' +
+      '.gp-done .gp-dot{background:var(--gc);border-color:var(--gc);color:#fff}.gp-next .gp-dot{border-color:var(--gc);color:var(--gc);box-shadow:0 0 0 5px color-mix(in srgb,var(--gc) 20%,transparent)}' +
+      '.gp-late .gp-dot{border-color:#d93025;color:#d93025}.gp-a .gp-dot,.gp-z .gp-dot{border-style:dashed}.gp-z.gp-done .gp-dot{border-style:solid}' +
+      '.gp-t{margin-top:6px;font-size:.82rem;font-weight:600;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gp-d{font-size:.72rem;color:var(--text-color-muted)}.gp-next .gp-t{color:var(--gc)}.gp-late .gp-d{color:#d93025}' +
+      '.gp-here{position:relative;width:0;flex:none;z-index:2}.gp-here span{position:absolute;top:-2px;left:0;transform:translateX(-50%);white-space:nowrap;font-size:.66rem;font-weight:700;background:var(--gc);color:#fff;border-radius:99px;padding:1px 7px}' +
+      '.sg.gp-flash{outline:3px solid var(--gc);outline-offset:2px;transition:outline-color .3s}' +
+      '.chip.wk-rs{position:relative;display:flex;flex-direction:column;align-items:stretch;padding-bottom:9px}.chip.wk-rs .chip-tt{overflow:hidden;text-overflow:ellipsis}.chip-m{font-size:.7rem;opacity:.75;font-weight:600}' +
+      '.chip-rz{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize;touch-action:none;border-radius:0 0 8px 8px}.chip-rz::after{content:"";position:absolute;left:50%;bottom:3px;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:currentColor;opacity:.3}' +
+      '.chip.wk-rs:hover .chip-rz::after,.chip.wk-drag .chip-rz::after{opacity:.75}.chip.wk-drag{outline:2px solid var(--pri);z-index:3}' +
+      '.mp-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}.mp-head h2{margin:0 6px;font-size:1.45rem}' +
+      '.mp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.mp-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}' +
+      '.mp-tile b{font-size:1.5rem;line-height:1.15}.mp-tile b small{font-size:.85rem;color:var(--text-color-muted);font-weight:500}.mp-tile>span{font-size:.8rem;color:var(--text-color-muted)}.mp-dl{font-size:.74rem;font-weight:600}.mp-dl.up{color:#1e8e3e}.mp-dl.dn{color:#c5221f}' +
+      '.mp-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px;margin-bottom:14px;align-items:start}@media (max-width:760px){.mp-grid{grid-template-columns:1fr}}' +
+      '.mp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.mp-dw{font-style:normal;font-size:.7rem;text-align:center;color:var(--text-color-muted)}' +
+      '.mp-c{aspect-ratio:1;border-radius:7px;display:grid;place-items:center;font-size:.74rem;background:color-mix(in srgb,var(--pri) var(--lv),var(--hover));color:var(--text-color)}.mp-c.out{background:none}.mp-c.fut{opacity:.45}.mp-c.now{outline:2px solid var(--text-color);outline-offset:1px}' +
+      '.mp-leg{margin-top:8px}.mp-gs{display:flex;flex-direction:column}.mp-g{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;grid-template-areas:"t b n" "x x x";gap:2px 10px;align-items:center;text-align:left;border:none;background:none;color:inherit;font:inherit;padding:8px 6px;border-radius:10px;cursor:pointer;border-top:1px solid var(--line)}' +
+      '.mp-g:first-of-type{border-top:none}.mp-g:hover{background:var(--hover)}.mp-gt{grid-area:t;display:flex;align-items:center;gap:7px;min-width:0}.mp-gt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mp-gt .dot{width:9px;height:9px;border-radius:50%;background:var(--gc);flex:none}' +
+      '.mp-bar{grid-area:b;height:8px;border-radius:5px;background:var(--hover);overflow:hidden}.mp-bar i{display:block;height:100%;background:var(--gc);border-radius:5px}.mp-gn{grid-area:n;font-weight:700;font-size:.9rem;white-space:nowrap}.mp-gx{grid-area:x;padding-left:16px}.mp-tg.ok{color:#1e8e3e;font-weight:600}' +
+      '@media (max-width:520px){.mp-g{grid-template-columns:1fr auto;grid-template-areas:"t n" "b b" "x x"}.mp-gx{padding-left:16px}}' +
+      '.mp-wins ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mp-wins li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.mp-wins li .ic{width:16px;height:16px;color:var(--pri)}' +
+      '#print-root .mp-page{color:#111}#print-root .mp-noprint,#print-root .mp-head .ib,#print-root .mp-head [data-act=mp-now]{display:none}#print-root .card,#print-root .mp-tile{break-inside:avoid;box-shadow:none}#print-root .mp-c{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print-root .mp-bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+    document.head.appendChild(st);
+  })();
+
   // ---------- round 21: celebrations (owner's request: a finish should feel good and push you on) ----------
   // Settings → Celebrations: with sound (default), animation only, or off. Reduced motion keeps the sound, drops the confetti.
   function r21Mode() { const c = S.set.cheer; return c === 'off' || c === 'quiet' ? c : 'sound'; }
