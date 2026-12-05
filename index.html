@@ -11046,7 +11046,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const iss = live ? lkIssue(p.id, st) : '';
     const prog = st.ongoing ? r11gCardProg(st) // r11 G4: the weekly target (hours, a number, tasks or times)
       : '<b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(stUnit(st)) + '</b><span class="muted"> · ' + st.pct + '%</span>';
-    return '<div class="card goal-card r9-card sz-' + size + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
+    return '<div class="card goal-card r9-card sz-' + size + (g.pic ? ' has-pic' : '') + (g.paused ? ' parked' : '') + (isF ? ' is-focus' : '') + '" role="button" tabindex="0" draggable="true" style="--gc:' + h(colorOf(p.id)) + '" data-act="open-goal" data-id="' + pid + '">' +
       (g.pic ? '<div class="gc-pic" style="background-image:url(&quot;' + h(g.pic) + '&quot;)" aria-hidden="true"></div>' : '') +
       '<div class="gc-head">' + ring(st.pct, colorOf(p.id), cmp ? 36 : 44) + '<div class="gc-t"><h3 title="' + h(p.title) + '">' + (isF ? '<span class="r9-pin" title="Today\'s focus">' + ic('pin') + '</span>' : '') + h(p.title) + '</h3></div>' + badge(st) + '</div>' +
       '<div class="r9-prog"><div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null && live ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
@@ -18105,26 +18105,26 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (m !== u.min) wkSetMin(id, m).then(() => { const n = view.querySelector('.chip[data-task="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); if (n) n.focus(); });
   }, true);
   // the month in one page
-  function mpRange(anchor) { return r16Range('month', anchor); }
-  function mpData(anchor) {
-    const [a, b] = mpRange(anchor), pids = allGoalProjects().map(p => p.id);
+  function mrRange(anchor) { return r16Range('month', anchor); }
+  function mrData(anchor) {
+    const [a, b] = mrRange(anchor), pids = allGoalProjects().map(p => p.id);
     const R = r16ReportData(a, b, pids, false);
     const fin = allGoalProjects().filter(p => { const g = goal(p.id); return g.completed && g.completedOn && g.completedOn >= a && g.completedOn <= b; });
     const upto = b < S.today ? b : S.today, active = Object.keys(R.per).filter(d => R.per[d] >= 60000 && d >= a && d <= b).length;
     return { a, b, R, fin, active, upto, past: a <= S.today ? diffDays(a, upto) + 1 : 0 };
   }
   function renderMonth() {
-    const anc = S.mpAnchor || S.today, D = mpData(anc), R = D.R, a = D.a;
-    const prev = mpData(addDays(a, -1)), pm = fmtDay(prev.a, { month: 'long' });
+    const anc = S.mrAnchor || S.today, D = mrData(anc), R = D.R, a = D.a;
+    const prev = mrData(addDays(a, -1)), pm = fmtDay(prev.a, { month: 'long' });
     const name = fmtDay(a, { month: 'long', year: 'numeric' }), isNow = a.slice(0, 7) === S.today.slice(0, 7);
     const tN = R.gs.reduce((x, g) => x + g.tasks.length, 0), sN = R.gs.reduce((x, g) => x + g.sg.length, 0);
     const ptN = prev.R.gs.reduce((x, g) => x + g.tasks.length, 0);
-    const dl = (now, was, f) => { if (!was && !now) return ''; const d = now - was; if (Math.abs(d) < 1e-9) return '<span class="mp-dl muted">same as ' + h(pm) + '</span>'; return '<span class="mp-dl ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '−') + h(f(Math.abs(d))) + ' vs ' + h(pm) + '</span>'; };
-    const tile = (big, lbl, extra) => '<div class="mp-tile"><b>' + big + '</b><span>' + lbl + '</span>' + (extra || '') + '</div>';
-    let s = '<div class="mp-page"><div class="mp-head"><button class="btn-text ib" data-act="mp-prev" aria-label="Previous month">' + ic('left') + '</button><h2>' + h(name) + '</h2>' +
-      '<button class="btn-text ib" data-act="mp-next" aria-label="Next month"' + (isNow ? ' disabled' : '') + '>' + ic('right') + '</button>' + (isNow ? '' : '<button class="btn-text" data-act="mp-now">This month</button>') +
-      '<span class="spacer"></span><button class="btn-text mp-noprint" data-act="mp-print">' + ic('list') + ' Print</button><button class="btn-text mp-noprint" data-act="mp-save">' + ic('note') + ' Save a copy</button></div>';
-    s += '<div class="mp-tiles">' +
+    const dl = (now, was, f) => { if (!was && !now) return ''; const d = now - was; if (Math.abs(d) < 1e-9) return '<span class="mr-dl muted">same as ' + h(pm) + '</span>'; return '<span class="mr-dl ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '−') + h(f(Math.abs(d))) + ' vs ' + h(pm) + '</span>'; };
+    const tile = (big, lbl, extra) => '<div class="mr-tile"><b>' + big + '</b><span>' + lbl + '</span>' + (extra || '') + '</div>';
+    let s = '<div class="mr-page"><div class="mr-head"><button class="btn-text ib" data-act="mr-prev" aria-label="Previous month">' + ic('left') + '</button><h2>' + h(name) + '</h2>' +
+      '<button class="btn-text ib" data-act="mr-next" aria-label="Next month"' + (isNow ? ' disabled' : '') + '>' + ic('right') + '</button>' + (isNow ? '' : '<button class="btn-text" data-act="mr-now">This month</button>') +
+      '<span class="spacer"></span><button class="btn-text mr-noprint" data-act="mr-print">' + ic('list') + ' Print</button><button class="btn-text mr-noprint" data-act="mr-save">' + ic('note') + ' Save a copy</button></div>';
+    s += '<div class="mr-tiles">' +
       tile(h(fmtMin(R.allMs / 60000)), 'time recorded', dl(R.allMs / 60000, prev.R.allMs / 60000, fmtMin)) +
       tile(String(tN), 'tasks done', dl(tN, ptN, String)) +
       tile(String(sN), sN === 1 ? 'sub-goal reached' : 'sub-goals reached') +
@@ -18133,49 +18133,49 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       tile(R.best ? h(fmtDay(R.best, { weekday: 'short', day: 'numeric' })) : '–', R.best ? 'best day, ' + h(fmtMin(R.per[R.best] / 60000)) : 'no time yet') + '</div>';
     // the month as squares
     const first = wkStart(a), maxMs = Math.max(1, ...Object.keys(R.per).map(d => R.per[d]));
-    let cal = '<div class="mp-cal" role="img" aria-label="' + h('Time per day in ' + name) + '">' + Array.from({ length: 7 }, (_, i) => '<i class="mp-dw">' + h(fmtDay(addDays(first, i), { weekday: 'narrow' })) + '</i>').join('');
+    let cal = '<div class="mr-cal" role="img" aria-label="' + h('Time per day in ' + name) + '">' + Array.from({ length: 7 }, (_, i) => '<i class="mr-dw">' + h(fmtDay(addDays(first, i), { weekday: 'narrow' })) + '</i>').join('');
     for (let d = first; d <= D.b || diffDays(first, d) % 7; d = addDays(d, 1)) {
       const inM = d >= a && d <= D.b, ms = inM ? R.per[d] || 0 : 0, lv = ms ? Math.max(14, Math.round(ms / maxMs * 100)) : 0;
-      cal += '<span class="mp-c' + (inM ? '' : ' out') + (d === S.today ? ' now' : '') + (d > S.today ? ' fut' : '') + '" style="--lv:' + lv + '%" title="' + h(fmtDay(d) + (inM ? ': ' + (ms ? fmtMin(ms / 60000) : 'nothing recorded') : '')) + '">' + (inM ? +d.slice(8) : '') + '</span>';
+      cal += '<span class="mr-c' + (inM ? '' : ' out') + (d === S.today ? ' now' : '') + (d > S.today ? ' fut' : '') + '" style="--lv:' + lv + '%" title="' + h(fmtDay(d) + (inM ? ': ' + (ms ? fmtMin(ms / 60000) : 'nothing recorded') : '')) + '">' + (inM ? +d.slice(8) : '') + '</span>';
     }
     cal += '</div>';
     const gs = R.gs.filter(x => x.ms > 0 || x.tasks.length || x.sg.length).sort((x, z) => z.ms - x.ms || z.tasks.length - x.tasks.length);
     const mx = Math.max(1, ...gs.map(x => x.ms));
     const rows = gs.map(x => {
-      const tg = x.target > 0 ? '<span class="mp-tg ' + (x.val >= x.target ? 'ok' : '') + '">' + Math.round(x.val / x.target * 100) + '% of target</span>' : '';
-      return '<button type="button" class="mp-g" data-act="open-goal" data-id="' + h(x.p.id) + '" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="mp-gt"><span class="dot"></span><b>' + h(x.p.title) + '</b></span>' +
-        '<span class="mp-bar"><i style="width:' + Math.max(x.ms ? 3 : 0, Math.round(x.ms / mx * 100)) + '%"></i></span><span class="mp-gn">' + h(fmtMin(x.ms / 60000)) + '</span>' +
-        '<span class="mp-gx small muted">' + x.tasks.length + ' task' + (x.tasks.length === 1 ? '' : 's') + (x.sg.length ? ' · ' + x.sg.length + ' sub-goal' + (x.sg.length === 1 ? '' : 's') : '') + (tg ? ' · ' + tg : '') + '</span></button>';
+      const tg = x.target > 0 ? '<span class="mr-tg ' + (x.val >= x.target ? 'ok' : '') + '">' + Math.round(x.val / x.target * 100) + '% of target</span>' : '';
+      return '<button type="button" class="mr-g" data-act="open-goal" data-id="' + h(x.p.id) + '" style="--gc:' + h(colorOf(x.p.id)) + '"><span class="mr-gt"><span class="dot"></span><b>' + h(x.p.title) + '</b></span>' +
+        '<span class="mr-bar"><i style="width:' + Math.max(x.ms ? 3 : 0, Math.round(x.ms / mx * 100)) + '%"></i></span><span class="mr-gn">' + h(fmtMin(x.ms / 60000)) + '</span>' +
+        '<span class="mr-gx small muted">' + x.tasks.length + ' task' + (x.tasks.length === 1 ? '' : 's') + (x.sg.length ? ' · ' + x.sg.length + ' sub-goal' + (x.sg.length === 1 ? '' : 's') : '') + (tg ? ' · ' + tg : '') + '</span></button>';
     }).join('');
-    s += '<div class="mp-grid"><div class="card mp-sq"><h4>' + ic('calendar') + ' Day by day</h4>' + cal + '<div class="small muted mp-leg">Darker = more time that day.</div></div>' +
-      '<div class="card mp-gs"><h4>' + ic('target') + ' Goals</h4>' + (rows || '<div class="muted small">No time or tasks on goals this month yet.</div>') + '</div></div>';
+    s += '<div class="mr-grid"><div class="card mr-sq"><h4>' + ic('calendar') + ' Day by day</h4>' + cal + '<div class="small muted mr-leg">Darker = more time that day.</div></div>' +
+      '<div class="card mr-gs"><h4>' + ic('target') + ' Goals</h4>' + (rows || '<div class="muted small">No time or tasks on goals this month yet.</div>') + '</div></div>';
     const wins = [];
     D.fin.forEach(p => wins.push('<li>' + ic('trophy') + ' <b>' + h(p.title) + '</b> finished <span class="muted">· ' + h(fmtDay(goal(p.id).completedOn, { day: 'numeric', month: 'short' })) + '</span></li>'));
     R.gs.forEach(x => x.sg.forEach(m => wins.push('<li>' + ic('milestone') + ' ' + h(m.title) + ' <span class="muted">· ' + h(x.p.title) + ', ' + h(fmtDay(m.done, { day: 'numeric', month: 'short' })) + '</span></li>')));
-    s += '<div class="card mp-wins"><h4>' + ic('star') + ' Wins this month</h4>' + (wins.length ? '<ul>' + wins.join('') + '</ul>' : '<div class="muted small">' + (isNow ? 'Sub-goals you reach and goals you finish show up here.' : 'No sub-goals reached or goals finished that month.') + '</div>') + '</div>';
+    s += '<div class="card mr-wins"><h4>' + ic('star') + ' Wins this month</h4>' + (wins.length ? '<ul>' + wins.join('') + '</ul>' : '<div class="muted small">' + (isNow ? 'Sub-goals you reach and goals you finish show up here.' : 'No sub-goals reached or goals finished that month.') + '</div>') + '</div>';
     view.innerHTML = s + '</div>';
   }
-  function mpPrint() {
-    const pg = view.querySelector('.mp-page'); if (!pg) return;
+  function mrPrint() {
+    const pg = view.querySelector('.mr-page'); if (!pg) return;
     let root = document.getElementById('print-root');
     if (!root) { root = document.createElement('div'); root.id = 'print-root'; document.body.appendChild(root); }
-    root.innerHTML = '<div class="mp-page mp-pr">' + pg.innerHTML + '</div>';
+    root.innerHTML = '<div class="mr-page mr-pr">' + pg.innerHTML + '</div>';
     try { if (typeof window.print !== 'function') throw new Error('no'); window.print(); } catch (e) { toast('Printing is blocked here. Use "Save a copy" and print that file.'); }
   }
   Object.assign(acts, {
     'gp-go': el => { const c = view.querySelector('.sg[data-sg="' + (window.CSS && CSS.escape ? CSS.escape(el.dataset.id) : el.dataset.id) + '"]'); if (c) { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } c.classList.add('gp-flash'); setTimeout(() => c.classList.remove('gp-flash'), 1400); } },
-    'mp-open': () => { if (S.tab === 'review' && S.reviewAnchor) S.mpAnchor = S.reviewAnchor; S.tab = 'month'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
-    'mp-prev': () => { S.mpAnchor = addDays(mpRange(S.mpAnchor || S.today)[0], -1); render(); },
-    'mp-next': () => { const n = addDays(mpRange(S.mpAnchor || S.today)[1], 1); if (n.slice(0, 7) <= S.today.slice(0, 7)) { S.mpAnchor = n.slice(0, 7) === S.today.slice(0, 7) ? S.today : n; render(); } },
-    'mp-now': () => { S.mpAnchor = S.today; render(); },
-    'mp-print': () => mpPrint(),
-    'mp-save': () => { const [a, b] = mpRange(S.mpAnchor || S.today), pids = allGoalProjects().filter(p => spentMs(p.id, a, b) > 0 || !goal(p.id).archived).map(p => p.id); const name = 'Report ' + a.slice(0, 7) + '.html'; if (downloadText(name, r16ReportHtml(a, b, pids, false))) toast('Saved "' + name + '". It stays on this device.'); else toast('This window could not save the file.'); },
+    'mr-open': () => { if (S.tab === 'review' && S.reviewAnchor) S.mrAnchor = S.reviewAnchor; S.tab = 'month'; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } },
+    'mr-prev': () => { S.mrAnchor = addDays(mrRange(S.mrAnchor || S.today)[0], -1); render(); },
+    'mr-next': () => { const n = addDays(mrRange(S.mrAnchor || S.today)[1], 1); if (n.slice(0, 7) <= S.today.slice(0, 7)) { S.mrAnchor = n.slice(0, 7) === S.today.slice(0, 7) ? S.today : n; render(); } },
+    'mr-now': () => { S.mrAnchor = S.today; render(); },
+    'mr-print': () => mrPrint(),
+    'mr-save': () => { const [a, b] = mrRange(S.mrAnchor || S.today), pids = allGoalProjects().filter(p => spentMs(p.id, a, b) > 0 || !goal(p.id).archived).map(p => p.id); const name = 'Report ' + a.slice(0, 7) + '.html'; if (downloadText(name, r16ReportHtml(a, b, pids, false))) toast('Saved "' + name + '". It stays on this device.'); else toast('This window could not save the file.'); },
   });
   render = (orig => function () {
     const r = orig.apply(null, arguments);
     try { wkDecorate(); } catch (e) { /* ignore */ }
     try {
-      if (S.tab === 'review') { const hd = view.querySelector('.cal-head'); if (hd && !hd.querySelector('[data-act=mp-open]')) hd.insertAdjacentHTML('beforeend', '<button class="btn-text" data-act="mp-open" title="The whole month on one page">' + ic('calendar') + ' Month report</button>'); }
+      if (S.tab === 'review') { const hd = view.querySelector('.cal-head'); if (hd && !hd.querySelector('[data-act=mr-open]')) hd.insertAdjacentHTML('beforeend', '<button class="btn-text" data-act="mr-open" title="The whole month on one page">' + ic('calendar') + ' Month report</button>'); }
     } catch (e) { /* ignore */ }
     return r;
   })(render);
@@ -18183,7 +18183,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const st = document.createElement('style');
     st.textContent = '.pic-row{display:flex;align-items:center;gap:12px;margin:6px 0 4px}.pic-prev{width:120px;height:64px;border-radius:10px;background:var(--hover) center/cover no-repeat;display:grid;place-items:center;color:var(--text-color-muted);flex:none;border:1px dashed var(--line)}.pic-prev.on{border-style:solid}' +
       '.pic-btns{display:flex;flex-wrap:wrap;gap:4px}.pic-pick{cursor:pointer;display:inline-flex;align-items:center;gap:4px}' +
-      '.r9-card .gc-pic{height:88px;margin:-18px -20px 12px;background:center/cover no-repeat;border-radius:9px 9px 0 0}.r9-card.sz-compact .gc-pic{height:54px;margin-bottom:8px}' +
+      '.r9-card.has-pic{overflow:hidden;padding-top:0}.r9-card .gc-pic{height:88px;margin:0 -60px 12px;background:center/cover no-repeat}.r9-card.sz-compact .gc-pic{height:54px;margin-bottom:8px}' +
       '.gc-cover.cv-pic{background:linear-gradient(90deg,rgba(0,0,0,.66) 0%,rgba(0,0,0,.38) 55%,rgba(0,0,0,.12) 100%),var(--pic) center/cover no-repeat;min-height:150px;text-shadow:0 1px 3px rgba(0,0,0,.4)}' +
       '.gp{overflow-x:auto;margin:2px -4px 12px;padding:4px 4px 2px}.gp-road{list-style:none;margin:0;padding:0;display:flex;min-width:max-content}' +
       '.gp-s{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;width:104px;flex:none}' +
@@ -18199,18 +18199,18 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '.chip.wk-rs{position:relative;display:flex;flex-direction:column;align-items:stretch;padding-bottom:9px}.chip.wk-rs .chip-tt{overflow:hidden;text-overflow:ellipsis}.chip-m{font-size:.7rem;opacity:.75;font-weight:600}' +
       '.chip-rz{position:absolute;left:0;right:0;bottom:0;height:9px;cursor:ns-resize;touch-action:none;border-radius:0 0 8px 8px}.chip-rz::after{content:"";position:absolute;left:50%;bottom:3px;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:currentColor;opacity:.3}' +
       '.chip.wk-rs:hover .chip-rz::after,.chip.wk-drag .chip-rz::after{opacity:.75}.chip.wk-drag{outline:2px solid var(--pri);z-index:3}' +
-      '.mp-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}.mp-head h2{margin:0 6px;font-size:1.45rem}' +
-      '.mp-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.mp-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}' +
-      '.mp-tile b{font-size:1.5rem;line-height:1.15}.mp-tile b small{font-size:.85rem;color:var(--text-color-muted);font-weight:500}.mp-tile>span{font-size:.8rem;color:var(--text-color-muted)}.mp-dl{font-size:.74rem;font-weight:600}.mp-dl.up{color:#1e8e3e}.mp-dl.dn{color:#c5221f}' +
-      '.mp-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px;margin-bottom:14px;align-items:start}@media (max-width:760px){.mp-grid{grid-template-columns:1fr}}' +
-      '.mp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.mp-dw{font-style:normal;font-size:.7rem;text-align:center;color:var(--text-color-muted)}' +
-      '.mp-c{aspect-ratio:1;border-radius:7px;display:grid;place-items:center;font-size:.74rem;background:color-mix(in srgb,var(--pri) var(--lv),var(--hover));color:var(--text-color)}.mp-c.out{background:none}.mp-c.fut{opacity:.45}.mp-c.now{outline:2px solid var(--text-color);outline-offset:1px}' +
-      '.mp-leg{margin-top:8px}.mp-gs{display:flex;flex-direction:column}.mp-g{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;grid-template-areas:"t b n" "x x x";gap:2px 10px;align-items:center;text-align:left;border:none;background:none;color:inherit;font:inherit;padding:8px 6px;border-radius:10px;cursor:pointer;border-top:1px solid var(--line)}' +
-      '.mp-g:first-of-type{border-top:none}.mp-g:hover{background:var(--hover)}.mp-gt{grid-area:t;display:flex;align-items:center;gap:7px;min-width:0}.mp-gt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mp-gt .dot{width:9px;height:9px;border-radius:50%;background:var(--gc);flex:none}' +
-      '.mp-bar{grid-area:b;height:8px;border-radius:5px;background:var(--hover);overflow:hidden}.mp-bar i{display:block;height:100%;background:var(--gc);border-radius:5px}.mp-gn{grid-area:n;font-weight:700;font-size:.9rem;white-space:nowrap}.mp-gx{grid-area:x;padding-left:16px}.mp-tg.ok{color:#1e8e3e;font-weight:600}' +
-      '@media (max-width:520px){.mp-g{grid-template-columns:1fr auto;grid-template-areas:"t n" "b b" "x x"}.mp-gx{padding-left:16px}}' +
-      '.mp-wins ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mp-wins li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.mp-wins li .ic{width:16px;height:16px;color:var(--pri)}' +
-      '#print-root .mp-page{color:#111}#print-root .mp-noprint,#print-root .mp-head .ib,#print-root .mp-head [data-act=mp-now]{display:none}#print-root .card,#print-root .mp-tile{break-inside:avoid;box-shadow:none}#print-root .mp-c{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print-root .mp-bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+      '.mr-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px}.mr-head h2{margin:0 6px;font-size:1.45rem}' +
+      '.mr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}.mr-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}' +
+      '.mr-tile b{font-size:1.5rem;line-height:1.15}.mr-tile b small{font-size:.85rem;color:var(--text-color-muted);font-weight:500}.mr-tile>span{font-size:.8rem;color:var(--text-color-muted)}.mr-dl{font-size:.74rem;font-weight:600}.mr-dl.up{color:#1e8e3e}.mr-dl.dn{color:#c5221f}' +
+      '.mr-grid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px;margin-bottom:14px;align-items:start}@media (max-width:760px){.mr-grid{grid-template-columns:1fr}}' +
+      '.mr-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.mr-dw{font-style:normal;font-size:.7rem;text-align:center;color:var(--text-color-muted)}' +
+      '.mr-c{aspect-ratio:1;border-radius:7px;display:grid;place-items:center;font-size:.74rem;background:color-mix(in srgb,var(--pri) var(--lv),var(--hover));color:var(--text-color)}.mr-c.out{background:none}.mr-c.fut{opacity:.45}.mr-c.now{outline:2px solid var(--text-color);outline-offset:1px}' +
+      '.mr-leg{margin-top:8px}.mr-gs{display:flex;flex-direction:column}.mr-g{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr auto;grid-template-areas:"t b n" "x x x";gap:2px 10px;align-items:center;text-align:left;border:none;background:none;color:inherit;font:inherit;padding:8px 6px;border-radius:10px;cursor:pointer;border-top:1px solid var(--line)}' +
+      '.mr-g:first-of-type{border-top:none}.mr-g:hover{background:var(--hover)}.mr-gt{grid-area:t;display:flex;align-items:center;gap:7px;min-width:0}.mr-gt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.mr-gt .dot{width:9px;height:9px;border-radius:50%;background:var(--gc);flex:none}' +
+      '.mr-bar{grid-area:b;height:8px;border-radius:5px;background:var(--hover);overflow:hidden}.mr-bar i{display:block;height:100%;background:var(--gc);border-radius:5px}.mr-gn{grid-area:n;font-weight:700;font-size:.9rem;white-space:nowrap}.mr-gx{grid-area:x;padding-left:16px}.mr-tg.ok{color:#1e8e3e;font-weight:600}' +
+      '@media (max-width:520px){.mr-g{grid-template-columns:1fr auto;grid-template-areas:"t n" "b b" "x x"}.mr-gx{padding-left:16px}}' +
+      '.mr-wins ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.mr-wins li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.mr-wins li .ic{width:16px;height:16px;color:var(--pri)}' +
+      '#print-root .mr-page{color:#111}#print-root .mr-noprint,#print-root .mr-head .ib,#print-root .mr-head [data-act=mr-now]{display:none}#print-root .card,#print-root .mr-tile{break-inside:avoid;box-shadow:none}#print-root .mr-c{-webkit-print-color-adjust:exact;print-color-adjust:exact}#print-root .mr-bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
     document.head.appendChild(st);
   })();
 

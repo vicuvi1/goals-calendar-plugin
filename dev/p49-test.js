@@ -78,22 +78,22 @@ async function boot(list0) {
   }
   // month report
   doc.querySelector('[data-tab=review]').click(); await wait(150);
-  const mb = doc.querySelector('[data-act=mp-open]');
+  const mb = doc.querySelector('[data-act=mr-open]');
   ok('the Week page has a Month report button', !!mb);
   mb.click(); await wait(150);
-  const mp = doc.querySelector('.mp-page');
-  ok('the month page opens, named after the month', mp && new RegExp(d.toLocaleDateString(undefined, { month: 'long' })).test(txt(doc, '.mp-head h2')), txt(doc, '.mp-head'));
-  ok('tiles: time, tasks done, sub-goals, goals finished, days, best day', doc.querySelectorAll('.mp-tile').length === 6 && /1h 30m/.test(txt(doc, '.mp-tiles')), txt(doc, '.mp-tiles'));
-  ok('one sub-goal reached this month', /1\s*sub-goal reached/.test(txt(doc, '.mp-tiles')));
-  ok('the month as squares, today marked', doc.querySelectorAll('.mp-c:not(.out)').length >= 28 && !!doc.querySelector('.mp-c.now'));
-  ok('goals list: Exams with its time', /Exams/.test(txt(doc, '.mp-gs')) && /1h 30m/.test(txt(doc, '.mp-g')), txt(doc, '.mp-gs'));
-  ok('wins: the sub-goal reached', /Mock test/.test(txt(doc, '.mp-wins')), txt(doc, '.mp-wins'));
-  ok('next month is off for the current month', doc.querySelector('[data-act=mp-next]').disabled);
-  doc.querySelector('[data-act=mp-prev]').click(); await wait(120);
-  ok('previous month works and offers "This month"', !!doc.querySelector('[data-act=mp-now]') && !/Mock test/.test(txt(doc, '.mp-wins')));
-  doc.querySelector('[data-act=mp-now]').click(); await wait(120);
-  doc.querySelector('[data-act=mp-print]').click(); await wait(50);
-  ok('Print prints the month page', w.__printed === 1 && !!doc.querySelector('#print-root .mp-page'));
+  const mp = doc.querySelector('.mr-page');
+  ok('the month page opens, named after the month', mp && new RegExp(d.toLocaleDateString(undefined, { month: 'long' })).test(txt(doc, '.mr-head h2')), txt(doc, '.mr-head'));
+  ok('tiles: time, tasks done, sub-goals, goals finished, days, best day', doc.querySelectorAll('.mr-tile').length === 6 && /1h 30m/.test(txt(doc, '.mr-tiles')), txt(doc, '.mr-tiles'));
+  ok('one sub-goal reached this month', /1\s*sub-goal reached/.test(txt(doc, '.mr-tiles')));
+  ok('the month as squares, today marked', doc.querySelectorAll('.mr-c:not(.out)').length >= 28 && !!doc.querySelector('.mr-c.now'));
+  ok('goals list: Exams with its time', /Exams/.test(txt(doc, '.mr-gs')) && /1h 30m/.test(txt(doc, '.mr-g')), txt(doc, '.mr-gs'));
+  ok('wins: the sub-goal reached', /Mock test/.test(txt(doc, '.mr-wins')), txt(doc, '.mr-wins'));
+  ok('next month is off for the current month', doc.querySelector('[data-act=mr-next]').disabled);
+  doc.querySelector('[data-act=mr-prev]').click(); await wait(120);
+  ok('previous month works and offers "This month"', !!doc.querySelector('[data-act=mr-now]') && !/Mock test/.test(txt(doc, '.mr-wins')));
+  doc.querySelector('[data-act=mr-now]').click(); await wait(120);
+  doc.querySelector('[data-act=mr-print]').click(); await wait(50);
+  ok('Print prints the month page', w.__printed === 1 && !!doc.querySelector('#print-root .mr-page'));
   // search
   w.eval("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))"); await wait(80);
   const q = doc.getElementById('r11-q'); q.value = 'month'; q.dispatchEvent(new w.Event('input')); await wait(30);
