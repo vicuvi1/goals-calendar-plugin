@@ -6689,6 +6689,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   view.addEventListener('change', async e => {
     const t = e.target;
     if (t.dataset.done) { r12Tick(t, () => r6DoneToggle(t.dataset.done, t.checked)); return; } // round 12 A2: a short tick first
+    if (t.dataset.nndone) { r12Tick(t, () => r6DoneToggle(t.dataset.nndone, t.checked)); return; } // 2.48.0: the Now card's own tick (not a second data-done box)
     if (t.dataset.sched !== undefined) {
       if (t.value && !validDay(t.value)) return; // still typing the year
       const ok = await scheduleUnit(t.dataset.sched, t.value || null);
@@ -17925,7 +17926,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const L = nnList(); let u = L[0], planned = true;
     if (!u) { const b = bestNext(); if (!b) return ''; u = b.u; planned = false; }
     const p = u.pid && projectById(u.pid), nx = L[1], np = nx && nx.pid && projectById(nx.pid);
-    const ck = u.kind === 'parent' && (u.subs || []).some(x => !x.isDone) ? '' : '<input type="checkbox" data-done="' + h(u.id) + '" aria-label="Done: ' + h(u.t.title) + '" />';
+    const ck = u.kind === 'parent' && (u.subs || []).some(x => !x.isDone) ? '' : '<input type="checkbox" data-nndone="' + h(u.id) + '" aria-label="Done: ' + h(u.t.title) + '" />';
     return '<div class="card start-card nn-card" style="--gc:' + h(u.pid ? colorOf(u.pid) : 'var(--pri)') + '"><div class="eyebrow">' + (planned ? 'Now' : 'Nothing planned for today. Good next step') + '</div>' +
       '<div class="row nn-row">' + ck + '<div class="spacer"><b class="nn-t">' + h(u.t.title) + '</b><div class="small muted">' + (p ? h(p.title) : 'Inbox') + (u.min ? ' · ' + fmtMin(u.min) : '') + (u.timed && u.t.dueWithTime ? ' · ' + h(new Date(+u.t.dueWithTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '') + '</div></div>' +
       (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(trackIdOf(u)) + '">' + ic('play') + ' Start</button>' : '') + '</div>' +

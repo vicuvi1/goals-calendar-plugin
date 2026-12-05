@@ -35,7 +35,7 @@ async function boot(set, list0) {
   ok('Next: the task after it', /Next:\s*Read chapter 7/.test(txt(doc, '.nn-next')), txt(doc, '.nn-next'));
   doc.querySelector('.nn-card [data-act=track]').click(); await wait(80);
   ok('Start starts the timer on that task', A.tracked() === 'b', A.tracked());
-  const ck = doc.querySelector('.nn-card input[data-done]'); ck.checked = true; ck.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(700);
+  const ck = doc.querySelector('.nn-card input[data-nndone]'); ck.checked = true; ck.dispatchEvent(new w.Event('change', { bubbles: true })); await wait(700);
   ok('ticking it moves Now to the next task', A.list.find(t => t.id === 'b').isDone && /Read chapter 7/.test(txt(doc, '.nn-card .nn-t')), txt(doc, '.nn-card'));
   ok('the last one says so', /last task planned for today/.test(txt(doc, '.nn-card')), txt(doc, '.nn-card'));
   // undo history

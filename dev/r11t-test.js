@@ -244,7 +244,7 @@ const api = {
   ok('f5 notes: task notes and goal notes', R.search('pages 30').some(x => x.grp === 'Notes' && x.kind === 'tnote' && x.id === 'a') && R.search('subjunctive').some(x => x.grp === 'Notes' && x.kind === 'gnote' && x.pid === 'g1'));
   ok('f6 diary entries (comments)', R.search('felt good').some(x => x.grp === 'Diary' && x.pid === 'g1'));
   ok('f7 accents do not matter', R.search('espanol').some(x => x.id === 'i1'));
-  ok('f8 the groups come in a fixed order', JSON.stringify(grp(R.search('a'))) === JSON.stringify(['Goals', 'Sub-goals', 'Open tasks', 'Done tasks', 'Notes', 'Diary'].filter(g => grp(R.search('a')).indexOf(g) >= 0)));
+  ok('f8 the groups come in a fixed order', JSON.stringify(grp(R.search('a'))) === JSON.stringify(['Actions', 'Go to', 'Goals', 'Sub-goals', 'Open tasks', 'Done tasks', 'Notes', 'Diary'].filter(g => grp(R.search('a')).indexOf(g) >= 0)));
   key(doc.body, 'k', { ctrlKey: true }); await wait(60);
   const sq = q('#r11-q'); ok('f9 Ctrl+K opens the search with the box focused', !!sq && doc.activeElement === sq);
   sq.value = 'grammar'; fire(sq, 'input'); await wait(20);
