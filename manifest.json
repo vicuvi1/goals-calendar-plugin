@@ -2,7 +2,7 @@
   "name": "Goals & Calendar",
   "id": "goals-calendar",
   "manifestVersion": 1,
-  "version": "2.42.1",
+  "version": "2.43.0",
   "minSupVersion": "14.0.0",
   "description": "Goals with deadlines, measurable targets, a pace check, weekly targets, milestones, a Today view, a weekly review and a month/week calendar with rescheduling, and an AI chat (Claude, Gemini, OpenRouter and others) that can read, plan and change your goals.",
   "hooks": [
