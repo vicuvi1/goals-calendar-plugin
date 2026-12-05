@@ -1703,12 +1703,12 @@ body.gc-docked{padding-right:min(420px,42vw)}
 .ch-chip button{position:absolute;top:3px;right:3px;width:20px;height:20px;display:grid;place-items:center;border:none;border-radius:50%;background:transparent;color:var(--text-color-muted);cursor:pointer;padding:0}
 .ch-chip button:hover{background:var(--hover);color:var(--text-color)}
 .ch-chip button .ic{width:12px;height:12px;margin:0;color:inherit}
-.ch-tool{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text-color-muted);cursor:pointer;padding:0}
-.ch-tool .ic{width:15px;height:15px}
-.ch-tool:hover,.ch-tool:focus-visible{border-color:var(--pri);color:var(--pri);outline:none}
-.ch-tool.on{background:#e5484d;border-color:#e5484d;color:#fff;animation:chPulse 1.4s ease-in-out infinite}
+.ch-tbtn{display:inline-grid;place-items:center;width:30px;height:30px;margin-left:4px;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text-color-muted);cursor:pointer;padding:0}
+.ch-tbtn .ic{width:15px;height:15px}
+.ch-tbtn:hover,.ch-tbtn:focus-visible{border-color:var(--pri);color:var(--pri);outline:none}
+.ch-tbtn.on{background:#e5484d;border-color:#e5484d;color:#fff;animation:chPulse 1.4s ease-in-out infinite}
 @keyframes chPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,#e5484d 22%,transparent)}}
-.ch-tool[hidden]{display:none}
+.ch-tbtn[hidden]{display:none}
 .ch-micask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 10px 0;padding:8px 10px;border-radius:10px;background:var(--hover);font-size:.8rem}
 .ch-micask span{flex:1 1 220px}
 .ch-me{display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:80%}
@@ -2509,7 +2509,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.47.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.48.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -3109,6 +3109,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       HOST.seen = k;
     }
     try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
+    try { lookApply(); } catch (e) { /* ignore */ }
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
     const y = window.scrollY || 0;
@@ -4412,6 +4413,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (goalProjects().length && !tview().hide.review) html += r9WeekLine(lr); // round 9 T4: one quiet line, on the review day only
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
     if (ft && ft.open && !ft.arch && !tview().hide.start) { const fp =ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
+    if (!(ft && ft.open && !ft.arch) && !tview().hide.start) html += nnHtml();
     const top = html; html = ''; let side = '';
     const tv = tview(), allRows = goalProjects().map(p => ({ p, st: status(p.id) }));
     const dlKey = x => x.st.g.deadline || '9999';
@@ -4949,6 +4951,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<p class="small muted set-note">Reminders appear as a notification while the app is open (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
       (/Electron/.test(navigator.userAgent) ? '' : '<p class="small muted set-note">To get them when the app is closed: Settings → My Productivity → Reminders when the app is closed.</p>') +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card look-card"><h4>' + ic('sun') + ' Look</h4>' + lookSetHtml() + '</div>' +
       '<div class="card"><h4>' + ic('trophy') + ' Celebrations</h4><div class="fields">' + r21SetHtml() + '</div></div>' +
       '<div class="card"><h4>' + ic('clock') + ' Focus timer</h4><div class="fields">' +
       '<label class="f">Start buttons open the focus timer<select id="set-ft"><option value="1"' + (S.set.focusTimer !== false ? ' selected' : '') + '>On</option><option value="0"' + (S.set.focusTimer === false ? ' selected' : '') + '>Off</option></select></label></div>' +
@@ -4957,7 +4960,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<p class="small muted set-note">The planned time goes to the task\'s goal, on the day you finish it. If you tracked any time on the task, that time counts instead.</p></div>' + lkFmtCardHtml() + '</div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>' +
-      '<div class="rv-tools"><button class="btn-text" data-act="kb-help">Keyboard shortcuts</button></div>';
+      '<div class="rv-tools"><button class="btn-text" data-act="kb-help">Keyboard shortcuts</button><button class="btn-text" data-act="undo-hist">Undo history</button></div>';
   }
 
   // ---------- modal + toast ----------
@@ -5084,6 +5087,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     // r6 E1: every Undo also goes on the undo stack (Ctrl+Z), and the Undo button stays 10 seconds
     const ue = action && action.label === 'Undo' ? undoPush(msg, action.fn) : null;
     if (action) root.querySelector('button').onclick = () => { root.innerHTML = ''; if (ue) undoDrop(ue); action.fn(); };
+    if (ue && R6.undo.length > 1) { root.querySelector('.toast').insertAdjacentHTML('beforeend', '<button type="button" class="toast-h" title="See all recent changes and undo any of them">History</button>'); root.querySelector('.toast-h').onclick = () => { root.innerHTML = ''; undoHistory(); }; }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { root.innerHTML = ''; }, action ? 10000 : 4500);
   }
@@ -13443,6 +13447,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const hit = s => { if (!s) return false; const n = r11tNorm(s); return words.every(w => n.indexOf(w) >= 0); };
     const snip = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); const i = Math.max(0, r11tNorm(s).indexOf(words[0])); const a = Math.max(0, i - 30); return (a ? '…' : '') + s.slice(a, a + 90) + (s.length > a + 90 ? '…' : ''); };
     const out = [], gName = pid => { const p = projectById(pid); return p ? p.title : ''; };
+    srchCmds().forEach(c => { if (hit(c.title + ' ' + (c.k || ''))) out.push(c); });
     allGoalProjects().forEach(p => {
       const g = S.goals[p.id] ? goal(p.id) : null;
       if (hit(p.title) || (g && hit(g.why))) out.push({ grp: 'Goals', kind: 'goal', pid: p.id, title: p.title, sub: g && g.archived ? 'archived' : g && g.completed ? 'achieved' : g && g.deadline ? 'deadline ' + fmtDay(g.deadline, { month: 'short', day: 'numeric', year: 'numeric' }) : '' });
@@ -13461,14 +13466,14 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       if (hit(t.title)) out.push({ grp: t.isDone ? 'Done tasks' : 'Open tasks', kind: 'task', id: t.id, title: t.title, sub: where + (t.isDone && t.doneOn ? ' · done ' + fmtDay(logicalDay(t.doneOn), { month: 'short', day: 'numeric' }) : '') + (t._arch ? ' · archived' : '') });
       else if (hit(t.notes)) out.push({ grp: 'Notes', kind: 'tnote', id: t.id, title: t.title, sub: snip(t.notes) });
     });
-    const order = ['Goals', 'Sub-goals', 'Open tasks', 'Done tasks', 'Notes', 'Diary'];
+    const order = ['Actions', 'Go to', 'Goals', 'Sub-goals', 'Open tasks', 'Done tasks', 'Notes', 'Diary'];
     const day = it => it.kind === 'task' || it.kind === 'tnote' ? (S.idx[it.id] && (ownDay(S.idx[it.id]) || (S.idx[it.id].doneOn ? localDay(new Date(S.idx[it.id].doneOn)) : ''))) || '' : '';
     return out.map((x, i) => Object.assign(x, { i })).sort((a, b) => (order.indexOf(a.grp) - order.indexOf(b.grp)) || (a.grp === 'Done tasks' || a.grp === 'Diary' ? (day(b) < day(a) ? -1 : day(b) > day(a) ? 1 : (b.at || 0) - (a.at || 0)) : (day(a) || '9999') < (day(b) || '9999') ? -1 : (day(a) || '9999') > (day(b) || '9999') ? 1 : a.i - b.i));
   }
   function r11tSearchDialog(q0) {
     closePop();
     let items = [], act = 0;
-    openModal('<h3 class="r11-sh">' + ic('search') + ' Search</h3><input type="search" id="r11-q" placeholder="Tasks, goals, sub-goals, notes, diary…" autocomplete="off" aria-label="Search" aria-controls="r11-res" aria-autocomplete="list" autofocus />' +
+    openModal('<h3 class="r11-sh">' + ic('search') + ' Search</h3><input type="search" id="r11-q" placeholder="Tasks, goals, notes, pages, or a command like &quot;new goal&quot;…" autocomplete="off" aria-label="Search" aria-controls="r11-res" aria-autocomplete="list" autofocus />' +
       '<div id="r11-res" class="r11-res" role="listbox" aria-label="Results"></div><p class="small muted r11-sk">↑ ↓ to choose · Enter to open · Esc to close</p>', m => {
       m.classList.add('r11-sm');
       const inp = m.querySelector('#r11-q'), res = m.querySelector('#r11-res');
@@ -13499,6 +13504,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   function r11tOpenGoal(pid) { S.tab = 'goals'; S.openGoalId = pid; selStop(); render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
   function r11tGo(it) {
     closeModal();
+    if (it.kind === 'page') { S.tab = it.tab; S.openGoalId = null; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } return; }
+    if (it.kind === 'cmd') { it.fn(); return; }
     if (it.kind !== 'task' && it.kind !== 'tnote') {
       const g = S.goals[it.pid];
       if (g && g.archived) { S.tab = 'goals'; S.openGoalId = null; render(); toast('That goal is archived. It is in "Archived goals" at the bottom of Goals.'); return; }
@@ -17888,6 +17895,112 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     csv: pid => thCsv(pid), csvName: pid => thCsvName(pid), openGoal: pid => thOpenGoal(pid), openAll: f => thOpenAll(f), rec: (d, pid) => thRec(d, pid), host: () => { try { return JSON.parse(localStorage.getItem('gcHostData') || 'null'); } catch (e) { return null; } } };
   // ==================== end of time history ====================
 
+  // ---------- 2.48.0: colour and size, Now and Next, a small Today panel, undo history, commands in search ----------
+  const ACCENTS = [['', 'Follow the app'], ['#2f6bd8', 'Blue'], ['#1e7f53', 'Green'], ['#7445d6', 'Purple'], ['#c2410c', 'Orange'], ['#c2255c', 'Pink'], ['#0e7c7b', 'Teal']];
+  function lookApply() {
+    const r = document.documentElement, a = S.set && S.set.accent;
+    if (a && /^#[0-9a-f]{6}$/i.test(a)) { r.style.setProperty('--pri', a); r.style.setProperty('--pri-on', '#fff'); } else { r.style.removeProperty('--pri'); r.style.removeProperty('--pri-on'); }
+    const z = S.set && S.set.size; if (z === 'compact' || z === 'roomy') r.dataset.size = z; else delete r.dataset.size;
+  }
+  function lookSetHtml() {
+    const cur = S.set.accent || '', z = S.set.size || '', o = (v, l) => '<option value="' + v + '"' + (z === v ? ' selected' : '') + '>' + l + '</option>';
+    return '<div class="look-sw" role="radiogroup" aria-label="Main colour">' + ACCENTS.map(([c, n]) => '<button type="button" class="look-b' + (cur === c ? ' on' : '') + '" role="radio" aria-checked="' + (cur === c) + '" data-act="look-accent" data-c="' + c + '" title="' + n + '" style="--sw:' + (c || 'var(--c-primary,#5b8def)') + '"><span class="look-c">' + (c ? '' : ic('sun')) + '</span><i>' + n + '</i></button>').join('') + '</div>' +
+      '<div class="fields"><label class="f">Size<select id="set-size">' + o('', 'Normal') + o('compact', 'Compact: more on the screen') + o('roomy', 'Roomy: bigger, easier to tap') + '</select></label></div>' +
+      '<label class="ck" style="margin-top:10px"><input type="checkbox" id="set-mini"' + (S.set.mini !== false ? ' checked' : '') + ' /> Show a small Today panel on the other pages (wide screens)</label>' +
+      '<p class="small muted set-note">These change right away. Light or dark follows the app\'s own theme.</p>';
+  }
+  async function lookSave(msg) { lookApply(); if (await saveSettings()) { miniSync(); if (msg) toast(msg); } }
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t || S.tab !== 'settings') return;
+    if (t.id === 'set-size') { if (t.value) S.set.size = t.value; else delete S.set.size; lookSave(); }
+    else if (t.id === 'set-mini') { if (t.checked) delete S.set.mini; else S.set.mini = false; lookSave(); }
+  });
+  // the Now and Next card on Today: what to do now, and what comes after it
+  function nnList() {
+    const pr = u => (u.pid && S.goals[u.pid] ? goal(u.pid).priority || 3 : 9), tm = u => (u.timed && u.t.dueWithTime ? +u.t.dueWithTime : Infinity);
+    return S.units.filter(u => u.day === S.today && u.open && !u.arch).sort((a, b) => (tm(a) - tm(b)) || (pr(a) - pr(b)) || byDayThenCreated(a, b));
+  }
+  function nnHtml() {
+    if (!goalProjects().length) return '';
+    const L = nnList(); let u = L[0], planned = true;
+    if (!u) { const b = bestNext(); if (!b) return ''; u = b.u; planned = false; }
+    const p = u.pid && projectById(u.pid), nx = L[1], np = nx && nx.pid && projectById(nx.pid);
+    const ck = u.kind === 'parent' && (u.subs || []).some(x => !x.isDone) ? '' : '<input type="checkbox" data-done="' + h(u.id) + '" aria-label="Done: ' + h(u.t.title) + '" />';
+    return '<div class="card start-card nn-card" style="--gc:' + h(u.pid ? colorOf(u.pid) : 'var(--pri)') + '"><div class="eyebrow">' + (planned ? 'Now' : 'Nothing planned for today. Good next step') + '</div>' +
+      '<div class="row nn-row">' + ck + '<div class="spacer"><b class="nn-t">' + h(u.t.title) + '</b><div class="small muted">' + (p ? h(p.title) : 'Inbox') + (u.min ? ' · ' + fmtMin(u.min) : '') + (u.timed && u.t.dueWithTime ? ' · ' + h(new Date(+u.t.dueWithTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '') + '</div></div>' +
+      (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(trackIdOf(u)) + '">' + ic('play') + ' Start</button>' : '') + '</div>' +
+      (nx ? '<div class="nn-next small"><span class="muted">Next:</span><span class="nn-d" style="background:' + h(nx.pid ? colorOf(nx.pid) : 'var(--pri)') + '"></span><span class="nn-nt">' + h(nx.t.title) + '</span><span class="muted">' + (np ? h(np.title) : '') + (nx.min ? ' · ' + fmtMin(nx.min) : '') + '</span></div>' : planned ? '<div class="nn-next small muted">This is the last task planned for today.</div>' : '') + '</div>';
+  }
+  // a small Today panel in a corner of the other pages
+  function miniSync() {
+    let el = document.getElementById('gc-mini');
+    const on = !S.loading && !S.error && S.set && S.set.mini !== false && ['today', 'chat'].indexOf(S.tab) < 0 && window.innerWidth >= 900 && goalProjects().length > 0;
+    document.body.classList.toggle('gc-has-mini', !!on);
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) {
+      el = document.createElement('aside'); el.id = 'gc-mini'; el.className = 'gc-mini'; el.setAttribute('aria-label', 'Today'); document.body.appendChild(el);
+      el.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const fn = acts[b.dataset.act]; if (fn) { e.preventDefault(); fn(b, e); } });
+    }
+    const L = nnList(), u = L[0] || (bestNext() || {}).u, worked = goalProjects().reduce((a, p) => a + spentMs(p.id, S.today, S.today), 0) / 60000;
+    el.innerHTML = '<span class="gm-d" style="background:' + h(u && u.pid ? colorOf(u.pid) : 'var(--pri)') + '"></span><button type="button" class="gm-t" data-act="go-tab" data-t="today" title="Open Today"><span class="small muted">' + (L[0] ? 'Next today' + (L.length > 1 ? ' · ' + L.length + ' left' : '') : 'Next') + '</span><b>' + h(u ? u.t.title : 'Nothing planned') + '</b></button>' +
+      (u && API.startTracking ? '<button type="button" class="btn-primary gm-go" data-act="track" data-id="' + h(trackIdOf(u)) + '" aria-label="Start ' + h(u.t.title) + '" title="Start">' + ic('play') + '</button>' : '') +
+      '<span class="gm-h small muted" title="Worked today">' + ic('clock') + ' ' + fmtMin(worked) + '</span><button type="button" class="gm-x" data-act="mini-x" aria-label="Hide the Today panel" title="Hide">' + ic('x') + '</button>';
+    el.hidden = false;
+  }
+  window.addEventListener('resize', () => { try { miniSync(); } catch (e) { /* ignore */ } });
+  // undo history: every change with an Undo button, newest first
+  function undoAgo(at) { const m = Math.round((Date.now() - at) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+  function undoHistory() {
+    closePop(); const L = R6.undo.slice().reverse();
+    openModal('<h3>' + ic('back') + ' Recent changes</h3><p class="small muted" style="margin-top:0">The changes you made since you opened the app, newest first. Undo any of them.</p>' +
+      (L.length ? '<div class="uh-list">' + L.map((e, i) => '<div class="uh-r"><span class="uh-t"><b>' + h(e.label) + '</b><span class="small muted">' + h(undoAgo(e.at)) + '</span></span><button type="button" class="btn-text" data-uh="' + i + '">Undo</button></div>').join('') + '</div>' : '<p class="muted">Nothing to undo yet.</p>') +
+      '<div class="btns"><span class="spacer"></span><button class="btn-primary" data-x>Close</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-uh]').forEach(b => { b.onclick = async () => { const e = L[+b.dataset.uh]; undoDrop(e); closeModal(); try { await e.fn(); } catch (err) { toast('Could not undo: ' + errMsg(err)); } }; });
+    });
+  }
+  // search: pages and commands too
+  function srchCmds() {
+    const pg = (tab, title, k) => ({ grp: 'Go to', kind: 'page', tab, title, sub: 'Page', k });
+    const cmd = (title, k, fn) => ({ grp: 'Actions', kind: 'cmd', title, sub: 'Action', k, fn });
+    return [
+      cmd('New goal', 'add create', () => newGoalDialog()),
+      cmd('Add a task', 'new create todo', () => { S.tab = 'today'; S.openGoalId = null; render(); const i = document.getElementById('ql-text'); if (i) { try { i.focus(); i.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } } }),
+      cmd('Close the day', 'end evening', () => closeDayDialog()),
+      cmd('Undo history', 'recent changes back', () => undoHistory()),
+      cmd('Ask the AI', 'chat claude help', () => acts['open-chat'] && acts['open-chat']()),
+      cmd('Change colour or size', 'look theme compact roomy color accent', () => { S.tab = 'settings'; S.openGoalId = null; render(); const c = view.querySelector('.look-card'); if (c) { try { c.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } r11tFlash(c); } }),
+      cmd('Keyboard shortcuts', 'keys help', () => kbHelp()),
+      pg('today', 'Today', 'now'), pg('goals', 'Goals', ''), pg('calendar', 'Calendar', 'month'), pg('year', 'Year', 'roadmap heat'), pg('review', 'Week', 'review'), pg('progress', 'Progress', 'stats charts'),
+      pg('planner', 'Planner', 'plan'), pg('chat', 'Chat', 'ai'), pg('history', 'History', 'finished trophy'), pg('guide', 'Guide', 'help'), pg('settings', 'Settings', 'options'),
+    ];
+  }
+  Object.assign(acts, {
+    'look-accent': async el => {
+      const c = el.dataset.c || ''; if (c) S.set.accent = c; else delete S.set.accent;
+      document.querySelectorAll('.look-b').forEach(b => { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      await lookSave();
+    },
+    'mini-x': async () => { S.set.mini = false; await lookSave(); toast('Today panel hidden. You can turn it back on in Settings → Look.', { label: 'Undo', fn: async () => { delete S.set.mini; await lookSave(); } }); },
+    'undo-hist': () => undoHistory(),
+  });
+  render = (orig => function () { const r = orig.apply(null, arguments); try { miniSync(); } catch (e) { /* ignore */ } return r; })(render);
+  (function lookCss() {
+    const st = document.createElement('style');
+    st.textContent = ':root[data-size="compact"]{font-size:14px}:root[data-size="compact"] .card{padding:13px}:root[data-size="compact"] .task{padding:4px 6px;min-height:36px;gap:8px}' +
+      ':root[data-size="roomy"]{font-size:16.5px}:root[data-size="roomy"] .card{padding:22px}:root[data-size="roomy"] .task{padding:10px;min-height:52px}:root[data-size="roomy"] input[type=checkbox]{width:24px;height:24px}' +
+      '.look-sw{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px}.look-b{display:flex;flex-direction:column;align-items:center;gap:4px;border:none;background:none;padding:4px;border-radius:10px;cursor:pointer;color:inherit;font:inherit;min-width:54px}' +
+      '.look-b .look-c{width:34px;height:34px;border-radius:50%;background:var(--sw);display:grid;place-items:center;color:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.look-b .look-c .ic{width:16px;height:16px}' +
+      '.look-b i{font-style:normal;font-size:.76rem;color:var(--text-color-muted)}.look-b.on .look-c{outline:2.5px solid var(--text-color);outline-offset:2px}.look-b.on i{color:var(--text-color);font-weight:700}.look-b:hover{background:var(--hover)}' +
+      '.nn-card .nn-row{align-items:center;gap:12px}.nn-card .nn-t{font-size:1.12rem}.nn-next{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}.nn-d{width:8px;height:8px;border-radius:50%;flex:none}.nn-nt{font-weight:600}' +
+      '.gc-mini{position:fixed;left:16px;bottom:16px;z-index:39;display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 260px));background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:7px 8px 7px 12px;box-shadow:0 6px 22px rgba(0,0,0,.14)}' +
+      '.gc-mini[hidden]{display:none}.gm-d{width:9px;height:9px;border-radius:50%;flex:none}.gm-t{display:flex;flex-direction:column;align-items:flex-start;min-width:0;border:none;background:none;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}' +
+      '.gm-t b{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}.gm-t .small{font-size:.72rem;line-height:1.1}.gm-go{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}.gm-go .ic{width:15px;height:15px}' +
+      '.gm-h{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.gm-h .ic{width:13px;height:13px}.gm-x{border:none;background:none;color:var(--text-color-muted);cursor:pointer;padding:4px;border-radius:6px;display:grid;place-items:center}.gm-x:hover{background:var(--hover)}.gm-x .ic{width:14px;height:14px}' +
+      'body.gc-has-mini{padding-bottom:74px}'body.gc-docked .gc-mini{max-width:min(380px,calc(100vw - 560px))}@media print{.gc-mini{display:none}}' +
+      '.toast .toast-h{opacity:.8;font-weight:500}.uh-list{display:flex;flex-direction:column;max-height:55vh;overflow:auto;margin:4px 0 8px}.uh-r{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--line)}.uh-r:first-child{border-top:none}.uh-t{flex:1;display:flex;flex-direction:column;min-width:0}.uh-t b{font-weight:600;font-size:.9rem}';
+    document.head.appendChild(st);
+  })();
   // ---------- round 21: celebrations (owner's request: a finish should feel good and push you on) ----------
   // Settings → Celebrations: with sound (default), animation only, or off. Reduced motion keeps the sound, drops the confetti.
   function r21Mode() { const c = S.set.cheer; return c === 'off' || c === 'quiet' ? c : 'sound'; }
@@ -20088,7 +20201,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div><button type="button" class="ch-down" id="ch-down" data-act="ai-down" title="Go to the newest message" aria-label="Go to the newest message" hidden>' + ic('right') + '</button>' +
       '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><div class="ch-dropnote">Drop to attach</div><div class="ch-att" id="ch-att" hidden></div><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
       '<div class="ch-at" id="ch-at" hidden></div>' +
-      '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><button type="button" class="ch-tool" data-act="ai-clip" title="Attach a picture, PDF or text file (or paste a picture)" aria-label="Attach a file">' + ic('clip') + '</button><input type="file" id="ch-file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.tsv,.json,.ics,text/plain" multiple hidden /><button type="button" class="ch-tool" id="ch-mic" data-act="ai-mic" aria-label="Voice typing" aria-pressed="false" hidden>' + ic('mic') + '</button><button type="button" class="ch-atbtn" data-act="ai-at" title="Pick a goal to talk about" aria-label="Pick a goal">@</button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
+      '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><button type="button" class="ch-tbtn" data-act="ai-clip" title="Attach a picture, PDF or text file (or paste a picture)" aria-label="Attach a file">' + ic('clip') + '</button><input type="file" id="ch-file" accept="image/*,application/pdf,.pdf,.txt,.md,.csv,.tsv,.json,.ics,text/plain" multiple hidden /><button type="button" class="ch-tbtn" id="ch-mic" data-act="ai-mic" aria-label="Voice typing" aria-pressed="false" hidden>' + ic('mic') + '</button><button type="button" class="ch-atbtn" data-act="ai-at" title="Pick a goal to talk about" aria-label="Pick a goal">@</button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
       '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
     const ph = () => { ta.placeholder = chPhone() ? 'Ask or tell me what to change…' : 'Ask about your goals, or tell me what to change…'; }; ph();
@@ -20320,7 +20433,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       side.querySelectorAll('.ch-grp').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('ch-grp')) { if (n.classList.contains('ch-it') && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; }); };
     inp.oninput = run; inp.onkeydown = e => e.stopPropagation(); run();
   }
-  function chDownBtn() { const b = document.getElementById('ch-msgs'), d = document.getElementById('ch-down'); if (b && d) d.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 240 || !!b.querySelector('.ch-empty'); }
+  function chDownBtn() { const b = document.getElementById('ch-msgs'), d = document.getElementById('ch-down'); if (b && d) d.hidden = b.scrollHeight - b.scrollTop - b.clientHeight < 240 || !!b.querySelector('.ch-empty'); const f = document.getElementById('ch-form'); if (f && !d.hidden) d.style.bottom = (f.offsetHeight + 14) + 'px'; }
   // 2.43.0: type @ to pick a goal by name
   function atQuery() { const t = document.getElementById('ch-text'); if (!t) return null; const pre = t.value.slice(0, t.selectionStart || 0), m = /(^|\s)@([^@\n]{0,30})$/.exec(pre); return m ? { q: m[2], start: pre.length - m[2].length - 1 } : null; }
   function atMenu() {

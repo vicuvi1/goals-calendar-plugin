@@ -132,6 +132,7 @@ function osse(ans) {
     ok('model text cannot inject HTML', await page.locator('.ch-md script').count() === 0);
     ok('thinking of both steps is in one fold at the top', await page.locator('.ch-think').count() === 1 && /look at the goals first[\s\S]*write the report/.test(await page.locator('.ch-think').textContent()));
     ok('thinking shown as a collapsed note, tool shown as a quiet line', await page.locator('.ch-think').count() === 1 && /Looked at all your goals/.test(await page.locator('.ch-tool').first().textContent()));
+    ok('the step lines use the full width (not squeezed to a button)', (await page.locator('.ch-thread .ch-tool').first().boundingBox()).width > 150 && (await page.locator('.ch-thread .ch-tool').first().boundingBox()).height < 30);
     ok('cost is counted', await page.evaluate(() => window.__gcChat.CH.chats[0].cost > 0));
     const meta1 = await page.locator('.ch-meta').textContent();
     ok('under the answer: time, tokens and cost of that answer', await page.locator('.ch-meta').count() === 1 && /\d s/.test(meta1) && /11,100 tokens/.test(meta1) && /10,400 read/.test(meta1) && /700 written/.test(meta1) && /\$0\.0\d+/.test(meta1) && /Auto → Opus 5\.5 \(planning or a report\) · 2 steps/.test(meta1), meta1);
@@ -581,7 +582,12 @@ function osse(ans) {
         await page.click('#ch-dock [data-act=ai-dock-full]'); await page.waitForTimeout(200);
         ok('side chat: "full page" opens the normal chat page', await page.locator('#view #ch-root').count() === 1 && await page.locator('#ch-dock').isHidden() && (await page.locator('.ch-ai').last().textContent()).includes('Answer in the side chat.'));
       } else ok('phone: no side chat button', await page.locator('[data-act=ai-dock]').count() === 0);
-      ok('no script errors so far', errs.length === 0, errs.join(' | '));
+      {
+      await page.evaluate(() => { const b = document.getElementById('ch-msgs'); b.scrollTop = 0; b.dispatchEvent(new Event('scroll')); }); await page.waitForTimeout(100);
+      const dn = await page.locator('#ch-down').boundingBox(), fl = await page.locator('#ch-form').boundingBox();
+      ok('the "newest message" button sits above the message box and its buttons', !dn || dn.y + dn.height <= fl.y + 1, JSON.stringify([dn, fl]));
+    }
+    ok('no script errors so far', errs.length === 0, errs.join(' | '));
     }
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
