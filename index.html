@@ -5087,7 +5087,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     // r6 E1: every Undo also goes on the undo stack (Ctrl+Z), and the Undo button stays 10 seconds
     const ue = action && action.label === 'Undo' ? undoPush(msg, action.fn) : null;
     if (action) root.querySelector('button').onclick = () => { root.innerHTML = ''; if (ue) undoDrop(ue); action.fn(); };
-    if (ue && R6.undo.length > 1) { root.querySelector('.toast').insertAdjacentHTML('beforeend', '<button type="button" class="toast-h" title="See all recent changes and undo any of them">History</button>'); root.querySelector('.toast-h').onclick = () => { root.innerHTML = ''; undoHistory(); }; }
+    if (ue && R6.undo.length > 1) { (root.querySelector('.toast button') || root.querySelector('.toast')).insertAdjacentHTML(root.querySelector('.toast button') ? 'beforebegin' : 'beforeend', '<button type="button" class="toast-h" title="See all recent changes and undo any of them">History</button>'); root.querySelector('.toast-h').onclick = () => { root.innerHTML = ''; undoHistory(); }; }
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { root.innerHTML = ''; }, action ? 10000 : 4500);
   }
@@ -17997,7 +17997,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '.gc-mini[hidden]{display:none}.gm-d{width:9px;height:9px;border-radius:50%;flex:none}.gm-t{display:flex;flex-direction:column;align-items:flex-start;min-width:0;border:none;background:none;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left}' +
       '.gm-t b{font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}.gm-t .small{font-size:.72rem;line-height:1.1}.gm-go{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}.gm-go .ic{width:15px;height:15px}' +
       '.gm-h{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}.gm-h .ic{width:13px;height:13px}.gm-x{border:none;background:none;color:var(--text-color-muted);cursor:pointer;padding:4px;border-radius:6px;display:grid;place-items:center}.gm-x:hover{background:var(--hover)}.gm-x .ic{width:14px;height:14px}' +
-      'body.gc-has-mini{padding-bottom:74px}'body.gc-docked .gc-mini{max-width:min(380px,calc(100vw - 560px))}@media print{.gc-mini{display:none}}' +
+      'body.gc-has-mini{padding-bottom:74px}' +
+      'body.gc-docked .gc-mini{max-width:min(380px,calc(100vw - 560px))}@media print{.gc-mini{display:none}}' +
       '.toast .toast-h{opacity:.8;font-weight:500}.uh-list{display:flex;flex-direction:column;max-height:55vh;overflow:auto;margin:4px 0 8px}.uh-r{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--line)}.uh-r:first-child{border-top:none}.uh-t{flex:1;display:flex;flex-direction:column;min-width:0}.uh-t b{font-weight:600;font-size:.9rem}';
     document.head.appendChild(st);
   })();
