@@ -47,7 +47,7 @@ function osse(ans) {
   let fails = 0;
   const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra && !cond ? ' -> ' + extra : '')); };
   for (const dark of [false, true]) {
-    const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, deviceScaleFactor: +process.env.SCALE || 1 });
+    const ctx = await browser.newContext({ viewport: { width: +process.env.VW || 1360, height: +process.env.VH || 860 }, deviceScaleFactor: +process.env.SCALE || 1 });
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', e => errs.push(e.message));
     const queue = [], reqs = [];
@@ -206,7 +206,7 @@ function osse(ans) {
     ok('the new goal is on the Goals page', /Run a 10k/.test(await page.locator('#view').textContent()));
     await page.reload(); await page.waitForSelector('.tab.active'); await page.click('[data-tab=chat]');
     ok('chat survives a reload', await page.locator('.ch-it').count() === 1 && await page.locator('.ch-row.me').count() >= 6);
-    await page.click('[data-act=ai-new]');
+    await page.click('[data-act=ai-new]:visible');
     ok('new chat shows the suggestions again', await page.locator('.ch-sg').count() === 6);
     // 8b. 2.36.0: model picker, planning tools, questions with buttons, more changes
     await page.evaluate(() => { window.__gcChat.CH.cfg.lean = false; });
@@ -276,15 +276,16 @@ function osse(ans) {
     queue.push({ content: [{ type: 'tool_use', id: 'n9b', name: 'ask_user', input: { question: 'Which day?', options: ['Mon', 'Tue'] } }] });
     const nc0 = await page.evaluate(() => window.__gcChat.CH.chats.length), prevId = await page.evaluate(() => window.__gcChat.CH.curId);
     await page.fill('#ch-text', 'plan a day'); await page.keyboard.press('Enter'); await page.waitForSelector('.ch-q-b');
-    await page.click('[data-act=ai-new]'); await page.waitForTimeout(400);
+    await page.click('[data-act=ai-new]:visible'); await page.waitForTimeout(400);
     ok('New chat works while a question waits (no "wait" message)', await page.evaluate(() => !window.__gcChat.CH.busy && !window.__gcChat.CH.pending) && await page.evaluate(() => window.__gcChat.CH.chats.length) === nc0 + 1 && await page.locator('.ch-sg').count() > 0);
+    if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible');
     await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
     ok('the old chat opens again, the question is marked not answered', await page.evaluate(id => window.__gcChat.CH.curId === id, prevId) && /Not answered/.test(await page.locator('.ch-q').last().textContent()));
 
     // 2.39.0: a guided start and the question form
     const keepModel = await page.evaluate(() => window.__gcChat.CH.cfg.model);
     await page.evaluate(() => { window.__gcChat.CH.cfg.model = 'auto'; });
-    await page.click('[data-act=ai-new]'); await page.waitForSelector('.ch-sg[data-f=goal]');
+    await page.click('[data-act=ai-new]:visible'); await page.waitForSelector('.ch-sg[data-f=goal]');
     queue.push({ content: [{ type: 'tool_use', id: 'f1', name: 'ask_questions', input: { questions: [
       { header: 'Goal', question: 'What do you want to reach?', options: [{ label: 'Pass an exam', description: 'A test with a date' }, { label: 'Learn a skill', description: 'Like a language' }] },
       { header: 'Days', question: 'Which days suit you?', multi: true, options: [{ label: 'Mon' }, { label: 'Wed' }, { label: 'Sat' }] } ] } }] });
@@ -322,7 +323,7 @@ function osse(ans) {
     ok('check-in: steps go along hidden, the bubble says "End of day check-in"', /Guided start: end of day check-in/.test(ci.messages[ci.messages.length - 1].content[0].text) && (await page.locator('.ch-bub').last().textContent()) === 'End of day check-in');
     const nBehind = await page.evaluate(() => window.__gcChat.behindList().length);
     if (nBehind) {
-      await page.click('[data-act=ai-new]'); await page.waitForSelector('.ch-attn-r');
+      await page.click('[data-act=ai-new]:visible'); await page.waitForSelector('.ch-attn-r');
       ok('start screen lists goals that need attention, each with Fix it', await page.locator('.ch-attn-r').count() === Math.min(3, nBehind) && await page.locator('.ch-attn-b').count() === Math.min(3, nBehind));
       queue.push({ content: [{ type: 'text', text: 'Here is the fix.' }] });
       const fid = await page.locator('.ch-attn-b').first().getAttribute('data-id');
@@ -332,6 +333,7 @@ function osse(ans) {
       ok('a Fix chip sits with the guided buttons', await page.locator('#ch-flows [data-act=ai-fix]').count() === 1);
     } else ok('test data has a goal that is behind', false);
     await page.evaluate(m => { window.__gcChat.CH.cfg.model = m; }, keepModel);
+    if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible');
     await page.click('.ch-it[data-id="' + prevId + '"]'); await page.waitForTimeout(200);
     // settings changes with undo
     queue.push({ content: [{ type: 'tool_use', id: 'n10', name: 'set_day_limits', input: { limits: { monday: 240, sunday: 0 } } }, { type: 'tool_use', id: 'n11', name: 'set_days_off', input: { add: [{ from: await day(20), to: await day(22), label: 'Trip' }] } }, { type: 'tool_use', id: 'n12', name: 'add_steps', input: { task_id: 't3', steps: [{ title: 'Step one', minutes: 10 }, { title: 'Step two', minutes: 15 }] } }, { type: 'tool_use', id: 'n13', name: 'update_tasks', input: { changes: [{ task_id: 't3', notes: 'Use the red deck' }] } }] });
@@ -359,7 +361,7 @@ function osse(ans) {
     ok('declined delete removes nothing', await page.evaluate(async () => (await window.PluginAPI.getTasks()).length) === n0 && results(last())[0].is_error === true);
     await page.evaluate(() => { window.__gcChat.CH.cfg.confirm = true; });
     ok('every tool has a runner and a valid schema', await page.evaluate(() => { const C = window.__gcChat; return C.AI_TOOLS.every(t => typeof C.AI_RUN[t.name] === 'function' && t.input_schema.type === 'object' && t.description.length > 20); }));
-    await page.click('[data-act=ai-new]');
+    await page.click('[data-act=ai-new]:visible');
     // 8b2. 2.38.0: balance for Claude (typed in, counted down) and usage per service
     ok('without a balance: an "Add balance" button and this month\'s tokens', /Add balance/.test(await page.locator('#ch-balbox').textContent()) && /tokens/.test(await page.locator('#ch-balbox').textContent()) && /Balance/.test(await page.locator('#ch-balchip').textContent()));
     await page.click('#ch-balchip button');
@@ -426,13 +428,15 @@ function osse(ans) {
     await page.fill('#ch-text', 'one more'); await page.keyboard.press('Enter'); await idle();
     const cb = last().body;
     ok('back to Claude: a clean history (role + content only, no foreign reasoning, every tool call answered)', cb.model === 'claude-sonnet-5-5' && cb.messages.every(m => Object.keys(m).sort().join() === 'content,role') && !cb.messages.some(m => m.content.some(b => b.type === 'thinking')) && cb.messages.every((m, i) => m.role !== 'assistant' || m.content.filter(b => b.type === 'tool_use').every(u => cb.messages[i + 1].content.some(b => b.type === 'tool_result' && b.tool_use_id === u.id))));
-    await page.click('[data-act=ai-settings]');
+    if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible'); await page.click('[data-act=ai-settings]:visible');
     ok('settings list the three connected services', await page.locator('.ch-crow').count() === 4 && await page.locator('.ch-crow [data-rm]').count() === 3);
     await page.click('.modal [data-ok]');
-    await page.click('[data-act=ai-side]');
-    ok('the list of chats can be hidden', !(await page.locator('#ch-side').isVisible()));
-    await page.click('[data-act=ai-side]');
+    const phone = (+process.env.VW || 1360) <= 800;
+    await page.click('[data-act=ai-side]:visible');
+    ok(phone ? 'phone: the list of chats opens over the chat' : 'the list of chats can be hidden', phone ? await page.locator('#ch-side').isVisible() : !(await page.locator('#ch-side').isVisible()));
+    if (!phone) await page.click('[data-act=ai-side]:visible');
     await page.click('.ch-side [data-act=ai-new]');
+    if (phone) ok('phone: the list closes after New chat', await page.locator('#ch-side').isHidden());
     // 9. typing with real keys is not taken by the page's keyboard shortcuts
     await page.click('#ch-text'); await page.keyboard.type('n g t ? / d 1 2 hello', { delay: 5 });
     ok('typed text stays in the box and the page did not move', await page.inputValue('#ch-text') === 'n g t ? / d 1 2 hello' && await page.locator('#ch-root').count() === 1 && await page.locator('.modal').count() === 0);

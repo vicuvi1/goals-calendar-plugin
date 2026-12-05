@@ -1585,6 +1585,29 @@
 .ch-nx .ic{width:14px;height:14px;color:var(--pri);flex:none}
 .ch-nx:hover,.ch-nx:focus-visible{border-color:var(--pri);background:var(--pri);color:var(--pri-on);outline:none;transform:translateX(2px)}
 .ch-nx:hover .ic,.ch-nx:focus-visible .ic{color:var(--pri-on)}
+
+.ch-scrim{display:none}
+/* 2.41.1: phone layout. The chat takes the screen; the list of chats slides over it */
+.ch-flow{white-space:nowrap;flex:none}
+#ch-text::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-fcount{white-space:nowrap}
+@media (max-width:800px){
+  .ch,.ch.noside{grid-template-columns:minmax(0,1fr)!important;position:relative;height:calc(100dvh - 92px);min-height:420px}
+  html[data-host="1"] .ch{height:calc(100dvh - 16px)}
+  .ch-main{height:auto;min-height:0}
+  .ch .ch-side{display:none}
+  .ch.mside .ch-side{display:flex;position:absolute;inset:0 18% 0 0;z-index:5;max-height:none;border-right:1px solid var(--line);border-bottom:none;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .ch.mside .ch-scrim{display:block;position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.25)}
+  .ch-flows{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px 2px}
+  .ch-flows::-webkit-scrollbar{display:none}
+  .ch-in{padding:4px 10px 10px}
+  .ch-hint{display:none}
+  .ch-fcount{display:none}
+  .ch-fnav .btn-primary{margin-left:auto}
+  .ch-msgs{padding-left:10px;padding-right:10px}
+  .ch-row.ai .ch-av{display:none}
+  .ch-chatcost{display:none}
+}
 /* 2.40.0: the chat fills the page */
 html[data-host="1"] .wrap:has(#view.v-chat){max-width:none;padding:8px 10px}
 html[data-host="1"] #view.v-chat{max-width:none}
@@ -2257,7 +2280,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.41.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.41.1';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -19471,7 +19494,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     if (provKey('openrouter')) orBalance(false);
     const root = document.getElementById('ch-root');
     if (root) { chPaint(); return; }
-    view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
+    view.innerHTML = '<div id="ch-root" class="ch"><aside class="ch-side" id="ch-side"></aside><div class="ch-scrim" data-act="ai-side" aria-hidden="true"></div><section class="ch-main"><div class="ch-head" id="ch-head"></div>' +
       '<div class="ch-msgs" id="ch-msgs" aria-live="polite"></div>' +
       '<form class="ch-in" id="ch-form"><div class="ch-flows" id="ch-flows"></div><div class="ch-box"><textarea id="ch-text" rows="1" placeholder="Ask about your goals, or tell me what to change…" aria-label="Message"></textarea>' +
       '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
@@ -19483,6 +19506,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     document.getElementById('ch-form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); chSubmit(); });
     chPaint(true);
   }
+  // 2.41.1: on a phone the list of chats is a panel over the chat, opened with the list button
+  function chPhone() { try { return window.matchMedia('(max-width: 800px)').matches; } catch (e) { return false; } }
   // While Claude waits for an answer to its question, leaving the chat just ends that turn.
   async function chFree() {
     if (!CH.busy) return true;
@@ -19512,6 +19537,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     provFix(); if (provId() === 'openrouter') orBalance(false);
     const chat = curChat(), box = document.getElementById('ch-msgs'), ready = anyReady();
     document.getElementById('ch-root').classList.toggle('noside', CH.cfg.side === false);
+    document.getElementById('ch-root').classList.toggle('mside', !!CH.mside);
     const stick = toBottom || nearBottom(box);
     document.getElementById('ch-side').innerHTML = sideHtml();
     document.getElementById('ch-head').innerHTML = headHtml(chat);
@@ -19658,8 +19684,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   }
   Object.assign(acts, {
     'ai-suggest': el => { if (!CH.busy) { if (!curChat()) newChat(); aiSend(el.dataset.q); } },
-    'ai-new': async () => { if (!(await chFree())) return; const c = curChat(); if (!c || c.messages.length) newChat(); CH.err = ''; chPaint(); const t = document.getElementById('ch-text'); if (t) t.focus(); },
-    'ai-open': async el => { if (!(await chFree())) return; CH.curId = el.dataset.id; CH.err = ''; chPaint(true); },
+    'ai-new': async () => { if (!(await chFree())) return; CH.mside = false; const c = curChat(); if (!c || c.messages.length) newChat(); CH.err = ''; chPaint(); const t = document.getElementById('ch-text'); if (t) t.focus(); },
+    'ai-open': async el => { if (!(await chFree())) return; CH.mside = false; CH.curId = el.dataset.id; CH.err = ''; chPaint(true); },
     'ai-del': async (el, e) => {
       if (e) e.stopPropagation();
       if (!(await chFree())) return;
@@ -19668,10 +19694,10 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       CH.chats = CH.chats.filter(x => x !== c); if (CH.curId === c.id) CH.curId = CH.chats.length ? CH.chats[0].id : null;
       chSaveChats(); chPaint();
     },
-    'ai-settings': () => aiSettingsDialog(),
+    'ai-settings': () => { if (CH.mside) { CH.mside = false; chPaint(); } aiSettingsDialog(); },
     'ai-model-menu': async () => { if (!(await chFree())) return; aiModelMenu(); },
-    'ai-balance': () => aiBalanceDialog(),
-    'ai-side': () => { CH.cfg.side = CH.cfg.side === false; chSaveCfg(); chPaint(); },
+    'ai-balance': () => { if (CH.mside) { CH.mside = false; chPaint(); } aiBalanceDialog(); },
+    'ai-side': () => { if (chPhone()) { CH.mside = !CH.mside; chPaint(); return; } CH.cfg.side = CH.cfg.side === false; chSaveCfg(); chPaint(); },
     'ai-setup-prov': el => { CH.setupPid = el.dataset.p; chPaint(); },
     'ai-copy': async el => {
       const c = curChat(), m = c && c.messages[+el.dataset.i]; if (!m) return;
