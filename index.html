@@ -131,6 +131,8 @@
   .rm-head h4 { flex: 1 0 auto; }
   .rm-months { display: grid; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); padding-bottom: 6px; }
   .rm-months span { padding-left: 6px; white-space: nowrap; overflow: hidden; }
+  .rm-y { font-style: normal; }
+  @media (max-width: 600px) { .rm-y { display: none; } .rm-months span { padding-left: 3px; letter-spacing: 0; } }
   .rm-body { position: relative; border-top: 1px solid var(--line); }
   .rm-foot { height: 6px; } .rm-foot .rm-corner { height: 100%; } .has-today .rm-foot { height: 24px; }
   .rm-lines { position: absolute; top: 0; bottom: 0; left: var(--rm-lc); right: 0; pointer-events: none; }
@@ -435,7 +437,8 @@
   .dh { display: flex; justify-content: space-between; align-items: center; gap: 4px; min-height: 24px; }
   .dn { font-weight: 700; font-size: .84rem; padding: 0 4px; }
   .day.today .dn { background: var(--pri); color: var(--pri-on); border-radius: 99px; min-width: 24px; height: 24px; display: inline-grid; place-content: center; padding: 0 8px; }
-  .marker { font-size: .72rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; background: color-mix(in srgb, currentColor 14%, transparent); display: block; }
+  .marker { font-size: .72rem; font-weight: 700; padding: 2px 6px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; color: var(--mc, currentColor); background: color-mix(in srgb, var(--mc, currentColor) 14%, transparent); display: block; }
+  :root[data-dark="1"] .marker { color: color-mix(in srgb, var(--mc, currentColor) 50%, #fff); background: color-mix(in srgb, var(--mc, currentColor) 26%, transparent); }
   .chip { font-size: .78rem; font-weight: 500; padding: 4px 7px; border-radius: 6px; color: var(--text-color); background: color-mix(in srgb, var(--gc, #888) 20%, var(--surface)); border-left: 3px solid var(--gc, #888); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; user-select: none; flex: none; transition: background .1s; }
   .chip:hover { background: color-mix(in srgb, var(--gc, #888) 32%, var(--surface)); }
   .chip.done { opacity: .5; text-decoration: line-through; }
@@ -704,7 +707,8 @@
   .off-sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px dashed var(--line); vertical-align: -2px; background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--text-color) 14%, transparent) 3px 6px); }
   .ob-row { display: flex; align-items: center; gap: 2px; } .ob-row .ck { flex: 1; min-width: 0; }
   .ob-b { min-height: 30px; padding: 0 6px; border-color: transparent; color: var(--text-color-muted); } .ob-b svg { transform: rotate(90deg); } .ob-b:disabled { opacity: .25; }
-  .rm-head { margin-bottom: 10px; gap: 8px 12px; } .rm-nav { display: inline-flex; align-items: center; gap: 2px; } .rm-range { font-size: .88rem; white-space: nowrap; }  .rv-tools { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .rm-head { margin-bottom: 10px; gap: 8px 12px; } .rm-nav { display: inline-flex; align-items: center; gap: 2px; } .rm-range { font-size: .88rem; white-space: nowrap; }  .rv-tools { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; margin-top: 14px; }
+  @media (max-width: 600px) { .rv-tools { justify-content: flex-start; } .v-settings .set-save > span { display: none; } }
   .sel-ck { display: flex; align-items: center; padding: 0 4px 0 2px; cursor: pointer; } .sel-ck input { width: 20px; height: 20px; border-radius: 6px; }
   .sel-ck input:hover:not(:disabled) { border-color: var(--pri); } .sel-ck input:checked { background: var(--pri); border-color: var(--pri); }
   .ov-row { display: flex; align-items: center; } .ov-row > .task { flex: 1; min-width: 0; }
@@ -1253,7 +1257,7 @@
   .fx-snav { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 6px; }
   .fx-sec { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-color-muted); margin: 22px 0 10px; scroll-margin-top: 12px; }
   .v-settings .set-grid { align-items: start; }
-  .v-settings .set-save { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line); }
+  .v-settings .set-save { position: sticky; bottom: 0; z-index: 4; background: var(--bg, var(--surface)); padding: 10px 0; border-top: 1px solid var(--line); }
   .fx-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .fx-lrow, .fx-prow { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .fx-lrow code { font-size: .86rem; padding: 2px 7px; border-radius: 6px; background: var(--hover); }
@@ -2339,7 +2343,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.43.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.43.1';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -4521,7 +4525,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
           items.slice(0, 5).map(u => '<span class="dot" style="background:' + h(u.pid ? colorOf(u.pid) : '#757575') + (u.open ? '' : ';opacity:.4') + '"></span>').join('') +
           (items.length > 5 ? '<span class="more">+' + (items.length - 5) + '</span>' : '') + '</div>' + (mins ? '<div class="more">' + fmtMin(mins) + '</div>' : '');
       } else {
-        (mk[d] || []).forEach(m => { grid += '<div class="marker" style="color:' + h(m.color) + '" title="' + h(m.k === 'd' ? 'Deadline: ' + m.title : 'Sub-goal: ' + m.title + ' (' + m.goal + ')') + '">' + (m.k === 'd' ? '' + ic('flag') + ' ' : '' + ic('milestone') + ' ') + h(m.title) + '</div>'; });
+        (mk[d] || []).forEach(m => { grid += '<div class="marker" style="--mc:' + h(m.color) + '" title="' + h(m.k === 'd' ? 'Deadline: ' + m.title : 'Sub-goal: ' + m.title + ' (' + m.goal + ')') + '">' + (m.k === 'd' ? '' + ic('flag') + ' ' : '' + ic('milestone') + ' ') + h(m.title) + '</div>'; });
         items.slice(0, maxChips).forEach(u => { grid += chipHtml(u, d, false); });
         if (items.length > maxChips) grid += '<div class="more">+' + (items.length - maxChips) + ' more</div>';
       }
@@ -4625,7 +4629,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     const rmM = [];
     for (let d = parseDay(r0); localDay(d) <= r1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
       const s = localDay(d), e = localDay(new Date(d.getFullYear(), d.getMonth() + 1, 0)), n = diffDays(s, e > r1 ? r1 : e) + 1;
-      rmM.push({ a: s, n, t: n >= 6 ? d.toLocaleDateString(undefined, { month: 'short' }) + (zoom !== 'year' && d.getMonth() === 0 && s > r0 ? ' ' + d.getFullYear() : '') : '' });
+      rmM.push({ a: s, n, t: n >= 6 ? d.toLocaleDateString(undefined, { month: 'short' }) : '', y: n >= 6 && zoom !== 'year' && d.getMonth() === 0 && s > r0 ? d.getFullYear() : '' });
     }
     const rLabel = zoom === 'year' ? String(Y) : fmtDay(r0, { month: 'short', year: 'numeric' }) + ' – ' + fmtDay(r1, { month: 'short', year: 'numeric' }), todayIn = S.today >= r0 && S.today <= r1;
     const zb = (k, t, tip) => '<button class="' + (zoom === k ? 'btn-primary' : 'btn-text') + '" data-act="road-zoom" data-z="' + k + '" aria-pressed="' + (zoom === k) + '"' + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</button>';
@@ -4634,7 +4638,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     html += '<div class="card"><div class="row rm-head"><h4 class="spacer" style="margin:0">' + ic('flag') + ' Roadmap' + r9Help('Each bar runs from a goal\'s start to its deadline; the filled part is progress. Diamonds are sub-goals' + (todayIn ? ', the line marked Today is today' : '') + '. Point at a bar or a diamond for its details.') + '</h4>' +
       (zoom === 'fit' ? '<b class="rm-range">' + h(rLabel) + '</b>' : zoom !== 'year' ? '<span class="rm-nav"><button class="btn-text ib" data-act="road-prev" aria-label="Earlier months">' + ic('left') + '</button><b class="rm-range">' + h(rLabel) + '</b><button class="btn-text ib" data-act="road-next" aria-label="Later months">' + ic('right') + '</button></span>' : '') +
       '<div class="seg" role="group" aria-label="How much time the roadmap shows">' + (fit ? zb('fit', 'Fit', 'Just the months your goals cover') : '') + zb('year', 'Year') + zb('6m', '6 months') + zb('3m', '3 months') + '</div></div>' +
-      '<div class="rm' + (zoom === 'year' || rmM.length > 7 ? ' wide' : '') + '"><div class="rm-in"><div class="rm-mh"><span class="rm-corner"></span><div class="rm-months" style="grid-template-columns:' + rmM.map(m => 'minmax(0,' + m.n + 'fr)').join(' ') + '">' + rmM.map(m => '<span>' + h(m.t) + '</span>').join('') + '</div></div>' +
+      '<div class="rm' + (zoom === 'year' || rmM.length > 7 ? ' wide' : '') + '"><div class="rm-in"><div class="rm-mh"><span class="rm-corner"></span><div class="rm-months" style="grid-template-columns:' + rmM.map(m => 'minmax(0,' + m.n + 'fr)').join(' ') + '">' + rmM.map(m => '<span>' + h(m.t) + (m.y ? '<i class="rm-y"> ' + m.y + '</i>' : '') + '</span>').join('') + '</div></div>' +
       '<div class="rm-body' + (todayIn ? ' has-today' : '') + '"><div class="rm-lines">' + rmM.filter(m => m.a > r0).map(m => '<i class="rm-grid" style="left:' + rpos(m.a) + '%"></i>').join('') +
       (todayIn ? '<i class="rm-today" style="left:' + rpos(S.today) + '%" title="Today"><span>Today</span></i>' : '') + '</div>' +
       (dated.length ? dated.map(p => {
@@ -4947,7 +4951,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     openModal('<h3>' + h(fmtDay(day, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h3>' +
       (dayOff(day) ? '<div class="small muted" style="margin-bottom:10px"><span class="badge none">Day off</span> ' + h(dayOff(day).label || '') + (mins ? ' · ' + fmtMin(mins) + ' planned anyway' : '') + '</div>'
         : '<div class="small ' + (mins > limitFor(day) ? 'lt' : 'muted') + '" style="margin-bottom:10px">Planned:' + fmtMin(mins) + ' of ' + fmtMin(limitFor(day)) + '</div>') +
-      mm.map(x => '<div class="marker" style="color:' + h(x.color) + ';margin-bottom:4px">' + (x.k === 'd' ? '' + ic('flag') + ' Deadline: ' : '' + ic('milestone') + ' ') + h(x.title) + '</div>').join('') +
+      mm.map(x => '<div class="marker" style="--mc:' + h(x.color) + ';margin-bottom:4px">' + (x.k === 'd' ? '' + ic('flag') + ' Deadline: ' : '' + ic('milestone') + ' ') + h(x.title) + '</div>').join('') +
       (list.length ? '<div style="margin:8px 0 12px">' + list.map(u => chipHtml(u, day, true)).join('') + '</div>' : '') +
       fxTplRow(day) +
       '<form id="ad-form" data-day="' + h(day) + '"><label class="f">New task<input type="text" id="ad-title" required placeholder="What needs doing?" /></label>' +
@@ -10595,7 +10599,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   document.head.insertAdjacentHTML('beforeend', '<style>' +
     '.r8p{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:16px;align-items:start}.r8p-main,.r8p-side,.r8p-top{display:grid;gap:16px;min-width:0}.r8p-top{margin-bottom:16px}.r8p-c h4 .ic{width:15px;height:15px}' +
     '.r8p-top .r8-h,.r8p .r8-h{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}.r8p-top .r8-h:first-of-type,.r8p .r8-h:first-of-type{border-top:0}.r8p-top .r8-h .btn-text,.r8p .r8-h .btn-text{min-height:30px;padding:0 10px}' +
-    '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}' +
+    '.r8-nt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.r8p .r8-kinds{margin:0}.r8p-row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px;margin-top:8px}' +
     // polish: rows of What needs planning (dot, name, reason, one button), the Continue card, small text links, the paste boxes, the start grid
     '.r8p-top .r8-h{flex-wrap:nowrap}.r8p-top .r8-h .btn-text{flex:none}.r8p-top .r8-nt{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.r8p-top .r8-nt b{font-weight:600}' +
     '.r8p-hist .r8-h>span:first-child{flex:1 1 100%}.r8p-hist .r8-hsep{display:none}.r8p-hist .pill-link{display:block;text-align:left;margin:2px 0 0 -5px}' +
@@ -17385,7 +17389,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '.r20-bv input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--gc);border:2px solid var(--surface,#fff);box-shadow:0 0 0 1px var(--gc)}' +
     '.r20-bv input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--gc);border:2px solid var(--surface,#fff)}' +
     '.r20-bv input[type=range]:focus-visible{outline:2px solid var(--gc);outline-offset:2px;border-radius:4px}' +
-    '.r20-board{container-type:inline-size}@container (max-width:460px){.r20-bh{display:none}.r20-br{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.r20-bv{grid-column:1 / -1}.r20-bl::before{content:"last week "}}' +
+    '.r20-board{container-type:inline-size}@container (max-width:460px){.r20-bh{display:none}.r20-br{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.r20-bv{grid-column:1 / -1}.r20-bl{grid-column:1 / -1;white-space:nowrap;margin-top:-2px;justify-self:start;text-align:left;padding-left:15px}.r20-bl::before{content:"last week "}}' +
     '.r20-bf{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}.r20-over{font-weight:600;color:var(--text-color)}.r20-rvb{margin-top:16px}' +
     '.r20-mp{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.r20-cx{order:3}.r20-sn{display:none}' +
     '@media (max-width:560px){.r20-cx{order:2;margin-left:auto}.r20-mp{order:4;flex-basis:100%;flex-wrap:nowrap}.r20-mp select{max-width:none;width:auto;flex:1 1 0;min-width:0;font-size:.84rem;padding-left:8px;padding-right:4px}.r20-ms{flex:1 1 0;min-width:0}.r20-fn,.r20-tb .r20-d{display:none}.r20-sn{display:inline}.r20-tb th,.r20-tb td{padding:5px 4px}}' +
