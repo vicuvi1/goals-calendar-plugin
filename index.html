@@ -1578,6 +1578,13 @@
 .ch-flow.warn .ic{color:#c2410c}
 @media (max-width:600px){.ch-ci-go{display:none}.ch-attn-b{padding:6px 9px}}
 
+
+/* 2.41.0: the coach's next steps */
+.ch-next{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:10px 0 2px}
+.ch-nx{display:inline-flex;align-items:center;gap:8px;max-width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--pri) 45%,var(--line));background:color-mix(in srgb,var(--pri) 6%,var(--surface));color:inherit;border-radius:999px;padding:7px 14px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;transition:transform .1s}
+.ch-nx .ic{width:14px;height:14px;color:var(--pri);flex:none}
+.ch-nx:hover,.ch-nx:focus-visible{border-color:var(--pri);background:var(--pri);color:var(--pri-on);outline:none;transform:translateX(2px)}
+.ch-nx:hover .ic,.ch-nx:focus-visible .ic{color:var(--pri-on)}
 /* 2.40.0: the chat fills the page */
 html[data-host="1"] .wrap:has(#view.v-chat){max-width:none;padding:8px 10px}
 html[data-host="1"] #view.v-chat{max-width:none}
@@ -2250,7 +2257,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.40.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.41.0';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18635,6 +18642,12 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     '- Use remember for lasting facts about how the user lives and works, and plan with the facts in things_to_remember_about_the_user.',
     '- Delete tasks only when the user clearly asked for it.',
     '',
+    'Be a proactive coach:',
+    '- You are the user\'s coach and tutor, not only an answer machine. In a new chat, look at get_overview before you answer. Every time, also look at the bigger picture: if a goal is behind, a deadline or sub-goal is near, tasks are overdue, or a day is overloaded, say it in one short honest line, even when they asked about something else ("By the way, math is behind: you need about 18 h a week and did 1.7 h.").',
+    '- When you need facts from the user to help well (priorities, free time, what blocks them, what they prefer), ask with ask_questions instead of guessing, and say in one line why ("so I can plan this properly").',
+    '- End almost every answer with 2 to 4 next steps the user can click: each on its own line at the very end, starting with "→ ", written as the user\'s own short words (under 60 characters), concrete and about their real goals, the most useful first. Examples: "→ Plan the next step for Spanish", "→ Help me catch up on math", "→ Set my priorities for this week". Leave them out only while you wait for answers to ask_user or ask_questions.',
+    '- You can look at everything in the planner at any time. Change things only when the user asked for a change, or picked a next step that clearly asks for one. Otherwise offer the change as a next step. Never change things on your own just because it seems useful.',
+    '',
     'How to plan well:',
     '- Work backwards from the deadline: split the goal into 3 to 6 stages, make each stage a sub-goal with a date, then give each sub-goal its tasks. A task belongs to a sub-goal whenever one fits.',
     '- Check the maths before you promise anything: call check_goal_feasibility. Say the result in one plain sentence ("you need about 6 hours a week and you have 9 free"). If it does not fit, do not create the plan anyway: offer the options.',
@@ -19220,7 +19233,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       if (b.type === 'tool_use' && WRITE_TOOLS[b.name] && chat.actions[b.id]) { flushTl(); acts.push(b); return; }
       flushActs();
       if (!(b.type === 'tool_use' && !WRITE_TOOLS[b.name] && b.name !== 'ask_user' && b.name !== 'ask_questions')) flushTl();
-      if (b.type === 'text' && b.text) s += '<div class="ch-md">' + md(b.text) + '</div>';
+      if (b.type === 'text' && b.text) { const sp = splitNext(b.text); if (sp.body.trim()) s += '<div class="ch-md">' + md(sp.body) + '</div>'; if (sp.next.length && !live) s += '<div class="ch-next">' + sp.next.map(x => '<button type="button" class="ch-nx" data-act="ai-suggest" data-q="' + h(x) + '">' + h(x) + ic('right') + '</button>').join('') + '</div>'; }
       else if (b.type === 'thinking' && b.thinking && live) s += '<details class="ch-think"' + (live ? ' open' : '') + '><summary>' + ic('sparkles') + ' Thought process</summary><div class="ch-md">' + md(b.thinking) + '</div></details>';
       else if (b.type === 'tool_use' && b.name === 'ask_questions') s += formHtml(chat, b, live);
       else if (b.type === 'tool_use' && b.name === 'ask_user') {
@@ -19241,6 +19254,13 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     flushActs();
     flushTl();
     return s;
+  }
+  // 2.41.0: next steps the coach offers: lines at the end of an answer that start with "→ " become buttons
+  function splitNext(text) {
+    const lines = String(text).split('\n'), next = [];
+    let k = lines.length - 1;
+    for (; k >= 0; k--) { const l = lines[k].trim(); if (!l) continue; const m = /^(?:[-*]\s*)?(?:→|->)\s*(.+)$/.exec(l); if (!m) break; next.unshift(m[1].replace(/\*\*/g, '').trim().slice(0, 90)); }
+    return next.length ? { body: lines.slice(0, k + 1).join('\n'), next: next.slice(0, 4) } : { body: text, next: [] };
   }
   // 2.39.0: a question form, one question at a time, like a short survey
   function formHtml(chat, b, live) {
@@ -19503,6 +19523,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     send.innerHTML = CH.busy && !asking ? '<svg class="ic solid" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : ic('right');
     send.setAttribute('aria-label', CH.busy && !asking ? 'Stop' : 'Send'); send.title = CH.busy && !asking ? 'Stop' : 'Send';
     document.getElementById('ch-text').disabled = !ready;
+    const nx = box.querySelectorAll('.ch-next'); for (let i = 0; i < nx.length - 1; i++) nx[i].remove();
+    if (nx.length) { const rows = box.querySelectorAll('.ch-thread > .ch-row'); if (CH.busy || nx[nx.length - 1].closest('.ch-row') !== rows[rows.length - 1]) nx[nx.length - 1].remove(); }
     if (box.querySelector('.ch-empty')) box.scrollTop = 0; else if (stick) box.scrollTop = box.scrollHeight;
   }
   let livePainting = false;

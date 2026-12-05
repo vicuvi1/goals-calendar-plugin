@@ -306,6 +306,15 @@ function osse(ans) {
     ok('answered form shows a short summary', await page.locator('.ch-fa').count() === 2 && /Mon, Sat, evenings only/.test(await page.locator('.ch-form.done').textContent()));
     ok('guided buttons sit above the message box once a chat has started', await page.locator('#ch-flows [data-act=ai-flow]').count() === 6);
     await shot('14-form-done');
+    // 2.41.0: the coach ends with next steps as buttons
+    queue.push({ content: [{ type: 'text', text: 'Spanish is fine. By the way, math is behind.\n\n→ Plan the next step for Spanish\n→ **Help me catch up on math**\n→ Not now' }] });
+    await page.fill('#ch-text', 'how is spanish'); await page.keyboard.press('Enter'); await idle();
+    ok('next steps at the end of an answer become buttons, and leave the text', await page.locator('.ch-nx').count() === 3 && (await page.locator('.ch-nx').nth(1).textContent()).trim() === 'Help me catch up on math' && !/→/.test(await page.locator('.ch-md').last().textContent()));
+    await shot('15-next');
+    queue.push({ content: [{ type: 'text', text: 'Here is the math plan.' }] });
+    await page.click('.ch-nx >> nth=1'); await idle();
+    ok('a click sends it as your message; old buttons go away', /Help me catch up on math/.test(await page.locator('.ch-bub').last().textContent()) && await page.locator('.ch-nx').count() === 0);
+    ok('the coach is told to be proactive and to change only when asked', /Be a proactive coach/.test(last().body.system[0].text || JSON.stringify(last().body.system)) && /Change things only when the user asked/.test(JSON.stringify(last().body.system)));
     // 2.40.0: check-in and one-click fix
     queue.push({ content: [{ type: 'text', text: 'Check-in done.' }] });
     await page.click('#ch-flows [data-f=checkin]'); await idle();
