@@ -1560,8 +1560,11 @@
 .ch-attn-t{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .ch-attn-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-attn-t i{font-style:normal;font-size:.8rem;color:var(--text-color-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-attn-s{font-weight:700;color:#c2410c}
-.ch-attn-s.off{color:#b91c1c}
+.ch-attn-s{font-weight:700;color:var(--amber)}
+.ch-attn-s.off{color:var(--danger)}
+:root[data-dark="1"] .ch-attn-s{color:#fdba74}
+:root[data-dark="1"] .ch-attn-s.off{color:#fca5a5}
+:root[data-dark="1"] .ch-flow.warn .ic{color:#fdba74}
 .ch-attn-b{flex:none;display:inline-flex;align-items:center;gap:5px;padding:5px 12px;font-size:.8rem;background:transparent!important;color:var(--pri)!important;border:1px solid var(--pri)!important;box-shadow:none!important}
 .ch-attn-b:hover{background:var(--pri)!important;color:var(--pri-on)!important}
 .ch-empty{max-width:900px}
@@ -2293,7 +2296,7 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
   // only goes out while the app still holds that value (or one of our own earlier values, prev). If someone else changed it,
   // nothing is overwritten: the write moves to 'gcOutboxConflicts' (Settings → Changes not applied: Apply mine / Discard).
   // Task writes (updateTask, addTask, deleteTask) are app operations: a failed one waits in memory only (not across a reload).
-  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.42.0';
+  const OB_KEY = 'gcOutbox', OB_CONF = 'gcOutboxConflicts', ERR_KEY = 'gcErrLog', SAFE_VER = '2.42.1';
   const OB_CFG = { delays: [2000, 5000, 15000, 30000, 60000], cutMs: 60000, softMs: 8000, guardMs: 40000, savedMs: 2000 };
   const OB = { last: {}, raw: {}, flight: {}, sent: {}, timer: null, cutT: null, savedT: null, tries: 0, failSince: 0, lastErr: '', timeoutErr: false, saved: false, oops: '', memo: null, seq: 0, tasks: [], raws: {}, flushing: false, blocked: '' };
   function obHash(s) {
@@ -18092,7 +18095,11 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
     CH.chats = list;
   }
   function curChat() { return CH.chats.find(c => c.id === CH.curId) || null; }
-  function newChat() { const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
+  function newChat() {
+    // 2.42.1: an empty chat is used again instead of adding another "New chat" to the list
+    CH.chats = CH.chats.filter(x => x.messages.length || x.id === CH.curId);
+    const empty = CH.chats.find(x => !x.messages.length); if (empty) { CH.chats = [empty].concat(CH.chats.filter(x => x !== empty)); CH.curId = empty.id; empty.updated = Date.now(); return empty; }
+    const c = { id: uid(), title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], actions: {}, notes: [], cost: 0 }; CH.chats.unshift(c); CH.curId = c.id; return c; }
   function spendMonth() { const s = lsGet(LS_SPEND, {}); return s.month === S.today.slice(0, 7) ? s.usd || 0 : 0; }
   // spend per service: this month (usd, tokens) and in total (to count a balance down from the day it was typed in)
   function addSpend(usd, pid, tok) {
@@ -19546,6 +19553,8 @@ html[data-host="1"] .ch-msgs .ch-thread,html[data-host="1"] .ch-in{max-width:980
       '<div class="ch-box-b"><button type="button" class="ch-pick" id="ch-pick" data-act="ai-model-menu" title="Choose the AI model"></button><span class="ch-hint small muted">Enter to send · Shift+Enter for a new line</span>' +
       '<button type="submit" class="btn-primary ch-send" id="ch-send" aria-label="Send">' + ic('right') + '</button></div></div></form></section></div>';
     const ta = document.getElementById('ch-text');
+    const ph = () => { ta.placeholder = chPhone() ? 'Ask or tell me what to change…' : 'Ask about your goals, or tell me what to change…'; }; ph();
+    try { window.matchMedia('(max-width: 800px)').addEventListener('change', ph); } catch (e) { /* ignore */ }
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(220, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSubmit(); } });
     document.getElementById('ch-msgs').addEventListener('scroll', chDownBtn, { passive: true });

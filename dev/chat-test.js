@@ -316,6 +316,15 @@ function osse(ans) {
     await page.click('.ch-nx >> nth=1'); await idle();
     ok('a click sends it as your message; old buttons go away', /Help me catch up on math/.test(await page.locator('.ch-bub').last().textContent()) && await page.locator('.ch-nx').count() === 0);
     ok('the coach is told to be proactive and to change only when asked', /Be a proactive coach/.test(last().body.system[0].text || JSON.stringify(last().body.system)) && /Change things only when the user asked/.test(JSON.stringify(last().body.system)));
+    // evening: the check-in card on the start screen (look only)
+    if (shots) {
+      const evBack = await page.evaluate(() => window.__gcChat.CH.curId);
+      await page.evaluate(() => { window.__realHours = Date.prototype.getHours; Date.prototype.getHours = function () { return 19; }; });
+      await page.click('[data-act=ai-new]:visible'); await page.waitForSelector('.ch-ci'); await shot('17-evening');
+      await page.evaluate(() => { Date.prototype.getHours = window.__realHours; });
+      if (await page.locator('#ch-side').isHidden()) await page.click('[data-act=ai-side]:visible');
+      await page.click('.ch-it[data-id="' + evBack + '"]'); await page.waitForTimeout(200);
+    }
     // 2.42.0: planner snapshot, try again, jump to the newest message
     {
       const firstUser = c => c.messages.find(m => m.role === 'user');
