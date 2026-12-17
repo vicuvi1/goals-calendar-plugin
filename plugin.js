@@ -39,10 +39,15 @@ PluginAPI.registerMenuEntry({
     var out = [], r = set && set.reminders;
     if (!r || !r.on) return out;
     var day = dayOf(now), m = now.getHours() * 60 + now.getMinutes();
-    var mine = tasks.filter(function (t) { return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[t.projectId]; });
+    var byId = {}; tasks.forEach(function (t) { byId[t.id] = t; });
+    // a subtask has no project or day of its own: it follows its parent
+    function pidOf(t) { return t.projectId || (t.parentId && byId[t.parentId] ? byId[t.parentId].projectId : null); }
+    function own(t) { return t.dueDay || (t.dueWithTime ? dayOf(new Date(t.dueWithTime)) : null); }
+    function dueOf(t) { return own(t) || (t.parentId && byId[t.parentId] ? own(byId[t.parentId]) : null); }
+    var mine = tasks.filter(function (t) { return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[pidOf(t)]; });
     var open = mine.filter(function (t) { return !t.isDone; });
-    var today = open.filter(function (t) { return t.dueDay === day; });
-    var overdue = open.filter(function (t) { return t.dueDay && t.dueDay < day; });
+    var today = open.filter(function (t) { return dueOf(t) === day; });
+    var overdue = open.filter(function (t) { var d = dueOf(t); return d && d < day; });
     var mm = toMin(r.morning), em = toMin(r.evening);
     if (m >= mm && m < mm + WINDOW_MIN && (today.length || overdue.length)) {
       out.push({ key: day + '|morning', title: 'Today: ' + plural(today.length, 'task') + ' planned.',

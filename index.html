@@ -220,7 +220,7 @@
   ::placeholder { color: var(--text-color-muted); opacity: .8; }
   textarea { min-height: 64px; resize: vertical; width: 100%; }
   select { padding-right: 6px; }
-  input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 21px; height: 21px; border: 2px solid color-mix(in srgb, var(--text-color) 40%, transparent); border-radius: 50%; cursor: pointer; display: inline-grid; place-content: center; flex: none; margin: 0; transition: background .12s, border-color .12s; }
+  input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 21px; height: 21px; border: 2px solid color-mix(in srgb, var(--text-color, currentColor) 40%, transparent); border-radius: 50%; cursor: pointer; display: inline-grid; place-content: center; flex: none; margin: 0; transition: background .12s, border-color .12s; }
   input[type=checkbox]:hover:not(:disabled) { border-color: var(--ok); }
   input[type=checkbox]:checked { background: var(--ok); border-color: var(--ok); }
   input[type=checkbox]:checked::after { content: ''; width: 9px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg) translate(1px, -1px); }
@@ -332,7 +332,7 @@
   .pl-wk.now { border-color: color-mix(in srgb, var(--pri) 55%, var(--line)); }
   .pl-n { font-weight: 400; font-size: .8rem; margin-left: 6px; }
   .pl-wk > .gh .spacer { flex: 1; }
-  .pl-wk > .gh { display: flex; align-items: center; }
+  .pl-wk > .gh { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .goal-card .gd-acts { margin-top: 12px; }
   .d-side { display: grid; gap: 16px; position: sticky; top: 8px; }
   .d-side .section, .d-main > .section:first-child { margin-top: 0; }
@@ -358,6 +358,7 @@
   .from { font-size: .78rem; color: var(--text-color-muted); margin: 10px 8px 0; display: flex; align-items: center; gap: 6px; }
   .alert-card { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: color-mix(in srgb, var(--danger) 5%, var(--surface)); }
   .alert-card h4 { color: var(--danger); margin: 0; }
+  .alert-card .row > .spacer { flex: 1 0 auto; }
 
   /* calendar */
   .cal-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -623,7 +624,7 @@
   function wkStart(s) { const d = parseDay(s); d.setDate(d.getDate() - ((d.getDay() - S.set.weekStart + 7) % 7)); return localDay(d); }
   function weekRange(s) { const a = wkStart(s); return [a, addDays(a, 6)]; }
   function logicalDay(ts) { return localDay(new Date(ts - (S.dayDiff || 0))); }
-  function validDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2100; }
+  function validDay(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 2000 && +v.slice(0, 4) <= 2100 && localDay(parseDay(v)) === v; }
   function fmtMin(m) { m = Math.round(m); if (m <= 0) return '0m'; const hh = Math.floor(m / 60), r = m % 60; return hh ? hh + 'h' + (r ? ' ' + r + 'm' : '') : r + 'm'; }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
   function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -873,7 +874,7 @@
   }
   async function loadData() {
     // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
-    S.dataOk = false;
+    // dataOk stays as it was: false until the first load worked, and a failed background reload keeps the data already in memory.
     const rawSet = await API.loadSyncedData('settings');
     const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
     const goals = {}, broken = {};
@@ -887,7 +888,7 @@
       const old = await API.loadSyncedData(LEGACY_KEY);
       if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
     }
-    if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
+    set.reviewNotes = set.reviewNotes && typeof set.reviewNotes === 'object' ? Object.assign({}, set.reviewNotes) : {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -926,7 +927,7 @@
   }
 
   // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
-  let refreshTimer = null, dataPending = false, dragId = null;
+  let refreshTimer = null, dataPending = false, fullPending = false, renderPending = false, dragId = null;
   function busy() {
     if (modalRoot.innerHTML || dragId) return true;
     const a = document.activeElement;
@@ -934,19 +935,28 @@
   }
   function scheduleRefresh(opts) {
     if (opts && opts.data) dataPending = true;
-    const full = !!(opts && opts.full);
+    if (opts && opts.full) fullPending = true;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(async function run() {
       if (S.loading || S.error) return;
       if (busy()) { refreshTimer = setTimeout(run, 1500); return; }
+      const full = fullPending, data = dataPending;
+      fullPending = false; dataPending = false;
       try {
         await reloadTasks(full);
-        let changed = false;
-        if (dataPending) { dataPending = false; await loadData(); changed = true; }
+        if (data) { await loadData(); buildIndex(); renderPending = true; }
         const sg = signature();
-        if (sg !== S.sig) { S.sig = sg; changed = true; }
-        if (changed && !busy()) render();
-      } catch (e) { console.warn('goals-calendar: refresh failed', e); }
+        if (sg !== S.sig) { S.sig = sg; renderPending = true; }
+        if (renderPending) {
+          // something opened while loading: draw as soon as it is closed again
+          if (busy()) { clearTimeout(refreshTimer); refreshTimer = setTimeout(run, 1500); return; }
+          renderPending = false; render();
+        }
+      } catch (e) {
+        if (full) fullPending = true;
+        if (data) dataPending = true;
+        console.warn('goals-calendar: refresh failed', e);
+      }
     }, 500);
   }
   async function hardReload() {
@@ -1031,7 +1041,12 @@
       let chosen = null;
       for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; } }
       let over = false;
-      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
+      if (!chosen) {
+        over = true;
+        // least-overloaded day, skipping days kept free (limit 0) unless every day in range is free
+        for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && (!chosen || L(d) - limitFor(d) < L(chosen) - limitFor(chosen))) chosen = d; }
+        if (!chosen) { chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (L(d) < L(chosen)) chosen = d; } }
+      }
       load[chosen] = L(chosen) + m;
       out.push({ u, day: chosen, over, late, m });
     });
@@ -1184,7 +1199,7 @@
     if (S.catFilter && cats.indexOf(S.catFilter) < 0) S.catFilter = '';
     const rows = all.filter(x => !S.catFilter || x.st.g.category === S.catFilter);
     const rank = { behind: 0, none: 1, ok: 2, paused: 3, done: 4 }, dl = x => x.st.g.deadline || '9999';
-    const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
+    const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0);
     rows.sort(S.goalSort === 'priority' ? (a, b) => (a.st.g.completed - b.st.g.completed) || a.st.g.priority - b.st.g.priority || byAtt(a, b)
       : S.goalSort === 'deadline' ? (a, b) => (a.st.g.completed - b.st.g.completed) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0) : byAtt);
     const act = all.filter(x => !x.st.g.completed && !x.st.g.paused), cnt = v => act.filter(x => x.st.fc && x.st.fc.v === v).length;
@@ -1404,7 +1419,7 @@
     rows.forEach(x => {
       const g = x.st.g;
       g.milestones.forEach(m => { if (m.date && m.date >= S.today && !m.done) dl.push({ day: m.date, title: m.title, pid: x.p.id, goal: x.p.title, mid: m.id }); });
-      if (g.deadline && g.deadline >= S.today && !g.milestones.some(m => m.date === g.deadline)) dl.push({ day: g.deadline, title: 'Final deadline', pid: x.p.id, goal: x.p.title });
+      if (g.deadline && g.deadline >= S.today && !g.milestones.some(m => m.date === g.deadline && !m.done)) dl.push({ day: g.deadline, title: 'Final deadline', pid: x.p.id, goal: x.p.title });
     });
     dl.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
     const dlShown = S.dlAll ? dl : dl.slice(0, 5);
@@ -1432,7 +1447,7 @@
         '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
         '<div class="bar"><div class="fill" style="width:' + st.pct + '%"></div>' + (st.expected != null ? '<div class="exp" style="left:' + st.expected + '%" title="Where you should be today"></div>' : '') + '</div>' +
-        '<div class="gd-line"><b>' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(ul) + '</b><span class="muted gd-x">' + (st.expected != null ? 'should be at ' + st.expected + '% today' : '') + '</span></div>' +
+        '<div class="gd-line"><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(ul) + '</b><span class="muted gd-x">' + (st.expected != null ? 'should be at ' + st.expected + '% today' : '') + '</span></div>' +
         (st.weekTarget ? '<div class="gd-x"><div class="gd-line" style="margin-top:6px"><span class="muted">This week</span><b>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + h(ul) + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b></div><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') +
         (st.fc && st.fc.v !== 'early' ? '<div class="small muted gd-x gd-fc">' + fcShort(st) + '</div>' : '') +
         (st.reached ? '<div class="gd-reached">' + ic('trophy') + ' You hit the target. Mark the goal as completed?</div>' : '') +
@@ -1995,7 +2010,7 @@
         const o = ro.options[+b.dataset.rc], old = { deadline: g.deadline, total: g.measure.total, weekly: g.measure.weekly };
         if (o.k === 'deadline') g.deadline = o.value; else if (o.k === 'target') g.measure.total = o.value; else if (o.k === 'weekly') g.measure.weekly = o.value;
         closeModal();
-        if (await saveGoal(pid)) { render(); toast(o.k === 'deadline' ? 'Deadline moved.' : o.k === 'target' ? 'Target lowered.' : 'Weekly target set.', { label: 'Undo', fn: async () => { g.deadline = old.deadline; g.measure.total = old.total; g.measure.weekly = old.weekly; if (await saveGoal(pid)) render(); } }); }
+        if (await saveGoal(pid)) { render(); toast(o.k === 'deadline' ? 'Deadline moved.' : o.k === 'target' ? 'Target lowered.' : 'Weekly target set.', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.deadline = old.deadline; gg.measure.total = old.total; gg.measure.weekly = old.weekly; if (await saveGoal(pid)) render(); } }); }
       }; });
     });
   }
@@ -2047,7 +2062,7 @@
       '<div class="btns"><button class="btn-primary" data-ok>Add tasks</button><button class="btn-text" data-x>Cancel</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-ok]').onclick = async () => {
-        const lines = m.querySelector('#bk').value.split('\n').map(s => s.replace(/^\s*[-*•\d.)]*\s*/, '').trim()).filter(Boolean);
+        const lines = m.querySelector('#bk').value.split('\n').map(s => s.replace(/^\s*(?:[-*•]+\s*|\d+[.)]\s+)/, '').trim()).filter(Boolean);
         if (!lines.length) { toast('Type or paste at least one task.'); return; }
         const msEl = m.querySelector('#bk-ms'), msId = msEl ? msEl.value : '', doPlan = m.querySelector('#bk-plan').checked;
         closeModal();
@@ -2102,7 +2117,7 @@
   function goalMenu(pid) {
     const p = projectById(pid); if (!p) return;
     const g = goal(pid), st = status(pid), mt = g.measure.type;
-    openModal('<h3>' + h(p.title) + '</h3><div class="small muted">' + st.pct + '% done · ' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(unitLabel(g)) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : st.daysLeft + ' days left') : '') + '</div>' +
+    openModal('<h3>' + h(p.title) + '</h3><div class="small muted">' + st.pct + '% done · ' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + h(unitLabel(g)) + (st.daysLeft != null ? ' · ' + (st.daysLeft < 0 ? 'deadline passed' : st.daysLeft === 0 ? 'due today' : st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + ' left') : '') + '</div>' +
       '<div class="gm-grid">' +
         '<button class="btn-primary" data-k="done">' + ic('trophy') + ' Goal completed</button>' +
         '<button class="btn-text" data-k="open">' + ic('target') + ' Open the full goal page</button>' +
@@ -2130,6 +2145,7 @@
         const dl = m.querySelector('#gm-dl').value;
         if (dl && !validDay(dl)) { toast('That date does not look right.'); return; }
         const num = id => { const i = m.querySelector(id); if (!i) return null; const v = parseFloat(i.value); return isNaN(v) || v < 0 ? 0 : v; };
+        if (dl && !g.deadline && !g.startDay) g.startDay = S.today; // same as the goal page: the pace needs a start
         g.deadline = dl || ''; g.priority = +m.querySelector('#gm-pri').value || 2;
         const tot = num('#gm-total'); if (tot != null) g.measure.total = tot;
         g.measure.weekly = num('#gm-week') || 0;
@@ -2219,7 +2235,7 @@
       const pid = el.dataset.pid, g = goal(pid), m = g.milestones.find(x => x.id === el.dataset.id); if (!m) return;
       const was = m.done || '';
       if (was) delete m.done; else m.done = S.today;
-      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
+      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { const mm = goal(pid).milestones.find(x => x.id === m.id); if (mm) delete mm.done; if (await saveGoal(pid)) render(); } }); }
     },
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
