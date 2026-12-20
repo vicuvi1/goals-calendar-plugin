@@ -55,6 +55,12 @@
       g.notes = (g.notes || []).filter(x => x.id !== el.dataset.id);
       if (await saveGoal(pid)) { render(); toast('Study note removed.'); }
     },
+    blueprints: () => blueprintsDialog(),
+    'res-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.resources = (g.resources || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Link removed.'); }
+    },
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -303,6 +309,12 @@
       const inp = document.getElementById('gn-text'), txt = inp ? inp.value.trim() : '';
       if (!txt || !pid) return;
       if (await addGoalNote(pid, txt, '')) { render(); toast('Study note saved.'); }
+    } else if (f.id === 'gr-form') {
+      const tEl = document.getElementById('gr-title'), uEl = document.getElementById('gr-url');
+      const title = tEl ? tEl.value.trim() : '', rawUrl = uEl ? uEl.value.trim() : '';
+      if (!pid || !rawUrl) return;
+      if (!safeUrl(rawUrl)) { toast('Enter a valid web link (e.g. https://…).'); return; }
+      if (await addGoalResource(pid, title, rawUrl)) { render(); toast('Link pinned.'); }
     }
   });
 

@@ -114,6 +114,7 @@
       (S.set.lastReviewDay ? tile(h(fmtDay(S.set.lastReviewDay, { month: 'short', day: 'numeric' })), 'last review', '') : '') + '</div>';
     if (isCur && overdue.length) html += '<div class="card alert-card" style="margin-bottom:16px"><div class="row"><b class="spacer">' + ic('clock') + ' ' + overdue.length + ' task' + (overdue.length > 1 ? 's' : '') + ' slipped</b><button class="btn-primary" data-act="plan-overdue">Move to this week</button><button class="btn-text" data-act="plan-overdue-next">Move to next week</button></div>' +
       overdue.slice(0, 12).map(u => '<div class="small" style="margin-top:4px">• ' + h(u.t.title) + ' <span class="muted">was ' + h(fmtDay(u.day)) + '</span></div>').join('') + (overdue.length > 12 ? '<div class="small muted">…and ' + (overdue.length - 12) + ' more</div>' : '') + '</div>';
+    html += lifeBalanceHtml(wr);
     const nt = S.set.reviewNotes[wr[0]] || {};
     view.innerHTML = html + '<div class="sec-h">' + ic('target') + ' Goal by goal</div><div class="rv-grid">' + cards + '</div>' +
       '<div class="sec-h" style="margin-top:22px">' + ic('list') + ' Notes for this week</div><div class="card"><div class="rv-notes">' +

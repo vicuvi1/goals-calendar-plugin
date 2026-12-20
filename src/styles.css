@@ -692,3 +692,21 @@
   .gn-list { display: flex; flex-direction: column; gap: 6px; }
   .gn-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 9px; background: var(--field); font-size: .86rem; }
   .gn-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+  /* Phase 11: Goal Resources Hub, Starter Blueprints, Life Balance */
+  .res-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .res-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; border: 1px solid var(--line); border-radius: 99px; background: var(--field); padding: 3px 6px 3px 10px; font-size: .82rem; }
+  .res-chip a { display: inline-flex; align-items: center; gap: 5px; color: var(--pri); text-decoration: none; font-weight: 600; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res-chip a:hover { text-decoration: underline; }
+  .res-x { background: transparent; border: none; color: var(--text-color-muted); cursor: pointer; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; padding: 0; }
+  .res-x:hover { background: var(--hover); color: var(--danger); }
+  .res-x .ic { width: 13px; height: 13px; }
+  .gr-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 6px; }
+  @media (max-width: 600px) { .gr-form { grid-template-columns: 1fr; } }
+  .bp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
+  .bp-card { display: flex; flex-direction: column; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); background: var(--field); color: var(--text-color); cursor: pointer; font: inherit; transition: border-color .14s, background .14s, transform .1s; }
+  .bp-card:hover { background: color-mix(in srgb, var(--gc, var(--pri)) 10%, var(--surface)); border-color: var(--gc, var(--pri)); transform: translateY(-1px); }
+  .lb-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--track); gap: 2px; margin-bottom: 10px; }
+  .lb-bar i { display: block; height: 100%; border-radius: 4px; transition: width .25s ease; }
+  .lb-leg { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .82rem; }
+  .lb-it { display: inline-flex; align-items: center; gap: 6px; }
