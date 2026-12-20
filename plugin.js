@@ -1,4 +1,7 @@
-// Host-side entry points: a header button and a menu entry that open the Goals & Calendar view.
+// Host-side entry points: header button, menu entry, keyboard shortcut, project button, and task context menu actions.
+function setNavIntent(intent) {
+  try { localStorage.setItem('gc_nav_intent', JSON.stringify(Object.assign({ at: Date.now() }, intent))); } catch (e) { /* ignore */ }
+}
 PluginAPI.registerHeaderButton({
   id: 'goals-calendar-open',
   label: 'Goals & Calendar',
@@ -15,6 +18,87 @@ PluginAPI.registerMenuEntry({
     PluginAPI.showIndexHtmlAsView();
   },
 });
+
+if (typeof PluginAPI.registerShortcut === 'function') {
+  try {
+    PluginAPI.registerShortcut({
+      id: 'goals-calendar-open',
+      label: 'Open Goals & Calendar',
+      onExec: function () {
+        PluginAPI.showIndexHtmlAsView();
+      },
+    });
+  } catch (e) { /* optional on older builds */ }
+}
+
+if (typeof PluginAPI.registerWorkContextHeaderButton === 'function') {
+  try {
+    PluginAPI.registerWorkContextHeaderButton({
+      label: 'Goal plan',
+      icon: 'flag',
+      showFor: ['PROJECT'],
+      onClick: function (ctx) {
+        if (ctx && ctx.activeId && ctx.activeId !== 'INBOX_PROJECT') {
+          setNavIntent({ tab: 'goals', goalId: ctx.activeId });
+        }
+        PluginAPI.showIndexHtmlAsView();
+      },
+    });
+  } catch (e) { /* optional on older builds */ }
+}
+
+if (typeof PluginAPI.registerTaskDetailBlock === 'function') {
+  try {
+    PluginAPI.registerTaskDetailBlock({ id: 'goal-context', label: 'Goal & milestone' });
+  } catch (e) { /* optional on builds before TaskDetailBlock */ }
+}
+
+if (typeof PluginAPI.registerTaskContextMenuEntry === 'function') {
+  try {
+    PluginAPI.registerTaskContextMenuEntry({
+      id: 'gc-start-here',
+      label: 'Goals: Set as Start here',
+      icon: 'play_arrow',
+      onClick: async function (ctx) {
+        try {
+          if (!ctx || !ctx.taskId) return;
+          var dc = (typeof PluginAPI.getDayContext === 'function') ? await PluginAPI.getDayContext() : null;
+          var d = new Date();
+          var todayStr = (dc && dc.todayStr) || (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+          var raw = await PluginAPI.loadSyncedData('settings');
+          var set = raw ? JSON.parse(raw) : {};
+          set.firstTask = { day: todayStr, id: ctx.taskId };
+          await PluginAPI.persistDataSynced(JSON.stringify(set), 'settings');
+          if (typeof PluginAPI.showSnack === 'function') {
+            PluginAPI.showSnack({ msg: 'Pinned as "Start here" on Goals & Calendar Today.', type: 'SUCCESS', ico: 'flag' });
+          }
+        } catch (e) {
+          if (typeof PluginAPI.showSnack === 'function') PluginAPI.showSnack({ msg: 'Could not pin task: ' + (e && e.message ? e.message : e), type: 'ERROR' });
+        }
+      },
+    });
+    PluginAPI.registerTaskContextMenuEntry({
+      id: 'gc-open-goal',
+      label: 'Goals: Open goal plan',
+      icon: 'flag',
+      onClick: async function (ctx) {
+        try {
+          var tasks = (await PluginAPI.getTasks()) || [];
+          var t = ctx && ctx.taskId ? tasks.find(function (x) { return x.id === ctx.taskId; }) : null;
+          var pid = t && t.projectId;
+          if (!pid && t && t.parentId) {
+            var par = tasks.find(function (x) { return x.id === t.parentId; });
+            if (par) pid = par.projectId;
+          }
+          if (pid && pid !== 'INBOX_PROJECT') setNavIntent({ tab: 'goals', goalId: pid });
+          PluginAPI.showIndexHtmlAsView();
+        } catch (e) {
+          PluginAPI.showIndexHtmlAsView();
+        }
+      },
+    });
+  } catch (e) { /* optional on older builds */ }
+}
 
 // Reminders. They run here (not in the Goals view) so they work while the view is closed.
 // Each kind fires at most once per day, inside a 90-minute window after its time.

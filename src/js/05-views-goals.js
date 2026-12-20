@@ -115,8 +115,8 @@
         '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
-        '<span class="spacer"></span><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
-      '<div class="goals-grid">' + rows.map(x => {
+        '<span class="spacer"></span><button class="chipf' + (S.set.goalsCompact ? ' on' : '') + '" data-act="goals-compact" title="Show tighter cards with the 4 essentials">Compact</button><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
+      '<div class="goals-grid' + (S.set.goalsCompact ? ' compact' : '') + '">' + rows.map(x => {
         const p = x.p, st = x.st, g = st.g, ul = h(unitLabel(g)), col = h(colorOf(p.id));
         const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
         return '<div class="card goal-card' + (g.paused ? ' parked' : '') + '" role="button" tabindex="0" style="--gc:' + col + '" data-act="open-goal" data-id="' + h(p.id) + '">' +
@@ -124,9 +124,9 @@
           '<div class="meta">' + metaChips(g) + '<span class="spacer"></span><span class="small muted gc-days">' + daysLeftText(g) + '</span></div>' +
           '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
             (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-          '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && !g.completed ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
+          '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted gc-x">' + (st.expected != null && !g.completed ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
             (st.weekTarget > 0 && !g.completed ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
-          (st.need != null && !g.completed && !st.fc ? '<div class="small muted">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
+          (st.need != null && !g.completed && !st.fc ? '<div class="small muted gc-x">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
           (g.completed ? '' : fcMini(st, p.id)) + histHtml(p.id, st) +
           (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
           '<div class="gc-foot">' + nextLine(p.id, st) +
@@ -204,7 +204,7 @@
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
       '<div class="gh-main"><h2>' + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
       '<div class="gh-tiles">' + tiles + '</div>' + roadHtml(pid, st) +
-      (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
+      (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
@@ -228,7 +228,8 @@
     const openU = units.filter(u => u.open && !u.arch).sort(byDayThenCreated);
     const doneU = units.filter(u => !u.open || u.arch);
     const mt = g.measure.type;
-    let html = '<div class="row" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button></div>' +
+    let html = '<div class="row" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button>' +
+      (typeof API.openProject === 'function' ? '<span class="spacer"></span><button class="btn-text" data-act="open-project" data-id="' + h(pid) + '">Open project in app</button>' : '') + '</div>' +
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
@@ -240,6 +241,7 @@
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
+        (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
 

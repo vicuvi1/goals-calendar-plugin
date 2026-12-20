@@ -1,11 +1,13 @@
   // ---------- model ----------
   function projectById(id) { return S.projects.find(p => p.id === id) || null; }
   function colorOf(pid) { const p = projectById(pid); return (p && p.theme && p.theme.primary) || '#607d8b'; }
-  function allGoalProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
+  function isNonGoal(pid) { return !!(S.set.nonGoalIds && S.set.nonGoalIds[pid]); }
+  function allManagedProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
+  function allGoalProjects() { return allManagedProjects().filter(p => !isNonGoal(p.id)); }
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {} }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -16,6 +18,7 @@
     g.paused = !!g.paused; g.archived = !!g.archived;
     g.pausedAt = typeof g.pausedAt === 'string' && validDay(g.pausedAt) ? g.pausedAt : '';
     g.pausedDays = isFinite(+g.pausedDays) && +g.pausedDays > 0 ? Math.floor(+g.pausedDays) : 0;
+    g.minDay = isFinite(+g.minDay) && +g.minDay > 0 ? Math.round(+g.minDay) : 0;
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
     return g;
@@ -59,7 +62,12 @@
       if (inh.length) push(t, 'parent', inh);
     });
   }
-  function limitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  function baseLimitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  function limitFor(day) {
+    const ov = S.set.dayLimitOverride;
+    if (ov && ov.day === day && typeof ov.min === 'number' && ov.min >= 0) return ov.min;
+    return baseLimitFor(day);
+  }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
   function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
 

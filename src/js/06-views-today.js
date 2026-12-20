@@ -9,16 +9,17 @@
     const overdue = open.filter(u => u.day && u.day < S.today).sort(byDayThenCreated);
     const todayU = S.units.filter(u => u.day === S.today && !u.arch);
     const mins = dayLoad(S.today), lim = limitFor(S.today);
+    const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
     const doneN = todayU.filter(u => !u.open).length;
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="danger">' + overdue.length + ' overdue</span>' : '') + streakHtml() + '</div></div>' +
       '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
-      '<div class="hero-load"><div class="small muted">Still to do today</div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
+      '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div></div></div>';
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
-    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
+    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this as your first task for today.</div></div>'; }
     const top = html; html = ''; let side = '';
     const tv = tview(), allRows = goalProjects().map(p => ({ p, st: status(p.id) }));
     const dlKey = x => x.st.g.deadline || '9999';
@@ -56,6 +57,7 @@
       const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
       const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
       const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
+      const qm = g.minDay || 15;
       return '<div class="card gd" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
         '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
@@ -71,7 +73,7 @@
         '<div class="gd-acts">' +
           '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' +
           '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
-          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
+          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="quick-log" data-id="' + pid + '" data-m="' + qm + '" title="Quick-log ' + qm + ' minutes (rough-day minimum)">+' + qm + 'm</button><button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
           (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
           '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
     }).join('') + '</div>';

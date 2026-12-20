@@ -402,7 +402,8 @@
         '<button class="btn-text" data-k="plan">' + ic('sparkles') + ' Plan the open tasks for me</button>' +
         '<button class="btn-text" data-k="next">' + ic('calendar') + ' Schedule the next step</button>' +
         '<button class="btn-text" data-k="park">' + ic('clock') + ' Park it (pause for now)</button>' +
-        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button></div>' +
+        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button>' +
+        '<button class="btn-text" data-k="nogoal">' + ic('x') + ' Not a goal (hide)</button></div>' +
       '<form class="gm-sec" id="gm-form"><div class="gm-row">' +
         '<label class="f">Deadline<input type="date" id="gm-dl" value="' + h(g.deadline || '') + '" /></label>' +
         '<label class="f">Priority<select id="gm-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -414,7 +415,7 @@
       '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       const el = { dataset: { id: pid } };
-      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el) };
+      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el), nogoal: () => acts['not-a-goal'](el) };
       m.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { closeModal(); run[b.dataset.k](); }; });
       m.querySelector('#gm-form').onsubmit = async e => {
         e.preventDefault();
@@ -464,6 +465,38 @@
         m.querySelectorAll('[data-h]').forEach(c => { tv.hide[c.dataset.h] = !c.checked; });
         tv.compact = m.querySelector('#tv-c').checked; tv.sort = m.querySelector('#tv-s').value;
         closeModal(); await saveSettings(); render();
+      };
+    });
+  }
+  function dayLimitDialog() {
+    const base = baseLimitFor(S.today), cur = limitFor(S.today);
+    const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
+    const presets = [[0, 'Rest day (0m)'], [30, '30m'], [60, '1h'], [90, '1h 30m'], [120, '2h'], [180, '3h']];
+    openModal('<h3>Today\'s time limit</h3>' +
+      '<p class="small muted" style="margin-top:0">Change your limit for <b>today only</b> (for example, a sick day, travel, or exam day). Tomorrow goes back to your normal ' + fmtMin(base) + ' limit.</p>' +
+      '<div class="lg-mins">' + presets.map(x => '<button type="button" class="' + (cur === x[0] ? 'btn-primary' : 'btn-text') + '" data-dl-m="' + x[0] + '">' + h(x[1]) + '</button>').join('') + '</div>' +
+      '<form id="dl-form" class="gm-row"><label class="f">Or type minutes for today<input type="number" id="dl-min" min="0" step="15" value="' + cur + '" /></label>' +
+      '<button class="btn-primary" type="submit">Apply today</button>' +
+      (hasOv ? '<button class="btn-text" type="button" data-dl-reset>Reset (' + fmtMin(base) + ')</button>' : '') +
+      '<button class="btn-text" type="button" data-x>Close</button></form>', m => {
+      const setTodayLimit = async mins => {
+        mins = Math.max(0, Math.round(mins));
+        S.set.dayLimitOverride = mins === base ? null : { day: S.today, min: mins };
+        closeModal();
+        if (await saveSettings()) {
+          render();
+          toast(S.set.dayLimitOverride ? 'Today\'s limit set to ' + fmtMin(mins) + '. Tomorrow stays ' + fmtMin(base) + '.' : 'Today\'s limit reset to normal (' + fmtMin(base) + ').');
+        }
+      };
+      m.querySelector('[data-x]').onclick = closeModal;
+      const rst = m.querySelector('[data-dl-reset]');
+      if (rst) rst.onclick = () => setTodayLimit(base);
+      m.querySelectorAll('[data-dl-m]').forEach(b => { b.onclick = () => setTodayLimit(+b.dataset.dlM); });
+      m.querySelector('#dl-form').onsubmit = e => {
+        e.preventDefault();
+        const v = parseInt(m.querySelector('#dl-min').value, 10);
+        if (isNaN(v) || v < 0) { toast('Type 0 or more minutes.'); return; }
+        setTodayLimit(v);
       };
     });
   }

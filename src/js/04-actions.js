@@ -7,9 +7,18 @@
     if (u.timed) { toast('This task has a fixed time or reminder. Reschedule it in Super Productivity itself.'); return false; }
     if (day && !validDay(day)) return false;
     const g = u.pid ? goal(u.pid) : null;
-    if (!quiet && day && g && g.deadline && day > g.deadline) {
-      const ok = await confirmBox('After the deadline', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after the goal deadline (' + fmtDay(g.deadline) + '). Schedule anyway?');
-      if (!ok) return false;
+    if (!quiet && day && g) {
+      if (g.deadline && day > g.deadline) {
+        const ok = await confirmBox('After the deadline', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after the goal deadline (' + fmtDay(g.deadline) + '). Schedule anyway?');
+        if (!ok) return false;
+      } else {
+        const mid = msOf(g, u.t);
+        const ms = mid ? g.milestones.find(m => m.id === mid) : null;
+        if (ms && ms.date && !ms.done && day > ms.date) {
+          const ok = await confirmBox('After milestone date', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after checkpoint "' + ms.title + '" (' + fmtDay(ms.date) + '). Schedule anyway?');
+          if (!ok) return false;
+        }
+      }
     }
     try {
       await API.updateTask(u.id, { dueDay: day || null });
@@ -72,6 +81,13 @@
     const g = goal(pid); const v = Math.max(0, (+g.log[S.today] || 0) + n);
     if (v) g.log[S.today] = v; else delete g.log[S.today];
     if (await saveGoal(pid)) render();
+  }
+  async function quickLogGoal(pid, mins) {
+    const ts = (S.leaves[pid] || []).filter(t => !t.isDone && !t._arch);
+    if (!ts.length) { toast('Add an open task to this goal first so time can be logged.'); dayDialog(S.today, pid); return; }
+    const st = status(pid), nx = st.next;
+    const tid = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : ts[0].id;
+    await logTime(tid, mins);
   }
 
   // spread tasks over days without going past each day's limit

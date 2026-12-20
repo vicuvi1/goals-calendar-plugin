@@ -566,3 +566,13 @@
   .diag-miss { color: var(--amber); font-weight: 700; }
   .diag-bad { color: var(--danger); font-weight: 700; }
   .backup-ta { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; min-height: 130px; }
+  .tab.tab-ic { padding: 0 11px; }
+  .goals-grid.compact { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .goals-grid.compact .gc-x, .goals-grid.compact .hist, .goals-grid.compact .gc-why { display: none; }
+  .chip .ic { width: 12px; height: 12px; margin-right: 4px; opacity: .75; vertical-align: -1px; }
+  .chip-ms { display: block; font-size: .72rem; color: var(--text-color-muted); margin-top: 2px; }
+  .hero-adj { font-size: .74rem; padding: 2px 8px; min-height: 24px; margin-left: 6px; vertical-align: 1px; }
+  .proj-list { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+  body.td-embed .wrap { padding: 8px 10px; max-width: 100%; }
+  body.td-embed .tabs { display: none; }
+  .td-strip { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }

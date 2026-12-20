@@ -573,6 +573,16 @@
   .diag-miss { color: var(--amber); font-weight: 700; }
   .diag-bad { color: var(--danger); font-weight: 700; }
   .backup-ta { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; min-height: 130px; }
+  .tab.tab-ic { padding: 0 11px; }
+  .goals-grid.compact { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .goals-grid.compact .gc-x, .goals-grid.compact .hist, .goals-grid.compact .gc-why { display: none; }
+  .chip .ic { width: 12px; height: 12px; margin-right: 4px; opacity: .75; vertical-align: -1px; }
+  .chip-ms { display: block; font-size: .72rem; color: var(--text-color-muted); margin-top: 2px; }
+  .hero-adj { font-size: .74rem; padding: 2px 8px; min-height: 24px; margin-left: 6px; vertical-align: 1px; }
+  .proj-list { display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+  body.td-embed .wrap { padding: 8px 10px; max-width: 100%; }
+  body.td-embed .tabs { display: none; }
+  .td-strip { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
 </style>
 </head>
 <body>
@@ -584,8 +594,8 @@
     <button class="tab" role="tab" data-tab="year"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h7"/><circle cx="19" cy="12" r="1.5"/><circle cx="14" cy="18" r="1.5"/></svg><span class="tl">Year</span></button>
     <button class="tab" role="tab" data-tab="review"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="tl">Week</span></button>
     <span class="spacer"></span>
-    <button class="tab" role="tab" data-tab="guide"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2H6"/><path d="M9 8h6M9 12h4"/></svg><span class="tl">Guide</span></button>
-    <button class="tab" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
+    <button class="tab tab-ic" role="tab" data-tab="guide" aria-label="Guide" title="Guide: how to reach a goal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7M12 17.2v.4"/></svg></button>
+    <button class="tab tab-ic" role="tab" data-tab="settings" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></button>
   </div>
   <div id="view" role="tabpanel"><div class="state muted">Loading…</div></div>
 </div>
@@ -595,13 +605,18 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.15.0";
+  const VERSION = "2.16.0";
 
 // === 01-state.js ===
   const API = window.PluginAPI;
   const INBOX_ID = 'INBOX_PROJECT';
   const LEGACY_KEY = 'goals-calendar-v1';
-  const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
+  const DEF_SET = {
+    dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1,
+    lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {},
+    reminders: { on: true, morning: '09:00', evening: '20:00' },
+    nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
+  };
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","download":"<path d=\"M12 3v12M7 10l5 5 5-5M4 20h16\"/>","upload":"<path d=\"M12 15V3M7 8l5-5 5 5M4 20h16\"/>","shield":"<path d=\"M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z\"/><path d=\"M9 12l2 2 4-4\"/>","lock":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7M12 17.2v.4\"/>"};
@@ -670,11 +685,13 @@
   // ---------- model ----------
   function projectById(id) { return S.projects.find(p => p.id === id) || null; }
   function colorOf(pid) { const p = projectById(pid); return (p && p.theme && p.theme.primary) || '#607d8b'; }
-  function allGoalProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
+  function isNonGoal(pid) { return !!(S.set.nonGoalIds && S.set.nonGoalIds[pid]); }
+  function allManagedProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
+  function allGoalProjects() { return allManagedProjects().filter(p => !isNonGoal(p.id)); }
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {} }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -685,6 +702,7 @@
     g.paused = !!g.paused; g.archived = !!g.archived;
     g.pausedAt = typeof g.pausedAt === 'string' && validDay(g.pausedAt) ? g.pausedAt : '';
     g.pausedDays = isFinite(+g.pausedDays) && +g.pausedDays > 0 ? Math.floor(+g.pausedDays) : 0;
+    g.minDay = isFinite(+g.minDay) && +g.minDay > 0 ? Math.round(+g.minDay) : 0;
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
     return g;
@@ -728,7 +746,12 @@
       if (inh.length) push(t, 'parent', inh);
     });
   }
-  function limitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  function baseLimitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  function limitFor(day) {
+    const ov = S.set.dayLimitOverride;
+    if (ov && ov.day === day && typeof ov.min === 'number' && ov.min >= 0) return ov.min;
+    return baseLimitFor(day);
+  }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
   function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
 
@@ -934,6 +957,10 @@
       if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
     }
     if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
+    if (!set.nonGoalIds || typeof set.nonGoalIds !== 'object') set.nonGoalIds = {};
+    if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
+    if (['auto', 'week', 'month'].indexOf(set.calDefaultMode) < 0) set.calDefaultMode = 'auto';
+    set.goalsCompact = !!set.goalsCompact;
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -1018,9 +1045,18 @@
     if (u.timed) { toast('This task has a fixed time or reminder. Reschedule it in Super Productivity itself.'); return false; }
     if (day && !validDay(day)) return false;
     const g = u.pid ? goal(u.pid) : null;
-    if (!quiet && day && g && g.deadline && day > g.deadline) {
-      const ok = await confirmBox('After the deadline', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after the goal deadline (' + fmtDay(g.deadline) + '). Schedule anyway?');
-      if (!ok) return false;
+    if (!quiet && day && g) {
+      if (g.deadline && day > g.deadline) {
+        const ok = await confirmBox('After the deadline', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after the goal deadline (' + fmtDay(g.deadline) + '). Schedule anyway?');
+        if (!ok) return false;
+      } else {
+        const mid = msOf(g, u.t);
+        const ms = mid ? g.milestones.find(m => m.id === mid) : null;
+        if (ms && ms.date && !ms.done && day > ms.date) {
+          const ok = await confirmBox('After milestone date', '"' + u.t.title + '" would land on ' + fmtDay(day) + ', after checkpoint "' + ms.title + '" (' + fmtDay(ms.date) + '). Schedule anyway?');
+          if (!ok) return false;
+        }
+      }
     }
     try {
       await API.updateTask(u.id, { dueDay: day || null });
@@ -1083,6 +1119,13 @@
     const g = goal(pid); const v = Math.max(0, (+g.log[S.today] || 0) + n);
     if (v) g.log[S.today] = v; else delete g.log[S.today];
     if (await saveGoal(pid)) render();
+  }
+  async function quickLogGoal(pid, mins) {
+    const ts = (S.leaves[pid] || []).filter(t => !t.isDone && !t._arch);
+    if (!ts.length) { toast('Add an open task to this goal first so time can be logged.'); dayDialog(S.today, pid); return; }
+    const st = status(pid), nx = st.next;
+    const tid = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : ts[0].id;
+    await logTime(tid, mins);
   }
 
   // spread tasks over days without going past each day's limit
@@ -1265,8 +1308,8 @@
         '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
-        '<span class="spacer"></span><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
-      '<div class="goals-grid">' + rows.map(x => {
+        '<span class="spacer"></span><button class="chipf' + (S.set.goalsCompact ? ' on' : '') + '" data-act="goals-compact" title="Show tighter cards with the 4 essentials">Compact</button><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
+      '<div class="goals-grid' + (S.set.goalsCompact ? ' compact' : '') + '">' + rows.map(x => {
         const p = x.p, st = x.st, g = st.g, ul = h(unitLabel(g)), col = h(colorOf(p.id));
         const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
         return '<div class="card goal-card' + (g.paused ? ' parked' : '') + '" role="button" tabindex="0" style="--gc:' + col + '" data-act="open-goal" data-id="' + h(p.id) + '">' +
@@ -1274,9 +1317,9 @@
           '<div class="meta">' + metaChips(g) + '<span class="spacer"></span><span class="small muted gc-days">' + daysLeftText(g) + '</span></div>' +
           '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
             (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
-          '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted">' + (st.expected != null && !g.completed ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
+          '<div class="gc-stats"><div><b>' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + '</b><span class="small muted gc-x">' + (st.expected != null && !g.completed ? 'should be at ' + st.expected + '% today' : 'done so far') + '</span></div>' +
             (st.weekTarget > 0 && !g.completed ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
-          (st.need != null && !g.completed && !st.fc ? '<div class="small muted">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
+          (st.need != null && !g.completed && !st.fc ? '<div class="small muted gc-x">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
           (g.completed ? '' : fcMini(st, p.id)) + histHtml(p.id, st) +
           (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
           '<div class="gc-foot">' + nextLine(p.id, st) +
@@ -1354,7 +1397,7 @@
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
       '<div class="gh-main"><h2>' + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
       '<div class="gh-tiles">' + tiles + '</div>' + roadHtml(pid, st) +
-      (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
+      (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
       '<div class="gh-acts">' +
         (g.completed ? '<button class="btn-primary" data-act="toggle-complete" data-id="' + h(pid) + '">Reopen goal</button>'
           : '<button class="btn-primary" data-act="goal-done" data-id="' + h(pid) + '">' + ic('trophy') + ' Goal completed</button>') +
@@ -1378,7 +1421,8 @@
     const openU = units.filter(u => u.open && !u.arch).sort(byDayThenCreated);
     const doneU = units.filter(u => !u.open || u.arch);
     const mt = g.measure.type;
-    let html = '<div class="row" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button></div>' +
+    let html = '<div class="row" style="margin-bottom:12px"><button class="btn-text" data-act="back">' + ic('back') + ' All goals</button>' +
+      (typeof API.openProject === 'function' ? '<span class="spacer"></span><button class="btn-text" data-act="open-project" data-id="' + h(pid) + '">Open project in app</button>' : '') + '</div>' +
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
@@ -1390,6 +1434,7 @@
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
+        (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
 
@@ -1452,16 +1497,17 @@
     const overdue = open.filter(u => u.day && u.day < S.today).sort(byDayThenCreated);
     const todayU = S.units.filter(u => u.day === S.today && !u.arch);
     const mins = dayLoad(S.today), lim = limitFor(S.today);
+    const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
     const doneN = todayU.filter(u => !u.open).length;
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="danger">' + overdue.length + ' overdue</span>' : '') + streakHtml() + '</div></div>' +
       '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
-      '<div class="hero-load"><div class="small muted">Still to do today</div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
+      '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div></div></div>';
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
-    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this last night when you closed the day.</div></div>'; }
+    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this as your first task for today.</div></div>'; }
     const top = html; html = ''; let side = '';
     const tv = tview(), allRows = goalProjects().map(p => ({ p, st: status(p.id) }));
     const dlKey = x => x.st.g.deadline || '9999';
@@ -1499,6 +1545,7 @@
       const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
       const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
       const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
+      const qm = g.minDay || 15;
       return '<div class="card gd" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
         '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
@@ -1514,7 +1561,7 @@
         '<div class="gd-acts">' +
           '<button class="' + (st.reached ? 'btn-primary' : 'btn-text gd-done') + '" data-act="goal-done" data-id="' + pid + '">' + ic('trophy') + ' Goal completed</button>' +
           '<button class="btn-text" data-act="add-day" data-day="' + S.today + '" data-goal="' + pid + '">' + ic('plus') + ' Task</button>' +
-          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
+          (g.measure.type === 'hours' ? '<button class="btn-text" data-act="quick-log" data-id="' + pid + '" data-m="' + qm + '" title="Quick-log ' + qm + ' minutes (rough-day minimum)">+' + qm + 'm</button><button class="btn-text" data-act="goal-log" data-id="' + pid + '" title="Add time you worked without the timer">' + ic('clock') + ' Log</button>' : '') +
           (g.measure.type === 'count' ? '<button class="btn-text" data-act="log" data-id="' + pid + '" data-n="1">+1 ' + h(ul) + '</button>' : '') +
           '<button class="btn-text gd-more" data-act="goal-menu" data-id="' + pid + '" title="More: deadline, priority, park, archive" aria-label="More options"><span class="gd-more-i">⋯</span></button></div></div>';
     }).join('') + '</div>';
@@ -1570,11 +1617,15 @@
   function chipHtml(u, d, side) {
     const overdue = u.open && d && d < S.today, ro = u.arch || u.timed;
     const label = u.t.title + (u.kind === 'parent' ? ' (' + u.subs.filter(s => s.isDone).length + '/' + u.subs.length + ')' : '');
-    return '<div class="chip' + (side ? ' side' : '') + (u.open ? '' : ' done') + (overdue ? ' overdue' : '') + (ro ? ' ro' : '') + '" role="button" tabindex="0" draggable="' + (ro ? 'false' : 'true') + '" data-act="move" data-id="' + h(u.id) + '" data-task="' + h(u.id) + '" style="' + chipStyle(u.pid) + '" title="' + h(label + (u.min ? ' · ' + fmtMin(u.min) : '')) + '">' + h(label) + (side && u.min ? ' · ' + fmtMin(u.min) : '') + '</div>';
+    const g = u.pid ? S.goals[u.pid] : null;
+    const mid = side && g ? msOf(g, u.t) : '';
+    const msObj = mid && g ? g.milestones.find(m => m.id === mid) : null;
+    const lockNote = u.timed ? ' · Fixed time (reschedule in Super Productivity)' : u.arch ? ' · Archived (read-only)' : '';
+    return '<div class="chip' + (side ? ' side' : '') + (u.open ? '' : ' done') + (overdue ? ' overdue' : '') + (ro ? ' ro' : '') + '" role="button" tabindex="0" draggable="' + (ro ? 'false' : 'true') + '" data-act="move" data-id="' + h(u.id) + '" data-task="' + h(u.id) + '" style="' + chipStyle(u.pid) + '" title="' + h(label + (u.min ? ' · ' + fmtMin(u.min) : '') + lockNote) + '">' + (ro ? ic('lock') : '') + h(label) + (side && u.min ? ' · ' + fmtMin(u.min) : '') + (msObj ? '<span class="chip-ms">' + ic('milestone') + ' ' + h(msObj.title) + (msObj.date ? ' · ' + h(fmtDay(msObj.date, { month: 'short', day: 'numeric' })) : '') + '</span>' : '') + '</div>';
   }
   function renderCalendar() {
     const nar = narrow();
-    if (!S.calMode) S.calMode = nar ? 'week' : 'month';
+    if (!S.calMode) S.calMode = (S.set.calDefaultMode === 'week' || S.set.calDefaultMode === 'month') ? S.set.calDefaultMode : (nar ? 'week' : 'month');
     if (!S.calAnchor) S.calAnchor = S.today;
     const mk = markers(), anchor = parseDay(S.calAnchor);
     const by = {}; S.units.forEach(u => { if (u.day) (by[u.day] = by[u.day] || []).push(u); });
@@ -1589,7 +1640,7 @@
       for (let j = 0; j < 7; j++) days.push(addDays(a, j));
       title = fmtDay(days[0], { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(days[6], { month: 'short', day: 'numeric', year: 'numeric' });
     }
-    let uns = S.units.filter(u => u.open && !u.arch && !u.day && u.pid && u.pid !== INBOX_ID && projectById(u.pid) && !projectById(u.pid).isArchived);
+    let uns = S.units.filter(u => u.open && !u.arch && !u.day && u.pid && u.pid !== INBOX_ID && !isNonGoal(u.pid) && projectById(u.pid) && !projectById(u.pid).isArchived);
     if (S.sideFilter) uns = uns.filter(u => u.pid === S.sideFilter);
     const groups = {}; uns.forEach(u => (groups[u.pid] = groups[u.pid] || []).push(u));
     let sideBody = '<select id="side-filter" aria-label="Filter unscheduled tasks by goal" style="width:100%;margin-bottom:8px"><option value="">All goals</option>' +
@@ -1628,7 +1679,7 @@
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
       '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
       '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>' + grid +
-      '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' milestone</span><span><span class="mins red">red</span> day over its limit</span><span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
+      '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' milestone</span><span>' + ic('lock') + ' fixed time (edit in app)</span><span><span class="mins red">red</span> day over its limit</span><span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
   }
 
   function renderReview() {
@@ -1769,25 +1820,30 @@
   }
 
   function renderSettings() {
+    const allProjs = allManagedProjects();
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Settings</h2><div class="small muted">Change something, then press Save.</div></div></div>' +
       '<div class="set-grid"><div class="card"><h4>' + ic('clock') + ' Time per day</h4><div class="fields">' +
       '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
       '<label class="f">Weekend limit (minutes)<input type="number" id="set-wlimit" min="0" step="15" value="' + h(S.set.weekendLimitMin) + '" /></label>' +
-      '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></div>' +
-      '<p class="small muted set-note">Days planned above the limit turn red, and "Plan it for me" never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
+      '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>' +
+      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label></div>' +
+      '<p class="small muted set-note">Days planned above the limit turn red, and auto-planning never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
       '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card"><h4>' + ic('target') + ' Projects tracked as goals</h4>' +
+      '<p class="small muted" style="margin:0 0 8px">Untick regular projects (like Chores or Admin) so they stay out of your Goals list and reminders, while their tasks still count toward your daily time limit.</p>' +
+      (allProjs.length ? '<div class="proj-list">' + allProjs.map(p => '<label class="ck"><input type="checkbox" data-goal-proj="' + h(p.id) + '"' + (!isNonGoal(p.id) ? ' checked' : '') + ' /> <span class="dot" style="background:' + h(colorOf(p.id)) + '"></span> <span>' + h(p.title) + '</span></label>').join('') + '</div>' : '<div class="small muted">No projects yet.</div>') + '</div>' +
       '<div class="card"><h4>' + ic('download') + ' Backup and export</h4>' +
       '<p class="small muted" style="margin:0 0 10px">Save a copy of all your goal settings, milestones, logs and review notes as one file, or export a readable Markdown progress summary.</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
       '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
       '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
       '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
-      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks.</p>' +
+      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks. Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
@@ -2199,7 +2255,8 @@
         '<button class="btn-text" data-k="plan">' + ic('sparkles') + ' Plan the open tasks for me</button>' +
         '<button class="btn-text" data-k="next">' + ic('calendar') + ' Schedule the next step</button>' +
         '<button class="btn-text" data-k="park">' + ic('clock') + ' Park it (pause for now)</button>' +
-        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button></div>' +
+        '<button class="btn-text" data-k="arch">' + ic('inbox') + ' Archive it</button>' +
+        '<button class="btn-text" data-k="nogoal">' + ic('x') + ' Not a goal (hide)</button></div>' +
       '<form class="gm-sec" id="gm-form"><div class="gm-row">' +
         '<label class="f">Deadline<input type="date" id="gm-dl" value="' + h(g.deadline || '') + '" /></label>' +
         '<label class="f">Priority<select id="gm-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -2211,7 +2268,7 @@
       '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
       const el = { dataset: { id: pid } };
-      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el) };
+      const run = { done: () => completeGoal(pid), open: () => acts['open-goal'](el), task: () => dayDialog(S.today, pid), log: () => logGoalDialog(pid), plan: () => planGoal(pid), next: () => nextStep(pid), park: () => acts['toggle-park'](el), arch: () => acts['archive-goal'](el), nogoal: () => acts['not-a-goal'](el) };
       m.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { closeModal(); run[b.dataset.k](); }; });
       m.querySelector('#gm-form').onsubmit = async e => {
         e.preventDefault();
@@ -2261,6 +2318,38 @@
         m.querySelectorAll('[data-h]').forEach(c => { tv.hide[c.dataset.h] = !c.checked; });
         tv.compact = m.querySelector('#tv-c').checked; tv.sort = m.querySelector('#tv-s').value;
         closeModal(); await saveSettings(); render();
+      };
+    });
+  }
+  function dayLimitDialog() {
+    const base = baseLimitFor(S.today), cur = limitFor(S.today);
+    const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
+    const presets = [[0, 'Rest day (0m)'], [30, '30m'], [60, '1h'], [90, '1h 30m'], [120, '2h'], [180, '3h']];
+    openModal('<h3>Today\'s time limit</h3>' +
+      '<p class="small muted" style="margin-top:0">Change your limit for <b>today only</b> (for example, a sick day, travel, or exam day). Tomorrow goes back to your normal ' + fmtMin(base) + ' limit.</p>' +
+      '<div class="lg-mins">' + presets.map(x => '<button type="button" class="' + (cur === x[0] ? 'btn-primary' : 'btn-text') + '" data-dl-m="' + x[0] + '">' + h(x[1]) + '</button>').join('') + '</div>' +
+      '<form id="dl-form" class="gm-row"><label class="f">Or type minutes for today<input type="number" id="dl-min" min="0" step="15" value="' + cur + '" /></label>' +
+      '<button class="btn-primary" type="submit">Apply today</button>' +
+      (hasOv ? '<button class="btn-text" type="button" data-dl-reset>Reset (' + fmtMin(base) + ')</button>' : '') +
+      '<button class="btn-text" type="button" data-x>Close</button></form>', m => {
+      const setTodayLimit = async mins => {
+        mins = Math.max(0, Math.round(mins));
+        S.set.dayLimitOverride = mins === base ? null : { day: S.today, min: mins };
+        closeModal();
+        if (await saveSettings()) {
+          render();
+          toast(S.set.dayLimitOverride ? 'Today\'s limit set to ' + fmtMin(mins) + '. Tomorrow stays ' + fmtMin(base) + '.' : 'Today\'s limit reset to normal (' + fmtMin(base) + ').');
+        }
+      };
+      m.querySelector('[data-x]').onclick = closeModal;
+      const rst = m.querySelector('[data-dl-reset]');
+      if (rst) rst.onclick = () => setTodayLimit(base);
+      m.querySelectorAll('[data-dl-m]').forEach(b => { b.onclick = () => setTodayLimit(+b.dataset.dlM); });
+      m.querySelector('#dl-form').onsubmit = e => {
+        e.preventDefault();
+        const v = parseInt(m.querySelector('#dl-min').value, 10);
+        if (isNaN(v) || v < 0) { toast('Type 0 or more minutes.'); return; }
+        setTodayLimit(v);
       };
     });
   }
@@ -2518,6 +2607,26 @@
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
+    'goals-compact': async () => { S.set.goalsCompact = !S.set.goalsCompact; render(); await saveSettings(); },
+    'quick-log': el => quickLogGoal(el.dataset.id, Math.max(5, +el.dataset.m || 15)),
+    'day-limit': () => dayLimitDialog(),
+    'open-project': async el => {
+      if (typeof API.openProject !== 'function') { toast('Open the project from the sidebar in Super Productivity.'); return; }
+      try { await API.openProject(el.dataset.id); } catch (e) { toast('Could not open project: ' + errMsg(e)); }
+    },
+    'not-a-goal': async el => {
+      const pid = el.dataset.id, p = projectById(pid);
+      S.set.nonGoalIds = S.set.nonGoalIds || {};
+      S.set.nonGoalIds[pid] = true;
+      if (S.openGoalId === pid) S.openGoalId = null;
+      if (await saveSettings()) {
+        render();
+        toast('"' + (p ? p.title : 'Project') + '" hidden from Goals. Bring it back anytime in Settings.', {
+          label: 'Undo',
+          fn: async () => { delete S.set.nonGoalIds[pid]; if (await saveSettings()) render(); },
+        });
+      }
+    },
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
     'toggle-park': async el => {
       const pid = el.dataset.id, g = goal(pid);
@@ -2566,8 +2675,16 @@
     'save-settings': async () => {
       const num = (id, d) => { const v = parseInt(document.getElementById(id).value, 10); return isNaN(v) || v < 0 ? d : v; };
       S.set.dailyLimitMin = num('set-limit', 180); S.set.weekendLimitMin = num('set-wlimit', 180); S.set.weekStart = +document.getElementById('set-ws').value === 0 ? 0 : 1;
+      const cm = document.getElementById('set-calmode');
+      if (cm && ['auto', 'week', 'month'].indexOf(cm.value) >= 0) {
+        S.set.calDefaultMode = cm.value;
+        S.calMode = (cm.value === 'week' || cm.value === 'month') ? cm.value : null;
+      }
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
+      const nonGoals = {};
+      document.querySelectorAll('[data-goal-proj]').forEach(cb => { if (!cb.checked) nonGoals[cb.dataset.goalProj] = true; });
+      S.set.nonGoalIds = nonGoals;
       if (await saveSettings()) toast('Settings saved.');
     },
   };
@@ -2610,6 +2727,7 @@
     const total = val('g-total'); if (total !== null) g.measure.total = Math.max(0, +total || 0);
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
+    const minDay = val('g-minday'); if (minDay !== null) g.minDay = Math.max(0, Math.round(+minDay || 0));
     const type = val('g-type'), typeChanged = type && type !== g.measure.type;
     if (typeChanged) g.measure.type = type;
     await saveGoal(pid);
@@ -2625,7 +2743,7 @@
       return;
     }
     if (t.dataset.ms !== undefined) { const g = goal(S.openGoalId); if (t.value) g.taskMs[t.dataset.ms] = t.value; else delete g.taskMs[t.dataset.ms]; if (await saveGoal(S.openGoalId)) render(); return; }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat)$/.test(t.id)) { saveGoalFields(); return; }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -2637,6 +2755,13 @@
     if (t.dataset.rn) { const k = weekRange(S.reviewAnchor || S.today)[0], o = Object.assign({}, S.set.reviewNotes[k] || {}); o[t.dataset.rn] = t.value.trim(); if (o.good || o.bad || o.next) S.set.reviewNotes[k] = o; else delete S.set.reviewNotes[k]; if (await saveSettings()) toast('Note saved.'); return; }
     if (t.id === 'heat-goal') { S.heatGoal = t.value; render(); }
     if (t.dataset.mp !== undefined) { const g = goal(t.dataset.mp), v = Math.max(0, +t.value || 0); if (v) g.monthPlan[S.planMonth] = v; else delete g.monthPlan[S.planMonth]; if (await saveGoal(t.dataset.mp)) render(); return; }
+    if (t.dataset.goalProj) {
+      S.set.nonGoalIds = S.set.nonGoalIds || {};
+      if (t.checked) delete S.set.nonGoalIds[t.dataset.goalProj];
+      else S.set.nonGoalIds[t.dataset.goalProj] = true;
+      await saveSettings();
+      return;
+    }
   });
   view.addEventListener('submit', async e => {
     e.preventDefault();
@@ -2679,6 +2804,30 @@
   });
   view.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragover').forEach(x => x.classList.remove('dragover')); });
 
+  function applyNavIntent() {
+    try {
+      const raw = localStorage.getItem('gc_nav_intent');
+      if (!raw) return false;
+      localStorage.removeItem('gc_nav_intent');
+      const it = JSON.parse(raw);
+      if (!it || (it.at && Date.now() - it.at > 15000)) return false;
+      if (it.tab) S.tab = it.tab;
+      if (it.goalId && projectById(it.goalId)) { S.tab = 'goals'; S.openGoalId = it.goalId; }
+      return true;
+    } catch (e) { return false; }
+  }
+  function renderTaskDetailEmbed(taskId) {
+    document.body.classList.add('td-embed');
+    const t = S.idx[taskId];
+    if (!t) { view.innerHTML = '<div class="td-strip muted">Task not found in active goals.</div>'; return; }
+    const pid = projectOf(t), p = pid ? projectById(pid) : null;
+    if (!p || isNonGoal(pid)) { view.innerHTML = '<div class="td-strip muted">This task is not part of a tracked goal.</div>'; return; }
+    const st = status(pid), g = st.g, mid = msOf(g, t), ms = mid ? g.milestones.find(m => m.id === mid) : null;
+    view.innerHTML = '<div class="td-strip" style="--gc:' + h(colorOf(pid)) + '"><div class="row"><b>' + h(p.title) + '</b>' + badge(st) + '<span class="spacer"></span><span class="small muted">' + st.pct + '% done</span></div>' +
+      (ms ? '<div class="small" style="margin-top:4px">' + ic('milestone') + ' Milestone: <b>' + h(ms.title) + '</b>' + (ms.date ? ' (' + h(fmtDay(ms.date)) + ')' : '') + '</div>' : '') +
+      (g.why ? '<div class="small muted" style="margin-top:4px">Why: ' + h(g.why) + '</div>' : '') + '</div>';
+  }
+
   // ---------- boot ----------
   let hooked = false;
   async function boot(isRetry) {
@@ -2688,10 +2837,17 @@
       await loadActive(); await loadArchive(); buildIndex();
       await loadData(); buildIndex();
       S.sig = signature();
+      applyNavIntent();
     } catch (e) {
       S.error = 'Could not load your goals and tasks (' + errMsg(e) + '). Nothing has been changed.';
     }
-    S.loading = false; render();
+    S.loading = false;
+    const td = API && API.cfg && API.cfg.taskDetail;
+    if (!S.error && td && td.blockId === 'goal-context' && td.taskId) {
+      renderTaskDetailEmbed(td.taskId);
+      return;
+    }
+    render();
     if (hooked) return; hooked = true;
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
@@ -2700,7 +2856,7 @@
     reg('dayChange', () => scheduleRefresh({ full: true }));
     reg('finishDay', () => scheduleRefresh({ full: true }));
     reg('persistedDataChanged', () => scheduleRefresh({ data: true }));
-    window.addEventListener('focus', () => scheduleRefresh());
+    window.addEventListener('focus', () => { if (applyNavIntent()) render(); scheduleRefresh(); });
     if (window.matchMedia) { const mq = window.matchMedia('(max-width: 800px)'); const on = () => { if (S.tab === 'calendar' && !busy()) render(); }; if (mq.addEventListener) mq.addEventListener('change', on); }
   }
   let started = false;

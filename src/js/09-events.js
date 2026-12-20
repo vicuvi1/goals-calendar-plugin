@@ -42,6 +42,26 @@
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
+    'goals-compact': async () => { S.set.goalsCompact = !S.set.goalsCompact; render(); await saveSettings(); },
+    'quick-log': el => quickLogGoal(el.dataset.id, Math.max(5, +el.dataset.m || 15)),
+    'day-limit': () => dayLimitDialog(),
+    'open-project': async el => {
+      if (typeof API.openProject !== 'function') { toast('Open the project from the sidebar in Super Productivity.'); return; }
+      try { await API.openProject(el.dataset.id); } catch (e) { toast('Could not open project: ' + errMsg(e)); }
+    },
+    'not-a-goal': async el => {
+      const pid = el.dataset.id, p = projectById(pid);
+      S.set.nonGoalIds = S.set.nonGoalIds || {};
+      S.set.nonGoalIds[pid] = true;
+      if (S.openGoalId === pid) S.openGoalId = null;
+      if (await saveSettings()) {
+        render();
+        toast('"' + (p ? p.title : 'Project') + '" hidden from Goals. Bring it back anytime in Settings.', {
+          label: 'Undo',
+          fn: async () => { delete S.set.nonGoalIds[pid]; if (await saveSettings()) render(); },
+        });
+      }
+    },
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
     'toggle-park': async el => {
       const pid = el.dataset.id, g = goal(pid);
@@ -90,8 +110,16 @@
     'save-settings': async () => {
       const num = (id, d) => { const v = parseInt(document.getElementById(id).value, 10); return isNaN(v) || v < 0 ? d : v; };
       S.set.dailyLimitMin = num('set-limit', 180); S.set.weekendLimitMin = num('set-wlimit', 180); S.set.weekStart = +document.getElementById('set-ws').value === 0 ? 0 : 1;
+      const cm = document.getElementById('set-calmode');
+      if (cm && ['auto', 'week', 'month'].indexOf(cm.value) >= 0) {
+        S.set.calDefaultMode = cm.value;
+        S.calMode = (cm.value === 'week' || cm.value === 'month') ? cm.value : null;
+      }
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
+      const nonGoals = {};
+      document.querySelectorAll('[data-goal-proj]').forEach(cb => { if (!cb.checked) nonGoals[cb.dataset.goalProj] = true; });
+      S.set.nonGoalIds = nonGoals;
       if (await saveSettings()) toast('Settings saved.');
     },
   };
@@ -134,6 +162,7 @@
     const total = val('g-total'); if (total !== null) g.measure.total = Math.max(0, +total || 0);
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
+    const minDay = val('g-minday'); if (minDay !== null) g.minDay = Math.max(0, Math.round(+minDay || 0));
     const type = val('g-type'), typeChanged = type && type !== g.measure.type;
     if (typeChanged) g.measure.type = type;
     await saveGoal(pid);
@@ -149,7 +178,7 @@
       return;
     }
     if (t.dataset.ms !== undefined) { const g = goal(S.openGoalId); if (t.value) g.taskMs[t.dataset.ms] = t.value; else delete g.taskMs[t.dataset.ms]; if (await saveGoal(S.openGoalId)) render(); return; }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat)$/.test(t.id)) { saveGoalFields(); return; }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -161,6 +190,13 @@
     if (t.dataset.rn) { const k = weekRange(S.reviewAnchor || S.today)[0], o = Object.assign({}, S.set.reviewNotes[k] || {}); o[t.dataset.rn] = t.value.trim(); if (o.good || o.bad || o.next) S.set.reviewNotes[k] = o; else delete S.set.reviewNotes[k]; if (await saveSettings()) toast('Note saved.'); return; }
     if (t.id === 'heat-goal') { S.heatGoal = t.value; render(); }
     if (t.dataset.mp !== undefined) { const g = goal(t.dataset.mp), v = Math.max(0, +t.value || 0); if (v) g.monthPlan[S.planMonth] = v; else delete g.monthPlan[S.planMonth]; if (await saveGoal(t.dataset.mp)) render(); return; }
+    if (t.dataset.goalProj) {
+      S.set.nonGoalIds = S.set.nonGoalIds || {};
+      if (t.checked) delete S.set.nonGoalIds[t.dataset.goalProj];
+      else S.set.nonGoalIds[t.dataset.goalProj] = true;
+      await saveSettings();
+      return;
+    }
   });
   view.addEventListener('submit', async e => {
     e.preventDefault();
@@ -203,6 +239,30 @@
   });
   view.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.dragover').forEach(x => x.classList.remove('dragover')); });
 
+  function applyNavIntent() {
+    try {
+      const raw = localStorage.getItem('gc_nav_intent');
+      if (!raw) return false;
+      localStorage.removeItem('gc_nav_intent');
+      const it = JSON.parse(raw);
+      if (!it || (it.at && Date.now() - it.at > 15000)) return false;
+      if (it.tab) S.tab = it.tab;
+      if (it.goalId && projectById(it.goalId)) { S.tab = 'goals'; S.openGoalId = it.goalId; }
+      return true;
+    } catch (e) { return false; }
+  }
+  function renderTaskDetailEmbed(taskId) {
+    document.body.classList.add('td-embed');
+    const t = S.idx[taskId];
+    if (!t) { view.innerHTML = '<div class="td-strip muted">Task not found in active goals.</div>'; return; }
+    const pid = projectOf(t), p = pid ? projectById(pid) : null;
+    if (!p || isNonGoal(pid)) { view.innerHTML = '<div class="td-strip muted">This task is not part of a tracked goal.</div>'; return; }
+    const st = status(pid), g = st.g, mid = msOf(g, t), ms = mid ? g.milestones.find(m => m.id === mid) : null;
+    view.innerHTML = '<div class="td-strip" style="--gc:' + h(colorOf(pid)) + '"><div class="row"><b>' + h(p.title) + '</b>' + badge(st) + '<span class="spacer"></span><span class="small muted">' + st.pct + '% done</span></div>' +
+      (ms ? '<div class="small" style="margin-top:4px">' + ic('milestone') + ' Milestone: <b>' + h(ms.title) + '</b>' + (ms.date ? ' (' + h(fmtDay(ms.date)) + ')' : '') + '</div>' : '') +
+      (g.why ? '<div class="small muted" style="margin-top:4px">Why: ' + h(g.why) + '</div>' : '') + '</div>';
+  }
+
   // ---------- boot ----------
   let hooked = false;
   async function boot(isRetry) {
@@ -212,10 +272,17 @@
       await loadActive(); await loadArchive(); buildIndex();
       await loadData(); buildIndex();
       S.sig = signature();
+      applyNavIntent();
     } catch (e) {
       S.error = 'Could not load your goals and tasks (' + errMsg(e) + '). Nothing has been changed.';
     }
-    S.loading = false; render();
+    S.loading = false;
+    const td = API && API.cfg && API.cfg.taskDetail;
+    if (!S.error && td && td.blockId === 'goal-context' && td.taskId) {
+      renderTaskDetailEmbed(td.taskId);
+      return;
+    }
+    render();
     if (hooked) return; hooked = true;
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
@@ -224,7 +291,7 @@
     reg('dayChange', () => scheduleRefresh({ full: true }));
     reg('finishDay', () => scheduleRefresh({ full: true }));
     reg('persistedDataChanged', () => scheduleRefresh({ data: true }));
-    window.addEventListener('focus', () => scheduleRefresh());
+    window.addEventListener('focus', () => { if (applyNavIntent()) render(); scheduleRefresh(); });
     if (window.matchMedia) { const mq = window.matchMedia('(max-width: 800px)'); const on = () => { if (S.tab === 'calendar' && !busy()) render(); }; if (mq.addEventListener) mq.addEventListener('change', on); }
   }
   let started = false;

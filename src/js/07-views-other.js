@@ -10,11 +10,15 @@
   function chipHtml(u, d, side) {
     const overdue = u.open && d && d < S.today, ro = u.arch || u.timed;
     const label = u.t.title + (u.kind === 'parent' ? ' (' + u.subs.filter(s => s.isDone).length + '/' + u.subs.length + ')' : '');
-    return '<div class="chip' + (side ? ' side' : '') + (u.open ? '' : ' done') + (overdue ? ' overdue' : '') + (ro ? ' ro' : '') + '" role="button" tabindex="0" draggable="' + (ro ? 'false' : 'true') + '" data-act="move" data-id="' + h(u.id) + '" data-task="' + h(u.id) + '" style="' + chipStyle(u.pid) + '" title="' + h(label + (u.min ? ' · ' + fmtMin(u.min) : '')) + '">' + h(label) + (side && u.min ? ' · ' + fmtMin(u.min) : '') + '</div>';
+    const g = u.pid ? S.goals[u.pid] : null;
+    const mid = side && g ? msOf(g, u.t) : '';
+    const msObj = mid && g ? g.milestones.find(m => m.id === mid) : null;
+    const lockNote = u.timed ? ' · Fixed time (reschedule in Super Productivity)' : u.arch ? ' · Archived (read-only)' : '';
+    return '<div class="chip' + (side ? ' side' : '') + (u.open ? '' : ' done') + (overdue ? ' overdue' : '') + (ro ? ' ro' : '') + '" role="button" tabindex="0" draggable="' + (ro ? 'false' : 'true') + '" data-act="move" data-id="' + h(u.id) + '" data-task="' + h(u.id) + '" style="' + chipStyle(u.pid) + '" title="' + h(label + (u.min ? ' · ' + fmtMin(u.min) : '') + lockNote) + '">' + (ro ? ic('lock') : '') + h(label) + (side && u.min ? ' · ' + fmtMin(u.min) : '') + (msObj ? '<span class="chip-ms">' + ic('milestone') + ' ' + h(msObj.title) + (msObj.date ? ' · ' + h(fmtDay(msObj.date, { month: 'short', day: 'numeric' })) : '') + '</span>' : '') + '</div>';
   }
   function renderCalendar() {
     const nar = narrow();
-    if (!S.calMode) S.calMode = nar ? 'week' : 'month';
+    if (!S.calMode) S.calMode = (S.set.calDefaultMode === 'week' || S.set.calDefaultMode === 'month') ? S.set.calDefaultMode : (nar ? 'week' : 'month');
     if (!S.calAnchor) S.calAnchor = S.today;
     const mk = markers(), anchor = parseDay(S.calAnchor);
     const by = {}; S.units.forEach(u => { if (u.day) (by[u.day] = by[u.day] || []).push(u); });
@@ -29,7 +33,7 @@
       for (let j = 0; j < 7; j++) days.push(addDays(a, j));
       title = fmtDay(days[0], { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(days[6], { month: 'short', day: 'numeric', year: 'numeric' });
     }
-    let uns = S.units.filter(u => u.open && !u.arch && !u.day && u.pid && u.pid !== INBOX_ID && projectById(u.pid) && !projectById(u.pid).isArchived);
+    let uns = S.units.filter(u => u.open && !u.arch && !u.day && u.pid && u.pid !== INBOX_ID && !isNonGoal(u.pid) && projectById(u.pid) && !projectById(u.pid).isArchived);
     if (S.sideFilter) uns = uns.filter(u => u.pid === S.sideFilter);
     const groups = {}; uns.forEach(u => (groups[u.pid] = groups[u.pid] || []).push(u));
     let sideBody = '<select id="side-filter" aria-label="Filter unscheduled tasks by goal" style="width:100%;margin-bottom:8px"><option value="">All goals</option>' +
@@ -68,7 +72,7 @@
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
       '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
       '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>' + grid +
-      '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' milestone</span><span><span class="mins red">red</span> day over its limit</span><span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
+      '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' milestone</span><span>' + ic('lock') + ' fixed time (edit in app)</span><span><span class="mins red">red</span> day over its limit</span><span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
   }
 
   function renderReview() {
@@ -209,25 +213,30 @@
   }
 
   function renderSettings() {
+    const allProjs = allManagedProjects();
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Settings</h2><div class="small muted">Change something, then press Save.</div></div></div>' +
       '<div class="set-grid"><div class="card"><h4>' + ic('clock') + ' Time per day</h4><div class="fields">' +
       '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
       '<label class="f">Weekend limit (minutes)<input type="number" id="set-wlimit" min="0" step="15" value="' + h(S.set.weekendLimitMin) + '" /></label>' +
-      '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label></div>' +
-      '<p class="small muted set-note">Days planned above the limit turn red, and "Plan it for me" never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
+      '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>' +
+      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label></div>' +
+      '<p class="small muted set-note">Days planned above the limit turn red, and auto-planning never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
       '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card"><h4>' + ic('target') + ' Projects tracked as goals</h4>' +
+      '<p class="small muted" style="margin:0 0 8px">Untick regular projects (like Chores or Admin) so they stay out of your Goals list and reminders, while their tasks still count toward your daily time limit.</p>' +
+      (allProjs.length ? '<div class="proj-list">' + allProjs.map(p => '<label class="ck"><input type="checkbox" data-goal-proj="' + h(p.id) + '"' + (!isNonGoal(p.id) ? ' checked' : '') + ' /> <span class="dot" style="background:' + h(colorOf(p.id)) + '"></span> <span>' + h(p.title) + '</span></label>').join('') + '</div>' : '<div class="small muted">No projects yet.</div>') + '</div>' +
       '<div class="card"><h4>' + ic('download') + ' Backup and export</h4>' +
       '<p class="small muted" style="margin:0 0 10px">Save a copy of all your goal settings, milestones, logs and review notes as one file, or export a readable Markdown progress summary.</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
       '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
       '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
       '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
-      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks.</p>' +
+      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks. Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';

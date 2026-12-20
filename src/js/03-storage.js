@@ -29,6 +29,10 @@
       if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
     }
     if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
+    if (!set.nonGoalIds || typeof set.nonGoalIds !== 'object') set.nonGoalIds = {};
+    if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
+    if (['auto', 'week', 'month'].indexOf(set.calDefaultMode) < 0) set.calDefaultMode = 'auto';
+    set.goalsCompact = !!set.goalsCompact;
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
