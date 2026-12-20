@@ -4,7 +4,7 @@
   function render() {
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     view.className = 'v-' + S.tab;
-    try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
+    applyAppearance();
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
     const y = window.scrollY || 0;
@@ -121,7 +121,7 @@
         const p = x.p, st = x.st, g = st.g, ul = h(unitLabel(g)), col = h(colorOf(p.id));
         const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
         return '<div class="card goal-card' + (g.paused ? ' parked' : '') + '" role="button" tabindex="0" style="--gc:' + col + '" data-act="open-goal" data-id="' + h(p.id) + '">' +
-          '<div class="gc-head">' + ring(st.pct, colorOf(p.id), 60) + '<div class="gc-t"><h3>' + h(p.title) + '</h3>' + (g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
+          '<div class="gc-head">' + ring(st.pct, colorOf(p.id), 60) + '<div class="gc-t"><h3>' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(p.title) + '</h3>' + (g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
           '<div class="meta">' + metaChips(g) + '<span class="spacer"></span><span class="small muted gc-days">' + daysLeftText(g) + '</span></div>' +
           '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
             (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
@@ -211,7 +211,7 @@
       tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day', st.backlog.length ? '' : '');
     }
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
-      '<div class="gh-main"><h2>' + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
+      '<div class="gh-main"><h2>' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
       '<div class="gh-tiles">' + tiles + '</div>' + roadHtml(pid, st) +
       (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
       '<div class="gh-acts">' +
@@ -247,6 +247,7 @@
         '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
         '<label class="f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
+        '<label class="f">Icon<select id="g-icon">' + GOAL_ICONS.map(ic0 => '<option value="' + h(ic0) + '"' + (g.icon === ic0 ? ' selected' : '') + '>' + (ic0 || 'None') + '</option>').join('') + '</select></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
         '<label class="f">Goal mode<select id="g-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + (g.mode === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +

@@ -72,7 +72,7 @@
       const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
       const qm = g.minDay || 15;
       return '<div class="card gd" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
-        '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
+        '<div class="gd-top"><b class="gd-title">' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
         '<div class="bar"><div class="fill" style="width:' + st.pct + '%"></div>' + (st.expected != null ? '<div class="exp" style="left:' + st.expected + '%" title="Where you should be today"></div>' : '') + '</div>' +
         '<div class="gd-line"><b>' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(ul) + '</b><span class="muted gd-x">' + (st.expected != null ? 'should be at ' + st.expected + '% today' : '') + '</span></div>' +

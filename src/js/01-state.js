@@ -9,7 +9,9 @@
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
     streakShieldsPerMonth: 2, shieldDays: {},
     lastCheckInDay: '', postponeCounts: {},
+    themeMode: 'auto', accent: '',
   };
+  const GOAL_ICONS = ['', '🎯', '🇪🇸', '💼', '🎓', '📚', '💪', '🚀', '💻', '🧠', '✨', '💰'];
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
   const JOB_STAGES = [
     { k: 'applied', label: 'Applied' },

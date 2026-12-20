@@ -7,10 +7,11 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
+    g.icon = typeof g.icon === 'string' ? g.icon.trim().slice(0, 8) : '';
     if (!Array.isArray(g.milestones)) g.milestones = [];
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
     if (!g.deps || typeof g.deps !== 'object') g.deps = {};

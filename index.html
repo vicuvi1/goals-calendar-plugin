@@ -649,6 +649,25 @@
   .ai-bub.user { align-self: flex-end; background: var(--pri); color: var(--pri-ink); }
   .ai-bub.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
   .ai-act-box { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 9%, var(--field)); border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); }
+  :root[data-theme-override="dark"] { --bg: #15171c; --surface: #1e2128; --card-bg: #1e2128; --text-color: #f1f3f7; --text-color-muted: #9aa2b2; --line: rgba(255,255,255,.11); --track: rgba(255,255,255,.08); --field: rgba(255,255,255,.05); --hover: rgba(255,255,255,.06); color-scheme: dark; }
+  :root[data-theme-override="light"] { --bg: #f6f7fb; --surface: #ffffff; --card-bg: #ffffff; --text-color: #1b2028; --text-color-muted: #5d6675; --line: rgba(15,23,42,.11); --track: rgba(15,23,42,.08); --field: rgba(15,23,42,.04); --hover: rgba(15,23,42,.05); color-scheme: light; }
+  .g-ic { font-style: normal; }
+  .fab { position: fixed; right: 20px; bottom: 22px; width: 52px; height: 52px; border-radius: 50%; background: var(--pri); color: var(--pri-ink); border: none; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.28); cursor: pointer; z-index: 42; transition: transform .12s, filter .12s; }
+  .fab:hover { filter: brightness(1.08); } .fab:active { transform: scale(.94); }
+  .fab .ic { width: 22px; height: 22px; }
+  body.td-embed .fab { display: none; }
+  .tl-row.sw-r { background: color-mix(in srgb, var(--ok) 18%, transparent); border-radius: 10px; }
+  .tl-row.sw-l { background: color-mix(in srgb, var(--amber) 18%, transparent); border-radius: 10px; }
+  @media (max-width: 800px) {
+    .wrap { padding-bottom: 92px; }
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; border-radius: 0; border-left: none; border-right: none; border-bottom: none; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); box-shadow: 0 -4px 18px rgba(0,0,0,.16); margin: 0; }
+    .tabs .spacer { display: none; }
+    .fab { bottom: 72px; right: 14px; width: 50px; height: 50px; }
+  }
+  .cf-burst { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+  .cf-p { position: absolute; top: 18%; width: 8px; height: 14px; border-radius: 2px; animation: cf-fall 1.3s ease-out forwards; }
+  @keyframes cf-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(55vh) rotate(420deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cf-burst { display: none; } }
 </style>
 </head>
 <body>
@@ -668,11 +687,121 @@
 </div>
 <div id="modal-root"></div>
 <div id="toast-root" aria-live="polite"></div>
+<div id="fx-root" aria-hidden="true"></div>
+<button type="button" class="fab" id="fab-add" aria-label="Quick add or log" title="Quick add or log"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.21.0";
+  const VERSION = "2.22.0";
+
+// === 00-standalone.js ===
+  // ---------- Phase 8: Standalone Direct Browser Mode (activates ONLY when opened outside Super Productivity) ----------
+  const IS_STANDALONE = !window.PluginAPI;
+  if (IS_STANDALONE) {
+    const DB_KEY = 'gc_web_db_v1';
+    const SYNC_PREFIX = 'gc_web_sync_';
+    const pad2 = n => String(n).padStart(2, '0');
+    const todayLocal = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+    const loadDb = () => {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        const o = raw ? JSON.parse(raw) : null;
+        if (o && Array.isArray(o.projects) && Array.isArray(o.tasks)) return o;
+      } catch (e) { /* fresh */ }
+      return { projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }], tasks: [], archived: [], repeatCfgs: [] };
+    };
+    const saveDb = db => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { /* quota */ } };
+    const mkId = p => p + '_' + Math.random().toString(36).slice(2, 9);
+
+    window.PluginAPI = {
+      __standalone: true,
+      getDayContext: async () => ({ todayStr: todayLocal(), startOfNextDayDiffMs: 0 }),
+      getAllProjects: async () => loadDb().projects.map(p => Object.assign({}, p)),
+      getTasks: async () => loadDb().tasks.map(t => Object.assign({}, t, { timeSpentOnDay: Object.assign({}, t.timeSpentOnDay || {}) })),
+      getArchivedTasks: async () => (loadDb().archived || []).map(t => Object.assign({}, t)),
+      getAppState: async () => ({ taskRepeatCfgs: loadDb().repeatCfgs || [] }),
+      addProject: async o => {
+        const db = loadDb(), id = mkId('proj');
+        db.projects.push({ id, title: String((o && o.title) || 'New goal').trim(), theme: Object.assign({}, (o && o.theme) || {}) });
+        saveDb(db);
+        return id;
+      },
+      updateProject: async (id, patch) => {
+        const db = loadDb(), p = db.projects.find(x => x.id === id);
+        if (p && patch) {
+          if (patch.title != null) p.title = patch.title;
+          if (patch.theme) p.theme = Object.assign({}, p.theme || {}, patch.theme);
+          saveDb(db);
+        }
+      },
+      addTask: async o => {
+        const db = loadDb(), id = mkId('task');
+        db.tasks.push({
+          id,
+          title: String((o && o.title) || 'Task').trim(),
+          projectId: (o && o.projectId) || null,
+          parentId: (o && o.parentId) || null,
+          subTaskIds: [],
+          isDone: !!(o && o.isDone),
+          doneOn: o && o.isDone ? Date.now() : null,
+          dueDay: (o && o.dueDay) || null,
+          dueWithTime: (o && o.dueWithTime) || null,
+          timeEstimate: Math.max(0, +(o && o.timeEstimate) || 0),
+          timeSpent: Math.max(0, +(o && o.timeSpent) || 0),
+          timeSpentOnDay: Object.assign({}, (o && o.timeSpentOnDay) || {}),
+          created: Date.now(),
+        });
+        saveDb(db);
+        return id;
+      },
+      updateTask: async (id, patch) => {
+        const db = loadDb(), t = db.tasks.find(x => x.id === id);
+        if (t && patch) {
+          Object.assign(t, patch);
+          if (patch.isDone === true && !t.doneOn) t.doneOn = Date.now();
+          if (patch.isDone === false) t.doneOn = null;
+          saveDb(db);
+        }
+      },
+      addTaskRepeatCfg: async (taskId, sch) => {
+        const db = loadDb(), t = db.tasks.find(x => x.id === taskId), rid = mkId('rep');
+        db.repeatCfgs = db.repeatCfgs || [];
+        db.repeatCfgs.push(Object.assign({ id: rid, projectId: t ? t.projectId : null, title: t ? t.title : 'Repeating', defaultEstimate: t ? (t.timeEstimate || 0) : 0, isPaused: false }, sch || {}));
+        if (t) t.repeatCfgId = rid;
+        saveDb(db);
+        return rid;
+      },
+      loadSyncedData: async key => {
+        try { return localStorage.getItem(SYNC_PREFIX + key); } catch (e) { return null; }
+      },
+      persistDataSynced: async (json, key) => {
+        try {
+          if (!json) localStorage.removeItem(SYNC_PREFIX + key);
+          else localStorage.setItem(SYNC_PREFIX + key, String(json));
+        } catch (e) { /* storage blocked */ }
+      },
+      listSyncedDataKeys: async prefix => {
+        const out = [];
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.indexOf(SYNC_PREFIX) === 0) {
+              const name = k.slice(SYNC_PREFIX.length);
+              if (!prefix || name.indexOf(prefix) === 0) out.push(name);
+            }
+          }
+        } catch (e) { /* ignore */ }
+        return out;
+      },
+      notify: async o => {
+        try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(o.title || 'Goals & Calendar', { body: o.body || '' }); } catch (e) { /* ignore */ }
+      },
+      registerHook: () => Promise.resolve(),
+      Hooks: {},
+    };
+  }
+
 
 // === 01-state.js ===
   const API = window.PluginAPI;
@@ -686,7 +815,9 @@
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
     streakShieldsPerMonth: 2, shieldDays: {},
     lastCheckInDay: '', postponeCounts: {},
+    themeMode: 'auto', accent: '',
   };
+  const GOAL_ICONS = ['', '🎯', '🇪🇸', '💼', '🎓', '📚', '💪', '🚀', '💻', '🧠', '✨', '💰'];
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
   const JOB_STAGES = [
     { k: 'applied', label: 'Applied' },
@@ -776,10 +907,11 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
+    g.icon = typeof g.icon === 'string' ? g.icon.trim().slice(0, 8) : '';
     if (!Array.isArray(g.milestones)) g.milestones = [];
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
     if (!g.deps || typeof g.deps !== 'object') g.deps = {};
@@ -1240,6 +1372,8 @@
     if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
     if (typeof set.lastCheckInDay !== 'string') set.lastCheckInDay = '';
     if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
+    if (['auto', 'light', 'dark'].indexOf(set.themeMode) < 0) set.themeMode = 'auto';
+    set.accent = (typeof set.accent === 'string' && /^#[0-9a-f]{3,6}$/i.test(set.accent)) ? set.accent : '';
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -1667,7 +1801,7 @@
   function render() {
     document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === S.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     view.className = 'v-' + S.tab;
-    try { document.documentElement.dataset.dark = getComputedStyle(document.documentElement).getPropertyValue('--is-dark-theme').trim() === '1' ? '1' : '0'; } catch (e) { /* ignore */ }
+    applyAppearance();
     if (S.loading) { view.innerHTML = '<div class="state muted">Loading…</div>'; return; }
     if (S.error) { view.innerHTML = '<div class="state error" role="alert">' + h(S.error) + '<div class="btns" style="justify-content:center"><button class="btn-primary" data-act="retry">Try again</button></div></div>'; return; }
     const y = window.scrollY || 0;
@@ -1784,7 +1918,7 @@
         const p = x.p, st = x.st, g = st.g, ul = h(unitLabel(g)), col = h(colorOf(p.id));
         const wp = st.weekTarget > 0 ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
         return '<div class="card goal-card' + (g.paused ? ' parked' : '') + '" role="button" tabindex="0" style="--gc:' + col + '" data-act="open-goal" data-id="' + h(p.id) + '">' +
-          '<div class="gc-head">' + ring(st.pct, colorOf(p.id), 60) + '<div class="gc-t"><h3>' + h(p.title) + '</h3>' + (g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
+          '<div class="gc-head">' + ring(st.pct, colorOf(p.id), 60) + '<div class="gc-t"><h3>' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(p.title) + '</h3>' + (g.why ? '<div class="small muted gc-why">' + h(g.why) + '</div>' : '') + '</div>' + badge(st) + '</div>' +
           '<div class="meta">' + metaChips(g) + '<span class="spacer"></span><span class="small muted gc-days">' + daysLeftText(g) + '</span></div>' +
           '<div class="bar" role="img" aria-label="' + st.pct + ' percent done' + (st.expected != null ? ', expected ' + st.expected + ' percent by today' : '') + '"><div class="fill" style="width:' + st.pct + '%"></div>' +
             (st.expected != null && !g.completed ? '<div class="exp" style="left:calc(' + st.expected + '% - 1px)" title="Where you should be today"></div>' : '') + '</div>' +
@@ -1874,7 +2008,7 @@
       tiles += tile('Open tasks', String(st.openCount), st.backlog.length ? st.backlog.length + ' without a day' : 'all have a day', st.backlog.length ? '' : '');
     }
     return '<div class="gh-top">' + ring(st.pct, colorOf(pid), 92) +
-      '<div class="gh-main"><h2>' + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
+      '<div class="gh-main"><h2>' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(p.title) + '</h2><div class="meta">' + badge(st) + metaChips(g) + '</div>' + (g.why ? '<p class="why">' + h(g.why) + '</p>' : '') + '</div>' + days + '</div>' +
       '<div class="gh-tiles">' + tiles + '</div>' + roadHtml(pid, st) +
       (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') + nextLine(pid, st) +
       '<div class="gh-acts">' +
@@ -1910,6 +2044,7 @@
         '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
         '<label class="f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
+        '<label class="f">Icon<select id="g-icon">' + GOAL_ICONS.map(ic0 => '<option value="' + h(ic0) + '"' + (g.icon === ic0 ? ' selected' : '') + '>' + (ic0 || 'None') + '</option>').join('') + '</select></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
         '<label class="f">Goal mode<select id="g-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + (g.mode === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
@@ -2046,7 +2181,7 @@
       const nxDone = nx && !(nx.kind === 'parent' && nx.subs.some(q => !q.isDone));
       const qm = g.minDay || 15;
       return '<div class="card gd" role="button" tabindex="0" data-act="open-goal" data-id="' + pid + '" style="--gc:' + h(colorOf(x.p.id)) + '">' +
-        '<div class="gd-top"><b class="gd-title">' + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
+        '<div class="gd-top"><b class="gd-title">' + (g.icon ? '<span class="g-ic">' + h(g.icon) + '</span> ' : '') + h(x.p.title) + '</b>' + (g.priority === 1 ? '<span class="pri p1">High</span>' : '') + badge + '</div>' +
         '<div class="gd-big"><span class="gd-pct">' + st.pct + '%</span><span class="gd-days">' + days + (g.deadline ? '<small>' + h(fmtDay(g.deadline, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</small>' : '') + '</span></div>' +
         '<div class="bar"><div class="fill" style="width:' + st.pct + '%"></div>' + (st.expected != null ? '<div class="exp" style="left:' + st.expected + '%" title="Where you should be today"></div>' : '') + '</div>' +
         '<div class="gd-line"><b>' + fmtVal(g, st.value) + ' / ' + fmtVal(g, st.total) + ' ' + h(ul) + '</b><span class="muted gd-x">' + (st.expected != null ? 'should be at ' + st.expected + '% today' : '') + '</span></div>' +
@@ -2372,9 +2507,14 @@
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
       '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
       '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
+      '<div class="card"><h4>' + ic('sliders') + ' Appearance &amp; theme</h4><div class="fields">' +
+      '<label class="f">Theme<select id="set-theme"><option value="auto"' + (S.set.themeMode === 'auto' ? ' selected' : '') + '>Auto (match app / system)</option><option value="light"' + (S.set.themeMode === 'light' ? ' selected' : '') + '>Light</option><option value="dark"' + (S.set.themeMode === 'dark' ? ' selected' : '') + '>Dark</option></select></label></div>' +
+      '<div class="f" style="margin-top:8px"><span class="small" style="font-weight:600">Accent colour</span><div class="swatches" style="margin-top:4px"><button type="button" class="sw' + (!S.set.accent ? ' on' : '') + '" data-accent="" style="background:linear-gradient(135deg,#2196f3,#9c27b0)" title="Default" aria-label="Default accent"></button>' +
+        COLORS.map(c => '<button type="button" class="sw' + (S.set.accent === c ? ' on' : '') + '" data-accent="' + c + '" style="background:' + c + '" aria-label="Accent ' + c + '"></button>').join('') + '</div></div>' +
+      (IS_STANDALONE ? '<p class="small muted set-note">' + ic('sparkles') + ' Running in <b>Direct Browser Mode</b> — your goals and tasks are stored safely in this browser. Use Backup / Restore to move data between devices or Super Productivity.</p>' : '') + '</div>' +
       '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
       '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks. Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.</p>' +
-      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button></div></div></div>' +
+      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button><button class="btn-text" data-act="ai-chat">' + ic('sparkles') + ' AI Coach</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
   }
@@ -2803,6 +2943,7 @@
     g.completed = true; g.completedOn = S.today;
     if (!(await saveGoal(pid))) { g.completed = false; delete g.completedOn; return; }
     render();
+    celebrate();
     toast('Goal completed: "' + (p ? p.title : '') + '". Well done!', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.completed = false; delete gg.completedOn; if (await saveGoal(pid)) render(); } });
   }
   function goalMenu(pid) {
@@ -2931,28 +3072,34 @@
       const p = projectById(pid);
       if (p) projectNames[pid] = p.title;
     });
-    return { schema: 'goals-calendar-backup-v1', pluginVersion: VERSION, exportedAt: new Date().toISOString(), today: S.today, settings: S.set, goals, projectNames };
+    const out = { schema: 'goals-calendar-backup-v1', pluginVersion: VERSION, exportedAt: new Date().toISOString(), today: S.today, settings: S.set, goals, projectNames };
+    if (IS_STANDALONE) {
+      try { const raw = localStorage.getItem('gc_web_db_v1'); if (raw) out.standaloneDb = JSON.parse(raw); } catch (e) { /* ignore */ }
+    }
+    return out;
   }
   function parseBackup(text) {
     let o;
     try { o = JSON.parse(String(text || '').trim()); } catch (e) { throw new Error('That file is not valid JSON.'); }
     if (!o || typeof o !== 'object' || !o.goals || typeof o.goals !== 'object') throw new Error('This does not look like a Goals & Calendar backup file.');
+    const hasWebDb = !!(IS_STANDALONE && o.standaloneDb && Array.isArray(o.standaloneDb.projects) && Array.isArray(o.standaloneDb.tasks));
+    const projList = hasWebDb ? o.standaloneDb.projects : S.projects;
     const mapped = [], unmatched = [];
     Object.keys(o.goals).forEach(pid => {
       const raw = o.goals[pid];
       if (!raw || typeof raw !== 'object') return;
-      let target = projectById(pid);
+      let target = projList.find(p => p.id === pid) || null;
       let matchBy = 'id';
       if (!target && o.projectNames && o.projectNames[pid]) {
         const want = String(o.projectNames[pid]).trim().toLowerCase();
-        target = S.projects.find(p => p.title && p.title.trim().toLowerCase() === want) || null;
+        target = projList.find(p => p.title && p.title.trim().toLowerCase() === want) || null;
         if (target) matchBy = 'title';
       }
       if (target) mapped.push({ pid: target.id, title: target.title, matchBy, goal: normGoal(raw) });
       else unmatched.push({ pid, title: (o.projectNames && o.projectNames[pid]) || pid });
     });
     const hasSettings = !!(o.settings && typeof o.settings === 'object');
-    return { raw: o, hasSettings, settings: hasSettings ? o.settings : null, mapped, unmatched };
+    return { raw: o, hasSettings, hasWebDb, settings: hasSettings ? o.settings : null, mapped, unmatched };
   }
   function triggerDownload(filename, text) {
     try {
@@ -3009,6 +3156,7 @@
           try { parsed = parseBackup(inp.value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
           prev.innerHTML = '<div class="fc yes"><div class="fc-h">' + ic('check') + ' Backup valid</div>' +
             '<div>Settings: <b>' + (parsed.hasSettings ? 'included' : 'not included') + '</b></div>' +
+            (parsed.hasWebDb ? '<div>Browser projects &amp; tasks: <b>' + parsed.raw.standaloneDb.projects.filter(p => p.id !== 'INBOX_PROJECT').length + ' projects, ' + parsed.raw.standaloneDb.tasks.length + ' tasks</b></div>' : '') +
             '<div>Goals matched to current projects: <b>' + parsed.mapped.length + '</b>' + (parsed.mapped.length ? ' (' + parsed.mapped.map(x => h(x.title)).join(', ') + ')' : '') + '</div>' +
             (parsed.unmatched.length ? '<div class="warn" style="margin-top:4px">' + parsed.unmatched.length + ' goal(s) in the backup do not match any project in Super Productivity and will be skipped: ' + parsed.unmatched.map(x => h(x.title)).join(', ') + '.</div>' : '') + '</div>';
           btn.textContent = 'Restore now';
@@ -3016,6 +3164,10 @@
         }
         const ok = await confirmBox('Restore backup?', 'This will overwrite your current plugin settings and ' + parsed.mapped.length + ' matched goal(s).');
         if (!ok) return;
+        if (parsed.hasWebDb) {
+          try { localStorage.setItem('gc_web_db_v1', JSON.stringify(parsed.raw.standaloneDb)); } catch (e) { /* ignore */ }
+          await loadActive(); await loadArchive();
+        }
         if (parsed.hasSettings) {
           S.set = Object.assign({}, DEF_SET, parsed.settings);
           if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
@@ -4165,6 +4317,121 @@
   }
 
 
+// === 08f-phase8.js ===
+  // ---------- Phase 8: Appearance Themes, Celebration Burst, Quick + FAB, and Mobile Swipe Gestures ----------
+  function applyAppearance() {
+    const root = document.documentElement;
+    const tm = (S.set && S.set.themeMode) || 'auto';
+    if (tm === 'dark') {
+      root.dataset.dark = '1';
+      root.dataset.themeOverride = 'dark';
+    } else if (tm === 'light') {
+      root.dataset.dark = '0';
+      root.dataset.themeOverride = 'light';
+    } else {
+      delete root.dataset.themeOverride;
+      try {
+        const hostDark = getComputedStyle(root).getPropertyValue('--is-dark-theme').trim();
+        if (hostDark === '1' || hostDark === '0') root.dataset.dark = hostDark;
+        else root.dataset.dark = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? '1' : '0';
+      } catch (e) { /* ignore */ }
+    }
+    if (S.set && S.set.accent && /^#[0-9a-f]{3,6}$/i.test(S.set.accent)) {
+      root.style.setProperty('--pri', S.set.accent);
+      root.style.setProperty('--pri-ink', textOn(S.set.accent));
+    } else {
+      root.style.removeProperty('--pri');
+      root.style.removeProperty('--pri-ink');
+    }
+  }
+
+  function celebrate() {
+    const fx = document.getElementById('fx-root');
+    if (!fx) return;
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { /* ignore */ }
+    const pieces = [];
+    for (let i = 0; i < 18; i++) {
+      const left = 15 + Math.round((i / 18) * 70) + (i % 3) * 2;
+      const delay = (i % 6) * 45;
+      const col = COLORS[i % COLORS.length];
+      pieces.push('<i class="cf-p" style="left:' + left + '%;background:' + col + ';animation-delay:' + delay + 'ms"></i>');
+    }
+    fx.innerHTML = '<div class="cf-burst" aria-hidden="true">' + pieces.join('') + '</div>';
+    setTimeout(() => { if (fx) fx.innerHTML = ''; }, 1500);
+  }
+
+  function quickFabDialog() {
+    const ps = goalProjects().filter(p => !goal(p.id).completed && !goal(p.id).paused);
+    const hrs = ps.filter(p => goal(p.id).measure.type === 'hours');
+    const cnts = ps.filter(p => goal(p.id).measure.type === 'count');
+    openModal('<h3>' + ic('plus') + ' Quick action</h3>' +
+      '<form id="fab-form"><label class="f">Add a task for today<input type="text" id="fab-title" required placeholder="What needs doing?" autofocus /></label>' +
+      '<div class="fields"><label class="f">Goal<select id="fab-goal">' + ps.map(p => '<option value="' + h(p.id) + '">' + h((goal(p.id).icon ? goal(p.id).icon + ' ' : '') + p.title) + '</option>').join('') + '<option value="">Inbox</option></select></label>' +
+      '<label class="f">Minutes<input type="number" id="fab-min" min="0" step="5" value="30" /></label></div>' +
+      '<div class="btns" style="margin-top:8px"><button class="btn-primary" type="submit">Add to Today</button><button type="button" class="btn-text" data-fab-cmd>' + ic('search') + ' Command bar</button></div></form>' +
+      (hrs.length || cnts.length ? '<div class="gm-sec"><div class="small muted" style="margin-bottom:6px">Instant log</div><div class="lg-mins">' +
+        hrs.map(p => { const qm = goal(p.id).minDay || 15; return '<button type="button" class="btn-text" data-fab-log="' + h(p.id) + '" data-m="' + qm + '">+' + qm + 'm ' + h(p.title) + '</button>'; }).join('') +
+        cnts.map(p => '<button type="button" class="btn-text" data-fab-cnt="' + h(p.id) + '">+1 ' + h(unitLabel(goal(p.id))) + ' (' + h(p.title) + ')</button>').join('') +
+      '</div></div>' : '') +
+      '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-fab-cmd]').onclick = () => { closeModal(); openCommandBar(); };
+      m.querySelector('#fab-form').onsubmit = async e => {
+        e.preventDefault();
+        const title = m.querySelector('#fab-title').value.trim(); if (!title) return;
+        const pid = m.querySelector('#fab-goal').value || null;
+        const mins = +m.querySelector('#fab-min').value || 0;
+        closeModal();
+        if (await createTask({ title, projectId: pid, minutes: mins, dueDay: S.today })) toast('Added "' + title + '" to Today.');
+      };
+      m.querySelectorAll('[data-fab-log]').forEach(b => { b.onclick = () => { closeModal(); quickLogGoal(b.dataset.fabLog, +b.dataset.m || 15); }; });
+      m.querySelectorAll('[data-fab-cnt]').forEach(b => { b.onclick = () => { closeModal(); logCount(b.dataset.fabCnt, 1); toast('+1 logged.'); }; });
+    });
+  }
+
+  function bindSwipeGestures() {
+    let sx = 0, sy = 0, row = null, tid = '';
+    view.addEventListener('touchstart', e => {
+      if (S.tab !== 'today' || !e.touches || e.touches.length !== 1) return;
+      const r = e.target.closest && e.target.closest('.tl-row');
+      if (!r || r.classList.contains('done')) return;
+      const cb = r.querySelector('input[data-done]');
+      if (!cb || cb.disabled) return;
+      row = r; tid = cb.dataset.done;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }, { passive: true });
+    view.addEventListener('touchmove', e => {
+      if (!row || !e.touches || !e.touches.length) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { row.classList.remove('sw-r', 'sw-l'); row = null; return; }
+      row.classList.toggle('sw-r', dx > 45);
+      row.classList.toggle('sw-l', dx < -45);
+    }, { passive: true });
+    view.addEventListener('touchend', async e => {
+      if (!row || !tid) return;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      const r = row, id = tid;
+      row.classList.remove('sw-r', 'sw-l');
+      row = null; tid = '';
+      if (!t) return;
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
+      if (dx > 70) {
+        await setDone(id, true);
+        toast('Done!', { label: 'Undo', fn: () => setDone(id, false) });
+      } else if (dx < -70) {
+        const u = S.unitById[id];
+        if (u && !u.timed && !u.arch) {
+          const oldDay = u.day;
+          if (await scheduleUnit(id, addDays(S.today, 1))) {
+            toast('Moved to tomorrow.', { label: 'Undo', fn: () => scheduleUnit(id, oldDay) });
+          }
+        }
+      }
+    }, { passive: true });
+  }
+
+
 // === 09-events.js ===
   // ---------- events ----------
   const acts = {
@@ -4239,7 +4506,7 @@
       const pid = el.dataset.pid, g = goal(pid), m = g.milestones.find(x => x.id === el.dataset.id); if (!m) return;
       const was = m.done || '';
       if (was) delete m.done; else m.done = S.today;
-      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
+      if (await saveGoal(pid)) { render(); if (!was) celebrate(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
     },
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
@@ -4325,6 +4592,9 @@
       if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
+      const th = document.getElementById('set-theme');
+      if (th && ['auto', 'light', 'dark'].indexOf(th.value) >= 0) S.set.themeMode = th.value;
+      applyAppearance();
       const nonGoals = {};
       document.querySelectorAll('[data-goal-proj]').forEach(cb => { if (!cb.checked) nonGoals[cb.dataset.goalProj] = true; });
       S.set.nonGoalIds = nonGoals;
@@ -4342,7 +4612,18 @@
     const b = e.target.closest('.tab[data-tab]'); if (!b) return;
     S.tab = b.dataset.tab; if (S.tab === 'goals') S.openGoalId = null; render();
   });
-  view.addEventListener('click', e => {
+  const fabBtn = document.getElementById('fab-add');
+  if (fabBtn) fabBtn.addEventListener('click', () => quickFabDialog());
+  view.addEventListener('click', async e => {
+    const ac = e.target.closest('[data-accent]');
+    if (ac && view.contains(ac)) {
+      e.preventDefault();
+      S.set.accent = ac.dataset.accent || '';
+      applyAppearance();
+      view.querySelectorAll('[data-accent]').forEach(x => x.classList.toggle('on', x === ac));
+      await saveSettings();
+      return;
+    }
     if (e.target.closest('input,select,textarea,label,summary')) return;
     const el = e.target.closest('[data-act]'); if (!el || !view.contains(el)) return;
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
@@ -4370,6 +4651,7 @@
     const why = val('g-why'); if (why !== null) g.why = why.trim();
     const pri = val('g-pri'); if (pri !== null && PRI[+pri]) g.priority = +pri;
     const cat = val('g-cat'); if (cat !== null) g.category = cat.trim().slice(0, 30);
+    const gIcon = val('g-icon'); if (gIcon !== null) g.icon = gIcon.trim().slice(0, 8);
     const total = val('g-total'); if (total !== null) g.measure.total = Math.max(0, +total || 0);
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
@@ -4400,7 +4682,13 @@
       if (it) { it.stage = t.value; if (await saveGoal(pid)) render(); }
       return;
     }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
+    if (t.id === 'set-theme' && ['auto', 'light', 'dark'].indexOf(t.value) >= 0) {
+      S.set.themeMode = t.value;
+      applyAppearance();
+      await saveSettings();
+      return;
+    }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -4506,6 +4794,7 @@
     }
     render();
     if (hooked) return; hooked = true;
+    bindSwipeGestures();
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
     reg('anyTaskUpdate', () => scheduleRefresh());

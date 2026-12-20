@@ -642,3 +642,22 @@
   .ai-bub.user { align-self: flex-end; background: var(--pri); color: var(--pri-ink); }
   .ai-bub.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
   .ai-act-box { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 9%, var(--field)); border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); }
+  :root[data-theme-override="dark"] { --bg: #15171c; --surface: #1e2128; --card-bg: #1e2128; --text-color: #f1f3f7; --text-color-muted: #9aa2b2; --line: rgba(255,255,255,.11); --track: rgba(255,255,255,.08); --field: rgba(255,255,255,.05); --hover: rgba(255,255,255,.06); color-scheme: dark; }
+  :root[data-theme-override="light"] { --bg: #f6f7fb; --surface: #ffffff; --card-bg: #ffffff; --text-color: #1b2028; --text-color-muted: #5d6675; --line: rgba(15,23,42,.11); --track: rgba(15,23,42,.08); --field: rgba(15,23,42,.04); --hover: rgba(15,23,42,.05); color-scheme: light; }
+  .g-ic { font-style: normal; }
+  .fab { position: fixed; right: 20px; bottom: 22px; width: 52px; height: 52px; border-radius: 50%; background: var(--pri); color: var(--pri-ink); border: none; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0,0,0,.28); cursor: pointer; z-index: 42; transition: transform .12s, filter .12s; }
+  .fab:hover { filter: brightness(1.08); } .fab:active { transform: scale(.94); }
+  .fab .ic { width: 22px; height: 22px; }
+  body.td-embed .fab { display: none; }
+  .tl-row.sw-r { background: color-mix(in srgb, var(--ok) 18%, transparent); border-radius: 10px; }
+  .tl-row.sw-l { background: color-mix(in srgb, var(--amber) 18%, transparent); border-radius: 10px; }
+  @media (max-width: 800px) {
+    .wrap { padding-bottom: 92px; }
+    .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; border-radius: 0; border-left: none; border-right: none; border-bottom: none; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); box-shadow: 0 -4px 18px rgba(0,0,0,.16); margin: 0; }
+    .tabs .spacer { display: none; }
+    .fab { bottom: 72px; right: 14px; width: 50px; height: 50px; }
+  }
+  .cf-burst { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+  .cf-p { position: absolute; top: 18%; width: 8px; height: 14px; border-radius: 2px; animation: cf-fall 1.3s ease-out forwards; }
+  @keyframes cf-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(55vh) rotate(420deg); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cf-burst { display: none; } }

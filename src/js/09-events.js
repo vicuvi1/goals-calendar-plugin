@@ -71,7 +71,7 @@
       const pid = el.dataset.pid, g = goal(pid), m = g.milestones.find(x => x.id === el.dataset.id); if (!m) return;
       const was = m.done || '';
       if (was) delete m.done; else m.done = S.today;
-      if (await saveGoal(pid)) { render(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
+      if (await saveGoal(pid)) { render(); if (!was) celebrate(); toast(was ? 'Checkpoint is open again.' : 'Reached: "' + m.title + '".', was ? undefined : { label: 'Undo', fn: async () => { delete m.done; if (await saveGoal(pid)) render(); } }); }
     },
     'tv-sort': async el => { tview().sort = el.dataset.k; render(); await saveSettings(); },
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
@@ -157,6 +157,9 @@
       if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
+      const th = document.getElementById('set-theme');
+      if (th && ['auto', 'light', 'dark'].indexOf(th.value) >= 0) S.set.themeMode = th.value;
+      applyAppearance();
       const nonGoals = {};
       document.querySelectorAll('[data-goal-proj]').forEach(cb => { if (!cb.checked) nonGoals[cb.dataset.goalProj] = true; });
       S.set.nonGoalIds = nonGoals;
@@ -174,7 +177,18 @@
     const b = e.target.closest('.tab[data-tab]'); if (!b) return;
     S.tab = b.dataset.tab; if (S.tab === 'goals') S.openGoalId = null; render();
   });
-  view.addEventListener('click', e => {
+  const fabBtn = document.getElementById('fab-add');
+  if (fabBtn) fabBtn.addEventListener('click', () => quickFabDialog());
+  view.addEventListener('click', async e => {
+    const ac = e.target.closest('[data-accent]');
+    if (ac && view.contains(ac)) {
+      e.preventDefault();
+      S.set.accent = ac.dataset.accent || '';
+      applyAppearance();
+      view.querySelectorAll('[data-accent]').forEach(x => x.classList.toggle('on', x === ac));
+      await saveSettings();
+      return;
+    }
     if (e.target.closest('input,select,textarea,label,summary')) return;
     const el = e.target.closest('[data-act]'); if (!el || !view.contains(el)) return;
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
@@ -202,6 +216,7 @@
     const why = val('g-why'); if (why !== null) g.why = why.trim();
     const pri = val('g-pri'); if (pri !== null && PRI[+pri]) g.priority = +pri;
     const cat = val('g-cat'); if (cat !== null) g.category = cat.trim().slice(0, 30);
+    const gIcon = val('g-icon'); if (gIcon !== null) g.icon = gIcon.trim().slice(0, 8);
     const total = val('g-total'); if (total !== null) g.measure.total = Math.max(0, +total || 0);
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
@@ -232,7 +247,13 @@
       if (it) { it.stage = t.value; if (await saveGoal(pid)) render(); }
       return;
     }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
+    if (t.id === 'set-theme' && ['auto', 'light', 'dark'].indexOf(t.value) >= 0) {
+      S.set.themeMode = t.value;
+      applyAppearance();
+      await saveSettings();
+      return;
+    }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -338,6 +359,7 @@
     }
     render();
     if (hooked) return; hooked = true;
+    bindSwipeGestures();
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
     reg('anyTaskUpdate', () => scheduleRefresh());

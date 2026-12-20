@@ -244,9 +244,14 @@
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
       '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
       '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
+      '<div class="card"><h4>' + ic('sliders') + ' Appearance &amp; theme</h4><div class="fields">' +
+      '<label class="f">Theme<select id="set-theme"><option value="auto"' + (S.set.themeMode === 'auto' ? ' selected' : '') + '>Auto (match app / system)</option><option value="light"' + (S.set.themeMode === 'light' ? ' selected' : '') + '>Light</option><option value="dark"' + (S.set.themeMode === 'dark' ? ' selected' : '') + '>Dark</option></select></label></div>' +
+      '<div class="f" style="margin-top:8px"><span class="small" style="font-weight:600">Accent colour</span><div class="swatches" style="margin-top:4px"><button type="button" class="sw' + (!S.set.accent ? ' on' : '') + '" data-accent="" style="background:linear-gradient(135deg,#2196f3,#9c27b0)" title="Default" aria-label="Default accent"></button>' +
+        COLORS.map(c => '<button type="button" class="sw' + (S.set.accent === c ? ' on' : '') + '" data-accent="' + c + '" style="background:' + c + '" aria-label="Accent ' + c + '"></button>').join('') + '</div></div>' +
+      (IS_STANDALONE ? '<p class="small muted set-note">' + ic('sparkles') + ' Running in <b>Direct Browser Mode</b> — your goals and tasks are stored safely in this browser. Use Backup / Restore to move data between devices or Super Productivity.</p>' : '') + '</div>' +
       '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
       '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks. Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.</p>' +
-      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button></div></div></div>' +
+      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button><button class="btn-text" data-act="ai-chat">' + ic('sparkles') + ' AI Coach</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
   }

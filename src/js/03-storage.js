@@ -51,6 +51,8 @@
     if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
     if (typeof set.lastCheckInDay !== 'string') set.lastCheckInDay = '';
     if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
+    if (['auto', 'light', 'dark'].indexOf(set.themeMode) < 0) set.themeMode = 'auto';
+    set.accent = (typeof set.accent === 'string' && /^#[0-9a-f]{3,6}$/i.test(set.accent)) ? set.accent : '';
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};

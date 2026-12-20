@@ -420,6 +420,7 @@
     g.completed = true; g.completedOn = S.today;
     if (!(await saveGoal(pid))) { g.completed = false; delete g.completedOn; return; }
     render();
+    celebrate();
     toast('Goal completed: "' + (p ? p.title : '') + '". Well done!', { label: 'Undo', fn: async () => { const gg = goal(pid); gg.completed = false; delete gg.completedOn; if (await saveGoal(pid)) render(); } });
   }
   function goalMenu(pid) {
@@ -548,28 +549,34 @@
       const p = projectById(pid);
       if (p) projectNames[pid] = p.title;
     });
-    return { schema: 'goals-calendar-backup-v1', pluginVersion: VERSION, exportedAt: new Date().toISOString(), today: S.today, settings: S.set, goals, projectNames };
+    const out = { schema: 'goals-calendar-backup-v1', pluginVersion: VERSION, exportedAt: new Date().toISOString(), today: S.today, settings: S.set, goals, projectNames };
+    if (IS_STANDALONE) {
+      try { const raw = localStorage.getItem('gc_web_db_v1'); if (raw) out.standaloneDb = JSON.parse(raw); } catch (e) { /* ignore */ }
+    }
+    return out;
   }
   function parseBackup(text) {
     let o;
     try { o = JSON.parse(String(text || '').trim()); } catch (e) { throw new Error('That file is not valid JSON.'); }
     if (!o || typeof o !== 'object' || !o.goals || typeof o.goals !== 'object') throw new Error('This does not look like a Goals & Calendar backup file.');
+    const hasWebDb = !!(IS_STANDALONE && o.standaloneDb && Array.isArray(o.standaloneDb.projects) && Array.isArray(o.standaloneDb.tasks));
+    const projList = hasWebDb ? o.standaloneDb.projects : S.projects;
     const mapped = [], unmatched = [];
     Object.keys(o.goals).forEach(pid => {
       const raw = o.goals[pid];
       if (!raw || typeof raw !== 'object') return;
-      let target = projectById(pid);
+      let target = projList.find(p => p.id === pid) || null;
       let matchBy = 'id';
       if (!target && o.projectNames && o.projectNames[pid]) {
         const want = String(o.projectNames[pid]).trim().toLowerCase();
-        target = S.projects.find(p => p.title && p.title.trim().toLowerCase() === want) || null;
+        target = projList.find(p => p.title && p.title.trim().toLowerCase() === want) || null;
         if (target) matchBy = 'title';
       }
       if (target) mapped.push({ pid: target.id, title: target.title, matchBy, goal: normGoal(raw) });
       else unmatched.push({ pid, title: (o.projectNames && o.projectNames[pid]) || pid });
     });
     const hasSettings = !!(o.settings && typeof o.settings === 'object');
-    return { raw: o, hasSettings, settings: hasSettings ? o.settings : null, mapped, unmatched };
+    return { raw: o, hasSettings, hasWebDb, settings: hasSettings ? o.settings : null, mapped, unmatched };
   }
   function triggerDownload(filename, text) {
     try {
@@ -626,6 +633,7 @@
           try { parsed = parseBackup(inp.value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
           prev.innerHTML = '<div class="fc yes"><div class="fc-h">' + ic('check') + ' Backup valid</div>' +
             '<div>Settings: <b>' + (parsed.hasSettings ? 'included' : 'not included') + '</b></div>' +
+            (parsed.hasWebDb ? '<div>Browser projects &amp; tasks: <b>' + parsed.raw.standaloneDb.projects.filter(p => p.id !== 'INBOX_PROJECT').length + ' projects, ' + parsed.raw.standaloneDb.tasks.length + ' tasks</b></div>' : '') +
             '<div>Goals matched to current projects: <b>' + parsed.mapped.length + '</b>' + (parsed.mapped.length ? ' (' + parsed.mapped.map(x => h(x.title)).join(', ') + ')' : '') + '</div>' +
             (parsed.unmatched.length ? '<div class="warn" style="margin-top:4px">' + parsed.unmatched.length + ' goal(s) in the backup do not match any project in Super Productivity and will be skipped: ' + parsed.unmatched.map(x => h(x.title)).join(', ') + '.</div>' : '') + '</div>';
           btn.textContent = 'Restore now';
@@ -633,6 +641,10 @@
         }
         const ok = await confirmBox('Restore backup?', 'This will overwrite your current plugin settings and ' + parsed.mapped.length + ' matched goal(s).');
         if (!ok) return;
+        if (parsed.hasWebDb) {
+          try { localStorage.setItem('gc_web_db_v1', JSON.stringify(parsed.raw.standaloneDb)); } catch (e) { /* ignore */ }
+          await loadActive(); await loadArchive();
+        }
         if (parsed.hasSettings) {
           S.set = Object.assign({}, DEF_SET, parsed.settings);
           if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
