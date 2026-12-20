@@ -2,7 +2,7 @@
   "name": "Goals & Calendar",
   "id": "goals-calendar",
   "manifestVersion": 1,
-  "version": "2.13.0",
+  "version": "2.14.0",
   "minSupVersion": "14.0.0",
   "description": "Goals with deadlines, measurable targets, a pace check, weekly targets, milestones, a Today view, a weekly review and a month/week calendar with rescheduling.",
   "hooks": [
@@ -17,6 +17,8 @@
     "getTasks",
     "getArchivedTasks",
     "getAllProjects",
+    "getDayContext",
+    "getAppState",
     "addProject",
     "updateProject",
     "addTask",
@@ -25,6 +27,7 @@
     "startTracking",
     "persistDataSynced",
     "loadSyncedData",
+    "listSyncedDataKeys",
     "showIndexHtmlAsView",
     "notify",
     "showSnack"

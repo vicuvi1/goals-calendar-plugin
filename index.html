@@ -565,6 +565,12 @@
     .goals-grid, .rv-grid { grid-template-columns: 1fr; }
     .cal-head h3 { font-size: 1.05rem; min-width: 0; }
   }
+  .diag-list { display: grid; gap: 6px; margin: 10px 0; }
+  .diag-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--field); font-size: .84rem; }
+  .diag-ok { color: var(--ok); font-weight: 700; }
+  .diag-miss { color: var(--amber); font-weight: 700; }
+  .diag-bad { color: var(--danger); font-weight: 700; }
+  .backup-ta { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .78rem; min-height: 130px; }
 </style>
 </head>
 <body>
@@ -588,13 +594,28 @@
 (function () {
   'use strict';
   const API = window.PluginAPI;
+  const VERSION = '2.14.0';
   const INBOX_ID = 'INBOX_PROJECT';
   const LEGACY_KEY = 'goals-calendar-v1';
   const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>"};
+  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","download":"<path d=\"M12 3v12M7 10l5 5 5-5M4 20h16\"/>","upload":"<path d=\"M12 15V3M7 8l5-5 5 5M4 20h16\"/>","shield":"<path d=\"M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z\"/><path d=\"M9 12l2 2 4-4\"/>","lock":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7M12 17.2v.4\"/>"};
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
+  function resolveProjectId(res) { if (typeof res === 'string' && res.trim()) return res.trim(); if (res && typeof res === 'object' && typeof res.id === 'string' && res.id.trim()) return res.id.trim(); return ''; }
+  async function copyText(text, fallbackEl) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+    }
+    try {
+      const el = fallbackEl || document.createElement('textarea');
+      if (!fallbackEl) { el.value = text; el.style.cssText = 'position:fixed;opacity:0;left:-9999px'; document.body.appendChild(el); }
+      el.focus(); el.select();
+      const ok = !!(document.execCommand && document.execCommand('copy'));
+      if (!fallbackEl) document.body.removeChild(el);
+      return ok;
+    } catch (e2) { return false; }
+  }
   function ring(pct, color, size) {
     size = size || 54; const r = (size - 8) / 2, c = 2 * Math.PI * r, m = size / 2;
     return '<svg class="ring" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true" style="flex:none">' +
@@ -1009,7 +1030,18 @@
     } catch (e) { toast('Could not add the task: ' + errMsg(e)); return null; }
   }
   async function track(id) {
-    if (!API.startTracking) { toast('Your Super Productivity version cannot start the timer from here.'); return; }
+    if (!API.startTracking || typeof API.startTracking !== 'function') { toast('Your Super Productivity version cannot start the timer from here.'); return; }
+    const t = S.idx[id];
+    if (t) {
+      if (t._arch) { toast('Archived tasks cannot be timed.'); return; }
+      if (t.isDone) { toast('This task is already done. Untick it first if you want to time it again.'); return; }
+      const subs = (t.subTaskIds || []).map(k => S.idx[k]).filter(Boolean);
+      if (subs.length) {
+        const nextSub = subs.find(s => !s.isDone);
+        if (!nextSub) { toast('All subtasks are already done.'); return; }
+        id = nextSub.id;
+      }
+    }
     try { await API.startTracking(id); toast('Timer started. Stop it from the top bar of the app.'); }
     catch (e) { toast('Could not start the timer: ' + errMsg(e)); }
   }
@@ -1712,7 +1744,15 @@
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
       '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
-      '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div></div>' +
+      '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
+      '<div class="card"><h4>' + ic('download') + ' Backup and export</h4>' +
+      '<p class="small muted" style="margin:0 0 10px">Save a copy of all your goal settings, milestones, logs and review notes as one file, or export a readable Markdown progress summary.</p>' +
+      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
+      '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
+      '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
+      '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
+      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks.</p>' +
+      '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
   }
@@ -1832,7 +1872,8 @@
         const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
         closeModal();
         try {
-          const pid = await API.addProject({ title });
+          const pid = resolveProjectId(await API.addProject({ title }));
+          if (!pid) throw new Error('Super Productivity did not return a project id.');
           await loadActive(); buildIndex();
           const p = projectById(pid);
           if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); p.theme = Object.assign({}, p.theme, { primary: color }); } catch (e2) { /* colour is optional */ } }
@@ -1901,7 +1942,8 @@
   async function createAiGoal(pl) {
     const color = COLORS[goalProjects().length % COLORS.length];
     try {
-      const pid = await API.addProject({ title: pl.title });
+      const pid = resolveProjectId(await API.addProject({ title: pl.title }));
+      if (!pid) throw new Error('Super Productivity did not return a project id.');
       await loadActive(); buildIndex();
       const p = projectById(pid);
       if (p && API.updateProject) { try { await API.updateProject(pid, { theme: Object.assign({}, p.theme, { primary: color }) }); } catch (e2) { /* colour is optional */ } }
@@ -1919,7 +1961,7 @@
     openModal('<h3>Plan a goal with an AI</h3>' +
       '<div class="ai-step"><b>1. Copy this prompt</b> and paste it into any AI chat (Claude, ChatGPT, Gemini…). It will ask you questions and build an honest plan with you.</div>' +
       '<textarea id="ai-prompt" rows="6" readonly aria-label="Prompt to copy">' + h(aiPrompt()) + '</textarea>' +
-      '<div class="btns" style="margin-top:8px"><button class="btn-primary" data-copy>' + ic('list') + ' Copy prompt</button><span class="small muted" id="ai-copied" role="status"></span></div>' +
+      '<div class="btns" style="margin-top:8px"><button class="btn-primary" data-copy>' + ic('list') + ' Copy prompt</button><button class="btn-text" data-sel>Select text</button><span class="small muted" id="ai-copied" role="status"></span></div>' +
       '<div class="ai-step" style="margin-top:18px"><b>2. Paste the AI\'s final answer here</b> (the part in curly brackets { }).</div>' +
       '<textarea id="ai-in" rows="6" placeholder="Paste the final plan here…" aria-label="Final plan from the AI"></textarea>' +
       '<div id="ai-prev"></div>' +
@@ -1928,9 +1970,9 @@
       let plan = null;
       m.querySelector('[data-x]').onclick = closeModal;
       pr.onfocus = () => pr.select();
+      m.querySelector('[data-sel]').onclick = () => { pr.focus(); pr.select(); m.querySelector('#ai-copied').textContent = 'Selected. Press Ctrl+C to copy.'; };
       m.querySelector('[data-copy]').onclick = async () => {
-        let ok = false;
-        try { await navigator.clipboard.writeText(pr.value); ok = true; } catch (e) { try { pr.focus(); pr.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+        const ok = await copyText(pr.value, pr);
         m.querySelector('#ai-copied').textContent = ok ? 'Copied. Now paste it into the AI chat.' : 'Could not copy automatically. The text is selected: press Ctrl+C.';
       };
       m.querySelector('#ai-in').oninput = () => { plan = null; prev.innerHTML = ''; m.querySelector('[data-check]').textContent = 'Check the plan'; };
@@ -2081,11 +2123,19 @@
         const minutes = +m.querySelector('#rp-min').value || 0;
         closeModal();
         try {
-          const id = await API.addTask({ title, projectId: pid, timeEstimate: Math.round(minutes * 60000), dueDay: first, isIgnoreShortSyntax: true });
+          if (typeof API.addTaskRepeatCfg !== 'function') throw new Error('Your Super Productivity version does not support repeating blocks from plugins.');
+          const id = resolveProjectId(await API.addTask({ title, projectId: pid, timeEstimate: Math.round(minutes * 60000), dueDay: first, isIgnoreShortSyntax: true }));
+          if (!id) throw new Error('Super Productivity did not return a task id.');
           const sch = { quickSetting: 'CUSTOM', repeatCycle: 'WEEKLY', repeatEvery: 1, startDate: first };
           WD.forEach((n, i) => { sch[n] = days.indexOf(i) >= 0; });
           if (g.deadline && g.deadline >= first) sch.repeatUntilDay = g.deadline;
-          await API.addTaskRepeatCfg(id, sch);
+          try {
+            await API.addTaskRepeatCfg(id, sch);
+          } catch (repErr) {
+            await hardReload();
+            toast('The task was created for ' + fmtDay(first) + ', but repeating failed: ' + errMsg(repErr));
+            return;
+          }
           await hardReload();
           toast('Repeating block created, starting ' + fmtDay(first) + '.');
         } catch (err) { await hardReload(); toast('Could not set up the repeat: ' + errMsg(err)); }
@@ -2184,6 +2234,193 @@
     toast('This goal has no open tasks. Add the next step here.');
   }
 
+  // ---------- backup, restore, markdown export & diagnostics ----------
+  function buildBackupPayload() {
+    const goals = {}, projectNames = {};
+    Object.keys(S.goals).forEach(pid => {
+      goals[pid] = S.goals[pid];
+      const p = projectById(pid);
+      if (p) projectNames[pid] = p.title;
+    });
+    return { schema: 'goals-calendar-backup-v1', pluginVersion: VERSION, exportedAt: new Date().toISOString(), today: S.today, settings: S.set, goals, projectNames };
+  }
+  function parseBackup(text) {
+    let o;
+    try { o = JSON.parse(String(text || '').trim()); } catch (e) { throw new Error('That file is not valid JSON.'); }
+    if (!o || typeof o !== 'object' || !o.goals || typeof o.goals !== 'object') throw new Error('This does not look like a Goals & Calendar backup file.');
+    const mapped = [], unmatched = [];
+    Object.keys(o.goals).forEach(pid => {
+      const raw = o.goals[pid];
+      if (!raw || typeof raw !== 'object') return;
+      let target = projectById(pid);
+      let matchBy = 'id';
+      if (!target && o.projectNames && o.projectNames[pid]) {
+        const want = String(o.projectNames[pid]).trim().toLowerCase();
+        target = S.projects.find(p => p.title && p.title.trim().toLowerCase() === want) || null;
+        if (target) matchBy = 'title';
+      }
+      if (target) mapped.push({ pid: target.id, title: target.title, matchBy, goal: normGoal(raw) });
+      else unmatched.push({ pid, title: (o.projectNames && o.projectNames[pid]) || pid });
+    });
+    const hasSettings = !!(o.settings && typeof o.settings === 'object');
+    return { raw: o, hasSettings, settings: hasSettings ? o.settings : null, mapped, unmatched };
+  }
+  function triggerDownload(filename, text) {
+    try {
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 5000);
+      return true;
+    } catch (e) { return false; }
+  }
+  function backupExportDialog() {
+    if (!S.dataOk) { toast('Your data has not finished loading yet.'); return; }
+    const json = JSON.stringify(buildBackupPayload(), null, 2);
+    const fname = 'goals-calendar-backup-' + S.today + '.json';
+    const downloaded = triggerDownload(fname, json);
+    openModal('<h3>Backup ready</h3>' +
+      '<p class="small muted">' + (downloaded ? 'Downloaded <b>' + h(fname) + '</b>. You can also copy the backup text below in case your browser blocked the file download.' : 'Could not trigger an automatic file download here. Copy the JSON below and save it as a .json file.') + '</p>' +
+      '<textarea id="bk-out" class="backup-ta" readonly aria-label="Backup JSON">' + h(json) + '</textarea>' +
+      '<div class="btns"><button class="btn-primary" data-copy>' + ic('list') + ' Copy JSON</button><button class="btn-text" data-dl>' + ic('download') + ' Download again</button><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>' +
+      '<div class="small muted" id="bk-status" role="status" style="margin-top:6px"></div>', m => {
+      const ta = m.querySelector('#bk-out'), st = m.querySelector('#bk-status');
+      ta.onfocus = () => ta.select();
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-dl]').onclick = () => { triggerDownload(fname, json); st.textContent = 'Download triggered: ' + fname; };
+      m.querySelector('[data-copy]').onclick = async () => {
+        const ok = await copyText(json, ta);
+        st.textContent = ok ? 'Copied to clipboard.' : 'Selected — press Ctrl+C to copy.';
+      };
+    });
+  }
+  function backupRestoreDialog() {
+    if (!S.dataOk) { toast('Reload the view first before restoring a backup.'); return; }
+    openModal('<h3>Restore backup</h3><p class="small muted">Choose a backup .json file or paste its contents below. Nothing is overwritten until you check the preview and press Restore.</p>' +
+      '<label class="f">Pick backup file<input type="file" id="rs-file" accept=".json,application/json" /></label>' +
+      '<label class="f">Or paste backup JSON<textarea id="rs-in" class="backup-ta" placeholder="{ &quot;schema&quot;: &quot;goals-calendar-backup-v1&quot;, ... }"></textarea></label>' +
+      '<div id="rs-prev"></div>' +
+      '<div class="btns"><button class="btn-primary" data-check>Check backup</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      const inp = m.querySelector('#rs-in'), file = m.querySelector('#rs-file'), prev = m.querySelector('#rs-prev'), btn = m.querySelector('[data-check]');
+      let parsed = null;
+      m.querySelector('[data-x]').onclick = closeModal;
+      const reset = () => { parsed = null; prev.innerHTML = ''; btn.textContent = 'Check backup'; };
+      inp.oninput = reset;
+      file.onchange = () => {
+        reset();
+        const f = file.files && file.files[0]; if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { inp.value = String(reader.result || ''); };
+        reader.readAsText(f);
+      };
+      btn.onclick = async () => {
+        if (!parsed) {
+          try { parsed = parseBackup(inp.value); } catch (e) { prev.innerHTML = '<p class="danger small" role="alert">' + h(errMsg(e)) + '</p>'; return; }
+          prev.innerHTML = '<div class="fc yes"><div class="fc-h">' + ic('check') + ' Backup valid</div>' +
+            '<div>Settings: <b>' + (parsed.hasSettings ? 'included' : 'not included') + '</b></div>' +
+            '<div>Goals matched to current projects: <b>' + parsed.mapped.length + '</b>' + (parsed.mapped.length ? ' (' + parsed.mapped.map(x => h(x.title)).join(', ') + ')' : '') + '</div>' +
+            (parsed.unmatched.length ? '<div class="warn" style="margin-top:4px">' + parsed.unmatched.length + ' goal(s) in the backup do not match any project in Super Productivity and will be skipped: ' + parsed.unmatched.map(x => h(x.title)).join(', ') + '.</div>' : '') + '</div>';
+          btn.textContent = 'Restore now';
+          return;
+        }
+        const ok = await confirmBox('Restore backup?', 'This will overwrite your current plugin settings and ' + parsed.mapped.length + ' matched goal(s).');
+        if (!ok) return;
+        if (parsed.hasSettings) {
+          S.set = Object.assign({}, DEF_SET, parsed.settings);
+          if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
+          S.set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, S.set.reminders || {});
+          S.set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, S.set.todayView || {});
+          await saveSettings();
+        }
+        let n = 0;
+        for (const item of parsed.mapped) {
+          S.goals[item.pid] = item.goal;
+          delete S.broken[item.pid];
+          if (await saveGoal(item.pid)) n++;
+        }
+        buildIndex(); S.sig = signature(); render();
+        toast('Backup restored: settings' + (parsed.hasSettings ? ' updated' : ' unchanged') + ', ' + n + ' goal' + (n === 1 ? '' : 's') + ' restored.');
+      };
+    });
+  }
+  function buildMarkdownSummary() {
+    const lines = ['# Goals & Calendar Summary (' + S.today + ')', ''];
+    const ps = goalProjects();
+    if (!ps.length) { lines.push('_No active goals yet._'); return lines.join('\n'); }
+    ps.forEach(p => {
+      const st = status(p.id), g = st.g, ul = unitLabel(g);
+      lines.push('## ' + p.title + ' (' + st.pct + '% · ' + (g.completed ? 'Achieved' : g.paused ? 'Parked' : st.state) + ')');
+      if (g.why) lines.push('- **Why:** ' + g.why);
+      lines.push('- **Progress:** ' + fmtVal(g, st.value) + ' / ' + (st.total ? fmtVal(g, st.total) : '?') + ' ' + ul + (st.expected != null && !g.completed ? ' (expected ' + st.expected + '%)' : ''));
+      if (g.deadline) lines.push('- **Deadline:** ' + g.deadline + (st.daysLeft != null && !g.completed ? ' (' + st.daysLeft + ' days left)' : ''));
+      if (st.weekTarget) lines.push('- **This week:** ' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul);
+      if (st.fc && st.fc.v !== 'early') lines.push('- **Forecast:** ' + FC_LABEL[st.fc.v] + (st.fc.projDay ? ' (projected ' + st.fc.projDay + ', pace ' + (Math.round(st.fc.perWeek * 10) / 10) + ' ' + ul + '/wk)' : ''));
+      if (g.milestones.length) {
+        lines.push('- **Milestones:** ' + g.milestones.map(m => (m.done ? '[x] ' : '[ ] ') + m.title + (m.date ? ' (' + m.date + ')' : '')).join('; '));
+      }
+      if (st.next) lines.push('- **Next step:** ' + st.next.t.title + ' (' + st.next.day + ')');
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+  function markdownDialog() {
+    const md = buildMarkdownSummary();
+    openModal('<h3>Markdown summary</h3><p class="small muted">Copy this clean text report for your notes, journal, or an AI coach.</p>' +
+      '<textarea id="md-out" class="backup-ta" readonly aria-label="Markdown summary">' + h(md) + '</textarea>' +
+      '<div class="btns"><button class="btn-primary" data-copy>' + ic('list') + ' Copy summary</button><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>' +
+      '<div class="small muted" id="md-status" role="status" style="margin-top:6px"></div>', m => {
+      const ta = m.querySelector('#md-out'), st = m.querySelector('#md-status');
+      ta.onfocus = () => ta.select();
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-copy]').onclick = async () => {
+        const ok = await copyText(md, ta);
+        st.textContent = ok ? 'Copied to clipboard.' : 'Selected — press Ctrl+C to copy.';
+      };
+    });
+  }
+  async function diagnosticsDialog() {
+    const checks = [
+      ['getDayContext (late-night day)', typeof API.getDayContext === 'function'],
+      ['addProject (create goals)', typeof API.addProject === 'function'],
+      ['updateProject (goal colours)', typeof API.updateProject === 'function'],
+      ['addTaskRepeatCfg (repeating blocks)', typeof API.addTaskRepeatCfg === 'function'],
+      ['startTracking (timer button)', typeof API.startTracking === 'function'],
+      ['getAppState (repeat capacity)', typeof API.getAppState === 'function'],
+      ['listSyncedDataKeys (storage keys)', typeof API.listSyncedDataKeys === 'function'],
+      ['notify (reminders)', typeof API.notify === 'function'],
+    ];
+    const brokenIds = Object.keys(S.broken);
+    let extraKeys = null;
+    if (typeof API.listSyncedDataKeys === 'function') {
+      try {
+        const keys = await API.listSyncedDataKeys('goal_');
+        const known = {}; S.projects.forEach(p => { known[goalKey(p.id)] = 1; });
+        extraKeys = (keys || []).filter(k => !known[k]);
+      } catch (e) { extraKeys = null; }
+    }
+    openModal('<h3>Health &amp; self-check</h3>' +
+      '<div class="diag-list">' +
+      '<div class="diag-row"><span>Plugin version</span><b>v' + h(VERSION) + '</b></div>' +
+      '<div class="diag-row"><span>Logical today</span><b>' + h(S.today) + (S.dayDiff ? ' (offset ' + Math.round(S.dayDiff / 3600000) + 'h)' : '') + '</b></div>' +
+      '<div class="diag-row"><span>Loaded data</span><b>' + goalProjects().length + ' goals · ' + S.tasks.length + ' active · ' + S.archived.length + ' archived</b></div>' +
+      '<div class="diag-row"><span>Storage safety</span><span class="' + (S.dataOk && !brokenIds.length ? 'diag-ok' : 'diag-bad') + '">' + (S.dataOk ? (brokenIds.length ? brokenIds.length + ' broken goal key(s)' : 'All OK') : 'Load failed') + '</span></div>' +
+      (extraKeys && extraKeys.length ? '<div class="diag-row"><span>Unused keys (deleted projects)</span><span class="diag-miss">' + extraKeys.length + '</span></div>' : '') +
+      '</div><h4>Host app API capabilities</h4><div class="diag-list">' +
+      checks.map(c => '<div class="diag-row"><span>' + h(c[0]) + '</span><span class="' + (c[1] ? 'diag-ok' : 'diag-miss') + '">' + (c[1] ? 'Available' : 'Not in this app build') + '</span></div>').join('') +
+      '</div><div class="small muted" id="dg-status" role="status" style="margin-top:8px"></div>' +
+      '<div class="btns"><button class="btn-text" data-test-clip>Test clipboard</button><button class="btn-text" data-test-rem>Test notification</button><span class="spacer"></span><button class="btn-primary" data-x>Close</button></div>', m => {
+      const st = m.querySelector('#dg-status');
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('[data-test-clip]').onclick = async () => {
+        const ok = await copyText('Goals & Calendar v' + VERSION + ' clipboard check OK');
+        st.textContent = ok ? 'Clipboard works automatically.' : 'Automatic clipboard copy is blocked in this iframe — use Select text + Ctrl+C when copying.';
+      };
+      m.querySelector('[data-test-rem]').onclick = () => acts['test-reminder']();
+    });
+  }
+
   // ---------- events ----------
   const acts = {
     retry: () => boot(true),
@@ -2201,6 +2438,10 @@
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
     'close-day': () => closeDayDialog(),
+    'backup-export': () => backupExportDialog(),
+    'backup-restore': () => backupRestoreDialog(),
+    'md-export': () => markdownDialog(),
+    diagnostics: () => diagnosticsDialog(),
     'test-reminder': async () => { if (!API.notify) { toast('This version of the app cannot show notifications.'); return; } try { await API.notify({ title: 'My Productivity', body: 'This is how a reminder looks.' }); toast('Test reminder sent. Look at the corner of your screen.'); } catch (e) { toast('Could not send it: ' + errMsg(e)); } },
     'all-today': async () => {
       const us = S.units.filter(u => u.open && !u.arch && !u.timed && u.day && u.day < S.today);
