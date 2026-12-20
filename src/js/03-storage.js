@@ -1,11 +1,22 @@
   // ---------- loading ----------
   function goalKey(pid) { return 'goal_' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_'); }
+  function extractRepeatCfgs(st) {
+    const raw = st && st.taskRepeatCfgs;
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (raw.entities && typeof raw.entities === 'object') return Object.keys(raw.entities).map(k => raw.entities[k]).filter(Boolean);
+    if (typeof raw === 'object') return Object.keys(raw).map(k => raw[k]).filter(x => x && typeof x === 'object' && x.id);
+    return [];
+  }
   async function loadActive() {
     if (API.getDayContext) {
       try { const dc = await API.getDayContext(); if (dc && dc.todayStr) { S.today = dc.todayStr; S.dayDiff = dc.startOfNextDayDiffMs || 0; } } catch (e) { S.today = localDay(new Date()); }
     } else S.today = localDay(new Date());
     const r = await Promise.all([API.getTasks(), API.getAllProjects()]);
     S.tasks = r[0] || []; S.projects = r[1] || [];
+    if (typeof API.getAppState === 'function') {
+      try { S.repeatCfgs = extractRepeatCfgs(await API.getAppState()); } catch (e) { S.repeatCfgs = []; }
+    } else S.repeatCfgs = [];
   }
   async function loadArchive() {
     try { S.archived = (API.getArchivedTasks ? await API.getArchivedTasks() : []) || []; S.archOk = true; }
@@ -33,6 +44,9 @@
     if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
     if (['auto', 'week', 'month'].indexOf(set.calDefaultMode) < 0) set.calDefaultMode = 'auto';
     set.goalsCompact = !!set.goalsCompact;
+    set.defaultEstMin = isFinite(+set.defaultEstMin) && +set.defaultEstMin >= 5 ? Math.round(+set.defaultEstMin) : 30;
+    set.useRealEst = !!set.useRealEst;
+    if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -55,11 +69,15 @@
   async function saveGoal(pid) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
     const g = goal(pid);
-    if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+    if (S.archOk) {
+      Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+      Object.keys(g.deps || {}).forEach(id => { const b = g.deps[id]; if (!S.idx[id] || !b || !S.idx[b] || b === id) delete g.deps[id]; });
+      Object.keys(g.taskEnergy || {}).forEach(id => { if (!S.idx[id] || ['high', 'med', 'low'].indexOf(g.taskEnergy[id]) < 0) delete g.taskEnergy[id]; });
+    }
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   function signature() {
-    return JSON.stringify([S.today, S.archived.length,
+    return JSON.stringify([S.today, S.archived.length, S.repeatCfgs.length,
       S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu]),
       S.tasks.map(t => [t.id, t.title, t.isDone, t.dueDay, t.dueWithTime, t.timeEstimate, Math.floor((t.timeSpent || 0) / 60000), t.projectId, t.parentId, (t.subTaskIds || []).length, t.repeatCfgId])]);
   }
@@ -102,6 +120,10 @@
   window.__gcTest = {
     reload: () => hardReload(),
     status: pid => status(pid),
+    repeatMinutesOn: d => repeatMinutesOn(d),
+    todayImpactPreview: () => todayImpactPreview(),
+    effectiveEstFactor: pid => effectiveEstFactor(pid),
+    createsDepCycle: (pid, tid, bid) => createsDepCycle(goal(pid), tid, bid),
     scheduleRefresh: opts => scheduleRefresh(opts),
     recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })),
   };

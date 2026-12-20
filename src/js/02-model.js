@@ -7,12 +7,14 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+    function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
     if (!Array.isArray(g.milestones)) g.milestones = [];
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
+    if (!g.deps || typeof g.deps !== 'object') g.deps = {};
+    if (!g.taskEnergy || typeof g.taskEnergy !== 'object') g.taskEnergy = {};
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
     g.paused = !!g.paused; g.archived = !!g.archived;
@@ -33,6 +35,27 @@
   function isRepeat(t) { return !!(t.repeatCfgId || (t.parentId && S.idx[t.parentId] && S.idx[t.parentId].repeatCfgId)); }
   function remMin(t) { return t.isDone ? 0 : Math.max(0, (t.timeEstimate || 0) - (t.timeSpent || 0)) / 60000; }
   function msOf(g, t) { return g.taskMs[t.id] || (t.parentId ? g.taskMs[t.parentId] : '') || ''; }
+  function blockerOf(g, tid) { return (g && g.deps && g.deps[tid]) ? g.deps[tid] : ''; }
+  function isBlocked(pid, tid) {
+    if (!pid || !tid) return false;
+    const bid = blockerOf(S.goals[pid], tid);
+    return !!(bid && S.idx[bid] && !S.idx[bid].isDone);
+  }
+  function createsDepCycle(g, tid, blockerId) {
+    if (!tid || !blockerId) return false;
+    if (tid === blockerId) return true;
+    const seen = {}; let cur = blockerId;
+    while (cur && !seen[cur]) {
+      if (cur === tid) return true;
+      seen[cur] = 1;
+      cur = g && g.deps ? g.deps[cur] : '';
+    }
+    return false;
+  }
+  function energyOf(pid, tid) {
+    const e = pid && S.goals[pid] && S.goals[pid].taskEnergy ? S.goals[pid].taskEnergy[tid] : '';
+    return (e === 'high' || e === 'med' || e === 'low') ? e : '';
+  }
 
   // A "unit" is something you schedule: a task without subtasks, a subtask with its own day,
   // or a parent task standing in for its subtasks that have no day of their own.
@@ -70,6 +93,48 @@
   }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
   function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
+  function repeatOccursOn(cfg, day) {
+    if (!cfg || cfg.isPaused || !(cfg.defaultEstimate > 0)) return false;
+    if (cfg.projectId && S.goals[cfg.projectId] && (S.goals[cfg.projectId].paused || S.goals[cfg.projectId].archived)) return false;
+    if (cfg.startDate && validDay(cfg.startDate) && day < cfg.startDate) return false;
+    if (cfg.repeatUntilDay && validDay(cfg.repeatUntilDay) && day > cfg.repeatUntilDay) return false;
+    const every = Math.max(1, +cfg.repeatEvery || 1);
+    const cyc = String(cfg.repeatCycle || 'WEEKLY').toUpperCase();
+    const dt = parseDay(day);
+    if (cyc === 'DAILY') {
+      if (cfg.startDate && validDay(cfg.startDate)) return diffDays(cfg.startDate, day) % every === 0;
+      return true;
+    }
+    if (cyc === 'WEEKLY') {
+      if (!cfg[WD[dt.getDay()]]) return false;
+      if (every > 1 && cfg.startDate && validDay(cfg.startDate)) {
+        const wks = Math.floor(diffDays(wkStart(cfg.startDate), wkStart(day)) / 7);
+        return wks >= 0 && wks % every === 0;
+      }
+      return true;
+    }
+    if (cyc === 'MONTHLY') {
+      const ref = cfg.startDate && validDay(cfg.startDate) ? parseDay(cfg.startDate) : parseDay(S.today);
+      if (dt.getDate() !== ref.getDate()) return false;
+      const mos = (dt.getFullYear() - ref.getFullYear()) * 12 + (dt.getMonth() - ref.getMonth());
+      return mos >= 0 && mos % every === 0;
+    }
+    if (cyc === 'YEARLY') {
+      const ref = cfg.startDate && validDay(cfg.startDate) ? parseDay(cfg.startDate) : parseDay(S.today);
+      return dt.getDate() === ref.getDate() && dt.getMonth() === ref.getMonth() && ((dt.getFullYear() - ref.getFullYear()) % every === 0);
+    }
+    return false;
+  }
+  function repeatMinutesOn(day) {
+    if (!S.repeatCfgs || !S.repeatCfgs.length || day <= S.today) return 0;
+    const existing = {};
+    unitsOn(day).forEach(u => { if (u.t && u.t.repeatCfgId) existing[u.t.repeatCfgId] = 1; });
+    let mins = 0;
+    S.repeatCfgs.forEach(cfg => {
+      if (cfg && cfg.id && !existing[cfg.id] && repeatOccursOn(cfg, day)) mins += cfg.defaultEstimate / 60000;
+    });
+    return mins;
+  }
 
   function valueIn(pid, a, b) {
     const g = goal(pid), ls = S.leaves[pid] || [];
@@ -92,6 +157,11 @@
     const list = pid ? (S.leaves[pid] || []) : Object.keys(S.leaves).reduce((a, k) => a.concat(S.leaves[k]), []);
     list.forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; cnt++; } });
     return cnt >= 2 ? { ratio: real / est, n: cnt } : null;
+  }
+  function effectiveEstFactor(pid) {
+    const acc = (pid && estAccuracy(pid)) || estAccuracy(null);
+    if (!acc) return 1;
+    return clamp(Math.round(acc.ratio * 20) / 20, 0.75, 2.0);
   }
   function elapsedText(st) {
     const g = st.g; if (!g.startDay) return '';
@@ -117,7 +187,6 @@
     const qr = quarterRange(S.today);
     return goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused && (!g.startDay || g.startDay <= qr[1]) && (!g.deadline || g.deadline >= qr[0]); });
   }
-
   function unitLabel(g) { return g.measure.type === 'hours' ? 'h' : g.measure.type === 'count' ? (g.measure.unit || 'done') : 'tasks'; }
   function fmtVal(g, v) { return g.measure.type === 'hours' ? (Math.round(v * 10) / 10) : Math.round(v * 10) / 10; }
 
@@ -131,19 +200,32 @@
     Object.keys(g.log).forEach(d => { if (+g.log[d] > 0) s[d] = 1; });
     return s;
   }
-  // Honest forecast: uses what was really done in the last 4 weeks, not the plan.
+  // Recent-weighted daily pace: weights the last 14 days 65% and the prior window 35% (equals flat average when steady).
+  function recentRate(pid, win) {
+    if (win > 14) {
+      const r14 = valueIn(pid, addDays(S.today, -13), S.today) / 14;
+      const rPrev = valueIn(pid, addDays(S.today, -(win - 1)), addDays(S.today, -14)) / (win - 14);
+      return { rate: 0.65 * r14 + 0.35 * rPrev, rate14: r14, ratePrev: rPrev, weighted: true };
+    }
+    const r = valueIn(pid, addDays(S.today, -(win - 1)), S.today) / win;
+    return { rate: r, rate14: r, ratePrev: r, weighted: false };
+  }
+  // Honest forecast: uses recent-weighted real work in the last 4 weeks, not the plan.
   function forecast(pid, g, value, total, need, daysLeft) {
     if (g.completed || g.paused || !g.deadline || !(total > 0) || value >= total) return null;
     const days = Object.keys(activeDays(pid)).filter(d => d <= S.today).sort();
     const first = g.startDay && g.startDay <= S.today ? g.startDay : days[0];
     const rawHist = first ? diffDays(first, S.today) + 1 : 0;
     const hist = Math.max(0, rawHist - totalPausedDays(g));
-    const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0 };
+    const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0, weighted: false, recent14Week: null };
     if (daysLeft < 0) { f.v = 'no'; f.over = true; return f; }
     if (hist < 7 || (g.measure.type === 'tasks' && value < 2)) return f;
     f.win = Math.min(28, hist);
-    const rate = valueIn(pid, addDays(S.today, -(f.win - 1)), S.today) / f.win;
+    const rr = recentRate(pid, f.win);
+    const rate = rr.rate;
+    f.rate = rate; f.rate14 = rr.rate14; f.ratePrev = rr.ratePrev; f.weighted = rr.weighted;
     f.perWeek = rate * 7;
+    if (rr.weighted) f.recent14Week = rr.rate14 * 7;
     f.projPct = clamp(Math.round((value + rate * daysLeft) / total * 100), 0, 100);
     if (rate <= 0) { f.v = 'no'; return f; }
     const dn = Math.ceil((total - value) / rate);
@@ -151,6 +233,42 @@
     f.projDay = addDays(S.today, dn); f.late = diffDays(g.deadline, f.projDay);
     f.v = f.late <= 0 ? 'yes' : (need && f.perWeek >= need * 0.75) ? 'risk' : 'no';
     return f;
+  }
+  function todayImpactPreview() {
+    const todayOpen = S.units.filter(u => u.day === S.today && u.open && !u.arch && u.pid);
+    if (!todayOpen.length) return [];
+    const out = [];
+    goalProjects().forEach(p => {
+      const g = goal(p.id);
+      if (g.completed || g.paused || !g.deadline) return;
+      const mine = todayOpen.filter(u => u.pid === p.id);
+      if (!mine.length) return;
+      let delta = 0;
+      if (g.measure.type === 'hours') delta = mine.reduce((a, u) => a + (u.min || 0), 0) / 60;
+      else if (g.measure.type === 'tasks') delta = mine.reduce((a, u) => a + (u.kind === 'parent' ? u.subs.filter(s => !s.isDone).length : (isRepeat(u.t) ? 0 : 1)), 0);
+      if (!(delta > 0)) return;
+      const st = status(p.id);
+      if (!st.total || st.value >= st.total) return;
+      const newVal = st.value + delta;
+      if (newVal >= st.total) {
+        out.push({ pid: p.id, title: p.title, color: colorOf(p.id), reachesTarget: true, daysGained: 0 });
+        return;
+      }
+      const f = st.fc;
+      if (!f || f.over || f.v === 'early' || !f.projDay || !(f.rate > 0)) return;
+      const newRate = f.weighted ? (0.65 * (f.rate14 + delta / 14) + 0.35 * f.ratePrev) : (f.rate + delta / Math.max(1, f.win));
+      if (!(newRate > 0)) return;
+      const newDn = Math.ceil((st.total - newVal) / newRate);
+      if (newDn > 3650) return;
+      const newProjDay = addDays(S.today, newDn);
+      const gained = diffDays(newProjDay, f.projDay);
+      const newLate = diffDays(g.deadline, newProjDay);
+      const improvedVerdict = f.v !== 'yes' && newLate <= 0;
+      if (gained >= 1 || improvedVerdict) {
+        out.push({ pid: p.id, title: p.title, color: colorOf(p.id), reachesTarget: false, daysGained: Math.max(0, gained), oldProjDay: f.projDay, newProjDay: newProjDay, improvedVerdict: improvedVerdict });
+      }
+    });
+    return out.sort((a, b) => (b.reachesTarget - a.reachesTarget) || (b.improvedVerdict - a.improvedVerdict) || (b.daysGained - a.daysGained));
   }
   function streak() {
     const s = {}; goalProjects().forEach(p => Object.assign(s, activeDays(p.id)));
@@ -225,6 +343,7 @@
     const reasons = paceReasons.concat(tidyReasons);
     const wr = weekRange(S.today);
     const upcoming = openU.filter(u => u.day && u.day >= S.today).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
+    const nextReady = upcoming.find(u => !isBlocked(pid, u.id)) || upcoming[0] || null;
     const stalled = !g.completed && !upcoming.some(u => u.day <= addDays(S.today, 7));
     const fc = forecast(pid, g, value, total, need, daysLeft);
     const needsPlan = !g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total);
@@ -235,7 +354,7 @@
     else if (needsPlan) state = 'none';
     else if (tidyReasons.length) state = 'tidy';
     else state = 'ok';
-    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
+    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: nextReady,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
       backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total };
   }

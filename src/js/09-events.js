@@ -11,6 +11,7 @@
     'go-review': () => { S.tab = 'review'; S.reviewAnchor = S.today; render(); },
     log: el => logCount(el.dataset.id, +el.dataset.n),
     'plan-goal': el => planGoal(el.dataset.id),
+    'plan-all': () => planAllGoals(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -108,13 +109,18 @@
     'mp-next': () => { const d = new Date(+S.planMonth.slice(0, 4), +S.planMonth.slice(5, 7), 1); S.planMonth = localDay(d).slice(0, 7); render(); },
     'rv-done': async () => { S.set.lastReviewDay = S.today; if (await saveSettings()) { toast('Review saved. See you next week.'); render(); } },
     'save-settings': async () => {
-      const num = (id, d) => { const v = parseInt(document.getElementById(id).value, 10); return isNaN(v) || v < 0 ? d : v; };
+      const num = (id, d) => { const el = document.getElementById(id); const v = el ? parseInt(el.value, 10) : NaN; return isNaN(v) || v < 0 ? d : v; };
       S.set.dailyLimitMin = num('set-limit', 180); S.set.weekendLimitMin = num('set-wlimit', 180); S.set.weekStart = +document.getElementById('set-ws').value === 0 ? 0 : 1;
       const cm = document.getElementById('set-calmode');
       if (cm && ['auto', 'week', 'month'].indexOf(cm.value) >= 0) {
         S.set.calDefaultMode = cm.value;
         S.calMode = (cm.value === 'week' || cm.value === 'month') ? cm.value : null;
       }
+      S.set.defaultEstMin = Math.max(5, num('set-defest', 30));
+      const pk = document.getElementById('set-peak');
+      if (pk && ['morning', 'afternoon', 'evening'].indexOf(pk.value) >= 0) S.set.peakFocus = pk.value;
+      const re = document.getElementById('set-realest');
+      if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
       const nonGoals = {};
@@ -209,9 +215,9 @@
       if (await saveGoal(pid)) { render(); if (date && g.deadline && date > g.deadline) toast('Heads up: this milestone is after the goal deadline.'); }
     } else if (f.id === 'qa') {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms');
+      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
-      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '' })) {
+      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
     }

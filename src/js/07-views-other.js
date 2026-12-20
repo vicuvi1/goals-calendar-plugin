@@ -38,6 +38,7 @@
     const groups = {}; uns.forEach(u => (groups[u.pid] = groups[u.pid] || []).push(u));
     let sideBody = '<select id="side-filter" aria-label="Filter unscheduled tasks by goal" style="width:100%;margin-bottom:8px"><option value="">All goals</option>' +
       goalProjects().map(p => '<option value="' + h(p.id) + '"' + (S.sideFilter === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '</select>' +
+      (uns.length ? '<button class="btn-text" data-act="plan-all" style="width:100%;margin-bottom:8px">' + ic('sparkles') + ' Plan my week</button>' : '') +
       '<div class="small muted" style="margin-bottom:8px">' + (nar ? 'Tap a task to give it a day.' : 'Drag onto a day, or click to pick a date.') + '</div>';
     if (!uns.length) sideBody += '<div class="muted small">Nothing unscheduled </div>';
     Object.keys(groups).forEach(pid => { sideBody += '<div class="side-group"><div class="gt"><span class="dot" style="background:' + h(colorOf(pid)) + '"></span>' + h(projectById(pid).title) + '</div>' + groups[pid].map(u => chipHtml(u, null, true)).join('') + '</div>'; });
@@ -219,7 +220,10 @@
       '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
       '<label class="f">Weekend limit (minutes)<input type="number" id="set-wlimit" min="0" step="15" value="' + h(S.set.weekendLimitMin) + '" /></label>' +
       '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>' +
-      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label></div>' +
+      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label>' +
+      '<label class="f">Default length for unestimated tasks (min)<input type="number" id="set-defest" min="5" step="5" value="' + h(S.set.defaultEstMin || 30) + '" /></label>' +
+      '<label class="f">Best time for deep focus<select id="set-peak"><option value="morning"' + (S.set.peakFocus === 'morning' ? ' selected' : '') + '>Morning</option><option value="afternoon"' + (S.set.peakFocus === 'afternoon' ? ' selected' : '') + '>Afternoon</option><option value="evening"' + (S.set.peakFocus === 'evening' ? ' selected' : '') + '>Evening</option></select></label></div>' +
+      '<label class="ck" style="margin-top:8px"><input type="checkbox" id="set-realest"' + (S.set.useRealEst ? ' checked' : '') + ' /> Adjust auto-planner times using my real estimate pace</label>' +
       '<p class="small muted set-note">Days planned above the limit turn red, and auto-planning never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +

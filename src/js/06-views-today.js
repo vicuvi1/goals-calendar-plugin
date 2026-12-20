@@ -10,12 +10,23 @@
     const todayU = S.units.filter(u => u.day === S.today && !u.arch);
     const mins = dayLoad(S.today), lim = limitFor(S.today);
     const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
+    const gAcc = mins > 0 ? estAccuracy(null) : null;
+    const realMins = gAcc && gAcc.ratio > 1.15 ? Math.round(mins * clamp(gAcc.ratio, 1, 2.0)) : 0;
     const doneN = todayU.filter(u => !u.open).length;
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="danger">' + overdue.length + ' overdue</span>' : '') + streakHtml() + '</div></div>' +
       '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
       '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
-      '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div></div></div>';
+      '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
+      (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
+    const impacts = todayImpactPreview();
+    if (impacts.length) {
+      const impStr = impacts.slice(0, 2).map(x => {
+        if (x.reachesTarget) return '<b>' + h(x.title) + '</b> reaches its target';
+        return '<b>' + h(x.title) + '</b> finishes ' + x.daysGained + ' day' + (x.daysGained === 1 ? '' : 's') + ' earlier (' + h(fmtDay(x.newProjDay, { month: 'short', day: 'numeric' })) + (x.improvedVerdict ? ', back on course' : '') + ')';
+      }).join(' · ');
+      html += '<div class="card impact-bar">' + ic('sparkles') + '<div class="small"><b>If you finish today\'s plan:</b> ' + impStr + '.</div></div>';
+    }
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
@@ -93,12 +104,31 @@
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
       const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
       const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
-      list.forEach(u => {
+      const drawTlRow = u => {
         const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
-        html += '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
+        return '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
           '<div class="tl-time">' + (w ? pad(w.getHours()) + ':' + pad(w.getMinutes()) : '<small style="padding-top:3px">any time</small>') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
           '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + h(p ? p.title : 'No goal') + '</div></div></div>';
-      });
+      };
+      const openUntimed = list.filter(u => u.open && !tm(u));
+      const hasEnergy = openUntimed.some(u => { const en = energyOf(u.pid, u.id); return en === 'high' || en === 'low'; });
+      if (hasEnergy) {
+        const openTimed = list.filter(u => u.open && tm(u));
+        const doneList = list.filter(u => !u.open);
+        if (openTimed.length) {
+          html += '<div class="tl-slot">' + ic('clock') + ' Fixed times</div>' + openTimed.map(drawTlRow).join('');
+        }
+        const slots = PEAK_ORDER[S.set.peakFocus || 'morning'] || PEAK_ORDER.morning;
+        slots.forEach(sl => {
+          const items = openUntimed.filter(u => (energyOf(u.pid, u.id) || 'med') === sl.k);
+          if (items.length) html += '<div class="tl-slot" data-slot="' + sl.slot + '">' + h(sl.label) + '</div>' + items.map(drawTlRow).join('');
+        });
+        if (doneList.length) {
+          html += '<div class="tl-slot">Completed</div>' + doneList.map(drawTlRow).join('');
+        }
+      } else {
+        list.forEach(u => { html += drawTlRow(u); });
+      }
     }
     html += '</div>';
     const weekly = rows.filter(x => x.st.g.measure.type === 'count');

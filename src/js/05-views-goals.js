@@ -55,7 +55,8 @@
     const needTxt = 'You need <b>' + r(f.need) + ' ' + ul + ' per week</b> from now on.';
     if (!f.projDay) return (f.far ? 'At your real pace this would take more than 10 years. ' : 'Nothing recorded in the last ' + pl(f.win) + '. At this pace you will not reach it. ') + needTxt;
     const d = h(fmtDay(f.projDay, { month: 'short', day: 'numeric', year: 'numeric' }));
-    const pace = 'Your real pace (last ' + pl(f.win) + '): <b>' + r(f.perWeek) + ' ' + ul + ' per week</b>. ';
+    const recentNote = f.weighted && f.recent14Week != null && f.perWeek > 0 && Math.abs(f.recent14Week - f.perWeek) / f.perWeek > 0.15 ? ' (last 2 weeks: <b>' + r(f.recent14Week) + ' ' + ul + '/wk</b>)' : '';
+    const pace = 'Your real pace (last ' + pl(f.win) + '): <b>' + r(f.perWeek) + ' ' + ul + ' per week</b>' + recentNote + '. ';
     if (f.v === 'yes') return 'At your real pace you finish around <b>' + d + '</b>' + (f.late < 0 ? ', ' + pl(-f.late) + ' early' : ', right on the deadline') + '. ' + pace + 'Keep at least <b>' + r(f.need) + '</b> per week.';
     return 'At your real pace you finish around <b>' + d + '</b>, <b>' + pl(f.late) + ' late</b>. On deadline day you would be at ' + f.projPct + '%. ' + pace + needTxt;
   }
@@ -112,7 +113,7 @@
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2><div class="small muted">Quarter ' + qr[2] + ': ' + q.length + ' active goal' + (q.length === 1 ? '' : 's') + '</div></div>' +
         '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
         tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
-        '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
+        '<span class="spacer"></span><button class="btn-text" data-act="plan-all">' + ic('calendar') + ' Plan my week</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
         '<span class="spacer"></span><button class="chipf' + (S.set.goalsCompact ? ' on' : '') + '" data-act="goals-compact" title="Show tighter cards with the 4 essentials">Compact</button><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
@@ -147,12 +148,17 @@
     const overdue = u.open && u.day && u.day < S.today;
     const openSubs = u.kind === 'parent' ? u.subs.filter(s => !s.isDone) : [];
     const parentName = t.parentId && S.idx[t.parentId] ? '<span class="muted small">' + h(S.idx[t.parentId].title) + ' › </span>' : '';
+    const bid = u.open && u.pid && g ? blockerOf(g, u.id) : '';
+    const blocker = bid && S.idx[bid] && !S.idx[bid].isDone ? S.idx[bid] : null;
+    const en = u.open && u.pid ? energyOf(u.pid, u.id) : '';
     let s = '<div class="task' + (t.isDone ? ' done' : '') + '">' +
       '<input type="checkbox" data-done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (ro || openSubs.length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '"' + (openSubs.length ? ' title="Finish its subtasks first"' : '') + ' />' +
       '<span class="t">' + parentName + h(t.title) +
         (u.kind === 'parent' ? ' <span class="muted small">(' + (u.subs.length - openSubs.length) + '/' + u.subs.length + ')</span>' : '') +
         (u.open && u.min ? ' <span class="muted small">· ' + fmtMin(u.min) + ' left</span>' : '') +
         (isRepeat(t) ? ' <span class="muted small" title="Repeating task">' + ic('repeat') + '</span>' : '') +
+        (en === 'high' ? '<span class="en-tag high">Deep focus</span>' : en === 'low' ? '<span class="en-tag low">Low energy</span>' : '') +
+        (blocker ? '<span class="dep-tag" title="Finish prerequisite first">' + ic('lock') + ' waiting on ' + h(blocker.title) + '</span>' : '') +
         (overdue ? ' <span class="danger small">overdue</span>' : '') +
         (late && u.open ? ' <span class="warn">' + ic('alert') + ' after deadline</span>' : '') + '</span>';
     if (opts.today) {
@@ -262,6 +268,7 @@
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       '<input type="number" id="qa-min" placeholder="min" min="0" step="5" style="width:80px" aria-label="Estimated minutes" />' +
       '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
+      '<select id="qa-en" aria-label="Energy level"><option value="">Any energy</option><option value="high">Deep focus</option><option value="low">Low energy</option></select>' +
       '<button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +
       (API.addTaskRepeatCfg ? '<button class="btn-text" data-act="repeat" data-id="' + h(pid) + '">' + ic('repeat') + ' Repeating block</button>' : '') +

@@ -583,6 +583,19 @@
   body.td-embed .wrap { padding: 8px 10px; max-width: 100%; }
   body.td-embed .tabs { display: none; }
   .td-strip { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--pri)); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
+  .hero-real { margin-top: 5px; font-size: .78rem; }
+  .impact-bar { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin-bottom: 14px; border-left: 4px solid var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--surface)); }
+  .impact-bar .ic { color: var(--ok); flex-shrink: 0; margin-top: 2px; }
+  .dep-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); margin-left: 6px; vertical-align: 1px; }
+  .dep-tag .ic { width: 11px; height: 11px; }
+  .en-tag { display: inline-flex; align-items: center; gap: 3px; font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 99px; margin-left: 6px; vertical-align: 1px; }
+  .en-tag.high { background: color-mix(in srgb, var(--pri) 16%, transparent); color: var(--pri); }
+  .en-tag.low { background: var(--track); color: var(--text-color-muted); }
+  .tl-slot { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-color-muted); padding: 10px 6px 4px; border-top: 1px solid var(--line); margin-top: 6px; }
+  .tl-slot:first-child { border-top: none; margin-top: 0; }
+  .plan-cap { font-size: .78rem; font-weight: 500; margin-left: auto; }
+  .plan-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--field); margin-bottom: 10px; font-size: .84rem; cursor: pointer; }
+  .plan-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 </style>
 </head>
 <body>
@@ -605,7 +618,7 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.16.0";
+  const VERSION = "2.17.0";
 
 // === 01-state.js ===
   const API = window.PluginAPI;
@@ -616,10 +629,17 @@
     lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {},
     reminders: { on: true, morning: '09:00', evening: '20:00' },
     nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
+    defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
+  };
+  const ENERGY_LABEL = { high: 'Deep focus', med: 'Normal', low: 'Low energy' };
+  const PEAK_ORDER = {
+    morning: [{ slot: 'morning', k: 'high', label: 'Morning · Peak focus' }, { slot: 'afternoon', k: 'med', label: 'Afternoon · Any energy' }, { slot: 'evening', k: 'low', label: 'Evening · Low energy' }],
+    afternoon: [{ slot: 'morning', k: 'med', label: 'Morning · Any energy' }, { slot: 'afternoon', k: 'high', label: 'Afternoon · Peak focus' }, { slot: 'evening', k: 'low', label: 'Evening · Low energy' }],
+    evening: [{ slot: 'morning', k: 'med', label: 'Morning · Any energy' }, { slot: 'afternoon', k: 'low', label: 'Afternoon · Low energy' }, { slot: 'evening', k: 'high', label: 'Evening · Peak focus' }],
   };
   const COLORS = ['#e91e63', '#f44336', '#ff9800', '#4caf50', '#009688', '#2196f3', '#3f51b5', '#9c27b0'];
   const WD = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","download":"<path d=\"M12 3v12M7 10l5 5 5-5M4 20h16\"/>","upload":"<path d=\"M12 15V3M7 8l5-5 5 5M4 20h16\"/>","shield":"<path d=\"M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z\"/><path d=\"M9 12l2 2 4-4\"/>","lock":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7M12 17.2v.4\"/>"};
+  const ICONS = {"sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>","calendar":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M16 2v4M8 2v4M3 10h18\"/>","chart":"<path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/>","sliders":"<path d=\"M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2\"/><circle cx=\"14\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"16\" cy=\"18\" r=\"2\"/>","plus":"<path d=\"M12 5v14M5 12h14\"/>","play":"<path d=\"M8 5l11 7-11 7z\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>","flag":"<path d=\"M5 21V4h12l-2 4 2 4H5\"/>","alert":"<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v4M12 17.5v.5\"/>","sparkles":"<path d=\"M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z\"/><path d=\"M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z\"/>","trophy":"<path d=\"M8 4h8v5a4 4 0 0 1-8 0z\"/><path d=\"M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>","repeat":"<path d=\"M17 2l4 4-4 4\"/><path d=\"M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4\"/><path d=\"M21 13v2a3 3 0 0 1-3 3H3\"/>","left":"<path d=\"M15 5l-7 7 7 7\"/>","right":"<path d=\"M9 5l7 7-7 7\"/>","back":"<path d=\"M19 12H5M11 6l-6 6 6 6\"/>","inbox":"<path d=\"M3 13l3-8h12l3 8v6H3z\"/><path d=\"M3 13h5l1 3h6l1-3h5\"/>","x":"<path d=\"M6 6l12 12M18 6L6 18\"/>","milestone":"<path d=\"M12 3l9 9-9 9-9-9z\"/>","check":"<path d=\"M5 12l5 5 9-10\"/>","download":"<path d=\"M12 3v12M7 10l5 5 5-5M4 20h16\"/>","upload":"<path d=\"M12 15V3M7 8l5-5 5 5M4 20h16\"/>","shield":"<path d=\"M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z\"/><path d=\"M9 12l2 2 4-4\"/>","lock":"<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>","help":"<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.7M12 17.2v.4\"/>","bolt":"<path d=\"M13 2L4 14h7l-1 8 9-12h-7l1-8z\"/>"};
   function ic(n) { return '<svg class="ic' + (n === 'play' ? ' solid' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
   function resolveProjectId(res) { if (typeof res === 'string' && res.trim()) return res.trim(); if (res && typeof res === 'object' && typeof res.id === 'string' && res.id.trim()) return res.id.trim(); return ''; }
   async function copyText(text, fallbackEl) {
@@ -645,7 +665,7 @@
 
   const S = {
     tab: 'today', loading: true, error: null,
-    tasks: [], archived: [], projects: [],
+    tasks: [], archived: [], projects: [], repeatCfgs: [],
     idx: {}, leaves: {}, units: [], unitsBy: {}, unitById: {},
     goals: {}, broken: {}, set: Object.assign({}, DEF_SET), dataOk: false, archOk: false, archAt: 0,
     today: localDay(new Date()), dayDiff: 0,
@@ -691,12 +711,14 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+    function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
     if (!Array.isArray(g.milestones)) g.milestones = [];
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
+    if (!g.deps || typeof g.deps !== 'object') g.deps = {};
+    if (!g.taskEnergy || typeof g.taskEnergy !== 'object') g.taskEnergy = {};
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
     g.paused = !!g.paused; g.archived = !!g.archived;
@@ -717,6 +739,27 @@
   function isRepeat(t) { return !!(t.repeatCfgId || (t.parentId && S.idx[t.parentId] && S.idx[t.parentId].repeatCfgId)); }
   function remMin(t) { return t.isDone ? 0 : Math.max(0, (t.timeEstimate || 0) - (t.timeSpent || 0)) / 60000; }
   function msOf(g, t) { return g.taskMs[t.id] || (t.parentId ? g.taskMs[t.parentId] : '') || ''; }
+  function blockerOf(g, tid) { return (g && g.deps && g.deps[tid]) ? g.deps[tid] : ''; }
+  function isBlocked(pid, tid) {
+    if (!pid || !tid) return false;
+    const bid = blockerOf(S.goals[pid], tid);
+    return !!(bid && S.idx[bid] && !S.idx[bid].isDone);
+  }
+  function createsDepCycle(g, tid, blockerId) {
+    if (!tid || !blockerId) return false;
+    if (tid === blockerId) return true;
+    const seen = {}; let cur = blockerId;
+    while (cur && !seen[cur]) {
+      if (cur === tid) return true;
+      seen[cur] = 1;
+      cur = g && g.deps ? g.deps[cur] : '';
+    }
+    return false;
+  }
+  function energyOf(pid, tid) {
+    const e = pid && S.goals[pid] && S.goals[pid].taskEnergy ? S.goals[pid].taskEnergy[tid] : '';
+    return (e === 'high' || e === 'med' || e === 'low') ? e : '';
+  }
 
   // A "unit" is something you schedule: a task without subtasks, a subtask with its own day,
   // or a parent task standing in for its subtasks that have no day of their own.
@@ -754,6 +797,48 @@
   }
   function unitsOn(day) { return S.units.filter(u => u.day === day); }
   function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
+  function repeatOccursOn(cfg, day) {
+    if (!cfg || cfg.isPaused || !(cfg.defaultEstimate > 0)) return false;
+    if (cfg.projectId && S.goals[cfg.projectId] && (S.goals[cfg.projectId].paused || S.goals[cfg.projectId].archived)) return false;
+    if (cfg.startDate && validDay(cfg.startDate) && day < cfg.startDate) return false;
+    if (cfg.repeatUntilDay && validDay(cfg.repeatUntilDay) && day > cfg.repeatUntilDay) return false;
+    const every = Math.max(1, +cfg.repeatEvery || 1);
+    const cyc = String(cfg.repeatCycle || 'WEEKLY').toUpperCase();
+    const dt = parseDay(day);
+    if (cyc === 'DAILY') {
+      if (cfg.startDate && validDay(cfg.startDate)) return diffDays(cfg.startDate, day) % every === 0;
+      return true;
+    }
+    if (cyc === 'WEEKLY') {
+      if (!cfg[WD[dt.getDay()]]) return false;
+      if (every > 1 && cfg.startDate && validDay(cfg.startDate)) {
+        const wks = Math.floor(diffDays(wkStart(cfg.startDate), wkStart(day)) / 7);
+        return wks >= 0 && wks % every === 0;
+      }
+      return true;
+    }
+    if (cyc === 'MONTHLY') {
+      const ref = cfg.startDate && validDay(cfg.startDate) ? parseDay(cfg.startDate) : parseDay(S.today);
+      if (dt.getDate() !== ref.getDate()) return false;
+      const mos = (dt.getFullYear() - ref.getFullYear()) * 12 + (dt.getMonth() - ref.getMonth());
+      return mos >= 0 && mos % every === 0;
+    }
+    if (cyc === 'YEARLY') {
+      const ref = cfg.startDate && validDay(cfg.startDate) ? parseDay(cfg.startDate) : parseDay(S.today);
+      return dt.getDate() === ref.getDate() && dt.getMonth() === ref.getMonth() && ((dt.getFullYear() - ref.getFullYear()) % every === 0);
+    }
+    return false;
+  }
+  function repeatMinutesOn(day) {
+    if (!S.repeatCfgs || !S.repeatCfgs.length || day <= S.today) return 0;
+    const existing = {};
+    unitsOn(day).forEach(u => { if (u.t && u.t.repeatCfgId) existing[u.t.repeatCfgId] = 1; });
+    let mins = 0;
+    S.repeatCfgs.forEach(cfg => {
+      if (cfg && cfg.id && !existing[cfg.id] && repeatOccursOn(cfg, day)) mins += cfg.defaultEstimate / 60000;
+    });
+    return mins;
+  }
 
   function valueIn(pid, a, b) {
     const g = goal(pid), ls = S.leaves[pid] || [];
@@ -776,6 +861,11 @@
     const list = pid ? (S.leaves[pid] || []) : Object.keys(S.leaves).reduce((a, k) => a.concat(S.leaves[k]), []);
     list.forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; cnt++; } });
     return cnt >= 2 ? { ratio: real / est, n: cnt } : null;
+  }
+  function effectiveEstFactor(pid) {
+    const acc = (pid && estAccuracy(pid)) || estAccuracy(null);
+    if (!acc) return 1;
+    return clamp(Math.round(acc.ratio * 20) / 20, 0.75, 2.0);
   }
   function elapsedText(st) {
     const g = st.g; if (!g.startDay) return '';
@@ -801,7 +891,6 @@
     const qr = quarterRange(S.today);
     return goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused && (!g.startDay || g.startDay <= qr[1]) && (!g.deadline || g.deadline >= qr[0]); });
   }
-
   function unitLabel(g) { return g.measure.type === 'hours' ? 'h' : g.measure.type === 'count' ? (g.measure.unit || 'done') : 'tasks'; }
   function fmtVal(g, v) { return g.measure.type === 'hours' ? (Math.round(v * 10) / 10) : Math.round(v * 10) / 10; }
 
@@ -815,19 +904,32 @@
     Object.keys(g.log).forEach(d => { if (+g.log[d] > 0) s[d] = 1; });
     return s;
   }
-  // Honest forecast: uses what was really done in the last 4 weeks, not the plan.
+  // Recent-weighted daily pace: weights the last 14 days 65% and the prior window 35% (equals flat average when steady).
+  function recentRate(pid, win) {
+    if (win > 14) {
+      const r14 = valueIn(pid, addDays(S.today, -13), S.today) / 14;
+      const rPrev = valueIn(pid, addDays(S.today, -(win - 1)), addDays(S.today, -14)) / (win - 14);
+      return { rate: 0.65 * r14 + 0.35 * rPrev, rate14: r14, ratePrev: rPrev, weighted: true };
+    }
+    const r = valueIn(pid, addDays(S.today, -(win - 1)), S.today) / win;
+    return { rate: r, rate14: r, ratePrev: r, weighted: false };
+  }
+  // Honest forecast: uses recent-weighted real work in the last 4 weeks, not the plan.
   function forecast(pid, g, value, total, need, daysLeft) {
     if (g.completed || g.paused || !g.deadline || !(total > 0) || value >= total) return null;
     const days = Object.keys(activeDays(pid)).filter(d => d <= S.today).sort();
     const first = g.startDay && g.startDay <= S.today ? g.startDay : days[0];
     const rawHist = first ? diffDays(first, S.today) + 1 : 0;
     const hist = Math.max(0, rawHist - totalPausedDays(g));
-    const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0 };
+    const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0, weighted: false, recent14Week: null };
     if (daysLeft < 0) { f.v = 'no'; f.over = true; return f; }
     if (hist < 7 || (g.measure.type === 'tasks' && value < 2)) return f;
     f.win = Math.min(28, hist);
-    const rate = valueIn(pid, addDays(S.today, -(f.win - 1)), S.today) / f.win;
+    const rr = recentRate(pid, f.win);
+    const rate = rr.rate;
+    f.rate = rate; f.rate14 = rr.rate14; f.ratePrev = rr.ratePrev; f.weighted = rr.weighted;
     f.perWeek = rate * 7;
+    if (rr.weighted) f.recent14Week = rr.rate14 * 7;
     f.projPct = clamp(Math.round((value + rate * daysLeft) / total * 100), 0, 100);
     if (rate <= 0) { f.v = 'no'; return f; }
     const dn = Math.ceil((total - value) / rate);
@@ -835,6 +937,42 @@
     f.projDay = addDays(S.today, dn); f.late = diffDays(g.deadline, f.projDay);
     f.v = f.late <= 0 ? 'yes' : (need && f.perWeek >= need * 0.75) ? 'risk' : 'no';
     return f;
+  }
+  function todayImpactPreview() {
+    const todayOpen = S.units.filter(u => u.day === S.today && u.open && !u.arch && u.pid);
+    if (!todayOpen.length) return [];
+    const out = [];
+    goalProjects().forEach(p => {
+      const g = goal(p.id);
+      if (g.completed || g.paused || !g.deadline) return;
+      const mine = todayOpen.filter(u => u.pid === p.id);
+      if (!mine.length) return;
+      let delta = 0;
+      if (g.measure.type === 'hours') delta = mine.reduce((a, u) => a + (u.min || 0), 0) / 60;
+      else if (g.measure.type === 'tasks') delta = mine.reduce((a, u) => a + (u.kind === 'parent' ? u.subs.filter(s => !s.isDone).length : (isRepeat(u.t) ? 0 : 1)), 0);
+      if (!(delta > 0)) return;
+      const st = status(p.id);
+      if (!st.total || st.value >= st.total) return;
+      const newVal = st.value + delta;
+      if (newVal >= st.total) {
+        out.push({ pid: p.id, title: p.title, color: colorOf(p.id), reachesTarget: true, daysGained: 0 });
+        return;
+      }
+      const f = st.fc;
+      if (!f || f.over || f.v === 'early' || !f.projDay || !(f.rate > 0)) return;
+      const newRate = f.weighted ? (0.65 * (f.rate14 + delta / 14) + 0.35 * f.ratePrev) : (f.rate + delta / Math.max(1, f.win));
+      if (!(newRate > 0)) return;
+      const newDn = Math.ceil((st.total - newVal) / newRate);
+      if (newDn > 3650) return;
+      const newProjDay = addDays(S.today, newDn);
+      const gained = diffDays(newProjDay, f.projDay);
+      const newLate = diffDays(g.deadline, newProjDay);
+      const improvedVerdict = f.v !== 'yes' && newLate <= 0;
+      if (gained >= 1 || improvedVerdict) {
+        out.push({ pid: p.id, title: p.title, color: colorOf(p.id), reachesTarget: false, daysGained: Math.max(0, gained), oldProjDay: f.projDay, newProjDay: newProjDay, improvedVerdict: improvedVerdict });
+      }
+    });
+    return out.sort((a, b) => (b.reachesTarget - a.reachesTarget) || (b.improvedVerdict - a.improvedVerdict) || (b.daysGained - a.daysGained));
   }
   function streak() {
     const s = {}; goalProjects().forEach(p => Object.assign(s, activeDays(p.id)));
@@ -909,6 +1047,7 @@
     const reasons = paceReasons.concat(tidyReasons);
     const wr = weekRange(S.today);
     const upcoming = openU.filter(u => u.day && u.day >= S.today).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
+    const nextReady = upcoming.find(u => !isBlocked(pid, u.id)) || upcoming[0] || null;
     const stalled = !g.completed && !upcoming.some(u => u.day <= addDays(S.today, 7));
     const fc = forecast(pid, g, value, total, need, daysLeft);
     const needsPlan = !g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total);
@@ -919,7 +1058,7 @@
     else if (needsPlan) state = 'none';
     else if (tidyReasons.length) state = 'tidy';
     else state = 'ok';
-    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
+    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: nextReady,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
       backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total };
   }
@@ -928,12 +1067,23 @@
 // === 03-storage.js ===
   // ---------- loading ----------
   function goalKey(pid) { return 'goal_' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_'); }
+  function extractRepeatCfgs(st) {
+    const raw = st && st.taskRepeatCfgs;
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    if (raw.entities && typeof raw.entities === 'object') return Object.keys(raw.entities).map(k => raw.entities[k]).filter(Boolean);
+    if (typeof raw === 'object') return Object.keys(raw).map(k => raw[k]).filter(x => x && typeof x === 'object' && x.id);
+    return [];
+  }
   async function loadActive() {
     if (API.getDayContext) {
       try { const dc = await API.getDayContext(); if (dc && dc.todayStr) { S.today = dc.todayStr; S.dayDiff = dc.startOfNextDayDiffMs || 0; } } catch (e) { S.today = localDay(new Date()); }
     } else S.today = localDay(new Date());
     const r = await Promise.all([API.getTasks(), API.getAllProjects()]);
     S.tasks = r[0] || []; S.projects = r[1] || [];
+    if (typeof API.getAppState === 'function') {
+      try { S.repeatCfgs = extractRepeatCfgs(await API.getAppState()); } catch (e) { S.repeatCfgs = []; }
+    } else S.repeatCfgs = [];
   }
   async function loadArchive() {
     try { S.archived = (API.getArchivedTasks ? await API.getArchivedTasks() : []) || []; S.archOk = true; }
@@ -961,6 +1111,9 @@
     if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
     if (['auto', 'week', 'month'].indexOf(set.calDefaultMode) < 0) set.calDefaultMode = 'auto';
     set.goalsCompact = !!set.goalsCompact;
+    set.defaultEstMin = isFinite(+set.defaultEstMin) && +set.defaultEstMin >= 5 ? Math.round(+set.defaultEstMin) : 30;
+    set.useRealEst = !!set.useRealEst;
+    if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -983,11 +1136,15 @@
   async function saveGoal(pid) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
     const g = goal(pid);
-    if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+    if (S.archOk) {
+      Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+      Object.keys(g.deps || {}).forEach(id => { const b = g.deps[id]; if (!S.idx[id] || !b || !S.idx[b] || b === id) delete g.deps[id]; });
+      Object.keys(g.taskEnergy || {}).forEach(id => { if (!S.idx[id] || ['high', 'med', 'low'].indexOf(g.taskEnergy[id]) < 0) delete g.taskEnergy[id]; });
+    }
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   function signature() {
-    return JSON.stringify([S.today, S.archived.length,
+    return JSON.stringify([S.today, S.archived.length, S.repeatCfgs.length,
       S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu]),
       S.tasks.map(t => [t.id, t.title, t.isDone, t.dueDay, t.dueWithTime, t.timeEstimate, Math.floor((t.timeSpent || 0) / 60000), t.projectId, t.parentId, (t.subTaskIds || []).length, t.repeatCfgId])]);
   }
@@ -1030,6 +1187,10 @@
   window.__gcTest = {
     reload: () => hardReload(),
     status: pid => status(pid),
+    repeatMinutesOn: d => repeatMinutesOn(d),
+    todayImpactPreview: () => todayImpactPreview(),
+    effectiveEstFactor: pid => effectiveEstFactor(pid),
+    createsDepCycle: (pid, tid, bid) => createsDepCycle(goal(pid), tid, bid),
     scheduleRefresh: opts => scheduleRefresh(opts),
     recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })),
   };
@@ -1093,8 +1254,14 @@
       if (!ok) return null;
     }
     try {
-      const id = await API.addTask({ title: o.title, projectId: o.projectId || null, timeEstimate: Math.max(0, Math.round((o.minutes || 0) * 60000)), dueDay: o.dueDay || null, isIgnoreShortSyntax: true });
-      if (o.milestoneId && id && o.projectId) { goal(o.projectId).taskMs[id] = o.milestoneId; S.idx[id] = S.idx[id] || { id }; await saveGoal(o.projectId); }
+      const id = resolveProjectId(await API.addTask({ title: o.title, projectId: o.projectId || null, timeEstimate: Math.max(0, Math.round((o.minutes || 0) * 60000)), dueDay: o.dueDay || null, isIgnoreShortSyntax: true }));
+      if (id && o.projectId && (o.milestoneId || (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0))) {
+        const gg = goal(o.projectId);
+        if (o.milestoneId) gg.taskMs[id] = o.milestoneId;
+        if (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0) gg.taskEnergy[id] = o.energy;
+        S.idx[id] = S.idx[id] || { id };
+        await saveGoal(o.projectId);
+      }
       if (!o.quiet) await hardReload();
       return id || true;
     } catch (e) { toast('Could not add the task: ' + errMsg(e)); return null; }
@@ -1128,36 +1295,146 @@
     await logTime(tid, mins);
   }
 
-  // spread tasks over days without going past each day's limit
-  function makePlan(units, from, boundOf) {
-    const load = {}, L = d => (d in load) ? load[d] : (load[d] = dayLoad(d));
+  // Spread tasks over days without going past each day's limit, respecting repeating blocks, dependencies, reality pace, and deep-focus balance.
+  function makePlan(units, from, boundOf, opts) {
+    opts = opts || {};
+    const applyReal = !!opts.applyReality;
+    const respectDeps = opts.respectDeps !== false;
+    const defMin = S.set.defaultEstMin || 30;
+    const load = {}, hiLoad = {};
+    const L = d => (d in load) ? load[d] : (load[d] = dayLoad(d) + repeatMinutesOn(d));
+    const H = d => {
+      if (d in hiLoad) return hiLoad[d];
+      return (hiLoad[d] = unitsOn(d).filter(u => u.open && energyOf(u.pid, u.id) === 'high').reduce((a, u) => a + (u.min || defMin), 0));
+    };
+
+    // Order units so in-batch prerequisites are scheduled before their dependents; collect units waiting on unscheduled external blockers.
+    const inBatch = {};
+    units.forEach(u => { inBatch[u.id] = u; });
+    const ordered = [], skipped = [], visited = {}, visiting = {}, skippedIds = {};
+    const visit = u => {
+      if (visited[u.id] || skippedIds[u.id]) return !skippedIds[u.id];
+      if (visiting[u.id]) return true;
+      visiting[u.id] = 1;
+      if (respectDeps && u.pid) {
+        const bid = blockerOf(S.goals[u.pid], u.id);
+        if (bid && S.idx[bid] && !S.idx[bid].isDone) {
+          if (inBatch[bid]) {
+            const okB = visit(inBatch[bid]);
+            if (!okB) {
+              visiting[u.id] = 0; skippedIds[u.id] = 1;
+              skipped.push({ u, reason: 'Waiting on "' + S.idx[bid].title + '"' });
+              return false;
+            }
+          } else {
+            const bu = S.unitById[bid];
+            if (!bu || !bu.day) {
+              visiting[u.id] = 0; skippedIds[u.id] = 1;
+              skipped.push({ u, reason: 'Waiting on unscheduled "' + S.idx[bid].title + '"' });
+              return false;
+            }
+          }
+        }
+      }
+      visiting[u.id] = 0; visited[u.id] = 1;
+      ordered.push(u);
+      return true;
+    };
+    units.forEach(visit);
+
+    const plannedDay = {};
     const out = [];
-    units.forEach(u => {
-      const m = Math.max(u.min || 30, 5);
+    ordered.forEach(u => {
+      const rawM = Math.max(u.min || defMin, 5);
+      const factor = applyReal ? effectiveEstFactor(u.pid) : 1;
+      const m = factor !== 1 ? Math.max(5, Math.round((rawM * factor) / 5) * 5) : rawM;
+      let startD = from;
+      if (respectDeps && u.pid) {
+        const bid = blockerOf(S.goals[u.pid], u.id);
+        if (bid && S.idx[bid] && !S.idx[bid].isDone) {
+          const bDay = plannedDay[bid] || (S.unitById[bid] && S.unitById[bid].day);
+          if (bDay && bDay > startD) startD = bDay;
+        }
+      }
       let bound = boundOf(u), late = false;
-      if (!bound || bound < from) { late = !!bound; bound = addDays(from, 13); }
-      if (diffDays(from, bound) > 366) bound = addDays(from, 366);
+      if (!bound || bound < startD) { late = !!bound; bound = addDays(startD, 13); }
+      if (diffDays(startD, bound) > 366) bound = addDays(startD, 366);
+      const isHigh = energyOf(u.pid, u.id) === 'high';
       let chosen = null;
-      for (let d = from; d <= bound; d = addDays(d, 1)) { if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; } }
+      if (isHigh) {
+        for (let d = startD; d <= bound; d = addDays(d, 1)) {
+          if (limitFor(d) > 0 && L(d) + m <= limitFor(d) && H(d) === 0) { chosen = d; break; }
+        }
+      }
+      if (!chosen) {
+        for (let d = startD; d <= bound; d = addDays(d, 1)) {
+          if (limitFor(d) > 0 && L(d) + m <= limitFor(d)) { chosen = d; break; }
+        }
+      }
       let over = false;
-      if (!chosen) { over = true; chosen = from; for (let d = from; d <= bound; d = addDays(d, 1)) { if (L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d; } }
+      if (!chosen) {
+        over = true; chosen = startD;
+        for (let d = startD; d <= bound; d = addDays(d, 1)) {
+          if (L(d) - limitFor(d) < L(chosen) - limitFor(chosen)) chosen = d;
+        }
+      }
       load[chosen] = L(chosen) + m;
-      out.push({ u, day: chosen, over, late, m });
+      if (isHigh) hiLoad[chosen] = H(chosen) + m;
+      plannedDay[u.id] = chosen;
+      out.push({ u, day: chosen, over, late, m, rawM, factor });
     });
-    return out;
+    return { items: out, skipped: skipped, loadAfter: load };
   }
-  function planPreview(title, plan, intro) {
-    if (!plan.length) { toast('Nothing to plan.'); return; }
-    const byDay = {}; plan.forEach(p => (byDay[p.day] = byDay[p.day] || []).push(p));
-    const over = plan.filter(p => p.over).length, late = plan.filter(p => p.late).length;
-    openModal('<h3>' + h(title) + '</h3><p class="small muted">' + h(intro) + '</p>' +
-      '<div class="plan-list">' + Object.keys(byDay).sort().map(d => '<div class="grp"><div class="gh">' + h(fmtDay(d)) + '</div>' +
-        byDay[d].map(p => '<div class="small">• ' + h(p.u.t.title) + ' <span class="muted">' + fmtMin(p.m) + '</span>' + (p.over ? ' <span class="warn">over limit</span>' : '') + '</div>').join('') + '</div>').join('') + '</div>' +
+  function planPreview(title, makeFn, intro, opts) {
+    opts = opts || {};
+    const factor = effectiveEstFactor(opts.pid || null);
+    const hasFactor = opts.allowReality !== false && Math.abs(factor - 1) >= 0.1;
+    let useReal = hasFactor && !!S.set.useRealEst;
+    const initial = makeFn(useReal);
+    if (!initial.items.length && !initial.skipped.length) { toast('Nothing to plan.'); return; }
+    if (!initial.items.length && initial.skipped.length) {
+      toast('All ' + initial.skipped.length + ' task' + (initial.skipped.length === 1 ? ' is' : 's are') + ' waiting on unfinished prerequisites.');
+      return;
+    }
+
+    let current = initial;
+    const bodyHtml = res => {
+      const plan = res.items, byDay = {};
+      plan.forEach(p => (byDay[p.day] = byDay[p.day] || []).push(p));
+      const over = plan.filter(p => p.over).length, late = plan.filter(p => p.late).length;
+      return '<div class="plan-list">' + Object.keys(byDay).sort().map(d => {
+        const tot = res.loadAfter[d] || 0, lim = limitFor(d), rep = repeatMinutesOn(d);
+        return '<div class="grp"><div class="gh"><span>' + h(fmtDay(d)) + '</span><span class="plan-cap ' + (tot > lim ? 'danger' : 'muted') + '">' + fmtMin(tot) + ' / ' + fmtMin(lim) + (rep ? ' · incl. ' + fmtMin(rep) + ' repeating' : '') + '</span></div>' +
+          byDay[d].map(p => {
+            const pr = opts.multiGoal && p.u.pid ? projectById(p.u.pid) : null;
+            const en = energyOf(p.u.pid, p.u.id);
+            return '<div class="small plan-item">' + (pr ? '<span class="dot" style="background:' + h(colorOf(p.u.pid)) + '"></span>' : '<span>•</span>') +
+              '<span>' + h(p.u.t.title) + (pr ? ' <span class="muted">(' + h(pr.title) + ')</span>' : '') + '</span>' +
+              (en === 'high' ? '<span class="en-tag high">Deep focus</span>' : '') +
+              '<span class="spacer"></span><span class="muted">' + fmtMin(p.m) + '</span>' +
+              (p.over ? ' <span class="warn">over limit</span>' : '') + '</div>';
+          }).join('') + '</div>';
+      }).join('') + '</div>' +
       (over ? '<p class="warn">' + over + ' task' + (over > 1 ? 's do' : ' does') + ' not fit within your daily limit before the target date.</p>' : '') +
       (late ? '<p class="warn">' + late + ' task' + (late > 1 ? 's have' : ' has') + ' a milestone or deadline already in the past, so they go into the next two weeks.</p>' : '') +
+      (res.skipped.length ? '<p class="small muted">' + ic('lock') + ' Skipped ' + res.skipped.length + ' locked task' + (res.skipped.length === 1 ? '' : 's') + ': ' + res.skipped.slice(0, 3).map(x => h(x.u.t.title) + ' (' + h(x.reason) + ')').join(', ') + (res.skipped.length > 3 ? '…' : '') + '</p>' : '');
+    };
+
+    openModal('<h3>' + h(title) + '</h3><p class="small muted">' + h(intro) + '</p>' +
+      (hasFactor ? '<label class="plan-opt"><input type="checkbox" id="pl-real"' + (useReal ? ' checked' : '') + ' /> <span>Adjust durations for my real pace (<b>' + (Math.round(factor * 10) / 10) + '×</b> based on past tasks)</span></label>' : '') +
+      '<div id="pl-body">' + bodyHtml(current) + '</div>' +
       '<div class="btns"><button class="btn-primary" data-ok>Apply plan</button><button class="btn-text" data-x>Cancel</button></div>', m => {
       m.querySelector('[data-x]').onclick = closeModal;
+      const cb = m.querySelector('#pl-real');
+      if (cb) {
+        cb.onchange = () => {
+          useReal = cb.checked;
+          current = makeFn(useReal);
+          m.querySelector('#pl-body').innerHTML = bodyHtml(current);
+        };
+      }
       m.querySelector('[data-ok]').onclick = async () => {
+        const plan = current.items;
         closeModal();
         const prev = plan.map(p => ({ id: p.u.id, day: p.u.day || null }));
         let n = 0;
@@ -1175,18 +1452,53 @@
       return x < y ? -1 : x > y ? 1 : (a.t.created || 0) - (b.t.created || 0);
     });
     if (!units.length) { toast('No unscheduled tasks in this goal. Add some first.'); return; }
-    const plan = makePlan(units, S.today, u => msDate[msOf(g, u.t)] || g.deadline || addDays(S.today, 28));
-    planPreview('Plan it for me', plan, 'Each unscheduled task gets the earliest day with room, before its milestone or the deadline. Tasks without an estimate count as 30 minutes.');
+    const defMin = S.set.defaultEstMin || 30;
+    planPreview('Plan it for me', applyReality => makePlan(units, S.today, u => msDate[msOf(g, u.t)] || g.deadline || addDays(S.today, 28), { applyReality }),
+      'Each unscheduled task gets the earliest day with room (after existing tasks and repeating blocks), before its milestone or the deadline. Unestimated tasks count as ' + defMin + ' minutes.',
+      { pid: pid });
+  }
+  function planAllGoals() {
+    const activePids = {};
+    const msDates = {};
+    goalProjects().forEach(p => {
+      const g = goal(p.id);
+      if (g.completed || g.paused || g.archived) return;
+      activePids[p.id] = g;
+      const md = {}; g.milestones.forEach(m => { md[m.id] = m.date || ''; });
+      msDates[p.id] = md;
+    });
+    const units = S.units.filter(u => u.open && !u.arch && !u.timed && !u.day && u.pid && activePids[u.pid]);
+    if (!units.length) { toast('All active goal tasks already have a day.'); return; }
+    units.sort((a, b) => {
+      const ga = activePids[a.pid], gb = activePids[b.pid];
+      const ma = msDates[a.pid][msOf(ga, a.t)] || '9999', mb = msDates[b.pid][msOf(gb, b.t)] || '9999';
+      if (ma !== mb) return ma < mb ? -1 : 1;
+      if (ga.priority !== gb.priority) return ga.priority - gb.priority;
+      const da = ga.deadline || '9999', db = gb.deadline || '9999';
+      if (da !== db) return da < db ? -1 : 1;
+      return (a.t.created || 0) - (b.t.created || 0);
+    });
+    const defMin = S.set.defaultEstMin || 30;
+    planPreview('Plan across all goals', applyReality => makePlan(units, S.today, u => {
+      const g = activePids[u.pid];
+      return (msDates[u.pid] && msDates[u.pid][msOf(g, u.t)]) || (g && g.deadline) || addDays(S.today, 13);
+    }, { applyReality }),
+      'Schedules unscheduled tasks across all active goals by nearest milestone, goal priority, and deadline — leaving room for tasks and repeating blocks already on each day. Unestimated tasks count as ' + defMin + 'm.',
+      { multiGoal: true });
   }
   function planOverdueNextWeek() {
     const units = S.units.filter(u => u.open && !u.arch && !u.timed && u.day && u.day < S.today);
     const start = addDays(weekRange(S.today)[1], 1), end = addDays(start, 6);
-    planPreview('Move slipped tasks to next week', makePlan(units, start, () => end), 'Slipped tasks are spread over next week (' + fmtDay(start, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(end, { month: 'short', day: 'numeric' }) + '), within your daily limit.');
+    planPreview('Move slipped tasks to next week', applyReality => makePlan(units, start, () => end, { applyReality, respectDeps: false }),
+      'Slipped tasks are spread over next week (' + fmtDay(start, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(end, { month: 'short', day: 'numeric' }) + '), within your daily limit.',
+      { multiGoal: true });
   }
   function planOverdue() {
     const units = S.units.filter(u => u.open && !u.arch && !u.timed && u.day && u.day < S.today);
     const end = weekRange(S.today)[1];
-    planPreview('Move overdue tasks into this week', makePlan(units, S.today, () => end), 'Overdue tasks are spread over the rest of this week, within your daily limit.');
+    planPreview('Move overdue tasks into this week', applyReality => makePlan(units, S.today, () => end, { applyReality, respectDeps: false }),
+      'Overdue tasks are spread over the rest of this week, within your daily limit.',
+      { multiGoal: true });
   }
 
 
@@ -1248,7 +1560,8 @@
     const needTxt = 'You need <b>' + r(f.need) + ' ' + ul + ' per week</b> from now on.';
     if (!f.projDay) return (f.far ? 'At your real pace this would take more than 10 years. ' : 'Nothing recorded in the last ' + pl(f.win) + '. At this pace you will not reach it. ') + needTxt;
     const d = h(fmtDay(f.projDay, { month: 'short', day: 'numeric', year: 'numeric' }));
-    const pace = 'Your real pace (last ' + pl(f.win) + '): <b>' + r(f.perWeek) + ' ' + ul + ' per week</b>. ';
+    const recentNote = f.weighted && f.recent14Week != null && f.perWeek > 0 && Math.abs(f.recent14Week - f.perWeek) / f.perWeek > 0.15 ? ' (last 2 weeks: <b>' + r(f.recent14Week) + ' ' + ul + '/wk</b>)' : '';
+    const pace = 'Your real pace (last ' + pl(f.win) + '): <b>' + r(f.perWeek) + ' ' + ul + ' per week</b>' + recentNote + '. ';
     if (f.v === 'yes') return 'At your real pace you finish around <b>' + d + '</b>' + (f.late < 0 ? ', ' + pl(-f.late) + ' early' : ', right on the deadline') + '. ' + pace + 'Keep at least <b>' + r(f.need) + '</b> per week.';
     return 'At your real pace you finish around <b>' + d + '</b>, <b>' + pl(f.late) + ' late</b>. On deadline day you would be at ' + f.projPct + '%. ' + pace + needTxt;
   }
@@ -1305,7 +1618,7 @@
     view.innerHTML = '<div class="pg-h"><div class="pg-t"><h2>Goals</h2><div class="small muted">Quarter ' + qr[2] + ': ' + q.length + ' active goal' + (q.length === 1 ? '' : 's') + '</div></div>' +
         '<div class="tiles">' + tile(act.length, 'active', '') + tile(cnt('yes'), 'on course', 'yes') + tile(cnt('risk'), 'at risk', 'risk') + tile(cnt('no'), 'off course', 'no') +
         tile(act.filter(x => !x.st.fc || x.st.fc.v === 'early').length, 'no forecast yet', '') + '</div>' +
-        '<span class="spacer"></span><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
+        '<span class="spacer"></span><button class="btn-text" data-act="plan-all">' + ic('calendar') + ' Plan my week</button><button class="btn-text" data-act="ai-goal">' + ic('sparkles') + ' Plan a goal with AI</button><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div>' +
       (q.length > 3 ? '<div class="card qf alert-card">' + ic('target') + ' <b>' + q.length + ' goals are active this quarter.</b> <span class="danger">That is more than three. Park the ones that can wait, so the others really get done.</span></div>' : '') +
       '<div class="row gl-bar">' + (cats.length ? '<div class="chips"><button class="chipf' + (!S.catFilter ? ' on' : '') + '" data-act="cat-filter" data-c="">All</button>' + cats.map(c => '<button class="chipf' + (S.catFilter === c ? ' on' : '') + '" data-act="cat-filter" data-c="' + h(c) + '">' + h(c) + ' <span class="muted">' + all.filter(x => x.st.g.category === c).length + '</span></button>').join('') + '</div>' : '') +
         '<span class="spacer"></span><button class="chipf' + (S.set.goalsCompact ? ' on' : '') + '" data-act="goals-compact" title="Show tighter cards with the 4 essentials">Compact</button><label class="small muted row" style="gap:8px">Sort by<select id="goal-sort"><option value="attention"' + (S.goalSort === 'attention' ? ' selected' : '') + '>Needs attention first</option><option value="priority"' + (S.goalSort === 'priority' ? ' selected' : '') + '>Priority</option><option value="deadline"' + (S.goalSort === 'deadline' ? ' selected' : '') + '>Deadline</option></select></label></div>' +
@@ -1340,12 +1653,17 @@
     const overdue = u.open && u.day && u.day < S.today;
     const openSubs = u.kind === 'parent' ? u.subs.filter(s => !s.isDone) : [];
     const parentName = t.parentId && S.idx[t.parentId] ? '<span class="muted small">' + h(S.idx[t.parentId].title) + ' › </span>' : '';
+    const bid = u.open && u.pid && g ? blockerOf(g, u.id) : '';
+    const blocker = bid && S.idx[bid] && !S.idx[bid].isDone ? S.idx[bid] : null;
+    const en = u.open && u.pid ? energyOf(u.pid, u.id) : '';
     let s = '<div class="task' + (t.isDone ? ' done' : '') + '">' +
       '<input type="checkbox" data-done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (ro || openSubs.length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '"' + (openSubs.length ? ' title="Finish its subtasks first"' : '') + ' />' +
       '<span class="t">' + parentName + h(t.title) +
         (u.kind === 'parent' ? ' <span class="muted small">(' + (u.subs.length - openSubs.length) + '/' + u.subs.length + ')</span>' : '') +
         (u.open && u.min ? ' <span class="muted small">· ' + fmtMin(u.min) + ' left</span>' : '') +
         (isRepeat(t) ? ' <span class="muted small" title="Repeating task">' + ic('repeat') + '</span>' : '') +
+        (en === 'high' ? '<span class="en-tag high">Deep focus</span>' : en === 'low' ? '<span class="en-tag low">Low energy</span>' : '') +
+        (blocker ? '<span class="dep-tag" title="Finish prerequisite first">' + ic('lock') + ' waiting on ' + h(blocker.title) + '</span>' : '') +
         (overdue ? ' <span class="danger small">overdue</span>' : '') +
         (late && u.open ? ' <span class="warn">' + ic('alert') + ' after deadline</span>' : '') + '</span>';
     if (opts.today) {
@@ -1455,6 +1773,7 @@
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       '<input type="number" id="qa-min" placeholder="min" min="0" step="5" style="width:80px" aria-label="Estimated minutes" />' +
       '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
+      '<select id="qa-en" aria-label="Energy level"><option value="">Any energy</option><option value="high">Deep focus</option><option value="low">Low energy</option></select>' +
       '<button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +
       (API.addTaskRepeatCfg ? '<button class="btn-text" data-act="repeat" data-id="' + h(pid) + '">' + ic('repeat') + ' Repeating block</button>' : '') +
@@ -1498,12 +1817,23 @@
     const todayU = S.units.filter(u => u.day === S.today && !u.arch);
     const mins = dayLoad(S.today), lim = limitFor(S.today);
     const hasOv = !!(S.set.dayLimitOverride && S.set.dayLimitOverride.day === S.today);
+    const gAcc = mins > 0 ? estAccuracy(null) : null;
+    const realMins = gAcc && gAcc.ratio > 1.15 ? Math.round(mins * clamp(gAcc.ratio, 1, 2.0)) : 0;
     const doneN = todayU.filter(u => !u.open).length;
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="danger">' + overdue.length + ' overdue</span>' : '') + streakHtml() + '</div></div>' +
       '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
       '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
-      '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div></div></div>';
+      '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
+      (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
+    const impacts = todayImpactPreview();
+    if (impacts.length) {
+      const impStr = impacts.slice(0, 2).map(x => {
+        if (x.reachesTarget) return '<b>' + h(x.title) + '</b> reaches its target';
+        return '<b>' + h(x.title) + '</b> finishes ' + x.daysGained + ' day' + (x.daysGained === 1 ? '' : 's') + ' earlier (' + h(fmtDay(x.newProjDay, { month: 'short', day: 'numeric' })) + (x.improvedVerdict ? ', back on course' : '') + ')';
+      }).join(' · ');
+      html += '<div class="card impact-bar">' + ic('sparkles') + '<div class="small"><b>If you finish today\'s plan:</b> ' + impStr + '.</div></div>';
+    }
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
@@ -1581,12 +1911,31 @@
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
       const list = todayU.slice().sort((a, b) => (a.open === b.open ? 0 : a.open ? -1 : 1) || ((tm(a) || 9e15) - (tm(b) || 9e15)) || byDayThenCreated(a, b));
       const cur = list.find(u => u.open && tm(u) && tm(u) + Math.max(u.t.timeEstimate || 0, 15 * 60000) > nowTs);
-      list.forEach(u => {
+      const drawTlRow = u => {
         const p = u.pid && projectById(u.pid), w = tm(u) ? new Date(tm(u)) : null, isNow = cur === u && tm(u) <= nowTs;
-        html += '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
+        return '<div class="tl-row' + (u.open ? '' : ' done') + (cur === u ? ' now' : '') + '" style="--gc:' + h(u.pid ? colorOf(u.pid) : '#757575') + '">' +
           '<div class="tl-time">' + (w ? pad(w.getHours()) + ':' + pad(w.getMinutes()) : '<small style="padding-top:3px">any time</small>') + (cur === u ? '<span class="tl-now">' + (isNow ? 'now' : 'next') + '</span>' : '') + '</div>' +
           '<div class="tl-body">' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true }) + '<div class="tl-goal">' + h(p ? p.title : 'No goal') + '</div></div></div>';
-      });
+      };
+      const openUntimed = list.filter(u => u.open && !tm(u));
+      const hasEnergy = openUntimed.some(u => { const en = energyOf(u.pid, u.id); return en === 'high' || en === 'low'; });
+      if (hasEnergy) {
+        const openTimed = list.filter(u => u.open && tm(u));
+        const doneList = list.filter(u => !u.open);
+        if (openTimed.length) {
+          html += '<div class="tl-slot">' + ic('clock') + ' Fixed times</div>' + openTimed.map(drawTlRow).join('');
+        }
+        const slots = PEAK_ORDER[S.set.peakFocus || 'morning'] || PEAK_ORDER.morning;
+        slots.forEach(sl => {
+          const items = openUntimed.filter(u => (energyOf(u.pid, u.id) || 'med') === sl.k);
+          if (items.length) html += '<div class="tl-slot" data-slot="' + sl.slot + '">' + h(sl.label) + '</div>' + items.map(drawTlRow).join('');
+        });
+        if (doneList.length) {
+          html += '<div class="tl-slot">Completed</div>' + doneList.map(drawTlRow).join('');
+        }
+      } else {
+        list.forEach(u => { html += drawTlRow(u); });
+      }
     }
     html += '</div>';
     const weekly = rows.filter(x => x.st.g.measure.type === 'count');
@@ -1645,6 +1994,7 @@
     const groups = {}; uns.forEach(u => (groups[u.pid] = groups[u.pid] || []).push(u));
     let sideBody = '<select id="side-filter" aria-label="Filter unscheduled tasks by goal" style="width:100%;margin-bottom:8px"><option value="">All goals</option>' +
       goalProjects().map(p => '<option value="' + h(p.id) + '"' + (S.sideFilter === p.id ? ' selected' : '') + '>' + h(p.title) + '</option>').join('') + '</select>' +
+      (uns.length ? '<button class="btn-text" data-act="plan-all" style="width:100%;margin-bottom:8px">' + ic('sparkles') + ' Plan my week</button>' : '') +
       '<div class="small muted" style="margin-bottom:8px">' + (nar ? 'Tap a task to give it a day.' : 'Drag onto a day, or click to pick a date.') + '</div>';
     if (!uns.length) sideBody += '<div class="muted small">Nothing unscheduled </div>';
     Object.keys(groups).forEach(pid => { sideBody += '<div class="side-group"><div class="gt"><span class="dot" style="background:' + h(colorOf(pid)) + '"></span>' + h(projectById(pid).title) + '</div>' + groups[pid].map(u => chipHtml(u, null, true)).join('') + '</div>'; });
@@ -1826,7 +2176,10 @@
       '<label class="f">Weekday limit (minutes)<input type="number" id="set-limit" min="0" step="15" value="' + h(S.set.dailyLimitMin) + '" /></label>' +
       '<label class="f">Weekend limit (minutes)<input type="number" id="set-wlimit" min="0" step="15" value="' + h(S.set.weekendLimitMin) + '" /></label>' +
       '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>' +
-      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label></div>' +
+      '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label>' +
+      '<label class="f">Default length for unestimated tasks (min)<input type="number" id="set-defest" min="5" step="5" value="' + h(S.set.defaultEstMin || 30) + '" /></label>' +
+      '<label class="f">Best time for deep focus<select id="set-peak"><option value="morning"' + (S.set.peakFocus === 'morning' ? ' selected' : '') + '>Morning</option><option value="afternoon"' + (S.set.peakFocus === 'afternoon' ? ' selected' : '') + '>Afternoon</option><option value="evening"' + (S.set.peakFocus === 'evening' ? ' selected' : '') + '>Evening</option></select></label></div>' +
+      '<label class="ck" style="margin-top:8px"><input type="checkbox" id="set-realest"' + (S.set.useRealEst ? ' checked' : '') + ' /> Adjust auto-planner times using my real estimate pace</label>' +
       '<p class="small muted set-note">Days planned above the limit turn red, and auto-planning never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
@@ -1893,16 +2246,35 @@
     const u = S.unitById[id]; if (!u) return;
     const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
     const locked = u.arch ? 'This task is archived, so it can no longer be changed.' : u.timed ? 'This task has a fixed time or reminder. Reschedule it in Super Productivity itself.' : '';
+    const curDep = g ? blockerOf(g, id) : '';
+    const curEn = u.pid ? energyOf(u.pid, id) : '';
+    const depOpts = (!u.arch && g) ? (S.unitsBy[u.pid] || []).filter(x => x.id !== id && !x.arch && (x.open || x.id === curDep) && !createsDepCycle(g, id, x.id)) : [];
     openModal('<h3>' + h(t.title) + '</h3><div class="small muted" style="margin-bottom:10px">' + (p ? h(p.title) + ' · ' : '') + (u.day ? 'Scheduled ' + h(fmtDay(u.day)) : 'Not scheduled') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : '') +
       (u.kind === 'parent' ? '<br>Moves the whole task with its ' + u.subs.length + ' subtasks.' : '') + (g && g.deadline ? '<br>Goal deadline: ' + h(fmtDay(g.deadline)) : '') + '</div>' +
       (locked ? '<p class="warn">' + h(locked) + '</p>' :
         '<div class="btns" style="margin-top:0"><button class="btn-primary" data-mv="' + S.today + '">Today</button><button class="btn-primary" data-mv="' + addDays(S.today, 1) + '">Tomorrow</button><button class="btn-text" data-mv="' + addDays(S.today, 7) + '">In a week</button>' + (u.day ? '<button class="btn-text" data-mv="">Unschedule</button>' : '') + '</div>' +
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
+      (!u.arch && g ? '<div class="fields" style="margin-top:10px">' +
+        '<label class="f">Waits for (optional)<select id="mv-dep"><option value="">Nothing (ready now)</option>' + depOpts.map(x => '<option value="' + h(x.id) + '"' + (curDep === x.id ? ' selected' : '') + '>' + h(x.t.title) + (x.open ? '' : ' (done)') + '</option>').join('') + '</select></label>' +
+        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label></div>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
       const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { const v = m.querySelector('#mv-date').value; if (!validDay(v)) { toast('Pick a valid date first.'); return; } closeModal(); scheduleUnit(id, v); };
+      const depEl = m.querySelector('#mv-dep');
+      if (depEl && g) depEl.onchange = async () => {
+        const v = depEl.value;
+        if (v && createsDepCycle(g, id, v)) { toast('That would create a circular dependency.'); depEl.value = curDep; return; }
+        if (v) g.deps[id] = v; else delete g.deps[id];
+        if (await saveGoal(u.pid)) { render(); toast(v ? 'Prerequisite saved.' : 'Prerequisite cleared.'); }
+      };
+      const enEl = m.querySelector('#mv-en');
+      if (enEl && g) enEl.onchange = async () => {
+        const v = enEl.value;
+        if (v) g.taskEnergy[id] = v; else delete g.taskEnergy[id];
+        if (await saveGoal(u.pid)) { render(); toast('Energy tag saved.'); }
+      };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
       m.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => { closeModal(); const sub = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; logTime(sub ? sub.id : id, +b.dataset.lg); }; });
@@ -2089,7 +2461,7 @@
   function recoverOptions(pid) {
     const st = status(pid), g = st.g, ul = unitLabel(g), r = x => Math.round(x * 10) / 10;
     const remaining = Math.max(0, st.total - st.value);
-    const win = 28, rate = valueIn(pid, addDays(S.today, -(win - 1)), S.today) / win; // per day, from real work
+    const win = 28, rate = recentRate(pid, win).rate; // per day, recent-weighted from real work
     const perWeek = rate * 7, daysLeft = st.daysLeft == null ? null : st.daysLeft, out = [];
     // 1. more time
     if (rate > 0 && remaining > 0) {
@@ -2145,7 +2517,7 @@
     const canTick = u => !(u.kind === 'parent' && u.subs.some(x => !x.isDone));
     let ms = 0; goalProjects().forEach(p => { ms += spentMs(p.id, S.today, S.today); });
     const gname = u => { const p = u.pid && projectById(u.pid); return p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' : ''; };
-    const cand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === tomorrow || !u.day || pending.indexOf(u) >= 0)).sort((a, b) => (a.day === tomorrow ? 0 : 1) - (b.day === tomorrow ? 0 : 1) || byDayThenCreated(a, b));
+    const cand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === tomorrow || !u.day || pending.indexOf(u) >= 0)).sort((a, b) => (isBlocked(a.pid, a.id) - isBlocked(b.pid, b.id)) || (a.day === tomorrow ? 0 : 1) - (b.day === tomorrow ? 0 : 1) || byDayThenCreated(a, b));
     openModal('<h3>Close the day</h3><p class="small muted">' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + ' · ' + fmtMin(ms / 60000) + ' recorded · ' + todayU.filter(u => !u.open).length + ' of ' + todayU.length + ' tasks done</p>' +
       (pending.length ? '<h4 style="margin:14px 0 6px">1. What about the open tasks?</h4><div class="cd-list">' + pending.map(u =>
         '<div class="cd-row"><label class="cd-t"><input type="checkbox" data-cd-done="' + h(u.id) + '"' + (canTick(u) ? '' : ' disabled title="Finish its subtasks first"') + ' /> ' + gname(u) + h(u.t.title) + (u.day < S.today ? ' <span class="danger small">overdue</span>' : '') + '</label>' +
@@ -2576,6 +2948,7 @@
     'go-review': () => { S.tab = 'review'; S.reviewAnchor = S.today; render(); },
     log: el => logCount(el.dataset.id, +el.dataset.n),
     'plan-goal': el => planGoal(el.dataset.id),
+    'plan-all': () => planAllGoals(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -2673,13 +3046,18 @@
     'mp-next': () => { const d = new Date(+S.planMonth.slice(0, 4), +S.planMonth.slice(5, 7), 1); S.planMonth = localDay(d).slice(0, 7); render(); },
     'rv-done': async () => { S.set.lastReviewDay = S.today; if (await saveSettings()) { toast('Review saved. See you next week.'); render(); } },
     'save-settings': async () => {
-      const num = (id, d) => { const v = parseInt(document.getElementById(id).value, 10); return isNaN(v) || v < 0 ? d : v; };
+      const num = (id, d) => { const el = document.getElementById(id); const v = el ? parseInt(el.value, 10) : NaN; return isNaN(v) || v < 0 ? d : v; };
       S.set.dailyLimitMin = num('set-limit', 180); S.set.weekendLimitMin = num('set-wlimit', 180); S.set.weekStart = +document.getElementById('set-ws').value === 0 ? 0 : 1;
       const cm = document.getElementById('set-calmode');
       if (cm && ['auto', 'week', 'month'].indexOf(cm.value) >= 0) {
         S.set.calDefaultMode = cm.value;
         S.calMode = (cm.value === 'week' || cm.value === 'month') ? cm.value : null;
       }
+      S.set.defaultEstMin = Math.max(5, num('set-defest', 30));
+      const pk = document.getElementById('set-peak');
+      if (pk && ['morning', 'afternoon', 'evening'].indexOf(pk.value) >= 0) S.set.peakFocus = pk.value;
+      const re = document.getElementById('set-realest');
+      if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
       S.set.reminders = { on: document.getElementById('set-rem').value === '1', morning: tm('set-rem-m', '09:00'), evening: tm('set-rem-e', '20:00') };
       const nonGoals = {};
@@ -2774,9 +3152,9 @@
       if (await saveGoal(pid)) { render(); if (date && g.deadline && date > g.deadline) toast('Heads up: this milestone is after the goal deadline.'); }
     } else if (f.id === 'qa') {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms');
+      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
-      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '' })) {
+      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
     }

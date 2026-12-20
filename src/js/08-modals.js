@@ -40,16 +40,35 @@
     const u = S.unitById[id]; if (!u) return;
     const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
     const locked = u.arch ? 'This task is archived, so it can no longer be changed.' : u.timed ? 'This task has a fixed time or reminder. Reschedule it in Super Productivity itself.' : '';
+    const curDep = g ? blockerOf(g, id) : '';
+    const curEn = u.pid ? energyOf(u.pid, id) : '';
+    const depOpts = (!u.arch && g) ? (S.unitsBy[u.pid] || []).filter(x => x.id !== id && !x.arch && (x.open || x.id === curDep) && !createsDepCycle(g, id, x.id)) : [];
     openModal('<h3>' + h(t.title) + '</h3><div class="small muted" style="margin-bottom:10px">' + (p ? h(p.title) + ' · ' : '') + (u.day ? 'Scheduled ' + h(fmtDay(u.day)) : 'Not scheduled') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : '') +
       (u.kind === 'parent' ? '<br>Moves the whole task with its ' + u.subs.length + ' subtasks.' : '') + (g && g.deadline ? '<br>Goal deadline: ' + h(fmtDay(g.deadline)) : '') + '</div>' +
       (locked ? '<p class="warn">' + h(locked) + '</p>' :
         '<div class="btns" style="margin-top:0"><button class="btn-primary" data-mv="' + S.today + '">Today</button><button class="btn-primary" data-mv="' + addDays(S.today, 1) + '">Tomorrow</button><button class="btn-text" data-mv="' + addDays(S.today, 7) + '">In a week</button>' + (u.day ? '<button class="btn-text" data-mv="">Unschedule</button>' : '') + '</div>' +
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
+      (!u.arch && g ? '<div class="fields" style="margin-top:10px">' +
+        '<label class="f">Waits for (optional)<select id="mv-dep"><option value="">Nothing (ready now)</option>' + depOpts.map(x => '<option value="' + h(x.id) + '"' + (curDep === x.id ? ' selected' : '') + '>' + h(x.t.title) + (x.open ? '' : ' (done)') + '</option>').join('') + '</select></label>' +
+        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label></div>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
       const go = m.querySelector('[data-go]'); if (go) go.onclick = () => { const v = m.querySelector('#mv-date').value; if (!validDay(v)) { toast('Pick a valid date first.'); return; } closeModal(); scheduleUnit(id, v); };
+      const depEl = m.querySelector('#mv-dep');
+      if (depEl && g) depEl.onchange = async () => {
+        const v = depEl.value;
+        if (v && createsDepCycle(g, id, v)) { toast('That would create a circular dependency.'); depEl.value = curDep; return; }
+        if (v) g.deps[id] = v; else delete g.deps[id];
+        if (await saveGoal(u.pid)) { render(); toast(v ? 'Prerequisite saved.' : 'Prerequisite cleared.'); }
+      };
+      const enEl = m.querySelector('#mv-en');
+      if (enEl && g) enEl.onchange = async () => {
+        const v = enEl.value;
+        if (v) g.taskEnergy[id] = v; else delete g.taskEnergy[id];
+        if (await saveGoal(u.pid)) { render(); toast('Energy tag saved.'); }
+      };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
       m.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => { closeModal(); const sub = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; logTime(sub ? sub.id : id, +b.dataset.lg); }; });
@@ -236,7 +255,7 @@
   function recoverOptions(pid) {
     const st = status(pid), g = st.g, ul = unitLabel(g), r = x => Math.round(x * 10) / 10;
     const remaining = Math.max(0, st.total - st.value);
-    const win = 28, rate = valueIn(pid, addDays(S.today, -(win - 1)), S.today) / win; // per day, from real work
+    const win = 28, rate = recentRate(pid, win).rate; // per day, recent-weighted from real work
     const perWeek = rate * 7, daysLeft = st.daysLeft == null ? null : st.daysLeft, out = [];
     // 1. more time
     if (rate > 0 && remaining > 0) {
@@ -292,7 +311,7 @@
     const canTick = u => !(u.kind === 'parent' && u.subs.some(x => !x.isDone));
     let ms = 0; goalProjects().forEach(p => { ms += spentMs(p.id, S.today, S.today); });
     const gname = u => { const p = u.pid && projectById(u.pid); return p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' : ''; };
-    const cand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === tomorrow || !u.day || pending.indexOf(u) >= 0)).sort((a, b) => (a.day === tomorrow ? 0 : 1) - (b.day === tomorrow ? 0 : 1) || byDayThenCreated(a, b));
+    const cand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === tomorrow || !u.day || pending.indexOf(u) >= 0)).sort((a, b) => (isBlocked(a.pid, a.id) - isBlocked(b.pid, b.id)) || (a.day === tomorrow ? 0 : 1) - (b.day === tomorrow ? 0 : 1) || byDayThenCreated(a, b));
     openModal('<h3>Close the day</h3><p class="small muted">' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + ' · ' + fmtMin(ms / 60000) + ' recorded · ' + todayU.filter(u => !u.open).length + ' of ' + todayU.length + ' tasks done</p>' +
       (pending.length ? '<h4 style="margin:14px 0 6px">1. What about the open tasks?</h4><div class="cd-list">' + pending.map(u =>
         '<div class="cd-row"><label class="cd-t"><input type="checkbox" data-cd-done="' + h(u.id) + '"' + (canTick(u) ? '' : ' disabled title="Finish its subtasks first"') + ' /> ' + gname(u) + h(u.t.title) + (u.day < S.today ? ' <span class="danger small">overdue</span>' : '') + '</label>' +
