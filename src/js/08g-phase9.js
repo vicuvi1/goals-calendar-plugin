@@ -250,10 +250,7 @@
       await loadActive(); await loadArchive();
     }
     if (parsed.hasSettings) {
-      S.set = Object.assign({}, DEF_SET, parsed.settings);
-      if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
-      S.set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, S.set.reminders || {});
-      S.set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, S.set.todayView || {});
+      S.set = normalizeSettings(parsed.settings);
       await saveSettings({ skipAutoSync: true });
     }
     let n = 0;

@@ -23,22 +23,8 @@
     catch (e) { S.archOk = false; console.warn('goals-calendar: archive not loaded', e); }
     S.archAt = Date.now();
   }
-  async function loadData() {
-    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
-    S.dataOk = false;
-    const rawSet = await API.loadSyncedData('settings');
-    const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
-    const goals = {}, broken = {};
-    await Promise.all(S.projects.map(async p => {
-      const r = await API.loadSyncedData(goalKey(p.id));
-      if (!r) return;
-      try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
-    }));
-    let migrate = null;
-    if (!rawSet && !Object.keys(goals).length) {
-      const old = await API.loadSyncedData(LEGACY_KEY);
-      if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
-    }
+  function normalizeSettings(raw) {
+    const set = Object.assign({}, DEF_SET, (raw && typeof raw === 'object') ? raw : {});
     if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
     if (!set.nonGoalIds || typeof set.nonGoalIds !== 'object') set.nonGoalIds = {};
     if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
@@ -58,6 +44,24 @@
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
+    return set;
+  }
+  async function loadData() {
+    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
+    S.dataOk = false;
+    const rawSet = await API.loadSyncedData('settings');
+    const set = normalizeSettings(rawSet ? JSON.parse(rawSet) : null);
+    const goals = {}, broken = {};
+    await Promise.all(S.projects.map(async p => {
+      const r = await API.loadSyncedData(goalKey(p.id));
+      if (!r) return;
+      try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
+    }));
+    let migrate = null;
+    if (!rawSet && !Object.keys(goals).length) {
+      const old = await API.loadSyncedData(LEGACY_KEY);
+      if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
+    }
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
       if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; }

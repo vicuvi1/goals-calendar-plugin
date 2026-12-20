@@ -1,6 +1,7 @@
   // ---------- Phase 8: Appearance Themes, Celebration Burst, Quick + FAB, and Mobile Swipe Gestures ----------
   function applyAppearance() {
     const root = document.documentElement;
+    if (IS_STANDALONE) root.dataset.standalone = '1';
     const tm = (S.set && S.set.themeMode) || 'auto';
     if (tm === 'dark') {
       root.dataset.dark = '1';
@@ -23,6 +24,8 @@
       root.style.removeProperty('--pri');
       root.style.removeProperty('--pri-ink');
     }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', root.dataset.dark === '1' ? '#15171c' : (S.set && S.set.accent) || '#2196f3');
   }
 
   function celebrate() {

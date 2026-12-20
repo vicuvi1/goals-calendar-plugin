@@ -124,6 +124,10 @@
       { id: 'act:report', label: 'Monthly report card', hint: 'Summary', run: () => monthlyReportDialog() },
       { id: 'act:aichat', label: 'AI Coach (live chat & Q&A)', hint: 'AI', run: () => aiChatDialog() },
       { id: 'act:aireview', label: 'AI Weekly Review brief', hint: 'AI', run: () => weeklyAiDialog() },
+      { id: 'act:habits', label: 'Daily habits (manage & streaks)', hint: 'Habits', run: () => habitsDialog() },
+      { id: 'act:blueprints', label: 'Starter blueprints (full goal plans)', hint: 'Create', run: () => blueprintsDialog() },
+      { id: 'act:ics', label: 'Export to Google / Apple Calendar (.ics)', hint: 'Calendar', run: () => icsExportDialog() },
+      { id: 'act:sync', label: 'Phone <-> PC Cloud Sync', hint: 'Sync', run: () => cloudSyncDialog() },
       { id: 'act:new', label: 'New goal', hint: 'Create', run: () => newGoalDialog() },
       { id: 'tab:today', label: 'Go to Today', hint: 'Tab', run: () => { S.tab = 'today'; S.openGoalId = null; render(); } },
       { id: 'tab:goals', label: 'Go to Goals', hint: 'Tab', run: () => { S.tab = 'goals'; S.openGoalId = null; render(); } },
@@ -139,13 +143,16 @@
     openModal('<h3>' + ic('search') + ' Quick command</h3>' +
       '<input type="text" id="cmd-in" class="cmd-in" placeholder="Jump, or type: add Mock exam 90m tomorrow #spanish · log 30m spanish" autofocus />' +
       '<div id="cmd-list" class="cmd-list"></div>' +
-      '<div class="small muted" style="margin-top:8px">Tip: press <b>Enter</b> to run the first match, or <b>Esc</b> to close.</div>', m => {
+      '<div class="small muted" style="margin-top:8px">Tip: use <b>&uarr;/&darr;</b> and <b>Enter</b> to run, or <b>Esc</b> to close.</div>', m => {
       const inp = m.querySelector('#cmd-in'), listEl = m.querySelector('#cmd-list');
-      let currentRunners = [];
+      let currentRunners = [], selIdx = 0;
+      const highlight = () => {
+        listEl.querySelectorAll('[data-ci]').forEach(b => b.classList.toggle('on', +b.dataset.ci === selIdx));
+      };
       const draw = () => {
         const q = inp.value.trim(), ql = q.toLowerCase();
         const parsed = parseCommandInput(q);
-        currentRunners = [];
+        currentRunners = []; selIdx = 0;
         let html = '';
         if (parsed && parsed.kind === 'log') {
           currentRunners.push(async () => { closeModal(); await quickLogGoal(parsed.pid, parsed.mins); });
@@ -172,7 +179,9 @@
       };
       inp.oninput = draw;
       inp.onkeydown = e => {
-        if (e.key === 'Enter' && currentRunners[0]) { e.preventDefault(); currentRunners[0](); }
+        if (e.key === 'ArrowDown' && currentRunners.length) { e.preventDefault(); selIdx = (selIdx + 1) % currentRunners.length; highlight(); }
+        else if (e.key === 'ArrowUp' && currentRunners.length) { e.preventDefault(); selIdx = (selIdx - 1 + currentRunners.length) % currentRunners.length; highlight(); }
+        else if (e.key === 'Enter' && currentRunners[selIdx]) { e.preventDefault(); currentRunners[selIdx](); }
       };
       draw();
     });
@@ -206,7 +215,7 @@
     }).join('');
     const ruler = '<div class="tw-ruler"><div class="tw-head"></div><div class="tw-any small muted">Any time</div><div class="tw-slots">' +
       hours.map(hh => '<div class="tw-cell tw-hlbl">' + pad(hh) + ':00</div>').join('') + '</div></div>';
-    return '<div class="tw-grid">' + ruler + dayCols + '</div>';
+    return '<div class="tw-scroll"><div class="tw-grid">' + ruler + dayCols + '</div></div>';
   }
 
   // Monthly Report Card pure summary + modal

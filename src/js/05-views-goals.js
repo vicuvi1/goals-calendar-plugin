@@ -243,6 +243,7 @@
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
+        (typeof API.updateProject === 'function' ? '<label class="f">Goal name<input type="text" id="g-title" maxlength="80" value="' + h(projectById(pid).title) + '" /></label>' : '') +
         '<label class="f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label>' +
         '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -256,8 +257,10 @@
         (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
         (g.mode === 'exam' ? '<label class="f">Target exam grade<input type="number" id="g-exam-tgt" min="1" step="0.5" value="' + h(g.examTarget || 10) + '" /></label>' : '') +
         (g.mode === 'lang' ? '<label class="f">Skills to balance (comma-separated)<input type="text" id="g-skills" value="' + h(goalSkills(g).join(', ')) + '" /></label>' : '') +
-      '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
-      '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
+      '</div>' +
+      (typeof API.updateProject === 'function' ? '<div class="f" style="margin-top:10px"><span class="small" style="font-weight:600">Goal colour</span><div class="swatches" style="margin-top:4px">' + COLORS.map(c => '<button type="button" class="sw' + (colorOf(pid).toLowerCase() === c ? ' on' : '') + '" data-goal-col="' + c + '" style="background:' + c + '" aria-label="Goal colour ' + c + '"></button>').join('') + '</div></div>' : '') +
+      '<label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
+      (typeof API.updateProject !== 'function' ? '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div>' : '') + '</details></div>';
 
     html += '<div class="section card"><h4>' + ic('milestone') + ' Checkpoints (milestones)</h4>' + (!ms.length ? '<div class="muted small" style="margin-bottom:8px">Break the goal into 2 to 5 checkpoints with dates.</div>' : '');
     ms.forEach(m => {

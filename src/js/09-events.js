@@ -145,7 +145,8 @@
     mv: el => scheduleUnit(el.dataset.id, el.dataset.day),
     move: el => moveDialog(el.dataset.id),
     'add-day': el => dayDialog(el.dataset.day, el.dataset.goal || ''),
-    prev: () => shiftCal(-1), next: () => shiftCal(1),
+    prev: () => shiftCal(-1),
+    next: () => shiftCal(1),
     'cal-today': () => { S.calAnchor = S.today; render(); },
     mode: el => { S.calMode = el.dataset.mode; render(); },
     'rv-prev': () => { S.reviewAnchor = addDays(S.reviewAnchor, -7); render(); },
@@ -205,6 +206,21 @@
       await saveSettings();
       return;
     }
+    const gc = e.target.closest('[data-goal-col]');
+    if (gc && view.contains(gc) && S.openGoalId && typeof API.updateProject === 'function') {
+      e.preventDefault();
+      const pid = S.openGoalId, p = projectById(pid), col = gc.dataset.goalCol;
+      if (p && col) {
+        try {
+          await API.updateProject(pid, { theme: Object.assign({}, p.theme || {}, { primary: col }) });
+          p.theme = Object.assign({}, p.theme || {}, { primary: col });
+          S.sig = signature();
+          render();
+          toast('Goal colour updated.');
+        } catch (err) { toast('Could not update colour: ' + errMsg(err)); }
+      }
+      return;
+    }
     if (e.target.closest('input,select,textarea,label,summary')) return;
     const el = e.target.closest('[data-act]'); if (!el || !view.contains(el)) return;
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
@@ -226,6 +242,13 @@
   async function saveGoalFields() {
     const pid = S.openGoalId; if (!pid) return;
     const g = goal(pid), val = id => { const el = document.getElementById(id); return el ? el.value : null; };
+    const titleStr = val('g-title');
+    if (titleStr !== null && titleStr.trim() && typeof API.updateProject === 'function') {
+      const p = projectById(pid), nextTitle = titleStr.trim().slice(0, 80);
+      if (p && p.title !== nextTitle) {
+        try { await API.updateProject(pid, { title: nextTitle }); p.title = nextTitle; S.sig = signature(); } catch (err) { /* ignore */ }
+      }
+    }
     const dl = val('g-deadline'), st = val('g-start');
     if (dl !== null && (dl === '' || validDay(dl))) { if (dl && !g.deadline && !g.startDay && !st) g.startDay = S.today; g.deadline = dl; }
     if (st !== null && (st === '' || validDay(st))) g.startDay = st || g.startDay;
@@ -269,7 +292,7 @@
       await saveSettings();
       return;
     }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
+    if (/^g-(title|deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;

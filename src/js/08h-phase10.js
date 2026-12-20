@@ -78,7 +78,7 @@
     openModal('<h3>' + ic('flame') + ' Daily habits</h3>' +
       '<p class="small muted" style="margin-top:0">Small daily routines stay separate from your task list so Today stays clean.</p>' +
       '<div id="hb-list">' + draw() + '</div>' +
-      '<form id="hb-form" class="card" style="margin-top:10px;background:var(--surf2)">' +
+      '<form id="hb-form" class="card" style="margin-top:10px;background:var(--field)">' +
         '<div class="fields"><label class="f">New daily habit<input type="text" id="hb-title" required placeholder="e.g. 15m Anki flashcards" autofocus /></label>' +
         '<label class="f">Icon<select id="hb-icon">' + HABIT_ICONS.map(ic0 => '<option value="' + h(ic0) + '">' + ic0 + '</option>').join('') + '</select></label>' +
         '<label class="f">Link to goal (optional)<select id="hb-goal"><option value="">No specific goal</option>' + ps.map(p => '<option value="' + h(p.id) + '">' + h(p.title) + '</option>').join('') + '</select></label></div>' +

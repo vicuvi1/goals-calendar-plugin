@@ -160,6 +160,22 @@ async function run() {
   ok('Custom icon appears in Goal Detail header',
     doc2.querySelector('#g-summary h2').textContent.includes('🇪🇸'));
 
+  ok('Standalone mode sets data-standalone="1" on documentElement for native Light/Dark palette',
+    doc2.documentElement.dataset.standalone === '1');
+  const titleIn = doc2.getElementById('g-title');
+  if (titleIn) {
+    titleIn.value = 'Spanish B2 Mastery';
+    titleIn.dispatchEvent(new w2.Event('change', { bubbles: true }));
+    await wait(80);
+  }
+  ok('Inline Goal rename updates header and project title',
+    doc2.querySelector('#g-summary h2').textContent.includes('Spanish B2 Mastery'));
+  const colSw = doc2.querySelector('[data-goal-col="#9c27b0"]');
+  if (colSw) colSw.click();
+  await wait(80);
+  ok('Inline Goal colour swatch updates project theme colour',
+    !!doc2.querySelector('[data-goal-col="#9c27b0"].on'));
+
   // Add milestone & mark it reached -> triggers celebration burst
   doc2.getElementById('ms-new-title').value = 'Pass B1 mock';
   doc2.getElementById('ms-new-date').value = day(14);

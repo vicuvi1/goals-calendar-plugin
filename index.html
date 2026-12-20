@@ -723,6 +723,35 @@
   .lb-bar i { display: block; height: 100%; border-radius: 4px; transition: width .25s ease; }
   .lb-leg { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: .82rem; }
   .lb-it { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* v2.26 UI Polish: Standalone Light/Dark palette, tactile elevation, focus-visible, mobile zero-overflow */
+  :root[data-standalone="1"] { --bg: #f5f7fb; --surface: #ffffff; --card-bg: #ffffff; --text-color: #181d25; --text-color-muted: #5c6675; --line: rgba(15,23,42,.10); --track: rgba(15,23,42,.08); --field: rgba(15,23,42,.04); --hover: rgba(15,23,42,.05); }
+  :root[data-standalone="1"][data-dark="1"] { --bg: #13161c; --surface: #1c2028; --card-bg: #1c2028; --text-color: #eef1f7; --text-color-muted: #98a2b3; --line: rgba(255,255,255,.11); --track: rgba(255,255,255,.08); --field: rgba(255,255,255,.05); --hover: rgba(255,255,255,.07); }
+  body { background: var(--bg, transparent); min-height: 100vh; transition: background-color .18s ease, color .18s ease; }
+  :root[data-dark="0"] .card, :root[data-theme-override="light"] .card { box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 12px rgba(15,23,42,.03); }
+  :focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+  button, input, select, textarea { transition: background-color .14s ease, border-color .14s ease, box-shadow .14s ease, transform .1s ease; }
+  button:active:not(:disabled) { transform: scale(.985); }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  .modal { animation: modalIn .16s cubic-bezier(.2, .8, .2, 1); }
+  .toast { animation: toastIn .18s cubic-bezier(.2, .8, .2, 1); }
+  .tw-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+  .tw-scroll .tw-grid { min-width: 680px; }
+  .gd-grid { grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%), 1fr)); }
+  .rv-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .goals-grid { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+  .plan-list, .cmd-list, .ai-msgs, .sidebar { scrollbar-width: thin; }
+  @media (max-width: 480px) {
+    .wrap { padding: 14px 12px 96px; }
+    .gd .gd-acts { flex-wrap: wrap; }
+    .modal { padding: 16px; border-radius: 14px; }
+    .focus-clock { font-size: 2.75rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .modal, .toast { animation: none; }
+    * { transition-duration: 0.01ms !important; }
+  }
 </style>
 </head>
 <body>
@@ -748,7 +777,7 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.25.0";
+  const VERSION = "2.26.0";
 
 // === 00-standalone.js ===
   // ---------- Phase 8: Standalone Direct Browser Mode (activates ONLY when opened outside Super Productivity) ----------
@@ -1404,22 +1433,8 @@
     catch (e) { S.archOk = false; console.warn('goals-calendar: archive not loaded', e); }
     S.archAt = Date.now();
   }
-  async function loadData() {
-    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
-    S.dataOk = false;
-    const rawSet = await API.loadSyncedData('settings');
-    const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
-    const goals = {}, broken = {};
-    await Promise.all(S.projects.map(async p => {
-      const r = await API.loadSyncedData(goalKey(p.id));
-      if (!r) return;
-      try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
-    }));
-    let migrate = null;
-    if (!rawSet && !Object.keys(goals).length) {
-      const old = await API.loadSyncedData(LEGACY_KEY);
-      if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
-    }
+  function normalizeSettings(raw) {
+    const set = Object.assign({}, DEF_SET, (raw && typeof raw === 'object') ? raw : {});
     if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
     if (!set.nonGoalIds || typeof set.nonGoalIds !== 'object') set.nonGoalIds = {};
     if (!set.dayLimitOverride || typeof set.dayLimitOverride !== 'object') set.dayLimitOverride = null;
@@ -1439,6 +1454,24 @@
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
+    return set;
+  }
+  async function loadData() {
+    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
+    S.dataOk = false;
+    const rawSet = await API.loadSyncedData('settings');
+    const set = normalizeSettings(rawSet ? JSON.parse(rawSet) : null);
+    const goals = {}, broken = {};
+    await Promise.all(S.projects.map(async p => {
+      const r = await API.loadSyncedData(goalKey(p.id));
+      if (!r) return;
+      try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
+    }));
+    let migrate = null;
+    if (!rawSet && !Object.keys(goals).length) {
+      const old = await API.loadSyncedData(LEGACY_KEY);
+      if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
+    }
     S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
     if (migrate) {
       if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; }
@@ -2125,6 +2158,7 @@
       '<div class="card g-hero" style="--gc:' + h(colorOf(pid)) + '"><div id="g-summary">' + summaryHtml(pid) + '</div></div>' +
       '<div class="detail"><div class="d-side"><div class="card"><div id="g-summary2">' + sideSummaryHtml(pid) + '</div></div>' +
       '<div class="card g-set"><details' + (!g.deadline ? ' open' : '') + '><summary>Goal settings</summary><div class="fields">' +
+        (typeof API.updateProject === 'function' ? '<label class="f">Goal name<input type="text" id="g-title" maxlength="80" value="' + h(projectById(pid).title) + '" /></label>' : '') +
         '<label class="f">Deadline<input type="date" id="g-deadline" value="' + h(g.deadline) + '" /></label>' +
         '<label class="f">Started on<input type="date" id="g-start" value="' + h(g.startDay) + '" /></label>' +
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
@@ -2138,8 +2172,10 @@
         (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
         (g.mode === 'exam' ? '<label class="f">Target exam grade<input type="number" id="g-exam-tgt" min="1" step="0.5" value="' + h(g.examTarget || 10) + '" /></label>' : '') +
         (g.mode === 'lang' ? '<label class="f">Skills to balance (comma-separated)<input type="text" id="g-skills" value="' + h(goalSkills(g).join(', ')) + '" /></label>' : '') +
-      '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
-      '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
+      '</div>' +
+      (typeof API.updateProject === 'function' ? '<div class="f" style="margin-top:10px"><span class="small" style="font-weight:600">Goal colour</span><div class="swatches" style="margin-top:4px">' + COLORS.map(c => '<button type="button" class="sw' + (colorOf(pid).toLowerCase() === c ? ' on' : '') + '" data-goal-col="' + c + '" style="background:' + c + '" aria-label="Goal colour ' + c + '"></button>').join('') + '</div></div>' : '') +
+      '<label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
+      (typeof API.updateProject !== 'function' ? '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div>' : '') + '</details></div>';
 
     html += '<div class="section card"><h4>' + ic('milestone') + ' Checkpoints (milestones)</h4>' + (!ms.length ? '<div class="muted small" style="margin-bottom:8px">Break the goal into 2 to 5 checkpoints with dates.</div>' : '');
     ms.forEach(m => {
@@ -2586,7 +2622,7 @@
       '<label class="f">Reminders<select id="set-rem"><option value="1"' + (S.set.reminders.on ? ' selected' : '') + '>On</option><option value="0"' + (!S.set.reminders.on ? ' selected' : '') + '>Off</option></select></label>' +
       '<label class="f">Morning: today\'s plan<input type="time" id="set-rem-m" value="' + h(S.set.reminders.morning) + '" /></label>' +
       '<label class="f">Evening: did I work on my goals?<input type="time" id="set-rem-e" value="' + h(S.set.reminders.evening) + '" /></label></div>' +
-      '<p class="small muted set-note">Reminders appear as a Windows notification and only while the app is running (it can sit minimised). The evening one also tells you when your weekly review is due.</p>' +
+      '<p class="small muted set-note">Reminders appear as a desktop or browser notification while the app is open. The evening one also tells you when your weekly review is due.</p>' +
       '<div class="btns"><button class="btn-text" data-act="test-reminder">Send a test reminder</button></div></div>' +
       '<div class="card"><h4>' + ic('target') + ' Projects tracked as goals</h4>' +
       '<p class="small muted" style="margin:0 0 8px">Untick regular projects (like Chores or Admin) so they stay out of your Goals list and reminders, while their tasks still count toward your daily time limit.</p>' +
@@ -2609,12 +2645,12 @@
       '<label class="f">Theme<select id="set-theme"><option value="auto"' + (S.set.themeMode === 'auto' ? ' selected' : '') + '>Auto (match app / system)</option><option value="light"' + (S.set.themeMode === 'light' ? ' selected' : '') + '>Light</option><option value="dark"' + (S.set.themeMode === 'dark' ? ' selected' : '') + '>Dark</option></select></label></div>' +
       '<div class="f" style="margin-top:8px"><span class="small" style="font-weight:600">Accent colour</span><div class="swatches" style="margin-top:4px"><button type="button" class="sw' + (!S.set.accent ? ' on' : '') + '" data-accent="" style="background:linear-gradient(135deg,#2196f3,#9c27b0)" title="Default" aria-label="Default accent"></button>' +
         COLORS.map(c => '<button type="button" class="sw' + (S.set.accent === c ? ' on' : '') + '" data-accent="' + c + '" style="background:' + c + '" aria-label="Accent ' + c + '"></button>').join('') + '</div></div>' +
-      (IS_STANDALONE ? '<p class="small muted set-note">' + ic('sparkles') + ' Running in <b>Direct Browser Mode</b> — your goals and tasks are stored safely in this browser. Use Backup / Restore to move data between devices or Super Productivity.</p>' : '') + '</div>' +
+      (IS_STANDALONE ? '<p class="small muted set-note">' + ic('sparkles') + ' Running in <b>Direct Browser Mode</b> — your goals and tasks are stored safely in this browser and work offline. Use Cloud Sync or Backup / Restore to share across devices.</p>' : '') + '</div>' +
       '<div class="card"><h4>' + ic('shield') + ' Health and self-check</h4>' +
-      '<p class="small muted" style="margin:0 0 10px">Plugin v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks. Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.</p>' +
+      '<p class="small muted" style="margin:0 0 10px">v' + h(VERSION) + ' · ' + goalProjects().length + ' goals · ' + S.tasks.length + ' active tasks · ' + S.archived.length + ' archived tasks.' + (IS_STANDALONE ? ' Press Ctrl+K anytime for Quick Command.' : ' Tip: bind a keyboard shortcut under Super Productivity → Settings → Keyboard Shortcuts → Plugin Shortcuts.') + '</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="diagnostics">' + ic('shield') + ' Run self-check</button><button class="btn-text" data-act="ai-chat">' + ic('sparkles') + ' AI Coach</button></div></div></div>' +
       '<div class="set-save"><button class="btn-primary" data-act="save-settings">' + ic('check') + ' Save</button>' +
-      '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
+      '<span class="small muted">' + (IS_STANDALONE ? 'All changes save locally in this browser right away, and sync automatically whenever Phone ↔ PC Cloud Sync is connected.' : 'Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.') + '</span></div>';
   }
 
 
@@ -3267,10 +3303,7 @@
           await loadActive(); await loadArchive();
         }
         if (parsed.hasSettings) {
-          S.set = Object.assign({}, DEF_SET, parsed.settings);
-          if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
-          S.set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, S.set.reminders || {});
-          S.set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, S.set.todayView || {});
+          S.set = normalizeSettings(parsed.settings);
           await saveSettings();
         }
         let n = 0;
@@ -3990,6 +4023,10 @@
       { id: 'act:report', label: 'Monthly report card', hint: 'Summary', run: () => monthlyReportDialog() },
       { id: 'act:aichat', label: 'AI Coach (live chat & Q&A)', hint: 'AI', run: () => aiChatDialog() },
       { id: 'act:aireview', label: 'AI Weekly Review brief', hint: 'AI', run: () => weeklyAiDialog() },
+      { id: 'act:habits', label: 'Daily habits (manage & streaks)', hint: 'Habits', run: () => habitsDialog() },
+      { id: 'act:blueprints', label: 'Starter blueprints (full goal plans)', hint: 'Create', run: () => blueprintsDialog() },
+      { id: 'act:ics', label: 'Export to Google / Apple Calendar (.ics)', hint: 'Calendar', run: () => icsExportDialog() },
+      { id: 'act:sync', label: 'Phone <-> PC Cloud Sync', hint: 'Sync', run: () => cloudSyncDialog() },
       { id: 'act:new', label: 'New goal', hint: 'Create', run: () => newGoalDialog() },
       { id: 'tab:today', label: 'Go to Today', hint: 'Tab', run: () => { S.tab = 'today'; S.openGoalId = null; render(); } },
       { id: 'tab:goals', label: 'Go to Goals', hint: 'Tab', run: () => { S.tab = 'goals'; S.openGoalId = null; render(); } },
@@ -4005,13 +4042,16 @@
     openModal('<h3>' + ic('search') + ' Quick command</h3>' +
       '<input type="text" id="cmd-in" class="cmd-in" placeholder="Jump, or type: add Mock exam 90m tomorrow #spanish · log 30m spanish" autofocus />' +
       '<div id="cmd-list" class="cmd-list"></div>' +
-      '<div class="small muted" style="margin-top:8px">Tip: press <b>Enter</b> to run the first match, or <b>Esc</b> to close.</div>', m => {
+      '<div class="small muted" style="margin-top:8px">Tip: use <b>&uarr;/&darr;</b> and <b>Enter</b> to run, or <b>Esc</b> to close.</div>', m => {
       const inp = m.querySelector('#cmd-in'), listEl = m.querySelector('#cmd-list');
-      let currentRunners = [];
+      let currentRunners = [], selIdx = 0;
+      const highlight = () => {
+        listEl.querySelectorAll('[data-ci]').forEach(b => b.classList.toggle('on', +b.dataset.ci === selIdx));
+      };
       const draw = () => {
         const q = inp.value.trim(), ql = q.toLowerCase();
         const parsed = parseCommandInput(q);
-        currentRunners = [];
+        currentRunners = []; selIdx = 0;
         let html = '';
         if (parsed && parsed.kind === 'log') {
           currentRunners.push(async () => { closeModal(); await quickLogGoal(parsed.pid, parsed.mins); });
@@ -4038,7 +4078,9 @@
       };
       inp.oninput = draw;
       inp.onkeydown = e => {
-        if (e.key === 'Enter' && currentRunners[0]) { e.preventDefault(); currentRunners[0](); }
+        if (e.key === 'ArrowDown' && currentRunners.length) { e.preventDefault(); selIdx = (selIdx + 1) % currentRunners.length; highlight(); }
+        else if (e.key === 'ArrowUp' && currentRunners.length) { e.preventDefault(); selIdx = (selIdx - 1 + currentRunners.length) % currentRunners.length; highlight(); }
+        else if (e.key === 'Enter' && currentRunners[selIdx]) { e.preventDefault(); currentRunners[selIdx](); }
       };
       draw();
     });
@@ -4072,7 +4114,7 @@
     }).join('');
     const ruler = '<div class="tw-ruler"><div class="tw-head"></div><div class="tw-any small muted">Any time</div><div class="tw-slots">' +
       hours.map(hh => '<div class="tw-cell tw-hlbl">' + pad(hh) + ':00</div>').join('') + '</div></div>';
-    return '<div class="tw-grid">' + ruler + dayCols + '</div>';
+    return '<div class="tw-scroll"><div class="tw-grid">' + ruler + dayCols + '</div></div>';
   }
 
   // Monthly Report Card pure summary + modal
@@ -4485,6 +4527,7 @@
   // ---------- Phase 8: Appearance Themes, Celebration Burst, Quick + FAB, and Mobile Swipe Gestures ----------
   function applyAppearance() {
     const root = document.documentElement;
+    if (IS_STANDALONE) root.dataset.standalone = '1';
     const tm = (S.set && S.set.themeMode) || 'auto';
     if (tm === 'dark') {
       root.dataset.dark = '1';
@@ -4507,6 +4550,8 @@
       root.style.removeProperty('--pri');
       root.style.removeProperty('--pri-ink');
     }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', root.dataset.dark === '1' ? '#15171c' : (S.set && S.set.accent) || '#2196f3');
   }
 
   function celebrate() {
@@ -4849,10 +4894,7 @@
       await loadActive(); await loadArchive();
     }
     if (parsed.hasSettings) {
-      S.set = Object.assign({}, DEF_SET, parsed.settings);
-      if (!S.set.reviewNotes || typeof S.set.reviewNotes !== 'object') S.set.reviewNotes = {};
-      S.set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, S.set.reminders || {});
-      S.set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, S.set.todayView || {});
+      S.set = normalizeSettings(parsed.settings);
       await saveSettings({ skipAutoSync: true });
     }
     let n = 0;
@@ -5108,7 +5150,7 @@
     openModal('<h3>' + ic('flame') + ' Daily habits</h3>' +
       '<p class="small muted" style="margin-top:0">Small daily routines stay separate from your task list so Today stays clean.</p>' +
       '<div id="hb-list">' + draw() + '</div>' +
-      '<form id="hb-form" class="card" style="margin-top:10px;background:var(--surf2)">' +
+      '<form id="hb-form" class="card" style="margin-top:10px;background:var(--field)">' +
         '<div class="fields"><label class="f">New daily habit<input type="text" id="hb-title" required placeholder="e.g. 15m Anki flashcards" autofocus /></label>' +
         '<label class="f">Icon<select id="hb-icon">' + HABIT_ICONS.map(ic0 => '<option value="' + h(ic0) + '">' + ic0 + '</option>').join('') + '</select></label>' +
         '<label class="f">Link to goal (optional)<select id="hb-goal"><option value="">No specific goal</option>' + ps.map(p => '<option value="' + h(p.id) + '">' + h(p.title) + '</option>').join('') + '</select></label></div>' +
@@ -5696,7 +5738,8 @@
     mv: el => scheduleUnit(el.dataset.id, el.dataset.day),
     move: el => moveDialog(el.dataset.id),
     'add-day': el => dayDialog(el.dataset.day, el.dataset.goal || ''),
-    prev: () => shiftCal(-1), next: () => shiftCal(1),
+    prev: () => shiftCal(-1),
+    next: () => shiftCal(1),
     'cal-today': () => { S.calAnchor = S.today; render(); },
     mode: el => { S.calMode = el.dataset.mode; render(); },
     'rv-prev': () => { S.reviewAnchor = addDays(S.reviewAnchor, -7); render(); },
@@ -5756,6 +5799,21 @@
       await saveSettings();
       return;
     }
+    const gc = e.target.closest('[data-goal-col]');
+    if (gc && view.contains(gc) && S.openGoalId && typeof API.updateProject === 'function') {
+      e.preventDefault();
+      const pid = S.openGoalId, p = projectById(pid), col = gc.dataset.goalCol;
+      if (p && col) {
+        try {
+          await API.updateProject(pid, { theme: Object.assign({}, p.theme || {}, { primary: col }) });
+          p.theme = Object.assign({}, p.theme || {}, { primary: col });
+          S.sig = signature();
+          render();
+          toast('Goal colour updated.');
+        } catch (err) { toast('Could not update colour: ' + errMsg(err)); }
+      }
+      return;
+    }
     if (e.target.closest('input,select,textarea,label,summary')) return;
     const el = e.target.closest('[data-act]'); if (!el || !view.contains(el)) return;
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
@@ -5777,6 +5835,13 @@
   async function saveGoalFields() {
     const pid = S.openGoalId; if (!pid) return;
     const g = goal(pid), val = id => { const el = document.getElementById(id); return el ? el.value : null; };
+    const titleStr = val('g-title');
+    if (titleStr !== null && titleStr.trim() && typeof API.updateProject === 'function') {
+      const p = projectById(pid), nextTitle = titleStr.trim().slice(0, 80);
+      if (p && p.title !== nextTitle) {
+        try { await API.updateProject(pid, { title: nextTitle }); p.title = nextTitle; S.sig = signature(); } catch (err) { /* ignore */ }
+      }
+    }
     const dl = val('g-deadline'), st = val('g-start');
     if (dl !== null && (dl === '' || validDay(dl))) { if (dl && !g.deadline && !g.startDay && !st) g.startDay = S.today; g.deadline = dl; }
     if (st !== null && (st === '' || validDay(st))) g.startDay = st || g.startDay;
@@ -5820,7 +5885,7 @@
       await saveSettings();
       return;
     }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
+    if (/^g-(title|deadline|start|why|total|unit|weekly|type|pri|cat|icon|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;

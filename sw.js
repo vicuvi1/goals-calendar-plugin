@@ -1,5 +1,5 @@
 // Offline Service Worker for Goals & Calendar Direct Browser Mode (PWA)
-const CACHE = 'gc-pwa-v2.25.0';
+const CACHE = 'gc-pwa-v2.26.0';
 const ASSETS = ['./', './index.html', './app.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
