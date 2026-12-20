@@ -122,6 +122,8 @@
       { id: 'act:close', label: 'Close the day', hint: 'Evening ritual', run: () => closeDayDialog() },
       { id: 'act:shield', label: 'Streak shield', hint: 'Protect rest day', run: () => shieldDialog() },
       { id: 'act:report', label: 'Monthly report card', hint: 'Summary', run: () => monthlyReportDialog() },
+      { id: 'act:aichat', label: 'AI Coach (live chat & Q&A)', hint: 'AI', run: () => aiChatDialog() },
+      { id: 'act:aireview', label: 'AI Weekly Review brief', hint: 'AI', run: () => weeklyAiDialog() },
       { id: 'act:new', label: 'New goal', hint: 'Create', run: () => newGoalDialog() },
       { id: 'tab:today', label: 'Go to Today', hint: 'Tab', run: () => { S.tab = 'today'; S.openGoalId = null; render(); } },
       { id: 'tab:goals', label: 'Go to Goals', hint: 'Tab', run: () => { S.tab = 'goals'; S.openGoalId = null; render(); } },

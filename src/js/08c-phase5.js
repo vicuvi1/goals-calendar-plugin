@@ -212,6 +212,7 @@
       '<p class="small muted" style="margin-top:0"><b>' + h(u.t.title) + '</b> has been moved forward <b>' + cnt + ' times</b>. Usually that means it feels too big, unclear, or not actually important right now. Pick one clean move:</p>' +
       '<div class="gm-grid">' +
         '<button class="btn-primary" data-un="shrink">' + ic('bolt') + ' Shrink it: create a 15m starter step for today</button>' +
+        '<button class="btn-text" data-un="breakdown">' + ic('sparkles') + ' Break down into 4–6 small steps</button>' +
         '<button class="btn-text" data-un="drop">' + ic('inbox') + ' Move back to backlog (clear its date)</button>' +
         (u.pid ? '<button class="btn-text" data-un="park">' + ic('clock') + ' Park "' + h(p ? p.title : 'this goal') + '" for now</button>' : '') +
         '<button class="btn-text" data-un="reset">Keep it and reset the nudge</button></div>' +
@@ -221,6 +222,7 @@
         b.onclick = async () => {
           const k = b.dataset.un;
           closeModal();
+          if (k === 'breakdown') { breakdownTaskDialog(id); return; }
           if (k === 'shrink') {
             await createTask({ title: 'First 15 min: ' + u.t.title, projectId: u.pid, minutes: 15, dueDay: S.today, quiet: true });
             if (S.set.postponeCounts) delete S.set.postponeCounts[id];

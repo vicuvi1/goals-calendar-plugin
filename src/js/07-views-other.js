@@ -85,6 +85,7 @@
     const overdue = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today);
     let html = '<div class="row cal-head"><button class="btn-text ib" data-act="rv-prev" aria-label="Previous week">' + ic('left') + '</button><button class="btn-text" data-act="rv-today">This week</button><button class="btn-text ib" data-act="rv-next" aria-label="Next week">' + ic('right') + '</button>' +
       '<h3>' + h(fmtDay(wr[0], { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(wr[1], { month: 'short', day: 'numeric' })) + '</h3><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="ai-review">' + ic('sparkles') + ' AI review</button>' +
       '<button class="btn-text" data-act="month-report">' + ic('chart') + ' Monthly report</button>' +
       (isCur ? '<button class="btn-primary" data-act="rv-done">' + ic('check') + ' Review done</button>' : '') + '</div>';
     if (!ps.length) { view.innerHTML = html + '<div class="state muted">No active goals to review yet.</div>'; return; }
