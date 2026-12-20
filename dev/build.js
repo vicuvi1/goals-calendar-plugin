@@ -114,9 +114,16 @@ function build() {
     console.log('Verified single-file index.html (v' + manifest.version + ')');
   }
 
-  // Also syntax-check plugin.js
+  // Also syntax-check plugin.js and keep sw.js cache version in sync
   const pluginSrc = fs.readFileSync(path.join(root, 'plugin.js'), 'utf8');
   new Function('PluginAPI', 'module', 'localStorage', pluginSrc);
+  const swPath = path.join(root, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    let swSrc = fs.readFileSync(swPath, 'utf8');
+    const nextSw = swSrc.replace(/const CACHE = 'gc-pwa-v[^']*';/, "const CACHE = 'gc-pwa-v" + manifest.version + "';");
+    if (nextSw !== swSrc) fs.writeFileSync(swPath, nextSw, 'utf8');
+    new Function('self', 'caches', 'fetch', 'URL', nextSw);
+  }
 
   if (!noZip) {
     const zipFiles = ['manifest.json', 'plugin.js', 'index.html', 'icon.svg'];

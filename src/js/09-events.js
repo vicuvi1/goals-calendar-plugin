@@ -45,6 +45,9 @@
     'ai-review': () => weeklyAiDialog(),
     'ai-chat': () => aiChatDialog(),
     breakdown: el => breakdownTaskDialog(el.dataset.id),
+    'ics-export': () => icsExportDialog(),
+    'cloud-sync': () => cloudSyncDialog(),
+    'install-pwa': () => installPwa(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -360,6 +363,7 @@
     render();
     if (hooked) return; hooked = true;
     bindSwipeGestures();
+    initPwa();
     const reg = (name, fn) => { try { const r = API.registerHook(name, fn); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not on this host version */ } };
     reg('dataChanged', () => scheduleRefresh());
     reg('anyTaskUpdate', () => scheduleRefresh());

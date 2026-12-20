@@ -72,6 +72,7 @@
     view.innerHTML = '<div class="cal-layout">' + side + '<div>' +
       '<div class="row cal-head"><button class="btn-text ib" data-act="prev" aria-label="Previous">' + ic('left') + '</button><button class="btn-text" data-act="cal-today">Today</button><button class="btn-text ib" data-act="next" aria-label="Next">' + ic('right') + '</button>' +
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="ics-export" title="Export deadlines, tasks, and repeating blocks to Google or Apple Calendar">' + ic('download') + ' Export .ics</button>' +
       '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
       '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button>' +
       '<button class="' + (S.calMode === 'timeweek' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="timeweek">Hours</button></div></div>' + gridOut +
@@ -240,10 +241,19 @@
       '<p class="small muted" style="margin:0 0 8px">Untick regular projects (like Chores or Admin) so they stay out of your Goals list and reminders, while their tasks still count toward your daily time limit.</p>' +
       (allProjs.length ? '<div class="proj-list">' + allProjs.map(p => '<label class="ck"><input type="checkbox" data-goal-proj="' + h(p.id) + '"' + (!isNonGoal(p.id) ? ' checked' : '') + ' /> <span class="dot" style="background:' + h(colorOf(p.id)) + '"></span> <span>' + h(p.title) + '</span></label>').join('') + '</div>' : '<div class="small muted">No projects yet.</div>') + '</div>' +
       '<div class="card"><h4>' + ic('download') + ' Backup and export</h4>' +
-      '<p class="small muted" style="margin:0 0 10px">Save a copy of all your goal settings, milestones, logs and review notes as one file, or export a readable Markdown progress summary.</p>' +
+      '<p class="small muted" style="margin:0 0 10px">Save a copy of all your goal settings, milestones, logs and review notes as one file, export a Markdown summary, or export an .ics file for Google / Apple Calendar.</p>' +
       '<div class="btns" style="margin-top:0"><button class="btn-text" data-act="backup-export">' + ic('download') + ' Download backup</button>' +
       '<button class="btn-text" data-act="backup-restore">' + ic('upload') + ' Restore backup</button>' +
-      '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button></div></div>' +
+      '<button class="btn-text" data-act="md-export">' + ic('list') + ' Markdown summary</button>' +
+      '<button class="btn-text" data-act="ics-export">' + ic('calendar') + ' Calendar (.ics)</button></div></div>' +
+      '<div class="card"><h4>' + ic('cloud') + ' Phone app &amp; Cloud Sync</h4>' +
+      (() => {
+        const sc = loadSyncCfg();
+        const synced = !!(sc.token && sc.gistId);
+        return '<p class="small muted" style="margin:0 0 10px">' + (synced ? 'Connected to your private cloud vault' + (sc.lastSyncAt ? ' (last synced ' + h(new Date(sc.lastSyncAt).toLocaleString()) + ')' : '') + '.' : 'Keep your phone and laptop automatically in sync using a free private GitHub Gist, or install this page onto your phone home screen for offline use.') + '</p>' +
+          '<div class="btns" style="margin-top:0"><button class="btn-primary" data-act="cloud-sync">' + ic('cloud') + (synced ? ' Manage cloud sync' : ' Set up Cloud Sync') + '</button>' +
+          '<button class="btn-text" data-act="install-pwa">' + ic('download') + ' Install on phone / PC</button></div>';
+      })() + '</div>' +
       '<div class="card"><h4>' + ic('sliders') + ' Appearance &amp; theme</h4><div class="fields">' +
       '<label class="f">Theme<select id="set-theme"><option value="auto"' + (S.set.themeMode === 'auto' ? ' selected' : '') + '>Auto (match app / system)</option><option value="light"' + (S.set.themeMode === 'light' ? ' selected' : '') + '>Light</option><option value="dark"' + (S.set.themeMode === 'dark' ? ' selected' : '') + '>Dark</option></select></label></div>' +
       '<div class="f" style="margin-top:8px"><span class="small" style="font-weight:600">Accent colour</span><div class="swatches" style="margin-top:4px"><button type="button" class="sw' + (!S.set.accent ? ' on' : '') + '" data-accent="" style="background:linear-gradient(135deg,#2196f3,#9c27b0)" title="Default" aria-label="Default accent"></button>' +

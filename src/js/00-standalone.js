@@ -13,7 +13,8 @@
       } catch (e) { /* fresh */ }
       return { projects: [{ id: 'INBOX_PROJECT', title: 'Inbox', theme: {} }], tasks: [], archived: [], repeatCfgs: [] };
     };
-    const saveDb = db => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { /* quota */ } };
+    const touchUpd = () => { try { localStorage.setItem('gc_web_updated_at', new Date().toISOString()); } catch (e) { /* ignore */ } };
+    const saveDb = db => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); touchUpd(); } catch (e) { /* quota */ } };
     const mkId = p => p + '_' + Math.random().toString(36).slice(2, 9);
 
     window.PluginAPI = {
@@ -81,6 +82,7 @@
         try {
           if (!json) localStorage.removeItem(SYNC_PREFIX + key);
           else localStorage.setItem(SYNC_PREFIX + key, String(json));
+          touchUpd();
         } catch (e) { /* storage blocked */ }
       },
       listSyncedDataKeys: async prefix => {

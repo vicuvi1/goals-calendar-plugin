@@ -68,11 +68,15 @@
       for (const pid of Object.keys(S.goals)) await saveGoal(pid);
     }
   }
-  async function saveSettings() {
+  async function saveSettings(opts) {
     if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
-    try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    try {
+      await API.persistDataSynced(JSON.stringify(S.set), 'settings');
+      if (!(opts && opts.skipAutoSync) && typeof scheduleAutoSync === 'function') scheduleAutoSync();
+      return true;
+    } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
-  async function saveGoal(pid) {
+  async function saveGoal(pid, opts) {
     if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
     const g = goal(pid);
     if (S.archOk) {
@@ -81,7 +85,11 @@
       Object.keys(g.taskEnergy || {}).forEach(id => { if (!S.idx[id] || ['high', 'med', 'low'].indexOf(g.taskEnergy[id]) < 0) delete g.taskEnergy[id]; });
       Object.keys(g.taskSkill || {}).forEach(id => { if (!S.idx[id] || !g.taskSkill[id]) delete g.taskSkill[id]; });
     }
-    try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+    try {
+      await API.persistDataSynced(JSON.stringify(g), goalKey(pid));
+      if (!(opts && opts.skipAutoSync) && typeof scheduleAutoSync === 'function') scheduleAutoSync();
+      return true;
+    } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
   function signature() {
     return JSON.stringify([S.today, S.archived.length, S.repeatCfgs.length,
@@ -121,11 +129,13 @@
       } catch (e) { console.warn('goals-calendar: refresh failed', e); }
     }, 500);
   }
-  async function hardReload() {
-    await reloadTasks(true); S.sig = signature(); render();
+  async function hardReload(withData) {
+    await reloadTasks(true);
+    if (withData) { await loadData(); buildIndex(); }
+    S.sig = signature(); render();
   }
   window.__gcTest = {
-    reload: () => hardReload(),
+    reload: withData => hardReload(withData),
     status: pid => status(pid),
     streak: () => streak(),
     skillBreakdown: pid => skillBreakdown(pid),
@@ -137,6 +147,11 @@
     weeklyAiBrief: () => weeklyAiBrief(),
     parseAiAdjustments: raw => parseAiAdjustments(raw),
     parseBreakdownSteps: raw => parseBreakdownSteps(raw),
+    buildIcsExport: opts => buildIcsExport(opts),
+    encodePairCode: (t, g) => encodePairCode(t, g),
+    decodePairCode: raw => decodePairCode(raw),
+    pushCloudSync: () => pushCloudSync(),
+    pullCloudSync: opts => pullCloudSync(opts),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),

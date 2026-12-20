@@ -1,0 +1,19 @@
+{
+  "name": "Goals & Calendar",
+  "short_name": "Goals",
+  "description": "Personal goals with real-pace forecasts, daily focus, habits, and calendar scheduling.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#2196f3",
+  "background_color": "#fafafa",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
