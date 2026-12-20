@@ -611,3 +611,10 @@
   .fu-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
   .fu-row:first-of-type { border-top: none; margin-top: 6px; }
   .sh-btn { font-size: .76rem; padding: 1px 8px; min-height: 22px; margin-left: 6px; vertical-align: 1px; }
+  .modal.focus-modal { max-width: 560px; padding: 26px; border-top: 5px solid var(--gc, var(--pri)); }
+  .focus-goal { display: flex; align-items: center; gap: 7px; font-size: .86rem; margin-top: 10px; }
+  .focus-title { font-size: 1.45rem; text-align: center; margin: 16px 0 8px; line-height: 1.25; }
+  .focus-clock { font-size: 3.4rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; margin: 8px 0 6px; color: var(--gc, var(--pri)); }
+  .focus-dump { display: flex; gap: 8px; margin-top: 16px; }
+  .focus-dump input { flex: 1; }
+  .stuck-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); margin-left: 6px; cursor: pointer; border: none; min-height: 22px; }

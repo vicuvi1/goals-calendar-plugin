@@ -151,6 +151,7 @@
     const bid = u.open && u.pid && g ? blockerOf(g, u.id) : '';
     const blocker = bid && S.idx[bid] && !S.idx[bid].isDone ? S.idx[bid] : null;
     const en = u.open && u.pid ? energyOf(u.pid, u.id) : '';
+    const stuckN = u.open ? postponeCount(u.id) : 0;
     let s = '<div class="task' + (t.isDone ? ' done' : '') + '">' +
       '<input type="checkbox" data-done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (ro || openSubs.length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '"' + (openSubs.length ? ' title="Finish its subtasks first"' : '') + ' />' +
       '<span class="t">' + parentName + h(t.title) +
@@ -159,9 +160,11 @@
         (isRepeat(t) ? ' <span class="muted small" title="Repeating task">' + ic('repeat') + '</span>' : '') +
         (en === 'high' ? '<span class="en-tag high">Deep focus</span>' : en === 'low' ? '<span class="en-tag low">Low energy</span>' : '') +
         (blocker ? '<span class="dep-tag" title="Finish prerequisite first">' + ic('lock') + ' waiting on ' + h(blocker.title) + '</span>' : '') +
+        (stuckN >= 3 ? '<button type="button" class="stuck-tag" data-act="unstick" data-id="' + h(u.id) + '" title="Moved forward ' + stuckN + ' times — click to unstick">pushed ' + stuckN + '× · Unstick</button>' : '') +
         (overdue ? ' <span class="danger small">overdue</span>' : '') +
         (late && u.open ? ' <span class="warn">' + ic('alert') + ' after deadline</span>' : '') + '</span>';
     if (opts.today) {
+      if (u.open && !ro) s += '<button class="btn-text ib" data-act="focus" data-id="' + h(u.id) + '" aria-label="Focus on ' + h(t.title) + '" title="Focus on ONE thing">' + ic('target') + '</button>';
       if (u.open && !ro && API.startTracking) s += '<button class="btn-text ib" data-act="track" data-id="' + h(openSubs[0] ? openSubs[0].id : t.id) + '" aria-label="Start timer for ' + h(t.title) + '">' + ic('play') + '</button>';
       if (u.open && !ro && !u.timed) s += (opts.overdue ? '<button class="btn-primary ib" data-act="mv" data-id="' + h(u.id) + '" data-day="' + S.today + '">Today</button>' : '') +
         '<button class="btn-text ib" data-act="mv" data-id="' + h(u.id) + '" data-day="' + addDays(S.today, 1) + '">Tomorrow</button>' +

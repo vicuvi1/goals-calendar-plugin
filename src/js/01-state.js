@@ -8,6 +8,7 @@
     nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
     streakShieldsPerMonth: 2, shieldDays: {},
+    lastCheckInDay: '', postponeCounts: {},
   };
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
   const JOB_STAGES = [

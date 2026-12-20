@@ -20,12 +20,25 @@
         }
       }
     }
+    const oldDay = u.day;
     try {
       await API.updateTask(u.id, { dueDay: day || null });
       u.t.dueDay = day || null; buildIndex(); S.sig = signature();
+      let stuckN = 0;
+      if (!quiet && oldDay && day && day > oldDay && day > S.today) {
+        S.set.postponeCounts = S.set.postponeCounts || {};
+        stuckN = (S.set.postponeCounts[u.id] || 0) + 1;
+        S.set.postponeCounts[u.id] = stuckN;
+        if (S.dataOk) saveSettings();
+      }
       if (!quiet) {
         render();
-        if (day) { const m = dayLoad(day); if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.'); }
+        if (stuckN >= 3) {
+          toast('You\'ve pushed "' + u.t.title + '" forward ' + stuckN + ' times. Want to break it down?', { label: 'Unstick it', fn: () => procrastinationDialog(u.id) });
+        } else if (day) {
+          const m = dayLoad(day);
+          if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.');
+        }
       }
       return true;
     } catch (e) { toast('Could not reschedule: ' + errMsg(e)); return false; }
@@ -33,8 +46,15 @@
   async function setDone(id, isDone) {
     const t = S.idx[id]; if (!t) return;
     if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return; }
-    try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); }
-    catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
+    try {
+      await API.updateTask(id, { isDone: isDone });
+      t.isDone = isDone;
+      if (isDone) {
+        t.doneOn = Date.now();
+        if (S.set.postponeCounts && S.set.postponeCounts[id]) { delete S.set.postponeCounts[id]; if (S.dataOk) saveSettings(); }
+      }
+      buildIndex(); S.sig = signature(); render();
+    } catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
   }
   async function logTime(id, minutes) {
     const t = S.idx[id]; if (!t) return;

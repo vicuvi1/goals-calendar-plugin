@@ -49,6 +49,8 @@
     if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
     set.streakShieldsPerMonth = isFinite(+set.streakShieldsPerMonth) && +set.streakShieldsPerMonth >= 0 ? Math.min(10, Math.round(+set.streakShieldsPerMonth)) : 2;
     if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
+    if (typeof set.lastCheckInDay !== 'string') set.lastCheckInDay = '';
+    if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -126,6 +128,7 @@
     streak: () => streak(),
     skillBreakdown: pid => skillBreakdown(pid),
     dueFollowUps: () => dueFollowUps(),
+    rescueSplit: avail => rescueSplit(avail),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),

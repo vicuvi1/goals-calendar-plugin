@@ -618,6 +618,13 @@
   .fu-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
   .fu-row:first-of-type { border-top: none; margin-top: 6px; }
   .sh-btn { font-size: .76rem; padding: 1px 8px; min-height: 22px; margin-left: 6px; vertical-align: 1px; }
+  .modal.focus-modal { max-width: 560px; padding: 26px; border-top: 5px solid var(--gc, var(--pri)); }
+  .focus-goal { display: flex; align-items: center; gap: 7px; font-size: .86rem; margin-top: 10px; }
+  .focus-title { font-size: 1.45rem; text-align: center; margin: 16px 0 8px; line-height: 1.25; }
+  .focus-clock { font-size: 3.4rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; margin: 8px 0 6px; color: var(--gc, var(--pri)); }
+  .focus-dump { display: flex; gap: 8px; margin-top: 16px; }
+  .focus-dump input { flex: 1; }
+  .stuck-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); margin-left: 6px; cursor: pointer; border: none; min-height: 22px; }
 </style>
 </head>
 <body>
@@ -640,7 +647,7 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.18.0";
+  const VERSION = "2.19.0";
 
 // === 01-state.js ===
   const API = window.PluginAPI;
@@ -653,6 +660,7 @@
     nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
     streakShieldsPerMonth: 2, shieldDays: {},
+    lastCheckInDay: '', postponeCounts: {},
   };
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
   const JOB_STAGES = [
@@ -1205,6 +1213,8 @@
     if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
     set.streakShieldsPerMonth = isFinite(+set.streakShieldsPerMonth) && +set.streakShieldsPerMonth >= 0 ? Math.min(10, Math.round(+set.streakShieldsPerMonth)) : 2;
     if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
+    if (typeof set.lastCheckInDay !== 'string') set.lastCheckInDay = '';
+    if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -1282,6 +1292,7 @@
     streak: () => streak(),
     skillBreakdown: pid => skillBreakdown(pid),
     dueFollowUps: () => dueFollowUps(),
+    rescueSplit: avail => rescueSplit(avail),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),
@@ -1314,12 +1325,25 @@
         }
       }
     }
+    const oldDay = u.day;
     try {
       await API.updateTask(u.id, { dueDay: day || null });
       u.t.dueDay = day || null; buildIndex(); S.sig = signature();
+      let stuckN = 0;
+      if (!quiet && oldDay && day && day > oldDay && day > S.today) {
+        S.set.postponeCounts = S.set.postponeCounts || {};
+        stuckN = (S.set.postponeCounts[u.id] || 0) + 1;
+        S.set.postponeCounts[u.id] = stuckN;
+        if (S.dataOk) saveSettings();
+      }
       if (!quiet) {
         render();
-        if (day) { const m = dayLoad(day); if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.'); }
+        if (stuckN >= 3) {
+          toast('You\'ve pushed "' + u.t.title + '" forward ' + stuckN + ' times. Want to break it down?', { label: 'Unstick it', fn: () => procrastinationDialog(u.id) });
+        } else if (day) {
+          const m = dayLoad(day);
+          if (m > limitFor(day)) toast(fmtDay(day) + ' is now at ' + fmtMin(m) + ', above your ' + fmtMin(limitFor(day)) + ' limit.');
+        }
       }
       return true;
     } catch (e) { toast('Could not reschedule: ' + errMsg(e)); return false; }
@@ -1327,8 +1351,15 @@
   async function setDone(id, isDone) {
     const t = S.idx[id]; if (!t) return;
     if (t._arch) { toast('This task is archived and can no longer be changed.'); render(); return; }
-    try { await API.updateTask(id, { isDone: isDone }); t.isDone = isDone; if (isDone) t.doneOn = Date.now(); buildIndex(); S.sig = signature(); render(); }
-    catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
+    try {
+      await API.updateTask(id, { isDone: isDone });
+      t.isDone = isDone;
+      if (isDone) {
+        t.doneOn = Date.now();
+        if (S.set.postponeCounts && S.set.postponeCounts[id]) { delete S.set.postponeCounts[id]; if (S.dataOk) saveSettings(); }
+      }
+      buildIndex(); S.sig = signature(); render();
+    } catch (e) { toast('Could not update the task: ' + errMsg(e)); render(); }
   }
   async function logTime(id, minutes) {
     const t = S.idx[id]; if (!t) return;
@@ -1752,6 +1783,7 @@
     const bid = u.open && u.pid && g ? blockerOf(g, u.id) : '';
     const blocker = bid && S.idx[bid] && !S.idx[bid].isDone ? S.idx[bid] : null;
     const en = u.open && u.pid ? energyOf(u.pid, u.id) : '';
+    const stuckN = u.open ? postponeCount(u.id) : 0;
     let s = '<div class="task' + (t.isDone ? ' done' : '') + '">' +
       '<input type="checkbox" data-done="' + h(t.id) + '"' + (t.isDone ? ' checked' : '') + (ro || openSubs.length ? ' disabled' : '') + ' aria-label="Done: ' + h(t.title) + '"' + (openSubs.length ? ' title="Finish its subtasks first"' : '') + ' />' +
       '<span class="t">' + parentName + h(t.title) +
@@ -1760,9 +1792,11 @@
         (isRepeat(t) ? ' <span class="muted small" title="Repeating task">' + ic('repeat') + '</span>' : '') +
         (en === 'high' ? '<span class="en-tag high">Deep focus</span>' : en === 'low' ? '<span class="en-tag low">Low energy</span>' : '') +
         (blocker ? '<span class="dep-tag" title="Finish prerequisite first">' + ic('lock') + ' waiting on ' + h(blocker.title) + '</span>' : '') +
+        (stuckN >= 3 ? '<button type="button" class="stuck-tag" data-act="unstick" data-id="' + h(u.id) + '" title="Moved forward ' + stuckN + ' times — click to unstick">pushed ' + stuckN + '× · Unstick</button>' : '') +
         (overdue ? ' <span class="danger small">overdue</span>' : '') +
         (late && u.open ? ' <span class="warn">' + ic('alert') + ' after deadline</span>' : '') + '</span>';
     if (opts.today) {
+      if (u.open && !ro) s += '<button class="btn-text ib" data-act="focus" data-id="' + h(u.id) + '" aria-label="Focus on ' + h(t.title) + '" title="Focus on ONE thing">' + ic('target') + '</button>';
       if (u.open && !ro && API.startTracking) s += '<button class="btn-text ib" data-act="track" data-id="' + h(openSubs[0] ? openSubs[0].id : t.id) + '" aria-label="Start timer for ' + h(t.title) + '">' + ic('play') + '</button>';
       if (u.open && !ro && !u.timed) s += (opts.overdue ? '<button class="btn-primary ib" data-act="mv" data-id="' + h(u.id) + '" data-day="' + S.today + '">Today</button>' : '') +
         '<button class="btn-text ib" data-act="mv" data-id="' + h(u.id) + '" data-day="' + addDays(S.today, 1) + '">Tomorrow</button>' +
@@ -1924,7 +1958,7 @@
     const doneN = todayU.filter(u => !u.open).length;
     let html = '<div class="hero"><div class="hero-main"><div class="eyebrow">Today</div><h1>' + h(fmtDay(S.today, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h1>' +
       '<div class="muted" style="margin-top:4px">' + (todayU.length ? doneN + ' of ' + todayU.length + ' task' + (todayU.length > 1 ? 's' : '') + ' done' : 'Nothing planned yet') + (overdue.length ? ' · <span class="danger">' + overdue.length + ' overdue</span>' : '') + streakHtml() + '</div></div>' +
-      '<div class="hero-close">' + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
+      '<div class="hero-close">' + (S.set.lastCheckInDay !== S.today ? '<button class="btn-text" data-act="morning-checkin">' + ic('sun') + ' Morning check-in</button>' : '') + (S.set.lastCloseDay === S.today ? '<span class="badge ok">Day closed</span>' : '') + '<button class="btn-text" data-act="close-day">' + ic('check') + ' Close the day</button></div>' +
       '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
       (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
@@ -1940,7 +1974,7 @@
     const lr = S.set.lastReviewDay;
     if (goalProjects().length && !tview().hide.review && (!lr || diffDays(lr, S.today) >= 7)) html += '<div class="card rv-line">' + ic('chart') + '<span class="spacer">Time for your weekly review' + (lr ? ' (last one ' + h(fmtDay(lr)) + ')' : '') + '.</span><button class="btn-primary" data-act="go-review">Review my week</button></div>';
     const ft = S.set.firstTask && S.set.firstTask.day === S.today ? S.unitById[S.set.firstTask.id] : null;
-    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this as your first task for today.</div></div>'; }
+    if (ft && ft.open && !ft.arch) { const fp = ft.pid && projectById(ft.pid); html += '<div class="card start-card" style="--gc:' + h(ft.pid ? colorOf(ft.pid) : 'var(--pri)') + '"><div class="eyebrow">Start here</div><div class="row"><div class="spacer"><b style="font-size:1.08rem">' + h(ft.t.title) + '</b>' + (fp ? '<div class="small muted">' + h(fp.title) + (ft.min ? ' · ' + fmtMin(ft.min) : '') + '</div>' : '') + '</div><button class="btn-text" data-act="focus" data-id="' + h(ft.id) + '">' + ic('target') + ' Focus</button>' + (API.startTracking ? '<button class="btn-primary" data-act="track" data-id="' + h(ft.kind === 'parent' && ft.subs.find(x => !x.isDone) ? ft.subs.find(x => !x.isDone).id : ft.id) + '">' + ic('play') + ' Start timer</button>' : '') + '</div><div class="small muted" style="margin-top:6px">You picked this as your first task for today.</div></div>'; }
     const top = html; html = ''; let side = '';
     const tv = tview(), allRows = goalProjects().map(p => ({ p, st: status(p.id) }));
     const dlKey = x => x.st.g.deadline || '9999';
@@ -2008,7 +2042,10 @@
         '<button class="btn-text" data-act="all-today">Move all to today</button><button class="btn-text" data-act="plan-overdue">Spread over this week</button></div>' +
         overdue.map(u => { const p = u.pid && projectById(u.pid); return '<div class="from">' + (p ? '<span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span> ' + h(p.title) + ' · ' : '') + 'was ' + h(fmtDay(u.day)) + '</div>' + unitRow(u, u.pid ? goal(u.pid) : null, { today: true, overdue: true }); }).join('') + '</div>';
     }
-    html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4><button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>';
+    const openMovableToday = todayU.filter(u => u.open && !u.timed).length;
+    html += '<div class="card"><div class="row"><h4 class="spacer" style="margin:0">Today' + (todayU.length ? ' · ' + doneN + '/' + todayU.length + ' done' : '') + '</h4>' +
+      (openMovableToday >= 2 || mins > lim ? '<button class="btn-text" data-act="rescue-day" title="Trim today to what actually fits">' + ic('shield') + ' Rescue my day</button>' : '') +
+      '<button class="btn-text" data-act="add-day" data-day="' + S.today + '">' + ic('plus') + ' Add task</button></div>';
     if (!todayU.length) html += '<div class="state muted" style="padding:20px">Nothing planned for today.' + (overdue.length ? ' Start with the overdue tasks above.' : ' Pick something from a goal below, or open the calendar.') + '</div>';
     else {
       const tm = u => u.t.dueWithTime || 0, nowTs = Date.now();
@@ -2365,6 +2402,7 @@
         '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label>' +
         (skList.length ? '<label class="f">Skill area<select id="mv-skill"><option value="">None</option>' + skList.map(k => '<option value="' + h(k) + '"' + (curSk === k ? ' selected' : '') + '>' + h(k) + '</option>').join('') + '</select></label>' : '') + '</div>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
+      (u.open && !u.arch ? '<button class="btn-text" data-fx>' + ic('target') + ' Focus</button>' : '') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
       m.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => { closeModal(); scheduleUnit(id, b.dataset.mv); }; });
@@ -2389,6 +2427,7 @@
         if (await saveGoal(u.pid)) { render(); toast('Skill tag saved.'); }
       };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
+      const fx = m.querySelector('[data-fx]'); if (fx) fx.onclick = () => { closeModal(); focusTask(id); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
       m.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => { closeModal(); const sub = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; logTime(sub ? sub.id : id, +b.dataset.lg); }; });
       m.querySelector('[data-x]').onclick = closeModal;
@@ -3221,6 +3260,254 @@
   }
 
 
+// === 08c-phase5.js ===
+  // ---------- Phase 5: Guided Focus Mode, Morning Check-In, Rescue My Day, Procrastination Detector ----------
+  function postponeCount(tid) { return (S.set.postponeCounts && S.set.postponeCounts[tid]) || 0; }
+
+  function focusTask(id) {
+    const u = S.unitById[id] || (S.idx[id] ? { id, t: S.idx[id], pid: projectOf(S.idx[id]), min: remMin(S.idx[id]), open: !S.idx[id].isDone, arch: !!S.idx[id]._arch, kind: 'leaf', subs: [] } : null);
+    if (!u || u.arch) { toast('This task cannot be opened in Focus mode.'); return; }
+    const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
+    const targetId = (u.kind === 'parent' && u.subs.find(s => !s.isDone)) ? u.subs.find(s => !s.isDone).id : u.id;
+    let totalSec = Math.max(5, Math.min(180, Math.round(u.min || 25))) * 60;
+    let leftSec = totalSec, elapsedSec = 0, running = true, onBreak = false, timer = null;
+    const fmtClock = sec => { sec = Math.max(0, Math.floor(sec)); const mm = Math.floor(sec / 60), ss = sec % 60; return pad(mm) + ':' + pad(ss); };
+
+    openModal('<div class="focus-wrap" style="--gc:' + h(u.pid ? colorOf(u.pid) : 'var(--pri)') + '">' +
+      '<div class="row"><span class="eyebrow" style="margin:0">' + ic('target') + ' Focus on ONE thing</span><span class="spacer"></span><button class="btn-text" data-fx-exit>Exit focus</button></div>' +
+      (p ? '<div class="focus-goal"><span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span><b>' + h(p.title) + '</b>' + (g && g.why ? ' <span class="muted">· ' + h(g.why) + '</span>' : '') + '</div>' : '') +
+      '<h2 class="focus-title">' + h(t.title) + '</h2>' +
+      '<div class="focus-clock" id="fc-clock">' + fmtClock(leftSec) + '</div>' +
+      '<div class="small muted" id="fc-sub" style="text-align:center;margin-bottom:14px">Session running · stay with just this one step</div>' +
+      '<div class="btns" style="justify-content:center;margin-top:0">' +
+        '<button class="btn-text" data-fx-toggle>Pause</button>' +
+        '<button class="btn-text" data-fx-plus5>+5 min</button>' +
+        '<button class="btn-text" data-fx-break>5m break</button>' +
+        (API.startTracking ? '<button class="btn-text" data-fx-app>' + ic('play') + ' App timer</button>' : '') + '</div>' +
+      '<form id="fc-dump-form" class="focus-dump"><input type="text" id="fc-dump" placeholder="Distracting thought? Park it in Inbox without leaving…" aria-label="Park distracting thought in Inbox" /><button class="btn-text" type="submit">Park</button></form>' +
+      '<div class="small muted" id="fc-dumped" role="status" style="min-height:18px;margin-top:4px"></div>' +
+      '<div class="btns" style="margin-top:16px">' +
+        '<button class="btn-primary" data-fx-done>' + ic('check') + ' Mark done &amp; log time</button>' +
+        '<button class="btn-text" data-fx-log15>' + ic('clock') + ' Log +15m</button>' +
+        '<span class="spacer"></span><button class="btn-text" data-fx-exit2>Stop</button></div></div>', m => {
+      const modalEl = m.closest ? m.closest('.modal') : m;
+      if (modalEl) modalEl.classList.add('focus-modal');
+      const clk = m.querySelector('#fc-clock'), sub = m.querySelector('#fc-sub'), tog = m.querySelector('[data-fx-toggle]');
+      const drawClock = () => {
+        clk.textContent = fmtClock(leftSec);
+        sub.textContent = onBreak ? (running ? 'Break timer — stretch, breathe, look away from the screen' : 'Break paused')
+          : (running ? 'Elapsed: ' + Math.floor(elapsedSec / 60) + 'm · stay with just this one step' : 'Paused (' + Math.floor(elapsedSec / 60) + 'm elapsed)');
+        tog.textContent = running ? 'Pause' : 'Resume';
+      };
+      timer = setInterval(() => {
+        if (!running) return;
+        if (leftSec > 0) leftSec--;
+        if (!onBreak) elapsedSec++;
+        drawClock();
+      }, 1000);
+      tog.onclick = () => { running = !running; drawClock(); };
+      m.querySelector('[data-fx-plus5]').onclick = () => { leftSec += 300; drawClock(); };
+      m.querySelector('[data-fx-break]').onclick = async () => {
+        const mins = Math.round(elapsedSec / 60);
+        if (!onBreak && mins >= 1) { await logTime(targetId, mins); elapsedSec = 0; }
+        onBreak = !onBreak; leftSec = onBreak ? 300 : totalSec; running = true; drawClock();
+      };
+      const appBtn = m.querySelector('[data-fx-app]');
+      if (appBtn) appBtn.onclick = () => track(targetId);
+      m.querySelector('#fc-dump-form').onsubmit = async e => {
+        e.preventDefault();
+        const inp = m.querySelector('#fc-dump'), val = inp.value.trim(); if (!val) return;
+        inp.value = '';
+        await createTask({ title: val, projectId: null, dueDay: null, quiet: true });
+        m.querySelector('#fc-dumped').textContent = 'Parked "' + val + '" in Inbox — back to focus.';
+      };
+      m.querySelector('[data-fx-log15]').onclick = async () => { await logTime(targetId, 15); };
+      m.querySelector('[data-fx-done]').onclick = async () => {
+        const mins = Math.round(elapsedSec / 60);
+        closeModal();
+        if (mins >= 1) await logTime(targetId, mins);
+        await setDone(u.id, true);
+        toast('Finished "' + t.title + '"' + (mins >= 1 ? ' (' + mins + 'm logged)' : '') + '. Nice focus!');
+      };
+      const exitFn = async () => {
+        const mins = Math.round(elapsedSec / 60);
+        closeModal();
+        if (mins >= 2) await logTime(targetId, mins);
+      };
+      m.querySelector('[data-fx-exit]').onclick = exitFn;
+      m.querySelector('[data-fx-exit2]').onclick = exitFn;
+    }, () => { if (timer) { clearInterval(timer); timer = null; } });
+  }
+
+  // Pure helper for Rescue My Day: splits today's open movable tasks into { keep, move, fixedMins, keepMins }.
+  function rescueSplit(availMin) {
+    const todayOpen = S.units.filter(u => u.day === S.today && u.open && !u.arch);
+    const fixed = todayOpen.filter(u => u.timed);
+    const movable = todayOpen.filter(u => !u.timed);
+    const fixedMins = fixed.reduce((a, u) => a + (u.min || 0), 0);
+    const ftId = S.set.firstTask && S.set.firstTask.day === S.today ? S.set.firstTask.id : '';
+    const rank = u => {
+      const isFirst = u.id === ftId ? 0 : 1;
+      const g = u.pid ? goal(u.pid) : null;
+      const pri = g ? g.priority : 3;
+      const dl = (g && g.deadline) || '9999';
+      return [isFirst, pri, dl, u.t.created || 0];
+    };
+    movable.sort((a, b) => {
+      const ra = rank(a), rb = rank(b);
+      for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] < rb[i] ? -1 : 1;
+      return 0;
+    });
+    const keep = [], move = [];
+    let used = fixedMins;
+    const defMin = S.set.defaultEstMin || 30;
+    movable.forEach((u, idx) => {
+      const m = u.min || defMin;
+      if (idx === 0 && fixedMins <= availMin && keep.length === 0 && used + m <= Math.max(availMin, m)) {
+        keep.push(u); used += m;
+      } else if (used + m <= availMin) {
+        keep.push(u); used += m;
+      } else {
+        move.push(u);
+      }
+    });
+    return { fixed, keep, move, fixedMins, keepMins: used };
+  }
+
+  function rescueDayDialog() {
+    const curLoad = dayLoad(S.today);
+    let avail = Math.min(Math.max(60, Math.round(limitFor(S.today) / 2 / 15) * 15), Math.max(60, limitFor(S.today)));
+    if (curLoad > limitFor(S.today)) avail = limitFor(S.today);
+    const tomorrow = addDays(S.today, 1);
+    const draw = () => {
+      const sp = rescueSplit(avail);
+      return '<div class="small muted" style="margin-bottom:8px">Keep <b>' + (sp.fixed.length + sp.keep.length) + '</b> essential task' + (sp.fixed.length + sp.keep.length === 1 ? '' : 's') + ' (~' + fmtMin(sp.keepMins) + '), move <b>' + sp.move.length + '</b> to tomorrow:</div>' +
+        '<div class="plan-list">' +
+        (sp.fixed.concat(sp.keep).length ? '<div class="grp"><div class="gh">Keep for today</div>' + sp.fixed.concat(sp.keep).map(u => '<div class="small plan-item"><span>✓ ' + h(u.t.title) + '</span><span class="spacer"></span><span class="muted">' + fmtMin(u.min || S.set.defaultEstMin || 30) + '</span></div>').join('') + '</div>' : '') +
+        (sp.move.length ? '<div class="grp"><div class="gh">Move to tomorrow</div>' + sp.move.map(u => '<div class="small plan-item"><span>→ ' + h(u.t.title) + '</span><span class="spacer"></span><span class="muted">' + fmtMin(u.min || S.set.defaultEstMin || 30) + '</span></div>').join('') + '</div>' : '<div class="small muted">Everything already fits inside ' + fmtMin(avail) + '.</div>') + '</div>';
+    };
+    openModal('<h3>' + ic('shield') + ' Rescue my day</h3>' +
+      '<p class="small muted" style="margin-top:0">Behind schedule today? Pick how much time you honestly have left and I\'ll safely move the lower-priority extras to tomorrow.</p>' +
+      '<div class="lg-mins">' + [30, 60, 90, 120, 180].map(n => '<button type="button" class="' + (avail === n ? 'btn-primary' : 'btn-text') + '" data-rs-m="' + n + '">' + fmtMin(n) + '</button>').join('') + '</div>' +
+      '<div id="rs-body">' + draw() + '</div>' +
+      '<div class="btns"><button class="btn-primary" data-ok>Rescue my day</button><button class="btn-text" data-x>Cancel</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-rs-m]').forEach(b => {
+        b.onclick = () => {
+          avail = +b.dataset.rsM;
+          m.querySelectorAll('[data-rs-m]').forEach(x => { x.className = (+x.dataset.rsM === avail) ? 'btn-primary' : 'btn-text'; });
+          m.querySelector('#rs-body').innerHTML = draw();
+        };
+      });
+      m.querySelector('[data-ok]').onclick = async () => {
+        const sp = rescueSplit(avail);
+        closeModal();
+        if (!sp.move.length) { toast('Today already fits inside ' + fmtMin(avail) + '.'); return; }
+        const prev = sp.move.map(u => ({ id: u.id, day: u.day }));
+        for (const u of sp.move) await scheduleUnit(u.id, tomorrow, true);
+        S.set.dayLimitOverride = { day: S.today, min: avail };
+        await saveSettings();
+        await hardReload();
+        toast('Rescued: ' + sp.move.length + ' task' + (sp.move.length === 1 ? '' : 's') + ' moved to tomorrow.', {
+          label: 'Undo',
+          fn: async () => {
+            for (const p of prev) await scheduleUnit(p.id, p.day, true);
+            S.set.dayLimitOverride = null;
+            await saveSettings(); await hardReload();
+          },
+        });
+      };
+    });
+  }
+
+  function morningCheckInDialog() {
+    const base = baseLimitFor(S.today);
+    const openCand = S.units.filter(u => u.open && !u.arch && !u.timed && (u.day === S.today || (u.day && u.day < S.today))).sort((a, b) => (isBlocked(a.pid, a.id) - isBlocked(b.pid, b.id)) || byDayThenCreated(a, b));
+    const curFt = (S.set.firstTask && S.set.firstTask.day === S.today) ? S.set.firstTask.id : (openCand[0] ? openCand[0].id : '');
+    let chosenMin = limitFor(S.today);
+    const levels = [
+      [base, 'Normal day (' + fmtMin(base) + ')'],
+      [Math.max(30, Math.round(base / 2 / 15) * 15), 'Light day (' + fmtMin(Math.max(30, Math.round(base / 2 / 15) * 15)) + ')'],
+      [30, 'Rough day (30m minimum)'],
+    ];
+    openModal('<h3>' + ic('sun') + ' 1-minute morning check-in</h3>' +
+      '<div class="f"><span class="small" style="font-weight:600">1. How much energy do you have today?</span><div class="lg-mins" style="margin-top:6px">' +
+        levels.map(x => '<button type="button" class="' + (chosenMin === x[0] ? 'btn-primary' : 'btn-text') + '" data-mc-m="' + x[0] + '">' + h(x[1]) + '</button>').join('') + '</div></div>' +
+      '<label class="f">2. Your #1 Must-Win task today<select id="mc-first"><option value="">I will pick later</option>' +
+        openCand.map(u => { const p = u.pid && projectById(u.pid); return '<option value="' + h(u.id) + '"' + (u.id === curFt ? ' selected' : '') + '>' + h(u.t.title) + (p ? ' · ' + h(p.title) : '') + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ck"><input type="checkbox" id="mc-trim" /> 3. Automatically move extra tasks above my limit to tomorrow</label>' +
+      '<div class="btns"><button class="btn-primary" data-ok>Start my day</button><button class="btn-text" data-x>Skip</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-mc-m]').forEach(b => {
+        b.onclick = () => {
+          chosenMin = +b.dataset.mcM;
+          m.querySelectorAll('[data-mc-m]').forEach(x => { x.className = (+x.dataset.mcM === chosenMin) ? 'btn-primary' : 'btn-text'; });
+        };
+      });
+      m.querySelector('[data-ok]').onclick = async () => {
+        const firstId = m.querySelector('#mc-first').value;
+        const doTrim = m.querySelector('#mc-trim').checked;
+        closeModal();
+        S.set.lastCheckInDay = S.today;
+        S.set.dayLimitOverride = chosenMin === base ? null : { day: S.today, min: chosenMin };
+        if (firstId) {
+          S.set.firstTask = { day: S.today, id: firstId };
+          const fu = S.unitById[firstId];
+          if (fu && fu.day !== S.today && !fu.timed) await scheduleUnit(firstId, S.today, true);
+        }
+        let moved = 0;
+        if (doTrim) {
+          const sp = rescueSplit(chosenMin);
+          const tom = addDays(S.today, 1);
+          for (const u of sp.move) { if (await scheduleUnit(u.id, tom, true)) moved++; }
+        }
+        await saveSettings();
+        await hardReload();
+        toast('Morning check-in done!' + (moved ? ' Moved ' + moved + ' extra task' + (moved === 1 ? '' : 's') + ' to tomorrow.' : ''));
+      };
+    });
+  }
+
+  function procrastinationDialog(id) {
+    const u = S.unitById[id]; if (!u) return;
+    const cnt = postponeCount(id), p = u.pid ? projectById(u.pid) : null;
+    openModal('<h3>' + ic('sparkles') + ' Unstick this task</h3>' +
+      '<p class="small muted" style="margin-top:0"><b>' + h(u.t.title) + '</b> has been moved forward <b>' + cnt + ' times</b>. Usually that means it feels too big, unclear, or not actually important right now. Pick one clean move:</p>' +
+      '<div class="gm-grid">' +
+        '<button class="btn-primary" data-un="shrink">' + ic('bolt') + ' Shrink it: create a 15m starter step for today</button>' +
+        '<button class="btn-text" data-un="drop">' + ic('inbox') + ' Move back to backlog (clear its date)</button>' +
+        (u.pid ? '<button class="btn-text" data-un="park">' + ic('clock') + ' Park "' + h(p ? p.title : 'this goal') + '" for now</button>' : '') +
+        '<button class="btn-text" data-un="reset">Keep it and reset the nudge</button></div>' +
+      '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-un]').forEach(b => {
+        b.onclick = async () => {
+          const k = b.dataset.un;
+          closeModal();
+          if (k === 'shrink') {
+            await createTask({ title: 'First 15 min: ' + u.t.title, projectId: u.pid, minutes: 15, dueDay: S.today, quiet: true });
+            if (S.set.postponeCounts) delete S.set.postponeCounts[id];
+            await saveSettings(); await hardReload();
+            toast('Added a tiny 15-minute starter step for today!');
+          } else if (k === 'drop') {
+            if (S.set.postponeCounts) delete S.set.postponeCounts[id];
+            await saveSettings();
+            await scheduleUnit(id, null, true);
+            await hardReload();
+            toast('Moved "' + u.t.title + '" back to the backlog.');
+          } else if (k === 'park' && u.pid) {
+            acts['toggle-park']({ dataset: { id: u.pid } });
+          } else if (k === 'reset') {
+            if (S.set.postponeCounts) delete S.set.postponeCounts[id];
+            await saveSettings(); render();
+            toast('Nudge reset.');
+          }
+        };
+      });
+    });
+  }
+
+
 // === 09-events.js ===
   // ---------- events ----------
   const acts = {
@@ -3260,6 +3547,10 @@
     },
     'spaced-rev': el => spacedRevDialog(el.dataset.id),
     'use-shield': () => shieldDialog(),
+    focus: el => focusTask(el.dataset.id),
+    'morning-checkin': () => morningCheckInDialog(),
+    'rescue-day': () => rescueDayDialog(),
+    unstick: el => procrastinationDialog(el.dataset.id),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
