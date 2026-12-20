@@ -56,10 +56,11 @@
     }
     try {
       const id = resolveProjectId(await API.addTask({ title: o.title, projectId: o.projectId || null, timeEstimate: Math.max(0, Math.round((o.minutes || 0) * 60000)), dueDay: o.dueDay || null, isIgnoreShortSyntax: true }));
-      if (id && o.projectId && (o.milestoneId || (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0))) {
+      if (id && o.projectId && (o.milestoneId || o.skill || (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0))) {
         const gg = goal(o.projectId);
         if (o.milestoneId) gg.taskMs[id] = o.milestoneId;
         if (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0) gg.taskEnergy[id] = o.energy;
+        if (o.skill) gg.taskSkill[id] = o.skill;
         S.idx[id] = S.idx[id] || { id };
         await saveGoal(o.projectId);
       }

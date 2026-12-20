@@ -1,8 +1,9 @@
   function streakHtml() {
     const k = streak();
     if (k.idle == null) return '';
-    if (k.n > 0) return ' · <b>' + k.n + '-day streak</b>' + (k.today ? '' : ' <span class="warn">(nothing recorded today yet)</span>');
-    return ' · <span class="danger">no work recorded for ' + k.idle + ' day' + (k.idle === 1 ? '' : 's') + '</span>';
+    const shBtn = '<button class="btn-text sh-btn" data-act="use-shield" title="Protect a rest day without breaking your streak">' + ic('shield') + ' ' + (k.shieldedToday ? 'Shielded' : k.shieldsLeft + ' shield' + (k.shieldsLeft === 1 ? '' : 's')) + '</button>';
+    if (k.n > 0) return ' · <b>' + k.n + '-day streak</b>' + (k.today ? '' : k.shieldedToday ? ' <span class="muted">(rest day shielded)</span>' : ' <span class="warn">(nothing recorded today yet)</span>') + shBtn;
+    return ' · <span class="danger">no work recorded for ' + k.idle + ' day' + (k.idle === 1 ? '' : 's') + '</span>' + shBtn;
   }
   function renderToday() {
     const open = S.units.filter(u => u.open && !u.arch);
@@ -19,6 +20,7 @@
       '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
       (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
+    html += followUpsTodayHtml();
     const impacts = todayImpactPreview();
     if (impacts.length) {
       const impStr = impacts.slice(0, 2).map(x => {

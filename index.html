@@ -596,6 +596,28 @@
   .plan-cap { font-size: .78rem; font-weight: 500; margin-left: auto; }
   .plan-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--field); margin-bottom: 10px; font-size: .84rem; cursor: pointer; }
   .plan-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+  .mode-card .funnel { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .fn-s { background: var(--field); border-radius: 10px; padding: 8px 10px; text-align: center; }
+  .fn-s b { display: block; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+  .fn-s span { font-size: .74rem; color: var(--text-color-muted); }
+  .fn-s.ok b { color: var(--ok); }
+  .job-list { display: grid; gap: 6px; margin-top: 10px; }
+  .job-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: var(--field); flex-wrap: wrap; }
+  .job-row select { min-height: 30px; padding: 2px 8px; font-size: .82rem; }
+  .score-bars { display: flex; align-items: flex-end; gap: 8px; height: 92px; margin: 12px 0 8px; padding: 6px 8px; background: var(--field); border-radius: 10px; }
+  .sb-col { flex: 1; min-width: 28px; display: flex; flex-direction: column; align-items: center; height: 100%; }
+  .sb-v { font-size: .72rem; font-weight: 700; margin-bottom: 2px; }
+  .sb-bar { flex: 1; width: 100%; max-width: 26px; display: flex; align-items: flex-end; background: var(--track); border-radius: 5px; overflow: hidden; }
+  .sb-bar i { display: block; width: 100%; background: var(--gc, var(--pri)); border-radius: 5px; }
+  .sb-l { font-size: .68rem; color: var(--text-color-muted); margin-top: 3px; white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+  .sk-stack { display: flex; height: 12px; border-radius: 99px; overflow: hidden; gap: 2px; margin-top: 10px; background: var(--track); }
+  .sk-seg { height: 100%; }
+  .sk-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; font-size: .82rem; }
+  .sk-chip { display: inline-flex; align-items: center; gap: 5px; }
+  .fu-card { border-left: 4px solid var(--amber); margin-bottom: 14px; }
+  .fu-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .fu-row:first-of-type { border-top: none; margin-top: 6px; }
+  .sh-btn { font-size: .76rem; padding: 1px 8px; min-height: 22px; margin-left: 6px; vertical-align: 1px; }
 </style>
 </head>
 <body>
@@ -618,7 +640,7 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.17.0";
+  const VERSION = "2.18.0";
 
 // === 01-state.js ===
   const API = window.PluginAPI;
@@ -630,7 +652,17 @@
     reminders: { on: true, morning: '09:00', evening: '20:00' },
     nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
+    streakShieldsPerMonth: 2, shieldDays: {},
   };
+  const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
+  const JOB_STAGES = [
+    { k: 'applied', label: 'Applied' },
+    { k: 'reply', label: 'Reply' },
+    { k: 'interview', label: 'Interview' },
+    { k: 'offer', label: 'Offer' },
+    { k: 'closed', label: 'Closed / No' },
+  ];
+  const DEF_LANG_SKILLS = ['Speaking', 'Listening', 'Grammar', 'Reading'];
   const ENERGY_LABEL = { high: 'Deep focus', med: 'Normal', low: 'Low energy' };
   const PEAK_ORDER = {
     morning: [{ slot: 'morning', k: 'high', label: 'Morning · Peak focus' }, { slot: 'afternoon', k: 'med', label: 'Afternoon · Any energy' }, { slot: 'evening', k: 'low', label: 'Evening · Low energy' }],
@@ -711,7 +743,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-    function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -719,6 +751,13 @@
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
     if (!g.deps || typeof g.deps !== 'object') g.deps = {};
     if (!g.taskEnergy || typeof g.taskEnergy !== 'object') g.taskEnergy = {};
+    if (!g.taskSkill || typeof g.taskSkill !== 'object') g.taskSkill = {};
+    if (['', 'job', 'exam', 'lang'].indexOf(g.mode) < 0) g.mode = '';
+    if (!Array.isArray(g.jobItems)) g.jobItems = [];
+    if (!Array.isArray(g.examScores)) g.examScores = [];
+    if (!Array.isArray(g.skills)) g.skills = [];
+    g.examScale = isFinite(+g.examScale) && +g.examScale > 0 ? +g.examScale : 10;
+    g.examTarget = isFinite(+g.examTarget) && +g.examTarget > 0 ? Math.min(g.examScale, +g.examTarget) : g.examScale;
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
     g.paused = !!g.paused; g.archived = !!g.archived;
@@ -728,6 +767,48 @@
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
     return g;
+  }
+  function goalSkills(g) {
+    const arr = (g && Array.isArray(g.skills) ? g.skills : []).map(x => String(x || '').trim()).filter(Boolean);
+    return arr.length ? arr : (g && g.mode === 'lang' ? DEF_LANG_SKILLS.slice() : []);
+  }
+  function skillOf(pid, tid) {
+    return (pid && S.goals[pid] && S.goals[pid].taskSkill && S.goals[pid].taskSkill[tid]) || '';
+  }
+  function skillBreakdown(pid) {
+    const g = goal(pid), list = goalSkills(g);
+    if (!list.length) return { items: [], basis: 'hours', total: 0, neglected: null };
+    const map = {}; list.forEach(k => { map[k] = { name: k, ms: 0, count: 0 }; });
+    (S.leaves[pid] || []).forEach(t => {
+      const sk = g.taskSkill[t.id] || (t.parentId ? g.taskSkill[t.parentId] : '');
+      if (!sk || !map[sk]) return;
+      map[sk].ms += (t.timeSpent || 0);
+      map[sk].count += 1;
+    });
+    const totalMs = list.reduce((a, k) => a + map[k].ms, 0);
+    const totalCnt = list.reduce((a, k) => a + map[k].count, 0);
+    const basis = totalMs > 0 ? 'hours' : 'tasks';
+    const total = basis === 'hours' ? totalMs / 3600000 : totalCnt;
+    const items = list.map((k, i) => {
+      const val = basis === 'hours' ? map[k].ms / 3600000 : map[k].count;
+      return { name: k, val: val, pct: total > 0 ? Math.round(val / total * 100) : 0, color: COLORS[i % COLORS.length] };
+    });
+    const sorted = items.slice().sort((a, b) => a.pct - b.pct);
+    const neglected = total > 0 && sorted.length >= 2 && sorted[0].pct <= 12 && sorted[sorted.length - 1].pct >= 45 ? sorted[0] : null;
+    return { items, basis, total, neglected };
+  }
+  function dueFollowUps() {
+    const out = [];
+    goalProjects().forEach(p => {
+      const g = goal(p.id);
+      if (g.completed || g.paused || g.mode !== 'job') return;
+      (g.jobItems || []).forEach(it => {
+        if (it && it.stage === 'applied' && it.followUpOn && validDay(it.followUpOn) && it.followUpOn <= S.today) {
+          out.push({ pid: p.id, goal: p.title, color: colorOf(p.id), item: it, daysAgo: it.appliedOn ? diffDays(it.appliedOn, S.today) : 0 });
+        }
+      });
+    });
+    return out.sort((a, b) => a.item.followUpOn < b.item.followUpOn ? -1 : 1);
   }
   function totalPausedDays(g) {
     return (g.pausedDays || 0) + (g.paused && g.pausedAt ? Math.max(0, diffDays(g.pausedAt, S.today)) : 0);
@@ -976,20 +1057,28 @@
   }
   function streak() {
     const s = {}; goalProjects().forEach(p => Object.assign(s, activeDays(p.id)));
+    const sh = S.set.shieldDays || {};
+    const ym = S.today.slice(0, 7);
+    const maxM = S.set.streakShieldsPerMonth != null ? S.set.streakShieldsPerMonth : 2;
+    const shieldsUsed = Object.keys(sh).filter(d => d.slice(0, 7) === ym && sh[d]).length;
+    const shieldsLeft = Math.max(0, maxM - shieldsUsed);
     const days = Object.keys(s).filter(d => d <= S.today).sort();
-    if (!days.length) return { n: 0, idle: null };
-    let d = s[S.today] ? S.today : addDays(S.today, -1), n = 0;
-    while (s[d]) { n++; d = addDays(d, -1); }
-    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today] };
+    if (!days.length) return { n: 0, idle: null, today: false, shieldsUsed, shieldsLeft, shielded: 0 };
+    let d = (s[S.today] || sh[S.today]) ? S.today : addDays(S.today, -1), n = 0, shielded = 0, guard = 0;
+    while ((s[d] || sh[d]) && guard < 1500) {
+      if (s[d]) n++; else shielded++;
+      d = addDays(d, -1); guard++;
+    }
+    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today], shieldedToday: !!sh[S.today], shielded, shieldsUsed, shieldsLeft };
   }
 
   const CATS = ['Study', 'Career', 'Health', 'Money', 'Personal'];
   const PRI = { 1: 'High', 2: 'Medium', 3: 'Low' };
   const TEMPLATES = {
-    lang: { label: 'Learn a language', hint: 'Count the hours you study', icon: 'sparkles', title: 'Reach B2 level in Spanish', type: 'hours', category: 'Study', priority: 1 },
-    job: { label: 'Get a job', hint: 'Count the applications you send', icon: 'target', title: 'Get a second job', type: 'count', unit: 'applications', category: 'Career', priority: 1 },
-    exam: { label: 'Pass exams', hint: 'Finish a list of study tasks', icon: 'trophy', title: 'Pass my exams with a 10', type: 'tasks', category: 'Study', priority: 1 },
-    fit: { label: 'Build a habit', hint: 'Count sessions, for example workouts', icon: 'repeat', title: 'Work out regularly', type: 'count', unit: 'workouts', category: 'Health', priority: 2 }
+    lang: { label: 'Learn a language', hint: 'Hours + skill balance (Speaking, Listening…)', icon: 'sparkles', title: 'Reach B2 level in Spanish', type: 'hours', mode: 'lang', category: 'Study', priority: 1 },
+    job: { label: 'Get a job', hint: 'Applications funnel + 7-day follow-ups', icon: 'target', title: 'Get a second job', type: 'count', unit: 'applications', mode: 'job', category: 'Career', priority: 1 },
+    exam: { label: 'Pass exams', hint: 'Mock scores + spaced revision schedule', icon: 'trophy', title: 'Pass my exams with a 10', type: 'tasks', mode: 'exam', category: 'Study', priority: 1 },
+    fit: { label: 'Build a habit', hint: 'Count sessions, for example workouts', icon: 'repeat', title: 'Work out regularly', type: 'count', unit: 'workouts', mode: '', category: 'Health', priority: 2 }
   };
   function allCats() { const s = {}; CATS.forEach(c => { s[c] = 1; }); goalProjects().forEach(p => { const c = goal(p.id).category; if (c) s[c] = 1; }); return Object.keys(s); }
   function metaChips(g) {
@@ -1114,6 +1203,8 @@
     set.defaultEstMin = isFinite(+set.defaultEstMin) && +set.defaultEstMin >= 5 ? Math.round(+set.defaultEstMin) : 30;
     set.useRealEst = !!set.useRealEst;
     if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
+    set.streakShieldsPerMonth = isFinite(+set.streakShieldsPerMonth) && +set.streakShieldsPerMonth >= 0 ? Math.min(10, Math.round(+set.streakShieldsPerMonth)) : 2;
+    if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -1140,6 +1231,7 @@
       Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
       Object.keys(g.deps || {}).forEach(id => { const b = g.deps[id]; if (!S.idx[id] || !b || !S.idx[b] || b === id) delete g.deps[id]; });
       Object.keys(g.taskEnergy || {}).forEach(id => { if (!S.idx[id] || ['high', 'med', 'low'].indexOf(g.taskEnergy[id]) < 0) delete g.taskEnergy[id]; });
+      Object.keys(g.taskSkill || {}).forEach(id => { if (!S.idx[id] || !g.taskSkill[id]) delete g.taskSkill[id]; });
     }
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
@@ -1187,6 +1279,9 @@
   window.__gcTest = {
     reload: () => hardReload(),
     status: pid => status(pid),
+    streak: () => streak(),
+    skillBreakdown: pid => skillBreakdown(pid),
+    dueFollowUps: () => dueFollowUps(),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),
@@ -1255,10 +1350,11 @@
     }
     try {
       const id = resolveProjectId(await API.addTask({ title: o.title, projectId: o.projectId || null, timeEstimate: Math.max(0, Math.round((o.minutes || 0) * 60000)), dueDay: o.dueDay || null, isIgnoreShortSyntax: true }));
-      if (id && o.projectId && (o.milestoneId || (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0))) {
+      if (id && o.projectId && (o.milestoneId || o.skill || (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0))) {
         const gg = goal(o.projectId);
         if (o.milestoneId) gg.taskMs[id] = o.milestoneId;
         if (o.energy && ['high', 'med', 'low'].indexOf(o.energy) >= 0) gg.taskEnergy[id] = o.energy;
+        if (o.skill) gg.taskSkill[id] = o.skill;
         S.idx[id] = S.idx[id] || { id };
         await saveGoal(o.projectId);
       }
@@ -1749,10 +1845,13 @@
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
         '<label class="f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
+        '<label class="f">Goal mode<select id="g-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + (g.mode === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
         (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
+        (g.mode === 'exam' ? '<label class="f">Target exam grade<input type="number" id="g-exam-tgt" min="1" step="0.5" value="' + h(g.examTarget || 10) + '" /></label>' : '') +
+        (g.mode === 'lang' ? '<label class="f">Skills to balance (comma-separated)<input type="text" id="g-skills" value="' + h(goalSkills(g).join(', ')) + '" /></label>' : '') +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
 
@@ -1769,10 +1868,12 @@
     html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>';
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Milestone"><option value="">no milestone</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
-    html += '</div><div class="d-main"><div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
+    const skList = g.mode === 'lang' ? goalSkills(g) : [];
+    const skSel = skList.length ? '<select id="qa-skill" aria-label="Skill"><option value="">any skill</option>' + skList.map(k => '<option value="' + h(k) + '">' + h(k) + '</option>').join('') + '</select>' : '';
+    html += '</div><div class="d-main">' + goalModeHtml(pid, st) + '<div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       '<input type="number" id="qa-min" placeholder="min" min="0" step="5" style="width:80px" aria-label="Estimated minutes" />' +
-      '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
+      '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') + skSel +
       '<select id="qa-en" aria-label="Energy level"><option value="">Any energy</option><option value="high">Deep focus</option><option value="low">Low energy</option></select>' +
       '<button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +
@@ -1808,8 +1909,9 @@
   function streakHtml() {
     const k = streak();
     if (k.idle == null) return '';
-    if (k.n > 0) return ' · <b>' + k.n + '-day streak</b>' + (k.today ? '' : ' <span class="warn">(nothing recorded today yet)</span>');
-    return ' · <span class="danger">no work recorded for ' + k.idle + ' day' + (k.idle === 1 ? '' : 's') + '</span>';
+    const shBtn = '<button class="btn-text sh-btn" data-act="use-shield" title="Protect a rest day without breaking your streak">' + ic('shield') + ' ' + (k.shieldedToday ? 'Shielded' : k.shieldsLeft + ' shield' + (k.shieldsLeft === 1 ? '' : 's')) + '</button>';
+    if (k.n > 0) return ' · <b>' + k.n + '-day streak</b>' + (k.today ? '' : k.shieldedToday ? ' <span class="muted">(rest day shielded)</span>' : ' <span class="warn">(nothing recorded today yet)</span>') + shBtn;
+    return ' · <span class="danger">no work recorded for ' + k.idle + ' day' + (k.idle === 1 ? '' : 's') + '</span>' + shBtn;
   }
   function renderToday() {
     const open = S.units.filter(u => u.open && !u.arch);
@@ -1826,6 +1928,7 @@
       '<div class="hero-load"><div class="small muted">Still to do today<button class="btn-text hero-adj" data-act="day-limit" title="Temporarily adjust today\'s limit (e.g. light day)">' + (hasOv ? 'Adjusted' : 'Light day') + '</button></div><div class="hero-num' + (mins > lim ? ' danger' : '') + '">' + fmtMin(mins) + ' <span class="muted small" style="font-weight:400">of ' + fmtMin(lim) + ' limit</span></div>' +
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
       (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
+    html += followUpsTodayHtml();
     const impacts = todayImpactPreview();
     if (impacts.length) {
       const impStr = impacts.slice(0, 2).map(x => {
@@ -2178,7 +2281,8 @@
       '<label class="f">Week starts on<select id="set-ws"><option value="1"' + (S.set.weekStart === 1 ? ' selected' : '') + '>Monday</option><option value="0"' + (S.set.weekStart === 0 ? ' selected' : '') + '>Sunday</option></select></label>' +
       '<label class="f">Default calendar view<select id="set-calmode"><option value="auto"' + (S.set.calDefaultMode === 'auto' ? ' selected' : '') + '>Auto (Month on PC, Week on phone)</option><option value="week"' + (S.set.calDefaultMode === 'week' ? ' selected' : '') + '>Week</option><option value="month"' + (S.set.calDefaultMode === 'month' ? ' selected' : '') + '>Month</option></select></label>' +
       '<label class="f">Default length for unestimated tasks (min)<input type="number" id="set-defest" min="5" step="5" value="' + h(S.set.defaultEstMin || 30) + '" /></label>' +
-      '<label class="f">Best time for deep focus<select id="set-peak"><option value="morning"' + (S.set.peakFocus === 'morning' ? ' selected' : '') + '>Morning</option><option value="afternoon"' + (S.set.peakFocus === 'afternoon' ? ' selected' : '') + '>Afternoon</option><option value="evening"' + (S.set.peakFocus === 'evening' ? ' selected' : '') + '>Evening</option></select></label></div>' +
+      '<label class="f">Best time for deep focus<select id="set-peak"><option value="morning"' + (S.set.peakFocus === 'morning' ? ' selected' : '') + '>Morning</option><option value="afternoon"' + (S.set.peakFocus === 'afternoon' ? ' selected' : '') + '>Afternoon</option><option value="evening"' + (S.set.peakFocus === 'evening' ? ' selected' : '') + '>Evening</option></select></label>' +
+      '<label class="f">Streak shields per month (free skip days)<input type="number" id="set-shields" min="0" max="10" step="1" value="' + h(S.set.streakShieldsPerMonth != null ? S.set.streakShieldsPerMonth : 2) + '" /></label></div>' +
       '<label class="ck" style="margin-top:8px"><input type="checkbox" id="set-realest"' + (S.set.useRealEst ? ' checked' : '') + ' /> Adjust auto-planner times using my real estimate pace</label>' +
       '<p class="small muted set-note">Days planned above the limit turn red, and auto-planning never fills a day past it. Set a limit to 0 to keep that kind of day free.</p></div>' +
       '<div class="card"><h4>' + ic('sun') + ' Reminders</h4><div class="fields">' +
@@ -2248,6 +2352,8 @@
     const locked = u.arch ? 'This task is archived, so it can no longer be changed.' : u.timed ? 'This task has a fixed time or reminder. Reschedule it in Super Productivity itself.' : '';
     const curDep = g ? blockerOf(g, id) : '';
     const curEn = u.pid ? energyOf(u.pid, id) : '';
+    const curSk = u.pid ? skillOf(u.pid, id) : '';
+    const skList = (!u.arch && g && g.mode === 'lang') ? goalSkills(g) : [];
     const depOpts = (!u.arch && g) ? (S.unitsBy[u.pid] || []).filter(x => x.id !== id && !x.arch && (x.open || x.id === curDep) && !createsDepCycle(g, id, x.id)) : [];
     openModal('<h3>' + h(t.title) + '</h3><div class="small muted" style="margin-bottom:10px">' + (p ? h(p.title) + ' · ' : '') + (u.day ? 'Scheduled ' + h(fmtDay(u.day)) : 'Not scheduled') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : '') +
       (u.kind === 'parent' ? '<br>Moves the whole task with its ' + u.subs.length + ' subtasks.' : '') + (g && g.deadline ? '<br>Goal deadline: ' + h(fmtDay(g.deadline)) : '') + '</div>' +
@@ -2256,7 +2362,8 @@
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
       (!u.arch && g ? '<div class="fields" style="margin-top:10px">' +
         '<label class="f">Waits for (optional)<select id="mv-dep"><option value="">Nothing (ready now)</option>' + depOpts.map(x => '<option value="' + h(x.id) + '"' + (curDep === x.id ? ' selected' : '') + '>' + h(x.t.title) + (x.open ? '' : ' (done)') + '</option>').join('') + '</select></label>' +
-        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label></div>' : '') +
+        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label>' +
+        (skList.length ? '<label class="f">Skill area<select id="mv-skill"><option value="">None</option>' + skList.map(k => '<option value="' + h(k) + '"' + (curSk === k ? ' selected' : '') + '>' + h(k) + '</option>').join('') + '</select></label>' : '') + '</div>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
@@ -2274,6 +2381,12 @@
         const v = enEl.value;
         if (v) g.taskEnergy[id] = v; else delete g.taskEnergy[id];
         if (await saveGoal(u.pid)) { render(); toast('Energy tag saved.'); }
+      };
+      const skEl = m.querySelector('#mv-skill');
+      if (skEl && g) skEl.onchange = async () => {
+        const v = skEl.value;
+        if (v) g.taskSkill[id] = v; else delete g.taskSkill[id];
+        if (await saveGoal(u.pid)) { render(); toast('Skill tag saved.'); }
       };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
@@ -2312,6 +2425,7 @@
       '<label class="f">Why does it matter to you?<input type="text" id="ng-why" placeholder="One sentence" /></label>' +
       '<label class="f">Deadline<input type="date" id="ng-deadline" /></label>' +
       '<label class="f">Measure progress by<select id="ng-type"><option value="tasks">Tasks completed</option><option value="hours">Hours tracked with the timer (study, practice)</option><option value="count">A number I count myself (applications, chapters)</option></select></label>' +
+      '<label class="f">Goal mode<select id="ng-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + ((pre.mode || '') === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
       '<div id="ng-extra"></div>' +
       '<div class="fields"><label class="f">Priority<select id="ng-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + ((pre.priority || 2) === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
       '<label class="f">Category<input type="text" id="ng-cat" list="ng-cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(pre.category || '') + '" /><datalist id="ng-cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label></div>' +
@@ -2335,7 +2449,7 @@
         const dl = m.querySelector('#ng-deadline').value;
         if (dl && !validDay(dl)) { toast('That deadline is not a valid date.'); return; }
         const val = id => { const el = m.querySelector(id); return el ? el.value : ''; };
-        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
+        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, mode: val('#ng-mode'), measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
         closeModal();
         try {
           const pid = resolveProjectId(await API.addProject({ title }));
@@ -2934,6 +3048,179 @@
   }
 
 
+// === 08b-phase4.js ===
+  // ---------- Phase 4: Goal modes (Job pipeline, Exam readiness, Skill split) & Streak shield ----------
+  function jobStageLabel(k) { const f = JOB_STAGES.find(x => x.k === k); return f ? f.label : k; }
+  function goalModeHtml(pid, st) {
+    const g = st.g;
+    if (g.mode === 'job') {
+      const items = (g.jobItems || []).slice().sort((a, b) => (b.appliedOn || '') > (a.appliedOn || '') ? 1 : -1);
+      const total = items.length;
+      const replies = items.filter(x => x.stage === 'reply' || x.stage === 'interview' || x.stage === 'offer').length;
+      const interviews = items.filter(x => x.stage === 'interview' || x.stage === 'offer').length;
+      const offers = items.filter(x => x.stage === 'offer').length;
+      const dueN = items.filter(x => x.stage === 'applied' && x.followUpOn && x.followUpOn <= S.today).length;
+      const pct = n => total > 0 ? Math.round(n / total * 100) + '%' : '—';
+      return '<div class="section card mode-card"><div class="row"><h4 class="spacer" style="margin:0">' + ic('target') + ' Job search pipeline</h4>' +
+        '<button class="btn-primary" data-act="job-add" data-id="' + h(pid) + '">' + ic('plus') + ' Add application</button></div>' +
+        '<div class="funnel"><div class="fn-s"><b>' + total + '</b><span>Applied</span></div>' +
+        '<div class="fn-s"><b>' + replies + '</b><span>Replies (' + pct(replies) + ')</span></div>' +
+        '<div class="fn-s"><b>' + interviews + '</b><span>Interviews (' + pct(interviews) + ')</span></div>' +
+        '<div class="fn-s ok"><b>' + offers + '</b><span>Offers</span></div></div>' +
+        (total >= 5 ? '<div class="small muted" style="margin-top:8px">Your real rate: <b>' + pct(replies) + '</b> reply rate · <b>' + pct(interviews) + '</b> interview rate.' + (dueN ? ' <span class="warn">' + dueN + ' due for follow-up.</span>' : '') + '</div>' : '') +
+        (items.length ? '<div class="job-list">' + items.slice(0, 20).map(it => {
+          const fuDue = it.stage === 'applied' && it.followUpOn && it.followUpOn <= S.today;
+          return '<div class="job-row"><div class="spacer"><b>' + h(it.company) + '</b>' + (it.role ? ' <span class="muted">· ' + h(it.role) + '</span>' : '') +
+            '<div class="small muted">' + (it.appliedOn ? 'Sent ' + h(fmtDay(it.appliedOn)) : '') + (fuDue ? ' · <span class="warn">Follow-up due</span>' : it.stage === 'applied' && it.followUpOn ? ' · follow up ' + h(fmtDay(it.followUpOn)) : '') + (it.note ? ' · ' + h(it.note) : '') + '</div></div>' +
+            '<select data-job-stage="' + h(it.id) + '" data-pid="' + h(pid) + '" aria-label="Stage for ' + h(it.company) + '">' + JOB_STAGES.map(s => '<option value="' + s.k + '"' + (it.stage === s.k ? ' selected' : '') + '>' + h(s.label) + '</option>').join('') + '</select>' +
+            (fuDue ? '<button class="btn-text ib" data-act="job-fu" data-pid="' + h(pid) + '" data-id="' + h(it.id) + '" title="Mark followed up (+7d)">' + ic('check') + '</button>' : '') +
+            '<button class="btn-text ib" data-act="job-del" data-pid="' + h(pid) + '" data-id="' + h(it.id) + '" aria-label="Delete ' + h(it.company) + '">' + ic('x') + '</button></div>';
+        }).join('') + '</div>' : '<div class="small muted" style="margin-top:8px">Log each application here to track reply rates and get automatic 7-day follow-up reminders.</div>') + '</div>';
+    }
+    if (g.mode === 'exam') {
+      const sc = (g.examScores || []).slice().sort((a, b) => (a.day || '') < (b.day || '') ? -1 : 1);
+      const scale = g.examScale || 10, tgt = g.examTarget || scale;
+      const latest = sc.length ? sc[sc.length - 1] : null;
+      const gap = latest ? Math.round((tgt - latest.score) * 10) / 10 : null;
+      return '<div class="section card mode-card"><div class="row"><h4 class="spacer" style="margin:0">' + ic('trophy') + ' Exam readiness &amp; spaced review</h4>' +
+        '<button class="btn-text" data-act="spaced-rev" data-id="' + h(pid) + '">' + ic('repeat') + ' Spaced review</button>' +
+        '<button class="btn-primary" data-act="exam-score" data-id="' + h(pid) + '">' + ic('plus') + ' Log mock score</button></div>' +
+        '<div class="small muted" style="margin-top:6px">Target grade: <b>' + tgt + ' / ' + scale + '</b>' +
+        (latest ? ' · Latest: <b>' + latest.score + ' / ' + scale + '</b> (' + (gap <= 0 ? '<span class="diag-ok">target reached!</span>' : gap + ' points to go') + ')' : ' · Log practice tests to track your score trend.') + '</div>' +
+        (sc.length ? '<div class="score-bars">' + sc.slice(-10).map(x => {
+          const hp = clamp(Math.round(x.score / scale * 100), 6, 100);
+          return '<div class="sb-col" title="' + h(x.label + ' (' + fmtDay(x.day) + '): ' + x.score + '/' + scale) + '"><div class="sb-v">' + x.score + '</div><div class="sb-bar"><i style="height:' + hp + '%;' + (x.score >= tgt ? 'background:var(--ok)' : '') + '"></i></div><div class="sb-l">' + h(x.label.slice(0, 8)) + '</div></div>';
+        }).join('') + '</div><div class="job-list">' + sc.slice().reverse().slice(0, 8).map(x =>
+          '<div class="job-row"><span class="spacer"><b>' + h(x.label) + '</b> <span class="small muted">· ' + h(fmtDay(x.day)) + '</span></span><b>' + x.score + ' / ' + scale + '</b>' +
+          '<button class="btn-text ib" data-act="exam-del" data-pid="' + h(pid) + '" data-id="' + h(x.id) + '" aria-label="Delete score">' + ic('x') + '</button></div>').join('') + '</div>' : '') + '</div>';
+    }
+    if (g.mode === 'lang') {
+      const sb = skillBreakdown(pid);
+      return '<div class="section card mode-card"><div class="row"><h4 class="spacer" style="margin:0">' + ic('chart') + ' Skill balance</h4>' +
+        '<span class="small muted">' + (sb.total > 0 ? (sb.basis === 'hours' ? (Math.round(sb.total * 10) / 10) + ' h tagged' : sb.total + ' tasks tagged') : 'Tag tasks by skill in Quick-Add') + '</span></div>' +
+        (sb.total > 0 ? '<div class="sk-stack">' + sb.items.filter(x => x.pct > 0).map(x => '<div class="sk-seg" style="width:' + x.pct + '%;background:' + h(x.color) + '" title="' + h(x.name + ': ' + x.pct + '%') + '"></div>').join('') + '</div>' : '') +
+        '<div class="sk-legend">' + sb.items.map(x => '<span class="sk-chip"><span class="dot" style="background:' + h(x.color) + '"></span><b>' + h(x.name) + '</b> <span class="muted">' + x.pct + '%</span></span>').join('') + '</div>' +
+        (sb.neglected ? '<div class="small warn" style="margin-top:8px">' + ic('alert') + ' <b>' + h(sb.neglected.name) + '</b> is only ' + sb.neglected.pct + '% of your practice — schedule a ' + h(sb.neglected.name.toLowerCase()) + ' session next.</div>' : '') + '</div>';
+    }
+    return '';
+  }
+
+  function followUpsTodayHtml() {
+    const due = dueFollowUps();
+    if (!due.length) return '';
+    return '<div class="card fu-card"><div class="row"><h4 class="spacer" style="margin:0">' + ic('target') + ' Follow-ups due (' + due.length + ')</h4></div>' +
+      due.slice(0, 4).map(x => '<div class="fu-row"><span class="dot" style="background:' + h(x.color) + '"></span><span class="spacer"><b>' + h(x.item.company) + '</b>' + (x.item.role ? ' · ' + h(x.item.role) : '') + ' <span class="small muted">(' + x.daysAgo + 'd ago)</span></span>' +
+        '<button class="btn-text" data-act="job-reply" data-pid="' + h(x.pid) + '" data-id="' + h(x.item.id) + '">Got reply</button>' +
+        '<button class="btn-text" data-act="job-fu" data-pid="' + h(x.pid) + '" data-id="' + h(x.item.id) + '">Followed up</button></div>').join('') + '</div>';
+  }
+
+  function jobAddDialog(pid) {
+    const g = goal(pid);
+    openModal('<h3>Add job application</h3><form id="ja-form">' +
+      '<label class="f">Company<input type="text" id="ja-co" required placeholder="Acme Corp" autofocus /></label>' +
+      '<label class="f">Role<input type="text" id="ja-role" placeholder="Frontend / Backend / Support…" /></label>' +
+      '<div class="fields"><label class="f">Applied on<input type="date" id="ja-day" value="' + h(S.today) + '" /></label>' +
+      '<label class="f">Follow-up reminder<input type="date" id="ja-fu" value="' + h(addDays(S.today, 7)) + '" /></label></div>' +
+      '<label class="f">Stage<select id="ja-st">' + JOB_STAGES.map(s => '<option value="' + s.k + '">' + h(s.label) + '</option>').join('') + '</select></label>' +
+      '<label class="f">Note (optional)<input type="text" id="ja-note" placeholder="Referral, link, salary…" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Add application</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#ja-form').onsubmit = async e => {
+        e.preventDefault();
+        const co = m.querySelector('#ja-co').value.trim(); if (!co) return;
+        const day = validDay(m.querySelector('#ja-day').value) ? m.querySelector('#ja-day').value : S.today;
+        const fu = validDay(m.querySelector('#ja-fu').value) ? m.querySelector('#ja-fu').value : addDays(day, 7);
+        const it = { id: uid(), company: co, role: m.querySelector('#ja-role').value.trim(), stage: m.querySelector('#ja-st').value || 'applied', appliedOn: day, followUpOn: fu, note: m.querySelector('#ja-note').value.trim() };
+        g.jobItems.push(it);
+        if (g.measure.type === 'count') g.log[day] = (+g.log[day] || 0) + 1;
+        closeModal();
+        if (await saveGoal(pid)) { render(); toast('Application logged for ' + co + '.'); }
+      };
+    });
+  }
+
+  function examScoreDialog(pid) {
+    const g = goal(pid), scale = g.examScale || 10;
+    openModal('<h3>Log mock / practice score</h3><form id="es-form">' +
+      '<label class="f">Test or chapter name<input type="text" id="es-lbl" required placeholder="Mock exam #1" autofocus /></label>' +
+      '<div class="fields"><label class="f">Score (out of ' + scale + ')<input type="number" id="es-val" min="0" max="' + scale + '" step="0.1" required placeholder="8.5" /></label>' +
+      '<label class="f">Date<input type="date" id="es-day" value="' + h(S.today) + '" /></label></div>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Save score</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#es-form').onsubmit = async e => {
+        e.preventDefault();
+        const label = m.querySelector('#es-lbl').value.trim();
+        const score = parseFloat(m.querySelector('#es-val').value);
+        if (!label || isNaN(score) || score < 0) { toast('Enter a name and valid score.'); return; }
+        const day = validDay(m.querySelector('#es-day').value) ? m.querySelector('#es-day').value : S.today;
+        g.examScores.push({ id: uid(), label, score: Math.min(scale, Math.round(score * 10) / 10), day });
+        closeModal();
+        if (await saveGoal(pid)) { render(); toast('Score saved: ' + score + ' / ' + scale + '.'); }
+      };
+    });
+  }
+
+  function spacedRevDialog(pid) {
+    const g = goal(pid);
+    openModal('<h3>Schedule spaced revision</h3>' +
+      '<p class="small muted" style="margin-top:0">Creates 3 short review sessions so a topic stays fresh until exam day: in <b>3 days (20m)</b>, <b>7 days (20m)</b>, and <b>14 days (15m)</b>.</p>' +
+      '<form id="sr-form"><label class="f">Topic you just learned<input type="text" id="sr-topic" required placeholder="Chapter 4: Thermodynamics" autofocus /></label>' +
+      '<label class="f">Learned on<input type="date" id="sr-base" value="' + h(S.today) + '" /></label>' +
+      '<div class="btns"><button class="btn-primary" type="submit">Create 3 reviews</button><button class="btn-text" type="button" data-x>Cancel</button></div></form>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#sr-form').onsubmit = async e => {
+        e.preventDefault();
+        const topic = m.querySelector('#sr-topic').value.trim(); if (!topic) return;
+        const base = validDay(m.querySelector('#sr-base').value) ? m.querySelector('#sr-base').value : S.today;
+        const plan = [[3, 20, 'Review 1/3'], [7, 20, 'Review 2/3'], [14, 15, 'Review 3/3']];
+        closeModal();
+        let n = 0;
+        for (const step of plan) {
+          let d = addDays(base, step[0]);
+          if (g.deadline && d > g.deadline && g.deadline >= S.today) d = g.deadline;
+          if (await createTask({ title: step[2] + ': ' + topic, projectId: pid, minutes: step[1], dueDay: d, quiet: true })) n++;
+        }
+        await hardReload();
+        toast(n + ' spaced review sessions scheduled for "' + topic + '".');
+      };
+    });
+  }
+
+  function shieldDialog() {
+    const k = streak(), ym = S.today.slice(0, 7), yest = addDays(S.today, -1);
+    const maxM = S.set.streakShieldsPerMonth != null ? S.set.streakShieldsPerMonth : 2;
+    const used = Object.keys(S.set.shieldDays || {}).filter(d => d.slice(0, 7) === ym && S.set.shieldDays[d]).sort();
+    const left = Math.max(0, maxM - used.length);
+    const isTodaySh = !!(S.set.shieldDays && S.set.shieldDays[S.today]);
+    const isYestSh = !!(S.set.shieldDays && S.set.shieldDays[yest]);
+    openModal('<h3>' + ic('shield') + ' Streak shield</h3>' +
+      '<p class="small muted" style="margin-top:0">Sick day, exam day, or travel? A streak shield protects a rest day so it never wipes out your streak. You have <b>' + left + ' of ' + maxM + '</b> left this month.</p>' +
+      '<div class="btns" style="margin-top:6px">' +
+      (isYestSh ? '<button class="btn-text" data-sh-off="' + yest + '">Remove shield on yesterday</button>' : '<button class="btn-primary" data-sh-on="' + yest + '"' + (left <= 0 ? ' disabled' : '') + '>Protect yesterday (' + h(fmtDay(yest)) + ')</button>') +
+      (isTodaySh ? '<button class="btn-text" data-sh-off="' + S.today + '">Remove shield on today</button>' : '<button class="btn-text" data-sh-on="' + S.today + '"' + (left <= 0 ? ' disabled' : '') + '>Protect today (rest day)</button>') +
+      '</div>' +
+      (used.length ? '<div class="small muted" style="margin-top:12px">Shielded this month: ' + used.map(d => h(fmtDay(d))).join(', ') + '</div>' : '') +
+      '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelectorAll('[data-sh-on]').forEach(b => {
+        b.onclick = async () => {
+          S.set.shieldDays = S.set.shieldDays || {};
+          S.set.shieldDays[b.dataset.shOn] = true;
+          closeModal();
+          if (await saveSettings()) { render(); toast('Streak shielded for ' + fmtDay(b.dataset.shOn) + '.'); }
+        };
+      });
+      m.querySelectorAll('[data-sh-off]').forEach(b => {
+        b.onclick = async () => {
+          if (S.set.shieldDays) delete S.set.shieldDays[b.dataset.shOff];
+          closeModal();
+          if (await saveSettings()) { render(); toast('Shield removed.'); }
+        };
+      });
+    });
+  }
+
+
 // === 09-events.js ===
   // ---------- events ----------
   const acts = {
@@ -2949,6 +3236,30 @@
     log: el => logCount(el.dataset.id, +el.dataset.n),
     'plan-goal': el => planGoal(el.dataset.id),
     'plan-all': () => planAllGoals(),
+    'job-add': el => jobAddDialog(el.dataset.id),
+    'job-fu': async el => {
+      const pid = el.dataset.pid, g = goal(pid), it = (g.jobItems || []).find(x => x.id === el.dataset.id); if (!it) return;
+      it.followUpOn = addDays(S.today, 7);
+      if (await saveGoal(pid)) { render(); toast('Marked followed up — next reminder in 7 days.'); }
+    },
+    'job-reply': async el => {
+      const pid = el.dataset.pid, g = goal(pid), it = (g.jobItems || []).find(x => x.id === el.dataset.id); if (!it) return;
+      it.stage = 'reply';
+      if (await saveGoal(pid)) { render(); toast('Moved "' + it.company + '" to Reply!'); }
+    },
+    'job-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.jobItems = (g.jobItems || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Application removed.'); }
+    },
+    'exam-score': el => examScoreDialog(el.dataset.id),
+    'exam-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.examScores = (g.examScores || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Score removed.'); }
+    },
+    'spaced-rev': el => spacedRevDialog(el.dataset.id),
+    'use-shield': () => shieldDialog(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -3056,6 +3367,7 @@
       S.set.defaultEstMin = Math.max(5, num('set-defest', 30));
       const pk = document.getElementById('set-peak');
       if (pk && ['morning', 'afternoon', 'evening'].indexOf(pk.value) >= 0) S.set.peakFocus = pk.value;
+      S.set.streakShieldsPerMonth = Math.min(10, num('set-shields', 2));
       const re = document.getElementById('set-realest');
       if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
@@ -3106,10 +3418,15 @@
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
     const minDay = val('g-minday'); if (minDay !== null) g.minDay = Math.max(0, Math.round(+minDay || 0));
+    const examTgt = val('g-exam-tgt'); if (examTgt !== null && +examTgt > 0) g.examTarget = Math.min(g.examScale || 10, +examTgt);
+    const skillsStr = val('g-skills'), skillsChanged = skillsStr !== null;
+    if (skillsChanged) g.skills = skillsStr.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8);
     const type = val('g-type'), typeChanged = type && type !== g.measure.type;
     if (typeChanged) g.measure.type = type;
+    const mode = val('g-mode'), modeChanged = mode !== null && mode !== g.mode;
+    if (modeChanged) g.mode = mode;
     await saveGoal(pid);
-    if (typeChanged) render(); else { refreshSummary(); const s = document.getElementById('g-start'); if (s && !s.value && g.startDay) s.value = g.startDay; }
+    if (typeChanged || modeChanged || skillsChanged) render(); else { refreshSummary(); const s = document.getElementById('g-start'); if (s && !s.value && g.startDay) s.value = g.startDay; }
   }
   view.addEventListener('change', async e => {
     const t = e.target;
@@ -3121,7 +3438,13 @@
       return;
     }
     if (t.dataset.ms !== undefined) { const g = goal(S.openGoalId); if (t.value) g.taskMs[t.dataset.ms] = t.value; else delete g.taskMs[t.dataset.ms]; if (await saveGoal(S.openGoalId)) render(); return; }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday)$/.test(t.id)) { saveGoalFields(); return; }
+    if (t.dataset.jobStage) {
+      const pid = t.dataset.pid || S.openGoalId, g = goal(pid);
+      const it = (g.jobItems || []).find(x => x.id === t.dataset.jobStage);
+      if (it) { it.stage = t.value; if (await saveGoal(pid)) render(); }
+      return;
+    }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -3152,9 +3475,9 @@
       if (await saveGoal(pid)) { render(); if (date && g.deadline && date > g.deadline) toast('Heads up: this milestone is after the goal deadline.'); }
     } else if (f.id === 'qa') {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en');
+      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en'), skEl = document.getElementById('qa-skill');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
-      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '' })) {
+      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '', skill: skEl ? skEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
     }

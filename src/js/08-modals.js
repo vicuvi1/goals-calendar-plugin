@@ -42,6 +42,8 @@
     const locked = u.arch ? 'This task is archived, so it can no longer be changed.' : u.timed ? 'This task has a fixed time or reminder. Reschedule it in Super Productivity itself.' : '';
     const curDep = g ? blockerOf(g, id) : '';
     const curEn = u.pid ? energyOf(u.pid, id) : '';
+    const curSk = u.pid ? skillOf(u.pid, id) : '';
+    const skList = (!u.arch && g && g.mode === 'lang') ? goalSkills(g) : [];
     const depOpts = (!u.arch && g) ? (S.unitsBy[u.pid] || []).filter(x => x.id !== id && !x.arch && (x.open || x.id === curDep) && !createsDepCycle(g, id, x.id)) : [];
     openModal('<h3>' + h(t.title) + '</h3><div class="small muted" style="margin-bottom:10px">' + (p ? h(p.title) + ' · ' : '') + (u.day ? 'Scheduled ' + h(fmtDay(u.day)) : 'Not scheduled') + (u.min ? ' · ' + fmtMin(u.min) + ' left' : '') +
       (u.kind === 'parent' ? '<br>Moves the whole task with its ' + u.subs.length + ' subtasks.' : '') + (g && g.deadline ? '<br>Goal deadline: ' + h(fmtDay(g.deadline)) : '') + '</div>' +
@@ -50,7 +52,8 @@
         '<div class="row" style="margin-top:12px;align-items:flex-end"><label class="f spacer">Or pick a day<input type="date" id="mv-date" value="' + h(t.dueDay || '') + '" /></label><button class="btn-primary" data-go>Move</button></div>') +
       (!u.arch && g ? '<div class="fields" style="margin-top:10px">' +
         '<label class="f">Waits for (optional)<select id="mv-dep"><option value="">Nothing (ready now)</option>' + depOpts.map(x => '<option value="' + h(x.id) + '"' + (curDep === x.id ? ' selected' : '') + '>' + h(x.t.title) + (x.open ? '' : ' (done)') + '</option>').join('') + '</select></label>' +
-        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label></div>' : '') +
+        '<label class="f">Energy needed<select id="mv-en"><option value=""' + (!curEn ? ' selected' : '') + '>Any energy</option><option value="high"' + (curEn === 'high' ? ' selected' : '') + '>Deep focus</option><option value="low"' + (curEn === 'low' ? ' selected' : '') + '>Low energy</option></select></label>' +
+        (skList.length ? '<label class="f">Skill area<select id="mv-skill"><option value="">None</option>' + skList.map(k => '<option value="' + h(k) + '"' + (curSk === k ? ' selected' : '') + '>' + h(k) + '</option>').join('') + '</select></label>' : '') + '</div>' : '') +
       '<div class="btns">' + (u.arch ? '' : '<button class="btn-text" data-tg' + (u.kind === 'parent' && u.subs.some(s => !s.isDone) ? ' disabled title="Finish its subtasks first"' : '') + '>' + (t.isDone ? 'Mark not done' : '✓ Mark done') + '</button>') +
       (u.open && !u.arch && API.startTracking ? '<button class="btn-text" data-tr>' + ic('play') + ' Start timer</button>' : '') +
       (!u.arch ? '<button class="btn-text" data-lg="15">' + ic('clock') + ' Log 15 min</button><button class="btn-text" data-lg="30">Log 30 min</button>' : '') + '<span class="spacer"></span><button class="btn-text" data-x>Close</button></div>', m => {
@@ -68,6 +71,12 @@
         const v = enEl.value;
         if (v) g.taskEnergy[id] = v; else delete g.taskEnergy[id];
         if (await saveGoal(u.pid)) { render(); toast('Energy tag saved.'); }
+      };
+      const skEl = m.querySelector('#mv-skill');
+      if (skEl && g) skEl.onchange = async () => {
+        const v = skEl.value;
+        if (v) g.taskSkill[id] = v; else delete g.taskSkill[id];
+        if (await saveGoal(u.pid)) { render(); toast('Skill tag saved.'); }
       };
       const tg = m.querySelector('[data-tg]'); if (tg) tg.onclick = () => { closeModal(); setDone(id, !t.isDone); };
       const tr = m.querySelector('[data-tr]'); if (tr) tr.onclick = () => { closeModal(); const s = u.kind === 'parent' ? u.subs.find(x => !x.isDone) : null; track(s ? s.id : id); };
@@ -106,6 +115,7 @@
       '<label class="f">Why does it matter to you?<input type="text" id="ng-why" placeholder="One sentence" /></label>' +
       '<label class="f">Deadline<input type="date" id="ng-deadline" /></label>' +
       '<label class="f">Measure progress by<select id="ng-type"><option value="tasks">Tasks completed</option><option value="hours">Hours tracked with the timer (study, practice)</option><option value="count">A number I count myself (applications, chapters)</option></select></label>' +
+      '<label class="f">Goal mode<select id="ng-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + ((pre.mode || '') === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
       '<div id="ng-extra"></div>' +
       '<div class="fields"><label class="f">Priority<select id="ng-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + ((pre.priority || 2) === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
       '<label class="f">Category<input type="text" id="ng-cat" list="ng-cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(pre.category || '') + '" /><datalist id="ng-cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label></div>' +
@@ -129,7 +139,7 @@
         const dl = m.querySelector('#ng-deadline').value;
         if (dl && !validDay(dl)) { toast('That deadline is not a valid date.'); return; }
         const val = id => { const el = m.querySelector(id); return el ? el.value : ''; };
-        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
+        const g = normGoal({ deadline: dl, why: val('#ng-why').trim(), startDay: S.today, mode: val('#ng-mode'), measure: { type: type.value, total: +val('#ng-total') || 0, unit: val('#ng-unit').trim(), weekly: +val('#ng-weekly') || 0 }, priority: +val('#ng-pri') || 2, category: val('#ng-cat') });
         closeModal();
         try {
           const pid = resolveProjectId(await API.addProject({ title }));

@@ -7,7 +7,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-    function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -15,6 +15,13 @@
     if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
     if (!g.deps || typeof g.deps !== 'object') g.deps = {};
     if (!g.taskEnergy || typeof g.taskEnergy !== 'object') g.taskEnergy = {};
+    if (!g.taskSkill || typeof g.taskSkill !== 'object') g.taskSkill = {};
+    if (['', 'job', 'exam', 'lang'].indexOf(g.mode) < 0) g.mode = '';
+    if (!Array.isArray(g.jobItems)) g.jobItems = [];
+    if (!Array.isArray(g.examScores)) g.examScores = [];
+    if (!Array.isArray(g.skills)) g.skills = [];
+    g.examScale = isFinite(+g.examScale) && +g.examScale > 0 ? +g.examScale : 10;
+    g.examTarget = isFinite(+g.examTarget) && +g.examTarget > 0 ? Math.min(g.examScale, +g.examTarget) : g.examScale;
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
     g.paused = !!g.paused; g.archived = !!g.archived;
@@ -24,6 +31,48 @@
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
     return g;
+  }
+  function goalSkills(g) {
+    const arr = (g && Array.isArray(g.skills) ? g.skills : []).map(x => String(x || '').trim()).filter(Boolean);
+    return arr.length ? arr : (g && g.mode === 'lang' ? DEF_LANG_SKILLS.slice() : []);
+  }
+  function skillOf(pid, tid) {
+    return (pid && S.goals[pid] && S.goals[pid].taskSkill && S.goals[pid].taskSkill[tid]) || '';
+  }
+  function skillBreakdown(pid) {
+    const g = goal(pid), list = goalSkills(g);
+    if (!list.length) return { items: [], basis: 'hours', total: 0, neglected: null };
+    const map = {}; list.forEach(k => { map[k] = { name: k, ms: 0, count: 0 }; });
+    (S.leaves[pid] || []).forEach(t => {
+      const sk = g.taskSkill[t.id] || (t.parentId ? g.taskSkill[t.parentId] : '');
+      if (!sk || !map[sk]) return;
+      map[sk].ms += (t.timeSpent || 0);
+      map[sk].count += 1;
+    });
+    const totalMs = list.reduce((a, k) => a + map[k].ms, 0);
+    const totalCnt = list.reduce((a, k) => a + map[k].count, 0);
+    const basis = totalMs > 0 ? 'hours' : 'tasks';
+    const total = basis === 'hours' ? totalMs / 3600000 : totalCnt;
+    const items = list.map((k, i) => {
+      const val = basis === 'hours' ? map[k].ms / 3600000 : map[k].count;
+      return { name: k, val: val, pct: total > 0 ? Math.round(val / total * 100) : 0, color: COLORS[i % COLORS.length] };
+    });
+    const sorted = items.slice().sort((a, b) => a.pct - b.pct);
+    const neglected = total > 0 && sorted.length >= 2 && sorted[0].pct <= 12 && sorted[sorted.length - 1].pct >= 45 ? sorted[0] : null;
+    return { items, basis, total, neglected };
+  }
+  function dueFollowUps() {
+    const out = [];
+    goalProjects().forEach(p => {
+      const g = goal(p.id);
+      if (g.completed || g.paused || g.mode !== 'job') return;
+      (g.jobItems || []).forEach(it => {
+        if (it && it.stage === 'applied' && it.followUpOn && validDay(it.followUpOn) && it.followUpOn <= S.today) {
+          out.push({ pid: p.id, goal: p.title, color: colorOf(p.id), item: it, daysAgo: it.appliedOn ? diffDays(it.appliedOn, S.today) : 0 });
+        }
+      });
+    });
+    return out.sort((a, b) => a.item.followUpOn < b.item.followUpOn ? -1 : 1);
   }
   function totalPausedDays(g) {
     return (g.pausedDays || 0) + (g.paused && g.pausedAt ? Math.max(0, diffDays(g.pausedAt, S.today)) : 0);
@@ -272,20 +321,28 @@
   }
   function streak() {
     const s = {}; goalProjects().forEach(p => Object.assign(s, activeDays(p.id)));
+    const sh = S.set.shieldDays || {};
+    const ym = S.today.slice(0, 7);
+    const maxM = S.set.streakShieldsPerMonth != null ? S.set.streakShieldsPerMonth : 2;
+    const shieldsUsed = Object.keys(sh).filter(d => d.slice(0, 7) === ym && sh[d]).length;
+    const shieldsLeft = Math.max(0, maxM - shieldsUsed);
     const days = Object.keys(s).filter(d => d <= S.today).sort();
-    if (!days.length) return { n: 0, idle: null };
-    let d = s[S.today] ? S.today : addDays(S.today, -1), n = 0;
-    while (s[d]) { n++; d = addDays(d, -1); }
-    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today] };
+    if (!days.length) return { n: 0, idle: null, today: false, shieldsUsed, shieldsLeft, shielded: 0 };
+    let d = (s[S.today] || sh[S.today]) ? S.today : addDays(S.today, -1), n = 0, shielded = 0, guard = 0;
+    while ((s[d] || sh[d]) && guard < 1500) {
+      if (s[d]) n++; else shielded++;
+      d = addDays(d, -1); guard++;
+    }
+    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today], shieldedToday: !!sh[S.today], shielded, shieldsUsed, shieldsLeft };
   }
 
   const CATS = ['Study', 'Career', 'Health', 'Money', 'Personal'];
   const PRI = { 1: 'High', 2: 'Medium', 3: 'Low' };
   const TEMPLATES = {
-    lang: { label: 'Learn a language', hint: 'Count the hours you study', icon: 'sparkles', title: 'Reach B2 level in Spanish', type: 'hours', category: 'Study', priority: 1 },
-    job: { label: 'Get a job', hint: 'Count the applications you send', icon: 'target', title: 'Get a second job', type: 'count', unit: 'applications', category: 'Career', priority: 1 },
-    exam: { label: 'Pass exams', hint: 'Finish a list of study tasks', icon: 'trophy', title: 'Pass my exams with a 10', type: 'tasks', category: 'Study', priority: 1 },
-    fit: { label: 'Build a habit', hint: 'Count sessions, for example workouts', icon: 'repeat', title: 'Work out regularly', type: 'count', unit: 'workouts', category: 'Health', priority: 2 }
+    lang: { label: 'Learn a language', hint: 'Hours + skill balance (Speaking, Listening…)', icon: 'sparkles', title: 'Reach B2 level in Spanish', type: 'hours', mode: 'lang', category: 'Study', priority: 1 },
+    job: { label: 'Get a job', hint: 'Applications funnel + 7-day follow-ups', icon: 'target', title: 'Get a second job', type: 'count', unit: 'applications', mode: 'job', category: 'Career', priority: 1 },
+    exam: { label: 'Pass exams', hint: 'Mock scores + spaced revision schedule', icon: 'trophy', title: 'Pass my exams with a 10', type: 'tasks', mode: 'exam', category: 'Study', priority: 1 },
+    fit: { label: 'Build a habit', hint: 'Count sessions, for example workouts', icon: 'repeat', title: 'Work out regularly', type: 'count', unit: 'workouts', mode: '', category: 'Health', priority: 2 }
   };
   function allCats() { const s = {}; CATS.forEach(c => { s[c] = 1; }); goalProjects().forEach(p => { const c = goal(p.id).category; if (c) s[c] = 1; }); return Object.keys(s); }
   function metaChips(g) {

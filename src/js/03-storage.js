@@ -47,6 +47,8 @@
     set.defaultEstMin = isFinite(+set.defaultEstMin) && +set.defaultEstMin >= 5 ? Math.round(+set.defaultEstMin) : 30;
     set.useRealEst = !!set.useRealEst;
     if (['morning', 'afternoon', 'evening'].indexOf(set.peakFocus) < 0) set.peakFocus = 'morning';
+    set.streakShieldsPerMonth = isFinite(+set.streakShieldsPerMonth) && +set.streakShieldsPerMonth >= 0 ? Math.min(10, Math.round(+set.streakShieldsPerMonth)) : 2;
+    if (!set.shieldDays || typeof set.shieldDays !== 'object') set.shieldDays = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -73,6 +75,7 @@
       Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
       Object.keys(g.deps || {}).forEach(id => { const b = g.deps[id]; if (!S.idx[id] || !b || !S.idx[b] || b === id) delete g.deps[id]; });
       Object.keys(g.taskEnergy || {}).forEach(id => { if (!S.idx[id] || ['high', 'med', 'low'].indexOf(g.taskEnergy[id]) < 0) delete g.taskEnergy[id]; });
+      Object.keys(g.taskSkill || {}).forEach(id => { if (!S.idx[id] || !g.taskSkill[id]) delete g.taskSkill[id]; });
     }
     try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
   }
@@ -120,6 +123,9 @@
   window.__gcTest = {
     reload: () => hardReload(),
     status: pid => status(pid),
+    streak: () => streak(),
+    skillBreakdown: pid => skillBreakdown(pid),
+    dueFollowUps: () => dueFollowUps(),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),

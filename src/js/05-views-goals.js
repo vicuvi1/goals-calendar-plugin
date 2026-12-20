@@ -244,10 +244,13 @@
         '<label class="f">Priority<select id="g-pri">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (g.priority === k ? ' selected' : '') + '>' + PRI[k] + '</option>').join('') + '</select></label>' +
         '<label class="f">Category<input type="text" id="g-cat" list="cat-list" maxlength="30" placeholder="Study, Career…" value="' + h(g.category) + '" /><datalist id="cat-list">' + allCats().map(c => '<option value="' + h(c) + '">').join('') + '</datalist></label>' +
         '<label class="f">Measure progress by<select id="g-type"><option value="tasks"' + (mt === 'tasks' ? ' selected' : '') + '>Tasks completed</option><option value="hours"' + (mt === 'hours' ? ' selected' : '') + '>Hours tracked with the timer</option><option value="count"' + (mt === 'count' ? ' selected' : '') + '>A number I count myself</option></select></label>' +
+        '<label class="f">Goal mode<select id="g-mode">' + Object.keys(GOAL_MODES).map(k => '<option value="' + k + '"' + (g.mode === k ? ' selected' : '') + '>' + h(GOAL_MODES[k]) + '</option>').join('') + '</select></label>' +
         (mt !== 'tasks' ? '<label class="f">Target total' + (mt === 'hours' ? ' (hours)' : '') + '<input type="number" id="g-total" min="0" step="1" value="' + h(g.measure.total || '') + '" /></label>' : '') +
         (mt === 'count' ? '<label class="f">What are you counting?<input type="text" id="g-unit" placeholder="applications, chapters…" value="' + h(g.measure.unit) + '" /></label>' : '') +
         '<label class="f">Weekly target (' + h(unitLabel(g)) + ' per week)<input type="number" id="g-weekly" min="0" step="1" value="' + h(g.measure.weekly || '') + '" /></label>' +
         (mt === 'hours' ? '<label class="f">Quick-log / rough-day minimum (min)<input type="number" id="g-minday" min="0" step="5" placeholder="15" value="' + h(g.minDay || '') + '" /></label>' : '') +
+        (g.mode === 'exam' ? '<label class="f">Target exam grade<input type="number" id="g-exam-tgt" min="1" step="0.5" value="' + h(g.examTarget || 10) + '" /></label>' : '') +
+        (g.mode === 'lang' ? '<label class="f">Skills to balance (comma-separated)<input type="text" id="g-skills" value="' + h(goalSkills(g).join(', ')) + '" /></label>' : '') +
       '</div><label class="f" style="margin-top:12px">Why does this goal matter?<textarea id="g-why" placeholder="One or two sentences…">' + h(g.why) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Rename the goal or change its colour in the project settings of Super Productivity.</div></details></div>';
 
@@ -264,10 +267,12 @@
     html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>';
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Milestone"><option value="">no milestone</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
-    html += '</div><div class="d-main"><div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
+    const skList = g.mode === 'lang' ? goalSkills(g) : [];
+    const skSel = skList.length ? '<select id="qa-skill" aria-label="Skill"><option value="">any skill</option>' + skList.map(k => '<option value="' + h(k) + '">' + h(k) + '</option>').join('') + '</select>' : '';
+    html += '</div><div class="d-main">' + goalModeHtml(pid, st) + '<div class="section card"><h4>' + ic('plus') + ' Add a task to the plan</h4><form class="row" id="qa">' +
       '<input type="text" id="qa-title" placeholder="What needs doing?" aria-label="Task title" style="flex:2;min-width:180px" required />' +
       '<input type="number" id="qa-min" placeholder="min" min="0" step="5" style="width:80px" aria-label="Estimated minutes" />' +
-      '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') +
+      '<input type="date" id="qa-day" aria-label="Day, empty for backlog" />' + msSel('qa-ms') + skSel +
       '<select id="qa-en" aria-label="Energy level"><option value="">Any energy</option><option value="high">Deep focus</option><option value="low">Low energy</option></select>' +
       '<button class="btn-primary" type="submit">Add</button></form>' +
       '<div class="btns"><button class="btn-text" data-act="bulk" data-id="' + h(pid) + '">' + ic('list') + ' Paste a list</button>' +

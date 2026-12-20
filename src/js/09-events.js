@@ -12,6 +12,30 @@
     log: el => logCount(el.dataset.id, +el.dataset.n),
     'plan-goal': el => planGoal(el.dataset.id),
     'plan-all': () => planAllGoals(),
+    'job-add': el => jobAddDialog(el.dataset.id),
+    'job-fu': async el => {
+      const pid = el.dataset.pid, g = goal(pid), it = (g.jobItems || []).find(x => x.id === el.dataset.id); if (!it) return;
+      it.followUpOn = addDays(S.today, 7);
+      if (await saveGoal(pid)) { render(); toast('Marked followed up — next reminder in 7 days.'); }
+    },
+    'job-reply': async el => {
+      const pid = el.dataset.pid, g = goal(pid), it = (g.jobItems || []).find(x => x.id === el.dataset.id); if (!it) return;
+      it.stage = 'reply';
+      if (await saveGoal(pid)) { render(); toast('Moved "' + it.company + '" to Reply!'); }
+    },
+    'job-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.jobItems = (g.jobItems || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Application removed.'); }
+    },
+    'exam-score': el => examScoreDialog(el.dataset.id),
+    'exam-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.examScores = (g.examScores || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Score removed.'); }
+    },
+    'spaced-rev': el => spacedRevDialog(el.dataset.id),
+    'use-shield': () => shieldDialog(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -119,6 +143,7 @@
       S.set.defaultEstMin = Math.max(5, num('set-defest', 30));
       const pk = document.getElementById('set-peak');
       if (pk && ['morning', 'afternoon', 'evening'].indexOf(pk.value) >= 0) S.set.peakFocus = pk.value;
+      S.set.streakShieldsPerMonth = Math.min(10, num('set-shields', 2));
       const re = document.getElementById('set-realest');
       if (re) S.set.useRealEst = !!re.checked;
       const tm = (id, d) => { const v = document.getElementById(id).value; return /^\d{2}:\d{2}$/.test(v) ? v : d; };
@@ -169,10 +194,15 @@
     const unit = val('g-unit'); if (unit !== null) g.measure.unit = unit.trim();
     const weekly = val('g-weekly'); if (weekly !== null) g.measure.weekly = Math.max(0, +weekly || 0);
     const minDay = val('g-minday'); if (minDay !== null) g.minDay = Math.max(0, Math.round(+minDay || 0));
+    const examTgt = val('g-exam-tgt'); if (examTgt !== null && +examTgt > 0) g.examTarget = Math.min(g.examScale || 10, +examTgt);
+    const skillsStr = val('g-skills'), skillsChanged = skillsStr !== null;
+    if (skillsChanged) g.skills = skillsStr.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8);
     const type = val('g-type'), typeChanged = type && type !== g.measure.type;
     if (typeChanged) g.measure.type = type;
+    const mode = val('g-mode'), modeChanged = mode !== null && mode !== g.mode;
+    if (modeChanged) g.mode = mode;
     await saveGoal(pid);
-    if (typeChanged) render(); else { refreshSummary(); const s = document.getElementById('g-start'); if (s && !s.value && g.startDay) s.value = g.startDay; }
+    if (typeChanged || modeChanged || skillsChanged) render(); else { refreshSummary(); const s = document.getElementById('g-start'); if (s && !s.value && g.startDay) s.value = g.startDay; }
   }
   view.addEventListener('change', async e => {
     const t = e.target;
@@ -184,7 +214,13 @@
       return;
     }
     if (t.dataset.ms !== undefined) { const g = goal(S.openGoalId); if (t.value) g.taskMs[t.dataset.ms] = t.value; else delete g.taskMs[t.dataset.ms]; if (await saveGoal(S.openGoalId)) render(); return; }
-    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday)$/.test(t.id)) { saveGoalFields(); return; }
+    if (t.dataset.jobStage) {
+      const pid = t.dataset.pid || S.openGoalId, g = goal(pid);
+      const it = (g.jobItems || []).find(x => x.id === t.dataset.jobStage);
+      if (it) { it.stage = t.value; if (await saveGoal(pid)) render(); }
+      return;
+    }
+    if (/^g-(deadline|start|why|total|unit|weekly|type|pri|cat|minday|mode|exam-tgt|skills)$/.test(t.id)) { saveGoalFields(); return; }
     if (t.dataset.msTitle || t.dataset.msDate) {
       const g = goal(S.openGoalId), id = t.dataset.msTitle || t.dataset.msDate;
       if (t.dataset.msDate && t.value && !validDay(t.value)) return;
@@ -215,9 +251,9 @@
       if (await saveGoal(pid)) { render(); if (date && g.deadline && date > g.deadline) toast('Heads up: this milestone is after the goal deadline.'); }
     } else if (f.id === 'qa') {
       const title = document.getElementById('qa-title').value.trim(); if (!title) return;
-      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en');
+      const day = document.getElementById('qa-day').value, msEl = document.getElementById('qa-ms'), enEl = document.getElementById('qa-en'), skEl = document.getElementById('qa-skill');
       if (day && !validDay(day)) { toast('That date is not valid.'); return; }
-      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '' })) {
+      if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '', skill: skEl ? skEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
     }

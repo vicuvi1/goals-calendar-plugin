@@ -7,7 +7,17 @@
     reminders: { on: true, morning: '09:00', evening: '20:00' },
     nonGoalIds: {}, dayLimitOverride: null, calDefaultMode: 'auto', goalsCompact: false,
     defaultEstMin: 30, useRealEst: false, peakFocus: 'morning',
+    streakShieldsPerMonth: 2, shieldDays: {},
   };
+  const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
+  const JOB_STAGES = [
+    { k: 'applied', label: 'Applied' },
+    { k: 'reply', label: 'Reply' },
+    { k: 'interview', label: 'Interview' },
+    { k: 'offer', label: 'Offer' },
+    { k: 'closed', label: 'Closed / No' },
+  ];
+  const DEF_LANG_SKILLS = ['Speaking', 'Listening', 'Grammar', 'Reading'];
   const ENERGY_LABEL = { high: 'Deep focus', med: 'Normal', low: 'Low energy' };
   const PEAK_ORDER = {
     morning: [{ slot: 'morning', k: 'high', label: 'Morning · Peak focus' }, { slot: 'afternoon', k: 'med', label: 'Afternoon · Any energy' }, { slot: 'evening', k: 'low', label: 'Evening · Low energy' }],
