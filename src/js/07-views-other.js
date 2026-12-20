@@ -68,11 +68,13 @@
       grid += '</div>';
     });
     grid += '</div>';
+    const gridOut = S.calMode === 'timeweek' ? renderTimeWeekGrid(days, by, mk) : grid;
     view.innerHTML = '<div class="cal-layout">' + side + '<div>' +
       '<div class="row cal-head"><button class="btn-text ib" data-act="prev" aria-label="Previous">' + ic('left') + '</button><button class="btn-text" data-act="cal-today">Today</button><button class="btn-text ib" data-act="next" aria-label="Next">' + ic('right') + '</button>' +
       '<h3>' + h(title) + '</h3><span class="spacer"></span>' +
       '<div class="seg"><button class="' + (S.calMode === 'month' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="month">Month</button>' +
-      '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button></div></div>' + grid +
+      '<button class="' + (S.calMode === 'week' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="week">Week</button>' +
+      '<button class="' + (S.calMode === 'timeweek' ? 'btn-primary' : 'btn-text') + '" data-act="mode" data-mode="timeweek">Hours</button></div></div>' + gridOut +
       '<div class="row legend muted"><span>' + ic('flag') + ' goal deadline</span><span>' + ic('milestone') + ' milestone</span><span>' + ic('lock') + ' fixed time (edit in app)</span><span><span class="mins red">red</span> day over its limit</span><span>' + (dots ? 'Tap a day to see and add tasks' : 'Click a task to move it, an empty spot to add one') + '</span></div></div></div>';
   }
 
@@ -83,6 +85,7 @@
     const overdue = S.units.filter(u => u.open && !u.arch && u.day && u.day < S.today);
     let html = '<div class="row cal-head"><button class="btn-text ib" data-act="rv-prev" aria-label="Previous week">' + ic('left') + '</button><button class="btn-text" data-act="rv-today">This week</button><button class="btn-text ib" data-act="rv-next" aria-label="Next week">' + ic('right') + '</button>' +
       '<h3>' + h(fmtDay(wr[0], { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(wr[1], { month: 'short', day: 'numeric' })) + '</h3><span class="spacer"></span>' +
+      '<button class="btn-text" data-act="month-report">' + ic('chart') + ' Monthly report</button>' +
       (isCur ? '<button class="btn-primary" data-act="rv-done">' + ic('check') + ' Review done</button>' : '') + '</div>';
     if (!ps.length) { view.innerHTML = html + '<div class="state muted">No active goals to review yet.</div>'; return; }
     let totH = 0, totT = 0, hit = 0, withT = 0;
@@ -127,7 +130,7 @@
     const pos = d => clamp(diffDays(y0, d) / days * 100, 0, 100);
     const ps = goalProjects().filter(p => !goal(p.id).completed || (goal(p.id).deadline || '').slice(0, 4) === String(Y));
     const months = []; for (let m = 0; m < 12; m++) months.push(new Date(Y, m, 1).toLocaleDateString(undefined, { month: 'short' }));
-    let html = '<div class="row cal-head"><button class="btn-text ib" data-act="yr-prev" aria-label="Previous year">' + ic('left') + '</button><button class="btn-text" data-act="yr-today">This year</button><button class="btn-text ib" data-act="yr-next" aria-label="Next year">' + ic('right') + '</button><h3>' + Y + '</h3></div>';
+    let html = '<div class="row cal-head"><button class="btn-text ib" data-act="yr-prev" aria-label="Previous year">' + ic('left') + '</button><button class="btn-text" data-act="yr-today">This year</button><button class="btn-text ib" data-act="yr-next" aria-label="Next year">' + ic('right') + '</button><h3>' + Y + '</h3><span class="spacer"></span><button class="btn-text" data-act="month-report">' + ic('chart') + ' Monthly report</button></div>';
     if (!ps.length) { view.innerHTML = html + '<div class="state"><h3>Nothing to show for ' + Y + '</h3><p class="muted">Create a goal with a start date and a deadline and it appears here as a bar across the year.</p><div class="btns" style="justify-content:center"><button class="btn-primary" data-act="new-goal">' + ic('plus') + ' New goal</button></div></div>'; return; }
 
     // 1. roadmap

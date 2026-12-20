@@ -618,3 +618,21 @@
   .focus-dump { display: flex; gap: 8px; margin-top: 16px; }
   .focus-dump input { flex: 1; }
   .stuck-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); margin-left: 6px; cursor: pointer; border: none; min-height: 22px; }
+  .cmd-trig { gap: 6px; padding: 0 10px !important; }
+  .cmd-k { font-size: .72rem; color: var(--text-color-muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  @media (max-width: 800px) { .cmd-k { display: none; } }
+  .cmd-in { width: 100%; font-size: 1rem; padding: 10px 12px; margin-bottom: 10px; }
+  .cmd-list { display: grid; gap: 4px; max-height: 44vh; overflow: auto; }
+  .cmd-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 9px; background: transparent; border: 1px solid transparent; cursor: pointer; color: var(--text-color); font: inherit; font-size: .88rem; }
+  .cmd-row:hover, .cmd-row.on { background: var(--field); border-color: var(--line); }
+  .tw-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+  .tw-col, .tw-ruler { border-left: 1px solid var(--line); min-width: 0; }
+  .tw-ruler { border-left: none; background: var(--field); }
+  .tw-col.today { background: color-mix(in srgb, var(--pri) 5%, var(--surface)); }
+  .tw-col.over .tw-head { color: var(--danger); }
+  .tw-head { padding: 8px 6px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; min-height: 36px; font-size: .8rem; cursor: pointer; }
+  .tw-any { padding: 5px; border-bottom: 2px solid var(--line); min-height: 54px; display: flex; flex-direction: column; gap: 3px; }
+  .tw-cell { min-height: 30px; border-bottom: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); padding: 2px 4px; }
+  .tw-hlbl { font-size: .7rem; color: var(--text-color-muted); text-align: right; padding-right: 6px; }
+  .rep-ghost { font-size: .72rem; padding: 3px 6px; border-radius: 6px; border: 1px dashed var(--line); color: var(--text-color-muted); display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  input[type=range] { width: 100%; accent-color: var(--pri); }

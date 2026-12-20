@@ -40,6 +40,8 @@
     'morning-checkin': () => morningCheckInDialog(),
     'rescue-day': () => rescueDayDialog(),
     unstick: el => procrastinationDialog(el.dataset.id),
+    'what-if': el => whatIfDialog(el.dataset.id),
+    'month-report': () => monthlyReportDialog(),
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -164,7 +166,9 @@
     render();
   }
   document.querySelector('.tabs').addEventListener('click', e => {
-    const b = e.target.closest('.tab'); if (!b) return;
+    const cmdBtn = e.target.closest('#cmd-btn');
+    if (cmdBtn) { openCommandBar(); return; }
+    const b = e.target.closest('.tab[data-tab]'); if (!b) return;
     S.tab = b.dataset.tab; if (S.tab === 'goals') S.openGoalId = null; render();
   });
   view.addEventListener('click', e => {
@@ -173,6 +177,7 @@
     const fn = acts[el.dataset.act]; if (fn) { e.preventDefault(); fn(el, e); }
   });
   document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k') { e.preventDefault(); openCommandBar(); return; }
     if (e.key === 'Escape' && modalRoot.innerHTML) { e.preventDefault(); closeModal(); return; }
     if (e.key === 'Tab' && modalRoot.innerHTML) {
       const f = modalRoot.querySelectorAll('button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]'); if (!f.length) return;

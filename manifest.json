@@ -2,7 +2,7 @@
   "name": "Goals & Calendar",
   "id": "goals-calendar",
   "manifestVersion": 1,
-  "version": "2.19.0",
+  "version": "2.20.0",
   "minSupVersion": "14.0.0",
   "description": "Goals with deadlines, measurable targets, a pace check, weekly targets, milestones, a Today view, a weekly review and a month/week calendar with rescheduling.",
   "hooks": [
