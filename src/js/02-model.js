@@ -1,0 +1,233 @@
+  // ---------- model ----------
+  function projectById(id) { return S.projects.find(p => p.id === id) || null; }
+  function colorOf(pid) { const p = projectById(pid); return (p && p.theme && p.theme.primary) || '#607d8b'; }
+  function allGoalProjects() { return S.projects.filter(p => !p.isArchived && !p.isHiddenFromMenu && p.id !== INBOX_ID); }
+  // archived goals are out of sight everywhere except the "Archived goals" list
+  function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
+  function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {} }; }
+  function normGoal(g) {
+    const d = defGoal(); g = Object.assign(d, g || {});
+    g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
+    if (!Array.isArray(g.milestones)) g.milestones = [];
+    if (!g.taskMs || typeof g.taskMs !== 'object') g.taskMs = {};
+    if (!g.log || typeof g.log !== 'object') g.log = {};
+    g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
+    g.paused = !!g.paused; g.archived = !!g.archived;
+    g.pausedAt = typeof g.pausedAt === 'string' && validDay(g.pausedAt) ? g.pausedAt : '';
+    g.pausedDays = isFinite(+g.pausedDays) && +g.pausedDays > 0 ? Math.floor(+g.pausedDays) : 0;
+    if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
+    g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
+    return g;
+  }
+  function totalPausedDays(g) {
+    return (g.pausedDays || 0) + (g.paused && g.pausedAt ? Math.max(0, diffDays(g.pausedAt, S.today)) : 0);
+  }
+  function goal(pid) { return S.goals[pid] || (S.goals[pid] = defGoal()); }
+  function tview() { const v = S.set.todayView || (S.set.todayView = { sort: 'priority', compact: false, hide: {} }); if (!v.hide) v.hide = {}; return v; }
+  function ownDay(t) { return t.dueDay || (t.dueWithTime ? logicalDay(t.dueWithTime) : null); }
+  function projectOf(t) { return t.projectId || (t.parentId && S.idx[t.parentId] ? S.idx[t.parentId].projectId : null) || null; }
+  function isRepeat(t) { return !!(t.repeatCfgId || (t.parentId && S.idx[t.parentId] && S.idx[t.parentId].repeatCfgId)); }
+  function remMin(t) { return t.isDone ? 0 : Math.max(0, (t.timeEstimate || 0) - (t.timeSpent || 0)) / 60000; }
+  function msOf(g, t) { return g.taskMs[t.id] || (t.parentId ? g.taskMs[t.parentId] : '') || ''; }
+
+  // A "unit" is something you schedule: a task without subtasks, a subtask with its own day,
+  // or a parent task standing in for its subtasks that have no day of their own.
+  function buildIndex() {
+    S.idx = {}; S.leaves = {}; S.units = []; S.unitsBy = {}; S.unitById = {};
+    S.archived.forEach(t => { t._arch = true; S.idx[t.id] = t; });
+    S.tasks.forEach(t => { t._arch = false; S.idx[t.id] = t; });
+    const all = Object.keys(S.idx).map(k => S.idx[k]);
+    const push = (t, kind, subs) => {
+      const u = { id: t.id, t: t, kind: kind, subs: subs || [], pid: projectOf(t), day: ownDay(t), open: !t.isDone, arch: t._arch, timed: !!t.dueWithTime };
+      u.min = kind === 'parent' ? u.subs.reduce((a, s) => a + remMin(s), 0) : remMin(t);
+      if (kind === 'parent' && !u.subs.length) u.min = remMin(t);
+      S.unitById[u.id] = u;
+      // tasks of a parked goal stay out of Today and the calendar
+      if (!(u.pid && S.goals[u.pid] && (S.goals[u.pid].paused || S.goals[u.pid].archived))) S.units.push(u);
+      if (u.pid) (S.unitsBy[u.pid] = S.unitsBy[u.pid] || []).push(u);
+    };
+    all.forEach(t => {
+      const kids = (t.subTaskIds || []).map(id => S.idx[id]).filter(Boolean);
+      const pid = projectOf(t);
+      // Leaf tasks only (never double-count a parent task whose subtasks hold the time/work)
+      if (!kids.length && !(t.subTaskIds && t.subTaskIds.length) && pid) (S.leaves[pid] = S.leaves[pid] || []).push(t);
+      else if (!kids.length && pid) (S.leaves[pid] = S.leaves[pid] || []).push(t);
+      if (t.parentId && S.idx[t.parentId]) { if (ownDay(t)) push(t, 'sub'); return; }
+      if (!kids.length) { push(t, 'leaf'); return; }
+      const inh = kids.filter(s => !ownDay(s));
+      if (inh.length) push(t, 'parent', inh);
+    });
+  }
+  function limitFor(day) { const d = parseDay(day).getDay(); return (d === 0 || d === 6) ? S.set.weekendLimitMin : S.set.dailyLimitMin; }
+  function unitsOn(day) { return S.units.filter(u => u.day === day); }
+  function dayLoad(day) { return unitsOn(day).filter(u => u.open).reduce((a, u) => a + u.min, 0); }
+
+  function valueIn(pid, a, b) {
+    const g = goal(pid), ls = S.leaves[pid] || [];
+    if (g.measure.type === 'hours') {
+      let ms = 0;
+      ls.forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (d >= a && d <= b && typeof o[d] === 'number') ms += o[d]; }); });
+      return ms / 3600000;
+    }
+    if (g.measure.type === 'count') return Object.keys(g.log).reduce((s, d) => s + (d >= a && d <= b ? (+g.log[d] || 0) : 0), 0);
+    return ls.filter(t => { if (!t.isDone || !t.doneOn) return false; const d = logicalDay(t.doneOn); return d >= a && d <= b; }).length;
+  }
+  function spentMs(pid, a, b) {
+    let ms = 0;
+    (S.leaves[pid] || []).forEach(t => { const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if ((!a || d >= a) && (!b || d <= b) && typeof o[d] === 'number') ms += o[d]; }); });
+    return ms;
+  }
+  // Over finished tasks that had an estimate and tracked time: how much longer they really took.
+  function estAccuracy(pid) {
+    let est = 0, real = 0, cnt = 0;
+    const list = pid ? (S.leaves[pid] || []) : Object.keys(S.leaves).reduce((a, k) => a.concat(S.leaves[k]), []);
+    list.forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; cnt++; } });
+    return cnt >= 2 ? { ratio: real / est, n: cnt } : null;
+  }
+  function elapsedText(st) {
+    const g = st.g; if (!g.startDay) return '';
+    const f = fmtDay(g.startDay, { day: 'numeric', month: 'short' });
+    if (!g.deadline || g.deadline <= g.startDay) return 'Started ' + h(f);
+    const pd = totalPausedDays(g);
+    const total = Math.max(1, diffDays(g.startDay, g.deadline) + 1 - pd);
+    const day = clamp(diffDays(g.startDay, S.today) + 1 - pd, 0, total);
+    return 'Started ' + h(f) + ' · day ' + day + ' of ' + total + (pd ? ' (' + pd + 'd parked)' : '') + ' · ' + Math.round(day / total * 100) + '% of active time used · ' + st.pct + '% done';
+  }
+  function factsHtml(pid, st) {
+    const wr = weekRange(S.today), m0 = S.today.slice(0, 8) + '01', acc = estAccuracy(pid), el = elapsedText(st);
+    const hrs = ms => fmtMin(ms / 60000), tot = spentMs(pid);
+    let s = '<div class="facts">';
+    if (el) s += '<div>' + ic('calendar') + ' ' + el + '</div>';
+    s += '<div>' + ic('clock') + ' Time spent: <b>' + hrs(spentMs(pid, wr[0], wr[1])) + '</b> this week · <b>' + hrs(spentMs(pid, m0, S.today)) + '</b> this month · <b>' + hrs(tot) + '</b> in total</div>';
+    if (acc) s += '<div>' + ic('chart') + ' Finished tasks took <b>' + (Math.round(acc.ratio * 10) / 10) + '×</b> your estimate (' + acc.n + ' tasks). ' +
+      (acc.ratio > 1.15 ? 'Plan more time than you think you need.' : acc.ratio < 0.85 ? 'You are faster than you guess.' : 'Your estimates are good.') + '</div>';
+    return s + '</div>';
+  }
+  function quarterRange(day) { const y = +day.slice(0, 4), q = Math.floor((+day.slice(5, 7) - 1) / 3); return [y + '-' + pad(q * 3 + 1) + '-01', localDay(new Date(y, q * 3 + 3, 0)), q + 1]; }
+  function activeThisQuarter() {
+    const qr = quarterRange(S.today);
+    return goalProjects().filter(p => { const g = goal(p.id); return !g.completed && !g.paused && (!g.startDay || g.startDay <= qr[1]) && (!g.deadline || g.deadline >= qr[0]); });
+  }
+
+  function unitLabel(g) { return g.measure.type === 'hours' ? 'h' : g.measure.type === 'count' ? (g.measure.unit || 'done') : 'tasks'; }
+  function fmtVal(g, v) { return g.measure.type === 'hours' ? (Math.round(v * 10) / 10) : Math.round(v * 10) / 10; }
+
+  // Days on which real work was recorded for a goal (time tracked, a task finished, or a count logged).
+  function activeDays(pid) {
+    const g = goal(pid), s = {};
+    (S.leaves[pid] || []).forEach(t => {
+      const o = t.timeSpentOnDay || {}; Object.keys(o).forEach(d => { if (o[d] > 0) s[d] = 1; });
+      if (t.isDone && t.doneOn) s[logicalDay(t.doneOn)] = 1;
+    });
+    Object.keys(g.log).forEach(d => { if (+g.log[d] > 0) s[d] = 1; });
+    return s;
+  }
+  // Honest forecast: uses what was really done in the last 4 weeks, not the plan.
+  function forecast(pid, g, value, total, need, daysLeft) {
+    if (g.completed || g.paused || !g.deadline || !(total > 0) || value >= total) return null;
+    const days = Object.keys(activeDays(pid)).filter(d => d <= S.today).sort();
+    const first = g.startDay && g.startDay <= S.today ? g.startDay : days[0];
+    const rawHist = first ? diffDays(first, S.today) + 1 : 0;
+    const hist = Math.max(0, rawHist - totalPausedDays(g));
+    const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0 };
+    if (daysLeft < 0) { f.v = 'no'; f.over = true; return f; }
+    if (hist < 7 || (g.measure.type === 'tasks' && value < 2)) return f;
+    f.win = Math.min(28, hist);
+    const rate = valueIn(pid, addDays(S.today, -(f.win - 1)), S.today) / f.win;
+    f.perWeek = rate * 7;
+    f.projPct = clamp(Math.round((value + rate * daysLeft) / total * 100), 0, 100);
+    if (rate <= 0) { f.v = 'no'; return f; }
+    const dn = Math.ceil((total - value) / rate);
+    if (dn > 3650) { f.v = 'no'; f.far = true; return f; }
+    f.projDay = addDays(S.today, dn); f.late = diffDays(g.deadline, f.projDay);
+    f.v = f.late <= 0 ? 'yes' : (need && f.perWeek >= need * 0.75) ? 'risk' : 'no';
+    return f;
+  }
+  function streak() {
+    const s = {}; goalProjects().forEach(p => Object.assign(s, activeDays(p.id)));
+    const days = Object.keys(s).filter(d => d <= S.today).sort();
+    if (!days.length) return { n: 0, idle: null };
+    let d = s[S.today] ? S.today : addDays(S.today, -1), n = 0;
+    while (s[d]) { n++; d = addDays(d, -1); }
+    return { n: n, idle: diffDays(days[days.length - 1], S.today), today: !!s[S.today] };
+  }
+
+  const CATS = ['Study', 'Career', 'Health', 'Money', 'Personal'];
+  const PRI = { 1: 'High', 2: 'Medium', 3: 'Low' };
+  const TEMPLATES = {
+    lang: { label: 'Learn a language', hint: 'Count the hours you study', icon: 'sparkles', title: 'Reach B2 level in Spanish', type: 'hours', category: 'Study', priority: 1 },
+    job: { label: 'Get a job', hint: 'Count the applications you send', icon: 'target', title: 'Get a second job', type: 'count', unit: 'applications', category: 'Career', priority: 1 },
+    exam: { label: 'Pass exams', hint: 'Finish a list of study tasks', icon: 'trophy', title: 'Pass my exams with a 10', type: 'tasks', category: 'Study', priority: 1 },
+    fit: { label: 'Build a habit', hint: 'Count sessions, for example workouts', icon: 'repeat', title: 'Work out regularly', type: 'count', unit: 'workouts', category: 'Health', priority: 2 }
+  };
+  function allCats() { const s = {}; CATS.forEach(c => { s[c] = 1; }); goalProjects().forEach(p => { const c = goal(p.id).category; if (c) s[c] = 1; }); return Object.keys(s); }
+  function metaChips(g) {
+    return '<span class="pri p' + g.priority + '">' + PRI[g.priority] + ' priority</span>' + (g.category ? '<span class="cat">' + h(g.category) + '</span>' : '');
+  }
+  // What was really done in each of the last 8 weeks.
+  function histHtml(pid, st) {
+    const g = st.g; if (g.completed) return '';
+    const ws = wkStart(S.today), vals = [];
+    for (let i = 7; i >= 0; i--) { const a = addDays(ws, -7 * i); vals.push(valueIn(pid, a, addDays(a, 6))); }
+    const tgt = st.weekTarget || (st.need != null ? st.need : 0), max = Math.max(tgt, Math.max.apply(null, vals), 0.0001);
+    if (!vals.some(v => v > 0) && !tgt) return '';
+    const r = x => Math.round(x * 10) / 10;
+    return '<div class="hist" role="img" aria-label="Work done in each of the last 8 weeks"><div class="hist-bars">' + vals.map((v, i) =>
+      '<div class="hb' + (i === 7 ? ' cur' : '') + (tgt && v >= tgt ? ' hit' : '') + '" title="' + (i === 7 ? 'This week' : (7 - i) + ' week' + (i === 6 ? '' : 's') + ' ago') + ': ' + r(v) + ' ' + h(unitLabel(g)) + '"><i style="height:' + Math.max(v > 0 ? 8 : 3, Math.round(v / max * 100)) + '%"></i></div>').join('') +
+      (tgt ? '<div class="hist-t" style="bottom:' + Math.round(tgt / max * 100) + '%"></div>' : '') + '</div>' +
+      '<div class="small muted">Last 8 weeks' + (tgt ? ' · line = ' + r(tgt) + ' ' + h(unitLabel(g)) + ' needed per week' : '') + '</div></div>';
+  }
+  function templatesHtml() {
+    return '<div class="tpl-grid">' + Object.keys(TEMPLATES).map(k => { const t = TEMPLATES[k]; return '<button class="tpl" data-act="tpl" data-t="' + k + '">' + ic(t.icon) + '<b>' + h(t.label) + '</b><span class="small muted">' + h(t.hint) + '</span></button>'; }).join('') +
+      '<button class="tpl" data-act="ai-goal">' + ic('sparkles') + '<b>Plan it with an AI</b><span class="small muted">Answer a few questions, get a full plan</span></button></div>';
+  }
+
+  function status(pid) {
+    const g = goal(pid), type = g.measure.type;
+    const leaves = (S.leaves[pid] || []).filter(t => !isRepeat(t));
+    const units = S.unitsBy[pid] || [], openU = units.filter(u => u.open && !u.arch);
+    let value, total;
+    if (type === 'hours') { value = (S.leaves[pid] || []).reduce((a, t) => a + (t.timeSpent || 0), 0) / 3600000; total = +g.measure.total || 0; }
+    else if (type === 'count') { value = Object.keys(g.log).reduce((a, d) => a + (+g.log[d] || 0), 0); total = +g.measure.total || 0; }
+    else { value = leaves.filter(t => t.isDone).length; total = leaves.length; }
+    const pct = total > 0 ? clamp(Math.round(value / total * 100), 0, 100) : 0;
+    const paceReasons = [], tidyReasons = [];
+    const od = openU.filter(u => u.day && u.day < S.today);
+    if (od.length) tidyReasons.push(od.length + ' overdue task' + (od.length > 1 ? 's' : ''));
+    g.milestones.forEach(m => {
+      if (!m.date || m.date >= S.today || m.done) return;
+      const n = openU.filter(u => msOf(g, u.t) === m.id).length;
+      if (n) paceReasons.push('Milestone "' + m.title + '" passed with ' + n + ' open');
+    });
+    let expected = null, gap = 0, need = null, daysLeft = null;
+    if (g.deadline) {
+      daysLeft = diffDays(S.today, g.deadline);
+      if (daysLeft < 0 && !g.completed) paceReasons.push('Deadline passed');
+      if (g.startDay && g.deadline > g.startDay && total > 0) {
+        const pd = totalPausedDays(g);
+        const span = Math.max(1, diffDays(g.startDay, g.deadline) - pd);
+        const elap = Math.max(0, diffDays(g.startDay, S.today) - pd);
+        expected = Math.round(clamp(elap / span, 0, 1) * 100);
+        gap = expected - pct;
+        if (gap > 10 && daysLeft >= 0) paceReasons.push(gap + '% behind pace');
+      }
+      if (total > 0 && daysLeft >= 0 && value < total) need = (total - value) / Math.max(1, daysLeft + 1) * 7;
+    }
+    const reasons = paceReasons.concat(tidyReasons);
+    const wr = weekRange(S.today);
+    const upcoming = openU.filter(u => u.day && u.day >= S.today).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
+    const stalled = !g.completed && !upcoming.some(u => u.day <= addDays(S.today, 7));
+    const fc = forecast(pid, g, value, total, need, daysLeft);
+    const needsPlan = !g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total);
+    let state;
+    if (g.completed) state = 'done';
+    else if (g.paused) state = 'paused';
+    else if (paceReasons.length || (fc && fc.v === 'no')) state = 'behind';
+    else if (needsPlan) state = 'none';
+    else if (tidyReasons.length) state = 'tidy';
+    else state = 'ok';
+    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
+      weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
+      backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total };
+  }

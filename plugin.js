@@ -35,11 +35,16 @@ PluginAPI.registerMenuEntry({
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
 
   // Exposed for tests: decides what to say at a given moment. Returns a list of { key, title, body }.
-  function decide(now, set, tasks, hiddenGoals) {
+  function decide(now, set, tasks, hiddenGoals, dayCtx) {
     var out = [], r = set && set.reminders;
     if (!r || !r.on) return out;
-    var day = dayOf(now), m = now.getHours() * 60 + now.getMinutes();
-    var mine = tasks.filter(function (t) { return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[t.projectId]; });
+    var diffMs = (dayCtx && typeof dayCtx.startOfNextDayDiffMs === 'number') ? dayCtx.startOfNextDayDiffMs : 0;
+    var day = (dayCtx && dayCtx.todayStr) ? dayCtx.todayStr : dayOf(new Date(now.getTime() - diffMs));
+    var m = now.getHours() * 60 + now.getMinutes();
+    var nonGoals = (set && set.nonGoalIds && typeof set.nonGoalIds === 'object') ? set.nonGoalIds : {};
+    var mine = tasks.filter(function (t) {
+      return !(t.subTaskIds && t.subTaskIds.length) && !hiddenGoals[t.projectId] && !nonGoals[t.projectId];
+    });
     var open = mine.filter(function (t) { return !t.isDone; });
     var today = open.filter(function (t) { return t.dueDay === day; });
     var overdue = open.filter(function (t) { return t.dueDay && t.dueDay < day; });
@@ -49,7 +54,10 @@ PluginAPI.registerMenuEntry({
         body: (overdue.length ? plural(overdue.length, 'task') + ' overdue. ' : '') + (today.length ? 'First: ' + today[0].title : 'Move one overdue task to today.') });
     }
     if (m >= em && m < em + WINDOW_MIN) {
-      var worked = mine.some(function (t) { return (t.timeSpentOnDay && t.timeSpentOnDay[day] > 0) || (t.isDone && t.doneOn && dayOf(new Date(t.doneOn)) === day); });
+      var worked = mine.some(function (t) {
+        return (t.timeSpentOnDay && t.timeSpentOnDay[day] > 0) ||
+          (t.isDone && t.doneOn && dayOf(new Date(t.doneOn - diffMs)) === day);
+      });
       if (!worked && open.length) out.push({ key: day + '|evening', title: 'Nothing recorded today.', body: 'Fifteen minutes on one task still counts. Open Goals & Calendar and pick one.' });
       else if (today.length) out.push({ key: day + '|evening', title: plural(today.length, 'task') + ' still open today.', body: 'Open Goals & Calendar and press "Close the day": tick what you did and move the rest.' });
       var last = set.lastReviewDay;
@@ -63,11 +71,15 @@ PluginAPI.registerMenuEntry({
       if (!set) return;
       if (!set.reminders) set.reminders = { on: true, morning: '09:00', evening: '20:00' };
       if (!set.reminders.on) return;
+      var dayCtx = null;
+      if (typeof PluginAPI.getDayContext === 'function') {
+        try { dayCtx = await PluginAPI.getDayContext(); } catch (e) { dayCtx = null; }
+      }
       var tasks = (await PluginAPI.getTasks()) || [];
       var hidden = {}, pids = {};
       tasks.forEach(function (t) { if (t.projectId) pids[t.projectId] = 1; });
       await Promise.all(Object.keys(pids).map(async function (pid) { var g = await load(goalKey(pid)); if (g && (g.paused || g.archived || g.completed)) hidden[pid] = 1; }));
-      decide(new Date(), set, tasks, hidden).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
+      decide(new Date(), set, tasks, hidden, dayCtx).forEach(function (x) { if (!wasFired(x.key)) { markFired(x.key); tell(x.title, x.body); } });
     } catch (e) { /* a reminder must never break the app */ }
   }
   if (typeof module !== 'undefined' && module.exports) { module.exports = { decide: decide }; return; }

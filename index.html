@@ -259,10 +259,12 @@
   .badge { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 700; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
   .badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .badge.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .badge.tidy { background: color-mix(in srgb, var(--amber) 18%, transparent); color: var(--amber); }
   .badge.behind { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
   .badge.none { background: var(--track); color: var(--text-color-muted); }
   .badge.done { background: color-mix(in srgb, var(--pri) 18%, transparent); color: var(--pri); }
   .reasons { font-size: .82rem; color: var(--danger); margin-top: 10px; display: flex; gap: 6px; align-items: flex-start; }
+  .reasons.tidy { color: var(--amber); }
   .hint { font-size: .82rem; color: var(--amber); margin-top: 8px; }
   .fc { --fcc: var(--text-color-muted, #777); margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: .84rem; line-height: 1.45; background: color-mix(in srgb, var(--fcc) 9%, transparent); border: 1px solid color-mix(in srgb, var(--fcc) 35%, transparent); }
   .fc.yes { --fcc: var(--ok); } .fc.risk { --fcc: var(--amber); } .fc.no { --fcc: var(--danger); }
@@ -593,8 +595,10 @@
 <script>
 (function () {
   'use strict';
+  const VERSION = "2.15.0";
+
+// === 01-state.js ===
   const API = window.PluginAPI;
-  const VERSION = '2.14.0';
   const INBOX_ID = 'INBOX_PROJECT';
   const LEGACY_KEY = 'goals-calendar-v1';
   const DEF_SET = { dailyLimitMin: 180, weekendLimitMin: 180, weekStart: 1, lastReviewDay: '', lastCloseDay: '', firstTask: null, reviewNotes: {}, reminders: { on: true, morning: '09:00', evening: '20:00' } };
@@ -661,6 +665,8 @@
   }
   function chipStyle(pid) { const c = pid ? colorOf(pid) : '#757575'; return '--gc:' + h(c) + ';--ct:' + textOn(c); }
 
+
+// === 02-model.js ===
   // ---------- model ----------
   function projectById(id) { return S.projects.find(p => p.id === id) || null; }
   function colorOf(pid) { const p = projectById(pid); return (p && p.theme && p.theme.primary) || '#607d8b'; }
@@ -668,7 +674,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, archived: false, category: '', priority: 2, monthPlan: {} }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', milestones: [], taskMs: {}, measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {} }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -677,9 +683,14 @@
     if (!g.log || typeof g.log !== 'object') g.log = {};
     g.priority = [1, 2, 3].indexOf(+g.priority) >= 0 ? +g.priority : 2;
     g.paused = !!g.paused; g.archived = !!g.archived;
+    g.pausedAt = typeof g.pausedAt === 'string' && validDay(g.pausedAt) ? g.pausedAt : '';
+    g.pausedDays = isFinite(+g.pausedDays) && +g.pausedDays > 0 ? Math.floor(+g.pausedDays) : 0;
     if (!g.monthPlan || typeof g.monthPlan !== 'object') g.monthPlan = {};
     g.category = typeof g.category === 'string' ? g.category.trim().slice(0, 30) : '';
     return g;
+  }
+  function totalPausedDays(g) {
+    return (g.pausedDays || 0) + (g.paused && g.pausedAt ? Math.max(0, diffDays(g.pausedAt, S.today)) : 0);
   }
   function goal(pid) { return S.goals[pid] || (S.goals[pid] = defGoal()); }
   function tview() { const v = S.set.todayView || (S.set.todayView = { sort: 'priority', compact: false, hide: {} }); if (!v.hide) v.hide = {}; return v; }
@@ -708,7 +719,9 @@
     all.forEach(t => {
       const kids = (t.subTaskIds || []).map(id => S.idx[id]).filter(Boolean);
       const pid = projectOf(t);
-      if (!kids.length && pid) (S.leaves[pid] = S.leaves[pid] || []).push(t);
+      // Leaf tasks only (never double-count a parent task whose subtasks hold the time/work)
+      if (!kids.length && !(t.subTaskIds && t.subTaskIds.length) && pid) (S.leaves[pid] = S.leaves[pid] || []).push(t);
+      else if (!kids.length && pid) (S.leaves[pid] = S.leaves[pid] || []).push(t);
       if (t.parentId && S.idx[t.parentId]) { if (ownDay(t)) push(t, 'sub'); return; }
       if (!kids.length) { push(t, 'leaf'); return; }
       const inh = kids.filter(s => !ownDay(s));
@@ -737,15 +750,18 @@
   // Over finished tasks that had an estimate and tracked time: how much longer they really took.
   function estAccuracy(pid) {
     let est = 0, real = 0, cnt = 0;
-    (S.leaves[pid] || []).forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; cnt++; } });
+    const list = pid ? (S.leaves[pid] || []) : Object.keys(S.leaves).reduce((a, k) => a.concat(S.leaves[k]), []);
+    list.forEach(t => { if (t.isDone && t.timeEstimate > 0 && t.timeSpent > 0) { est += t.timeEstimate; real += t.timeSpent; cnt++; } });
     return cnt >= 2 ? { ratio: real / est, n: cnt } : null;
   }
   function elapsedText(st) {
     const g = st.g; if (!g.startDay) return '';
     const f = fmtDay(g.startDay, { day: 'numeric', month: 'short' });
     if (!g.deadline || g.deadline <= g.startDay) return 'Started ' + h(f);
-    const total = diffDays(g.startDay, g.deadline) + 1, day = clamp(diffDays(g.startDay, S.today) + 1, 0, total);
-    return 'Started ' + h(f) + ' · day ' + day + ' of ' + total + ' · ' + Math.round(day / total * 100) + '% of the time used · ' + st.pct + '% done';
+    const pd = totalPausedDays(g);
+    const total = Math.max(1, diffDays(g.startDay, g.deadline) + 1 - pd);
+    const day = clamp(diffDays(g.startDay, S.today) + 1 - pd, 0, total);
+    return 'Started ' + h(f) + ' · day ' + day + ' of ' + total + (pd ? ' (' + pd + 'd parked)' : '') + ' · ' + Math.round(day / total * 100) + '% of active time used · ' + st.pct + '% done';
   }
   function factsHtml(pid, st) {
     const wr = weekRange(S.today), m0 = S.today.slice(0, 8) + '01', acc = estAccuracy(pid), el = elapsedText(st);
@@ -781,7 +797,8 @@
     if (g.completed || g.paused || !g.deadline || !(total > 0) || value >= total) return null;
     const days = Object.keys(activeDays(pid)).filter(d => d <= S.today).sort();
     const first = g.startDay && g.startDay <= S.today ? g.startDay : days[0];
-    const hist = first ? diffDays(first, S.today) + 1 : 0;
+    const rawHist = first ? diffDays(first, S.today) + 1 : 0;
+    const hist = Math.max(0, rawHist - totalPausedDays(g));
     const f = { v: 'early', hist: hist, idle: days.length ? diffDays(days[days.length - 1], S.today) : null, perWeek: 0, need: need, projDay: null, late: null, projPct: null, win: 0 };
     if (daysLeft < 0) { f.v = 'no'; f.over = true; return f; }
     if (hist < 7 || (g.measure.type === 'tasks' && value < 2)) return f;
@@ -844,40 +861,48 @@
     else if (type === 'count') { value = Object.keys(g.log).reduce((a, d) => a + (+g.log[d] || 0), 0); total = +g.measure.total || 0; }
     else { value = leaves.filter(t => t.isDone).length; total = leaves.length; }
     const pct = total > 0 ? clamp(Math.round(value / total * 100), 0, 100) : 0;
-    const reasons = [];
+    const paceReasons = [], tidyReasons = [];
     const od = openU.filter(u => u.day && u.day < S.today);
-    if (od.length) reasons.push(od.length + ' overdue task' + (od.length > 1 ? 's' : ''));
+    if (od.length) tidyReasons.push(od.length + ' overdue task' + (od.length > 1 ? 's' : ''));
     g.milestones.forEach(m => {
       if (!m.date || m.date >= S.today || m.done) return;
       const n = openU.filter(u => msOf(g, u.t) === m.id).length;
-      if (n) reasons.push('Milestone "' + m.title + '" passed with ' + n + ' open');
+      if (n) paceReasons.push('Milestone "' + m.title + '" passed with ' + n + ' open');
     });
     let expected = null, gap = 0, need = null, daysLeft = null;
     if (g.deadline) {
       daysLeft = diffDays(S.today, g.deadline);
-      if (daysLeft < 0 && !g.completed) reasons.push('Deadline passed');
+      if (daysLeft < 0 && !g.completed) paceReasons.push('Deadline passed');
       if (g.startDay && g.deadline > g.startDay && total > 0) {
-        expected = Math.round(clamp(diffDays(g.startDay, S.today) / diffDays(g.startDay, g.deadline), 0, 1) * 100);
+        const pd = totalPausedDays(g);
+        const span = Math.max(1, diffDays(g.startDay, g.deadline) - pd);
+        const elap = Math.max(0, diffDays(g.startDay, S.today) - pd);
+        expected = Math.round(clamp(elap / span, 0, 1) * 100);
         gap = expected - pct;
-        if (gap > 10 && daysLeft >= 0) reasons.push(gap + '% behind pace');
+        if (gap > 10 && daysLeft >= 0) paceReasons.push(gap + '% behind pace');
       }
       if (total > 0 && daysLeft >= 0 && value < total) need = (total - value) / Math.max(1, daysLeft + 1) * 7;
     }
+    const reasons = paceReasons.concat(tidyReasons);
     const wr = weekRange(S.today);
     const upcoming = openU.filter(u => u.day && u.day >= S.today).sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
     const stalled = !g.completed && !upcoming.some(u => u.day <= addDays(S.today, 7));
     const fc = forecast(pid, g, value, total, need, daysLeft);
+    const needsPlan = !g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total);
     let state;
     if (g.completed) state = 'done';
     else if (g.paused) state = 'paused';
-    else if (reasons.length || (fc && fc.v === 'no')) state = 'behind';
-    else if (!g.deadline || (type === 'tasks' && !openU.length && pct < 100) || (type !== 'tasks' && !total)) state = 'none';
+    else if (paceReasons.length || (fc && fc.v === 'no')) state = 'behind';
+    else if (needsPlan) state = 'none';
+    else if (tidyReasons.length) state = 'tidy';
     else state = 'ok';
-    return { g, value, total, pct, reasons, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
+    return { g, value, total, pct, reasons, paceReasons, tidyReasons, overdueCount: od.length, expected, gap, need, daysLeft, state, stalled, fc, next: upcoming[0] || null,
       weekVal: valueIn(pid, wr[0], wr[1]), weekTarget: +g.measure.weekly || 0, openCount: openU.length,
       backlog: openU.filter(u => !u.day), reached: total > 0 && value >= total };
   }
 
+
+// === 03-storage.js ===
   // ---------- loading ----------
   function goalKey(pid) { return 'goal_' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_'); }
   async function loadActive() {
@@ -942,12 +967,12 @@
   async function reloadTasks(withArchive) {
     const before = S.tasks.length;
     await loadActive();
-    if (withArchive || S.tasks.length < before || Date.now() - S.archAt > 600000) await loadArchive();
+    if (withArchive || S.tasks.length < before || !S.archOk || Date.now() - S.archAt > 600000) await loadArchive();
     buildIndex();
   }
 
   // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
-  let refreshTimer = null, dataPending = false, dragId = null;
+  let refreshTimer = null, dataPending = false, fullPending = false, dragId = null;
   function busy() {
     if (modalRoot.innerHTML || dragId) return true;
     const a = document.activeElement;
@@ -955,13 +980,15 @@
   }
   function scheduleRefresh(opts) {
     if (opts && opts.data) dataPending = true;
-    const full = !!(opts && opts.full);
+    if (opts && opts.full) fullPending = true;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(async function run() {
       if (S.loading || S.error) return;
       if (busy()) { refreshTimer = setTimeout(run, 1500); return; }
+      const doFull = fullPending;
+      fullPending = false;
       try {
-        await reloadTasks(full);
+        await reloadTasks(doFull);
         let changed = false;
         if (dataPending) { dataPending = false; await loadData(); changed = true; }
         const sg = signature();
@@ -973,8 +1000,15 @@
   async function hardReload() {
     await reloadTasks(true); S.sig = signature(); render();
   }
-  window.__gcTest = { reload: () => hardReload(), recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })) };
+  window.__gcTest = {
+    reload: () => hardReload(),
+    status: pid => status(pid),
+    scheduleRefresh: opts => scheduleRefresh(opts),
+    recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })),
+  };
 
+
+// === 04-actions.js ===
   // ---------- mutations ----------
   function schedTarget(u) { return u; }
   async function scheduleUnit(id, day, quiet) {
@@ -1112,6 +1146,8 @@
     planPreview('Move overdue tasks into this week', makePlan(units, S.today, () => end), 'Overdue tasks are spread over the rest of this week, within your daily limit.');
   }
 
+
+// === 05-views-goals.js ===
   // ---------- rendering ----------
   const view = document.getElementById('view');
   const modalRoot = document.getElementById('modal-root');
@@ -1135,6 +1171,7 @@
     if (st.state === 'done') return '<span class="badge done">✓ Achieved</span>';
     if (st.state === 'paused') return '<span class="badge none">Parked</span>';
     if (st.state === 'behind') return '<span class="badge behind">Behind</span>';
+    if (st.state === 'tidy') return '<span class="badge tidy">Overdue</span>';
     if (st.state === 'none') return '<span class="badge none">Needs a plan</span>';
     return '<span class="badge ok">On track</span>';
   }
@@ -1215,7 +1252,7 @@
     const cats = all.map(x => x.st.g.category).filter((c, i, arr) => c && arr.indexOf(c) === i);
     if (S.catFilter && cats.indexOf(S.catFilter) < 0) S.catFilter = '';
     const rows = all.filter(x => !S.catFilter || x.st.g.category === S.catFilter);
-    const rank = { behind: 0, none: 1, ok: 2, paused: 3, done: 4 }, dl = x => x.st.g.deadline || '9999';
+    const rank = { behind: 0, tidy: 1, none: 2, ok: 3, paused: 4, done: 5 }, dl = x => x.st.g.deadline || '9999';
     const byAtt = (a, b) => rank[a.st.state] - rank[b.st.state] || a.st.g.priority - b.st.g.priority || (dl(a) < dl(b) ? -1 : 1);
     rows.sort(S.goalSort === 'priority' ? (a, b) => (a.st.g.completed - b.st.g.completed) || a.st.g.priority - b.st.g.priority || byAtt(a, b)
       : S.goalSort === 'deadline' ? (a, b) => (a.st.g.completed - b.st.g.completed) || (dl(a) < dl(b) ? -1 : dl(a) > dl(b) ? 1 : 0) : byAtt);
@@ -1241,7 +1278,7 @@
             (st.weekTarget > 0 && !g.completed ? '<div><b' + (st.weekVal >= st.weekTarget ? ' class="ms-done-on"' : '') + '>' + fmtVal(g, st.weekVal) + ' / ' + fmtVal(g, st.weekTarget) + ' ' + ul + (st.weekVal >= st.weekTarget ? ' ✓' : '') + '</b><span class="small muted">this week</span><div class="bar thin"><div class="fill" style="width:' + wp + '%"></div></div></div>' : '') + '</div>' +
           (st.need != null && !g.completed && !st.fc ? '<div class="small muted">To finish on time: about ' + (Math.round(st.need * 10) / 10) + ' ' + ul + ' per week</div>' : '') +
           (g.completed ? '' : fcMini(st, p.id)) + histHtml(p.id, st) +
-          (st.reasons.length && !g.completed ? '<div class="reasons">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
+          (st.reasons.length && !g.completed ? '<div class="reasons' + (st.state === 'tidy' ? ' tidy' : '') + '">' + ic('alert') + ' ' + st.reasons.map(h).join(' · ') + '</div>' : '') +
           '<div class="gc-foot">' + nextLine(p.id, st) +
           (g.measure.type === 'count' && !g.completed ? '<div class="btns">' + countBtns(p.id, g) + '</div>' : '') +
           '<div class="gd-acts">' + (g.completed ? '<button class="btn-text" data-act="toggle-complete" data-id="' + h(p.id) + '">Reopen goal</button>' : '<button class="btn-text gd-done" data-act="goal-done" data-id="' + h(p.id) + '">' + ic('trophy') + ' Goal completed</button>') +
@@ -1402,6 +1439,8 @@
     view.innerHTML = html + '</div></div></div>';
   }
 
+
+// === 06-views-today.js ===
   function streakHtml() {
     const k = streak();
     if (k.idle == null) return '';
@@ -1455,7 +1494,7 @@
       '<button class="chipf" data-act="new-goal">' + ic('plus') + ' New goal</button></div>';
     if (rows.length && !tv.hide.goals) dash += '<div class="gd-grid' + (tv.compact ? ' compact' : '') + '">' + rows.map(x => {
       const st = x.st, g = st.g, ul = unitLabel(g), pid = h(x.p.id);
-      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
+      const badge = st.reached ? '<span class="badge ok">Target reached</span>' : st.fc ? '<span class="badge fc-' + st.fc.v + '">' + FC_LABEL[st.fc.v] + '</span>' : '<span class="badge ' + (st.state === 'behind' ? 'behind' : st.state === 'tidy' ? 'tidy' : st.state === 'ok' ? 'ok' : 'none') + '">' + (st.state === 'behind' ? 'Behind' : st.state === 'tidy' ? 'Overdue' : st.state === 'ok' ? 'On track' : 'No forecast') + '</span>';
       const days = st.daysLeft == null ? 'No deadline' : st.daysLeft < 0 ? '<span class="danger">Deadline passed</span>' : st.daysLeft === 0 ? 'Due today' : st.daysLeft + ' day' + (st.daysLeft === 1 ? '' : 's') + ' left';
       const wp = st.weekTarget ? clamp(Math.round(st.weekVal / st.weekTarget * 100), 0, 100) : 0;
       const nx = st.next, nxId = nx ? (nx.kind === 'parent' && nx.subs.find(q => !q.isDone) ? nx.subs.find(q => !q.isDone).id : nx.id) : '';
@@ -1482,11 +1521,6 @@
     if (!tv.hide.done && (doneRows.length || parkedRows.length)) dash += '<div class="sec-h">' + ic('trophy') + ' Completed and parked goals</div><div class="ach">' +
       doneRows.map(x => '<span class="ach-i">' + ic('trophy') + '<b>' + h(x.p.title) + '</b>' + (x.st.g.completedOn ? '<span class="muted small">' + h(fmtDay(x.st.g.completedOn, { month: 'short', day: 'numeric' })) + '</span>' : '') + '<button class="btn-text" data-act="toggle-complete" data-id="' + h(x.p.id) + '">Reopen</button></span>').join('') +
       parkedRows.map(x => '<span class="ach-i"><span class="muted small">Parked</span><b>' + h(x.p.title) + '</b><button class="btn-text" data-act="toggle-park" data-id="' + h(x.p.id) + '">Resume</button></span>').join('') + '</div>';
-    const fcs = [];
-    if (fcs.length) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><h4>' + ic('chart') + ' Will I reach my goals?</h4>' + fcs.map(x =>
-      '<div class="fc-row" role="button" tabindex="0" data-act="open-goal" data-id="' + h(x.p.id) + '"><span class="dot" style="background:' + h(colorOf(x.p.id)) + ';margin-top:6px"></span>' +
-      '<div class="spacer"><b>' + h(x.p.title) + '</b>' + (x.st.g.priority === 1 ? ' <span class="pri p1">High priority</span>' : '') + '<div class="small muted">' + fcText(x.st) + '</div></div><span class="badge fc-' + x.st.fc.v + '">' + FC_LABEL[x.st.fc.v] + '</span></div>').join('') +
-      '<div class="small muted" style="margin-top:8px">Based only on work you really recorded: timer hours, finished tasks and counts.</div></div>';
     const noFc = rows.filter(x => !x.st.fc && !x.st.reached);
     if (noFc.length) side += '<div class="card section" style="margin-top:0;margin-bottom:12px"><div class="small">' + ic('alert') + ' No forecast yet for: <b>' + noFc.map(x => h(x.p.title)).join(', ') + '</b>. Open the goal and set a deadline and a target so I can tell you if you will make it.</div></div>';
     if (overdue.length) {
@@ -1522,6 +1556,8 @@
     view.innerHTML = top + '<div class="td-grid"><div class="td-left"><div class="sec-h">' + ic('check') + ' Today\'s plan</div>' + html + side + '</div><div class="td-right">' + dash + '</div></div>';
   }
 
+
+// === 07-views-other.js ===
   function markers() {
     const m = {};
     goalProjects().forEach(p => {
@@ -1757,6 +1793,8 @@
       '<span class="small muted">Every goal is a project in Super Productivity. Giving a task a day here sets its due day, so it also appears in the app\'s own Today and Planner views. Goal details sync with your normal Super Productivity sync.</span></div>';
   }
 
+
+// === 08-modals.js ===
   // ---------- modal + toast ----------
   let prevFocus = null, modalClose = null;
   function closeModal() {
@@ -2406,11 +2444,11 @@
       '<div class="diag-row"><span>Logical today</span><b>' + h(S.today) + (S.dayDiff ? ' (offset ' + Math.round(S.dayDiff / 3600000) + 'h)' : '') + '</b></div>' +
       '<div class="diag-row"><span>Loaded data</span><b>' + goalProjects().length + ' goals · ' + S.tasks.length + ' active · ' + S.archived.length + ' archived</b></div>' +
       '<div class="diag-row"><span>Storage safety</span><span class="' + (S.dataOk && !brokenIds.length ? 'diag-ok' : 'diag-bad') + '">' + (S.dataOk ? (brokenIds.length ? brokenIds.length + ' broken goal key(s)' : 'All OK') : 'Load failed') + '</span></div>' +
-      (extraKeys && extraKeys.length ? '<div class="diag-row"><span>Unused keys (deleted projects)</span><span class="diag-miss">' + extraKeys.length + '</span></div>' : '') +
+      (extraKeys && extraKeys.length ? '<div class="diag-row"><span>Unused keys (deleted projects)</span><span><span class="diag-miss" style="margin-right:8px">' + extraKeys.length + '</span><button class="btn-text" style="min-height:26px;padding:0 9px;font-size:.78rem" data-clean-orphans>Clean up</button></span></div>' : '') +
       '</div><h4>Host app API capabilities</h4><div class="diag-list">' +
       checks.map(c => '<div class="diag-row"><span>' + h(c[0]) + '</span><span class="' + (c[1] ? 'diag-ok' : 'diag-miss') + '">' + (c[1] ? 'Available' : 'Not in this app build') + '</span></div>').join('') +
       '</div><div class="small muted" id="dg-status" role="status" style="margin-top:8px"></div>' +
-      '<div class="btns"><button class="btn-text" data-test-clip>Test clipboard</button><button class="btn-text" data-test-rem>Test notification</button><span class="spacer"></span><button class="btn-primary" data-x>Close</button></div>', m => {
+      '<div class="btns"><button class="btn-text" data-test-clip>Test clipboard</button><button class="btn-text" data-test-rem>Test notification</button><button class="btn-text" data-refresh-arch>Reload archive</button><span class="spacer"></span><button class="btn-primary" data-x>Close</button></div>', m => {
       const st = m.querySelector('#dg-status');
       m.querySelector('[data-x]').onclick = closeModal;
       m.querySelector('[data-test-clip]').onclick = async () => {
@@ -2418,9 +2456,24 @@
         st.textContent = ok ? 'Clipboard works automatically.' : 'Automatic clipboard copy is blocked in this iframe — use Select text + Ctrl+C when copying.';
       };
       m.querySelector('[data-test-rem]').onclick = () => acts['test-reminder']();
+      m.querySelector('[data-refresh-arch]').onclick = async () => { await hardReload(); st.textContent = 'Reloaded ' + S.archived.length + ' archived tasks.'; };
+      const cleanBtn = m.querySelector('[data-clean-orphans]');
+      if (cleanBtn && extraKeys && extraKeys.length) {
+        cleanBtn.onclick = async () => {
+          const ok = await confirmBox('Clean up unused data?', 'Remove ' + extraKeys.length + ' leftover goal record(s) whose Super Productivity project no longer exists?');
+          if (!ok) return;
+          let removed = 0;
+          for (const k of extraKeys) {
+            try { await API.persistDataSynced('', k); removed++; } catch (e) { /* skip */ }
+          }
+          toast('Cleaned up ' + removed + ' unused goal record' + (removed === 1 ? '' : 's') + '.');
+        };
+      }
     });
   }
 
+
+// === 09-events.js ===
   // ---------- events ----------
   const acts = {
     retry: () => boot(true),
@@ -2466,7 +2519,23 @@
     'tv-compact': async () => { const v = tview(); v.compact = !v.compact; render(); await saveSettings(); },
     'tv-custom': () => todayCustomDialog(),
     'dl-all': () => { S.dlAll = !S.dlAll; render(); },
-    'toggle-park': async el => { const pid = el.dataset.id, g = goal(pid); g.paused = !g.paused; if (await saveGoal(pid)) { buildIndex(); render(); toast(g.paused ? 'Goal parked. Its tasks are hidden from Today and the calendar.' : 'Goal resumed.', g.paused ? { label: 'Undo', fn: async () => { goal(pid).paused = false; if (await saveGoal(pid)) { buildIndex(); render(); } } } : undefined); } },
+    'toggle-park': async el => {
+      const pid = el.dataset.id, g = goal(pid);
+      const prev = { paused: g.paused, pausedAt: g.pausedAt, pausedDays: g.pausedDays };
+      if (!g.paused) {
+        g.paused = true; g.pausedAt = S.today;
+      } else {
+        if (g.pausedAt) g.pausedDays = (g.pausedDays || 0) + Math.max(0, diffDays(g.pausedAt, S.today));
+        g.paused = false; g.pausedAt = '';
+      }
+      if (await saveGoal(pid)) {
+        buildIndex(); render();
+        toast(g.paused ? 'Goal parked. Its tasks are hidden from Today and the calendar.' : 'Goal resumed.', {
+          label: 'Undo',
+          fn: async () => { const gg = goal(pid); gg.paused = prev.paused; gg.pausedAt = prev.pausedAt; gg.pausedDays = prev.pausedDays; if (await saveGoal(pid)) { buildIndex(); render(); } },
+        });
+      }
+    },
     'archive-goal': async el => { const pid = el.dataset.id, g = goal(pid); g.archived = true; if (await saveGoal(pid)) { S.openGoalId = null; buildIndex(); render(); toast('Goal archived. You find it under "Archived goals" at the bottom of the Goals page.', { label: 'Undo', fn: async () => { goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); } } }); } },
     'unarchive-goal': async el => { const pid = el.dataset.id; goal(pid).archived = false; if (await saveGoal(pid)) { buildIndex(); render(); toast('Goal is back in your list.'); } },
     'next-step': el => nextStep(el.dataset.id),
@@ -2631,13 +2700,15 @@
     reg('dayChange', () => scheduleRefresh({ full: true }));
     reg('finishDay', () => scheduleRefresh({ full: true }));
     reg('persistedDataChanged', () => scheduleRefresh({ data: true }));
-    window.addEventListener('focus', () => scheduleRefresh({ full: true }));
+    window.addEventListener('focus', () => scheduleRefresh());
     if (window.matchMedia) { const mq = window.matchMedia('(max-width: 800px)'); const on = () => { if (S.tab === 'calendar' && !busy()) render(); }; if (mq.addEventListener) mq.addEventListener('change', on); }
   }
   let started = false;
   const start = () => { if (!started) { started = true; boot(); } };
   if (API && API.onReady) { try { API.onReady(start); } catch (e) { /* ignore */ } setTimeout(start, 1500); } else start();
+
 })();
+
 </script>
 </body>
 </html>

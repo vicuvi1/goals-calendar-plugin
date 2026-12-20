@@ -1,0 +1,103 @@
+  // ---------- loading ----------
+  function goalKey(pid) { return 'goal_' + String(pid).replace(/[^A-Za-z0-9_-]/g, '_'); }
+  async function loadActive() {
+    if (API.getDayContext) {
+      try { const dc = await API.getDayContext(); if (dc && dc.todayStr) { S.today = dc.todayStr; S.dayDiff = dc.startOfNextDayDiffMs || 0; } } catch (e) { S.today = localDay(new Date()); }
+    } else S.today = localDay(new Date());
+    const r = await Promise.all([API.getTasks(), API.getAllProjects()]);
+    S.tasks = r[0] || []; S.projects = r[1] || [];
+  }
+  async function loadArchive() {
+    try { S.archived = (API.getArchivedTasks ? await API.getArchivedTasks() : []) || []; S.archOk = true; }
+    catch (e) { S.archOk = false; console.warn('goals-calendar: archive not loaded', e); }
+    S.archAt = Date.now();
+  }
+  async function loadData() {
+    // Any failure here must NOT fall through to defaults, or the next save would wipe real data.
+    S.dataOk = false;
+    const rawSet = await API.loadSyncedData('settings');
+    const set = Object.assign({}, DEF_SET, rawSet ? JSON.parse(rawSet) : {});
+    const goals = {}, broken = {};
+    await Promise.all(S.projects.map(async p => {
+      const r = await API.loadSyncedData(goalKey(p.id));
+      if (!r) return;
+      try { goals[p.id] = normGoal(JSON.parse(r)); } catch (e) { broken[p.id] = true; }
+    }));
+    let migrate = null;
+    if (!rawSet && !Object.keys(goals).length) {
+      const old = await API.loadSyncedData(LEGACY_KEY);
+      if (old) { try { migrate = JSON.parse(old); } catch (e) { migrate = null; } }
+    }
+    if (!set.reviewNotes || typeof set.reviewNotes !== 'object') set.reviewNotes = {};
+    set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
+    set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
+    if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
+    S.set = set; S.goals = goals; S.broken = broken; S.dataOk = true;
+    if (migrate) {
+      if (migrate.settings && migrate.settings.dailyLimitMin) { S.set.dailyLimitMin = S.set.weekendLimitMin = migrate.settings.dailyLimitMin; }
+      Object.keys(migrate.goals || {}).forEach(pid => {
+        const o = migrate.goals[pid], g = normGoal({ deadline: o.deadline, why: o.why, milestones: o.milestones });
+        Object.keys(migrate.taskMilestone || {}).forEach(tid => { if (g.milestones.some(m => m.id === migrate.taskMilestone[tid])) g.taskMs[tid] = migrate.taskMilestone[tid]; });
+        S.goals[pid] = g;
+      });
+      await saveSettings();
+      for (const pid of Object.keys(S.goals)) await saveGoal(pid);
+    }
+  }
+  async function saveSettings() {
+    if (!S.dataOk) { toast('Not saved: your data did not load. Reload the view first.'); return false; }
+    try { await API.persistDataSynced(JSON.stringify(S.set), 'settings'); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+  }
+  async function saveGoal(pid) {
+    if (!S.dataOk || S.broken[pid]) { toast('Not saved: this goal\'s data did not load correctly. Reload the view first.'); return false; }
+    const g = goal(pid);
+    if (S.archOk) Object.keys(g.taskMs).forEach(id => { if (!S.idx[id] || !g.milestones.some(m => m.id === g.taskMs[id])) delete g.taskMs[id]; });
+    try { await API.persistDataSynced(JSON.stringify(g), goalKey(pid)); return true; } catch (e) { toast('Could not save: ' + errMsg(e)); return false; }
+  }
+  function signature() {
+    return JSON.stringify([S.today, S.archived.length,
+      S.projects.map(p => [p.id, p.title, p.theme && p.theme.primary, !!p.isArchived, !!p.isHiddenFromMenu]),
+      S.tasks.map(t => [t.id, t.title, t.isDone, t.dueDay, t.dueWithTime, t.timeEstimate, Math.floor((t.timeSpent || 0) / 60000), t.projectId, t.parentId, (t.subTaskIds || []).length, t.repeatCfgId])]);
+  }
+  async function reloadTasks(withArchive) {
+    const before = S.tasks.length;
+    await loadActive();
+    if (withArchive || S.tasks.length < before || !S.archOk || Date.now() - S.archAt > 600000) await loadArchive();
+    buildIndex();
+  }
+
+  // live refresh: hooks fire about once a second while tracking, so only redraw when something we show changed
+  let refreshTimer = null, dataPending = false, fullPending = false, dragId = null;
+  function busy() {
+    if (modalRoot.innerHTML || dragId) return true;
+    const a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && view.contains(a));
+  }
+  function scheduleRefresh(opts) {
+    if (opts && opts.data) dataPending = true;
+    if (opts && opts.full) fullPending = true;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(async function run() {
+      if (S.loading || S.error) return;
+      if (busy()) { refreshTimer = setTimeout(run, 1500); return; }
+      const doFull = fullPending;
+      fullPending = false;
+      try {
+        await reloadTasks(doFull);
+        let changed = false;
+        if (dataPending) { dataPending = false; await loadData(); changed = true; }
+        const sg = signature();
+        if (sg !== S.sig) { S.sig = sg; changed = true; }
+        if (changed && !busy()) render();
+      } catch (e) { console.warn('goals-calendar: refresh failed', e); }
+    }, 500);
+  }
+  async function hardReload() {
+    await reloadTasks(true); S.sig = signature(); render();
+  }
+  window.__gcTest = {
+    reload: () => hardReload(),
+    status: pid => status(pid),
+    scheduleRefresh: opts => scheduleRefresh(opts),
+    recoverOptions: pid => recoverOptions(pid).options.map(o => ({ k: o.k, value: o.value, text: o.text.replace(/<[^>]+>/g, '') })),
+  };
