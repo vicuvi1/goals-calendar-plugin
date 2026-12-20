@@ -270,6 +270,7 @@
         '<button class="btn-text ib" data-act="ms-del" data-id="' + h(m.id) + '" aria-label="Delete milestone ' + h(m.title) + '">' + ic('x') + '</button></div>';
     });
     html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>';
+    html += goalNotesHtml(pid);
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Milestone"><option value="">no milestone</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
     const skList = g.mode === 'lang' ? goalSkills(g) : [];

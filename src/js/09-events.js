@@ -48,6 +48,13 @@
     'ics-export': () => icsExportDialog(),
     'cloud-sync': () => cloudSyncDialog(),
     'install-pwa': () => installPwa(),
+    'habit-toggle': el => toggleHabit(el.dataset.id),
+    'habits-manage': () => habitsDialog(),
+    'note-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.notes = (g.notes || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Study note removed.'); }
+    },
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -292,6 +299,10 @@
       if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '', skill: skEl ? skEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
+    } else if (f.id === 'gn-form') {
+      const inp = document.getElementById('gn-text'), txt = inp ? inp.value.trim() : '';
+      if (!txt || !pid) return;
+      if (await addGoalNote(pid, txt, '')) { render(); toast('Study note saved.'); }
     }
   });
 

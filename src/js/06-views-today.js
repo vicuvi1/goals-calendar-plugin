@@ -21,6 +21,7 @@
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
       (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
     html += followUpsTodayHtml();
+    html += habitsTodayHtml();
     const impacts = todayImpactPreview();
     if (impacts.length) {
       const impStr = impacts.slice(0, 2).map(x => {

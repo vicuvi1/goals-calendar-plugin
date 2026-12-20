@@ -53,6 +53,8 @@
     if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
     if (['auto', 'light', 'dark'].indexOf(set.themeMode) < 0) set.themeMode = 'auto';
     set.accent = (typeof set.accent === 'string' && /^#[0-9a-f]{3,6}$/i.test(set.accent)) ? set.accent : '';
+    if (!Array.isArray(set.habits)) set.habits = [];
+    if (!set.habitLog || typeof set.habitLog !== 'object') set.habitLog = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -152,6 +154,10 @@
     decodePairCode: raw => decodePairCode(raw),
     pushCloudSync: () => pushCloudSync(),
     pullCloudSync: opts => pullCloudSync(opts),
+    habitStreak: hid => habitStreak(hid),
+    toggleHabit: (hid, d) => toggleHabit(hid, d),
+    focusAudioMode: () => FocusAudio.mode,
+    addGoalNote: (pid, txt, tt) => addGoalNote(pid, txt, tt),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),

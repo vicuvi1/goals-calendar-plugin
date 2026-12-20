@@ -7,7 +7,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], notes: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -21,6 +21,7 @@
     if (!Array.isArray(g.jobItems)) g.jobItems = [];
     if (!Array.isArray(g.examScores)) g.examScores = [];
     if (!Array.isArray(g.skills)) g.skills = [];
+    if (!Array.isArray(g.notes)) g.notes = [];
     g.examScale = isFinite(+g.examScale) && +g.examScale > 0 ? +g.examScale : 10;
     g.examTarget = isFinite(+g.examTarget) && +g.examTarget > 0 ? Math.min(g.examScale, +g.examTarget) : g.examScale;
     if (!g.log || typeof g.log !== 'object') g.log = {};

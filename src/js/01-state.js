@@ -10,6 +10,7 @@
     streakShieldsPerMonth: 2, shieldDays: {},
     lastCheckInDay: '', postponeCounts: {},
     themeMode: 'auto', accent: '',
+    habits: [], habitLog: {},
   };
   const GOAL_ICONS = ['', '🎯', '🇪🇸', '💼', '🎓', '📚', '💪', '🚀', '💻', '🧠', '✨', '💰'];
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };

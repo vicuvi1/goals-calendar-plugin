@@ -661,3 +661,34 @@
   .cf-p { position: absolute; top: 18%; width: 8px; height: 14px; border-radius: 2px; animation: cf-fall 1.3s ease-out forwards; }
   @keyframes cf-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(55vh) rotate(420deg); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .cf-burst { display: none; } }
+
+  /* Phase 10: Daily habits strip, Focus Room upgrades, Study notes */
+  .hab-empty { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .hab-card { margin-bottom: 16px; }
+  .hab-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hab-pill { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--text-color); cursor: pointer; text-align: left; font: inherit; transition: background .14s, border-color .14s, transform .1s; }
+  .hab-pill:hover { border-color: color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); }
+  .hab-pill:active { transform: scale(.98); }
+  .hab-pill.on { background: color-mix(in srgb, var(--gc, var(--pri)) 14%, var(--surface)); border-color: color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); }
+  .hab-ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); display: grid; place-items: center; flex: none; }
+  .hab-pill.on .hab-ck { background: var(--gc, var(--pri)); border-color: var(--gc, var(--pri)); color: #fff; }
+  .hab-ck .ic { width: 12px; height: 12px; }
+  .hab-main { display: flex; flex-direction: column; gap: 3px; }
+  .hab-t { font-size: .86rem; font-weight: 600; line-height: 1.2; }
+  .hab-pill.on .hab-t { text-decoration: line-through; opacity: .78; }
+  .hab-meta { display: flex; align-items: center; gap: 6px; }
+  .hab-dots { display: inline-flex; gap: 3px; align-items: center; }
+  .hab-dots.big { gap: 4px; margin-top: 6px; }
+  .hab-d { width: 6px; height: 6px; border-radius: 50%; background: var(--track); display: inline-block; }
+  .hab-dots.big .hab-d { width: 9px; height: 9px; }
+  .hab-d.on { background: var(--gc, var(--pri)); }
+  .hab-d.td { box-shadow: 0 0 0 1.5px var(--text-color-muted); }
+  .hab-st { font-size: .72rem; font-weight: 700; color: var(--gc, var(--pri)); }
+  .hab-m-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hab-m-row:last-child { border-bottom: none; }
+  .chip-tag { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--track); color: var(--text-color-muted); }
+  .fc-bar, .fc-sound { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+  .fc-sound { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gn-list { display: flex; flex-direction: column; gap: 6px; }
+  .gn-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 9px; background: var(--field); font-size: .86rem; }
+  .gn-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }

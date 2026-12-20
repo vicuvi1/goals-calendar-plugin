@@ -6,48 +6,96 @@
     if (!u || u.arch) { toast('This task cannot be opened in Focus mode.'); return; }
     const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
     const targetId = (u.kind === 'parent' && u.subs.find(s => !s.isDone)) ? u.subs.find(s => !s.isDone).id : u.id;
-    let totalSec = Math.max(5, Math.min(180, Math.round(u.min || 25))) * 60;
-    let leftSec = totalSec, elapsedSec = 0, running = true, onBreak = false, timer = null;
+    let workMin = Math.max(5, Math.min(180, Math.round(u.min || 25)));
+    let breakMin = 5;
+    let leftSec = workMin * 60, elapsedSec = 0, running = true, onBreak = false, round = 1, timer = null;
+    let presetKey = 'auto';
     const fmtClock = sec => { sec = Math.max(0, Math.floor(sec)); const mm = Math.floor(sec / 60), ss = sec % 60; return pad(mm) + ':' + pad(ss); };
 
     openModal('<div class="focus-wrap" style="--gc:' + h(u.pid ? colorOf(u.pid) : 'var(--pri)') + '">' +
-      '<div class="row"><span class="eyebrow" style="margin:0">' + ic('target') + ' Focus on ONE thing</span><span class="spacer"></span><button class="btn-text" data-fx-exit>Exit focus</button></div>' +
+      '<div class="row"><span class="eyebrow" style="margin:0">' + ic('target') + ' Focus on ONE thing</span><span class="chip-tag" id="fc-round">Round 1</span><span class="spacer"></span><button class="btn-text" data-fx-exit>Exit focus</button></div>' +
       (p ? '<div class="focus-goal"><span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span><b>' + h(p.title) + '</b>' + (g && g.why ? ' <span class="muted">· ' + h(g.why) + '</span>' : '') + '</div>' : '') +
       '<h2 class="focus-title">' + h(t.title) + '</h2>' +
+      '<div class="fc-bar" role="group" aria-label="Pomodoro presets">' +
+        '<button type="button" class="chipf on" data-fx-pre="auto">Task (' + workMin + 'm)</button>' +
+        '<button type="button" class="chipf" data-fx-pre="25-5">25 / 5</button>' +
+        '<button type="button" class="chipf" data-fx-pre="50-10">50 / 10</button>' +
+        '<button type="button" class="chipf" data-fx-pre="90-20">90 / 20</button></div>' +
       '<div class="focus-clock" id="fc-clock">' + fmtClock(leftSec) + '</div>' +
-      '<div class="small muted" id="fc-sub" style="text-align:center;margin-bottom:14px">Session running · stay with just this one step</div>' +
+      '<div class="small muted" id="fc-sub" style="text-align:center;margin-bottom:12px">Session running · stay with just this one step</div>' +
       '<div class="btns" style="justify-content:center;margin-top:0">' +
         '<button class="btn-text" data-fx-toggle>Pause</button>' +
         '<button class="btn-text" data-fx-plus5>+5 min</button>' +
-        '<button class="btn-text" data-fx-break>5m break</button>' +
+        '<button class="btn-text" data-fx-break id="fc-brk-btn">5m break</button>' +
         (API.startTracking ? '<button class="btn-text" data-fx-app>' + ic('play') + ' App timer</button>' : '') + '</div>' +
+      '<div class="fc-sound" role="group" aria-label="Ambient focus sound"><span class="small muted">' + ic('volume') + ' Sound</span>' +
+        '<button type="button" class="chipf on" data-fx-snd="off">Off</button>' +
+        '<button type="button" class="chipf" data-fx-snd="rain">Soft rain</button>' +
+        '<button type="button" class="chipf" data-fx-snd="warm">Warm focus</button>' +
+        '<button type="button" class="chipf" data-fx-snd="hum">Calm hum</button></div>' +
       '<form id="fc-dump-form" class="focus-dump"><input type="text" id="fc-dump" placeholder="Distracting thought? Park it in Inbox without leaving…" aria-label="Park distracting thought in Inbox" /><button class="btn-text" type="submit">Park</button></form>' +
+      (u.pid ? '<form id="fc-note-form" class="focus-dump" style="margin-top:8px"><input type="text" id="fc-note" placeholder="What tripped you up? Save a 1-line note to ' + h(p ? p.title : 'this goal') + '…" aria-label="Study note or mistake to remember" /><button class="btn-text" type="submit">Save note</button></form>' : '') +
       '<div class="small muted" id="fc-dumped" role="status" style="min-height:18px;margin-top:4px"></div>' +
-      '<div class="btns" style="margin-top:16px">' +
+      '<div class="btns" style="margin-top:14px">' +
         '<button class="btn-primary" data-fx-done>' + ic('check') + ' Mark done &amp; log time</button>' +
         '<button class="btn-text" data-fx-log15>' + ic('clock') + ' Log +15m</button>' +
         '<span class="spacer"></span><button class="btn-text" data-fx-exit2>Stop</button></div></div>', m => {
       const modalEl = m.closest ? m.closest('.modal') : m;
       if (modalEl) modalEl.classList.add('focus-modal');
       const clk = m.querySelector('#fc-clock'), sub = m.querySelector('#fc-sub'), tog = m.querySelector('[data-fx-toggle]');
+      const rndEl = m.querySelector('#fc-round'), brkBtn = m.querySelector('#fc-brk-btn'), statusEl = m.querySelector('#fc-dumped');
+      const autoMin = workMin;
       const drawClock = () => {
         clk.textContent = fmtClock(leftSec);
+        rndEl.textContent = onBreak ? 'Break (' + breakMin + 'm)' : 'Round ' + round;
+        brkBtn.textContent = onBreak ? 'Back to work' : breakMin + 'm break';
         sub.textContent = onBreak ? (running ? 'Break timer — stretch, breathe, look away from the screen' : 'Break paused')
           : (running ? 'Elapsed: ' + Math.floor(elapsedSec / 60) + 'm · stay with just this one step' : 'Paused (' + Math.floor(elapsedSec / 60) + 'm elapsed)');
         tog.textContent = running ? 'Pause' : 'Resume';
       };
-      timer = setInterval(() => {
+      timer = setInterval(async () => {
         if (!running) return;
         if (leftSec > 0) leftSec--;
         if (!onBreak) elapsedSec++;
+        if (leftSec === 0) {
+          if (!onBreak) {
+            const mins = Math.round(elapsedSec / 60);
+            if (mins >= 1) { await logTime(targetId, mins); elapsedSec = 0; }
+            onBreak = true; leftSec = breakMin * 60;
+            statusEl.textContent = 'Round ' + round + ' complete! Take a ' + breakMin + '-minute break.';
+          } else {
+            onBreak = false; round++; leftSec = workMin * 60;
+            statusEl.textContent = 'Break over — starting Round ' + round + '.';
+          }
+        }
         drawClock();
       }, 1000);
+      m.querySelectorAll('[data-fx-pre]').forEach(b => {
+        b.onclick = () => {
+          presetKey = b.dataset.fxPre;
+          m.querySelectorAll('[data-fx-pre]').forEach(x => x.classList.toggle('on', x === b));
+          if (presetKey === 'auto') { workMin = autoMin; breakMin = 5; }
+          else { const sp = presetKey.split('-'); workMin = +sp[0] || 25; breakMin = +sp[1] || 5; }
+          onBreak = false; leftSec = workMin * 60; drawClock();
+        };
+      });
+      m.querySelectorAll('[data-fx-snd]').forEach(b => {
+        b.onclick = () => {
+          const mode = b.dataset.fxSnd;
+          m.querySelectorAll('[data-fx-snd]').forEach(x => x.classList.toggle('on', x === b));
+          if (typeof FocusAudio !== 'undefined') FocusAudio.start(mode);
+          statusEl.textContent = mode === 'off' ? 'Focus sound muted.' : 'Playing ' + b.textContent + ' (offline).';
+        };
+      });
       tog.onclick = () => { running = !running; drawClock(); };
       m.querySelector('[data-fx-plus5]').onclick = () => { leftSec += 300; drawClock(); };
-      m.querySelector('[data-fx-break]').onclick = async () => {
+      brkBtn.onclick = async () => {
         const mins = Math.round(elapsedSec / 60);
         if (!onBreak && mins >= 1) { await logTime(targetId, mins); elapsedSec = 0; }
-        onBreak = !onBreak; leftSec = onBreak ? 300 : totalSec; running = true; drawClock();
+        onBreak = !onBreak;
+        if (!onBreak) round++;
+        leftSec = (onBreak ? breakMin : workMin) * 60;
+        running = true; drawClock();
       };
       const appBtn = m.querySelector('[data-fx-app]');
       if (appBtn) appBtn.onclick = () => track(targetId);
@@ -56,24 +104,42 @@
         const inp = m.querySelector('#fc-dump'), val = inp.value.trim(); if (!val) return;
         inp.value = '';
         await createTask({ title: val, projectId: null, dueDay: null, quiet: true });
-        m.querySelector('#fc-dumped').textContent = 'Parked "' + val + '" in Inbox — back to focus.';
+        statusEl.textContent = 'Parked "' + val + '" in Inbox — back to focus.';
+      };
+      const saveSessionNote = async () => {
+        const ni = m.querySelector('#fc-note');
+        const txt = ni ? ni.value.trim() : '';
+        if (!txt || !u.pid) return false;
+        ni.value = '';
+        await addGoalNote(u.pid, txt, t.title);
+        return true;
+      };
+      const nf = m.querySelector('#fc-note-form');
+      if (nf) nf.onsubmit = async e => {
+        e.preventDefault();
+        if (await saveSessionNote()) statusEl.textContent = 'Saved study note to ' + (p ? p.title : 'goal') + '.';
       };
       m.querySelector('[data-fx-log15]').onclick = async () => { await logTime(targetId, 15); };
       m.querySelector('[data-fx-done]').onclick = async () => {
         const mins = Math.round(elapsedSec / 60);
+        const noted = await saveSessionNote();
         closeModal();
         if (mins >= 1) await logTime(targetId, mins);
         await setDone(u.id, true);
-        toast('Finished "' + t.title + '"' + (mins >= 1 ? ' (' + mins + 'm logged)' : '') + '. Nice focus!');
+        toast('Finished "' + t.title + '"' + (mins >= 1 ? ' (' + mins + 'm logged)' : '') + (noted ? ' + note saved' : '') + '. Nice focus!');
       };
       const exitFn = async () => {
         const mins = Math.round(elapsedSec / 60);
+        await saveSessionNote();
         closeModal();
         if (mins >= 2) await logTime(targetId, mins);
       };
       m.querySelector('[data-fx-exit]').onclick = exitFn;
       m.querySelector('[data-fx-exit2]').onclick = exitFn;
-    }, () => { if (timer) { clearInterval(timer); timer = null; } });
+    }, () => {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (typeof FocusAudio !== 'undefined') FocusAudio.stop();
+    });
   }
 
   // Pure helper for Rescue My Day: splits today's open movable tasks into { keep, move, fixedMins, keepMins }.

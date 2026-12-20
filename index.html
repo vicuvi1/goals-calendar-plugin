@@ -674,6 +674,37 @@
   .cf-p { position: absolute; top: 18%; width: 8px; height: 14px; border-radius: 2px; animation: cf-fall 1.3s ease-out forwards; }
   @keyframes cf-fall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(55vh) rotate(420deg); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .cf-burst { display: none; } }
+
+  /* Phase 10: Daily habits strip, Focus Room upgrades, Study notes */
+  .hab-empty { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 14px; flex-wrap: wrap; }
+  .hab-card { margin-bottom: 16px; }
+  .hab-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hab-pill { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--text-color); cursor: pointer; text-align: left; font: inherit; transition: background .14s, border-color .14s, transform .1s; }
+  .hab-pill:hover { border-color: color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); }
+  .hab-pill:active { transform: scale(.98); }
+  .hab-pill.on { background: color-mix(in srgb, var(--gc, var(--pri)) 14%, var(--surface)); border-color: color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); }
+  .hab-ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--gc, var(--pri)) 55%, var(--line)); display: grid; place-items: center; flex: none; }
+  .hab-pill.on .hab-ck { background: var(--gc, var(--pri)); border-color: var(--gc, var(--pri)); color: #fff; }
+  .hab-ck .ic { width: 12px; height: 12px; }
+  .hab-main { display: flex; flex-direction: column; gap: 3px; }
+  .hab-t { font-size: .86rem; font-weight: 600; line-height: 1.2; }
+  .hab-pill.on .hab-t { text-decoration: line-through; opacity: .78; }
+  .hab-meta { display: flex; align-items: center; gap: 6px; }
+  .hab-dots { display: inline-flex; gap: 3px; align-items: center; }
+  .hab-dots.big { gap: 4px; margin-top: 6px; }
+  .hab-d { width: 6px; height: 6px; border-radius: 50%; background: var(--track); display: inline-block; }
+  .hab-dots.big .hab-d { width: 9px; height: 9px; }
+  .hab-d.on { background: var(--gc, var(--pri)); }
+  .hab-d.td { box-shadow: 0 0 0 1.5px var(--text-color-muted); }
+  .hab-st { font-size: .72rem; font-weight: 700; color: var(--gc, var(--pri)); }
+  .hab-m-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hab-m-row:last-child { border-bottom: none; }
+  .chip-tag { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--track); color: var(--text-color-muted); }
+  .fc-bar, .fc-sound { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+  .fc-sound { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gn-list { display: flex; flex-direction: column; gap: 6px; }
+  .gn-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 9px; background: var(--field); font-size: .86rem; }
+  .gn-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -699,7 +730,7 @@
 <script>
 (function () {
   'use strict';
-  const VERSION = "2.23.0";
+  const VERSION = "2.24.0";
 
 // === 00-standalone.js ===
   // ---------- Phase 8: Standalone Direct Browser Mode (activates ONLY when opened outside Super Productivity) ----------
@@ -824,6 +855,7 @@
     streakShieldsPerMonth: 2, shieldDays: {},
     lastCheckInDay: '', postponeCounts: {},
     themeMode: 'auto', accent: '',
+    habits: [], habitLog: {},
   };
   const GOAL_ICONS = ['', '🎯', '🇪🇸', '💼', '🎓', '📚', '💪', '🚀', '💻', '🧠', '✨', '💰'];
   const GOAL_MODES = { '': 'Standard goal', job: 'Job search pipeline', exam: 'Exam readiness', lang: 'Language / skill split' };
@@ -915,7 +947,7 @@
   // archived goals are out of sight everywhere except the "Archived goals" list
   function goalProjects() { return allGoalProjects().filter(p => !(S.goals[p.id] && S.goals[p.id].archived)); }
   function archivedProjects() { return allGoalProjects().filter(p => S.goals[p.id] && S.goals[p.id].archived); }
-  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
+  function defGoal() { return { deadline: '', why: '', startDay: '', icon: '', milestones: [], taskMs: {}, deps: {}, taskEnergy: {}, taskSkill: {}, mode: '', jobItems: [], examTarget: 10, examScale: 10, examScores: [], skills: [], notes: [], measure: { type: 'tasks', total: 0, unit: '', weekly: 0 }, log: {}, completed: false, paused: false, pausedAt: '', pausedDays: 0, archived: false, category: '', priority: 2, monthPlan: {}, minDay: 0 }; }
   function normGoal(g) {
     const d = defGoal(); g = Object.assign(d, g || {});
     g.measure = Object.assign({ type: 'tasks', total: 0, unit: '', weekly: 0 }, g.measure || {});
@@ -929,6 +961,7 @@
     if (!Array.isArray(g.jobItems)) g.jobItems = [];
     if (!Array.isArray(g.examScores)) g.examScores = [];
     if (!Array.isArray(g.skills)) g.skills = [];
+    if (!Array.isArray(g.notes)) g.notes = [];
     g.examScale = isFinite(+g.examScale) && +g.examScale > 0 ? +g.examScale : 10;
     g.examTarget = isFinite(+g.examTarget) && +g.examTarget > 0 ? Math.min(g.examScale, +g.examTarget) : g.examScale;
     if (!g.log || typeof g.log !== 'object') g.log = {};
@@ -1382,6 +1415,8 @@
     if (!set.postponeCounts || typeof set.postponeCounts !== 'object') set.postponeCounts = {};
     if (['auto', 'light', 'dark'].indexOf(set.themeMode) < 0) set.themeMode = 'auto';
     set.accent = (typeof set.accent === 'string' && /^#[0-9a-f]{3,6}$/i.test(set.accent)) ? set.accent : '';
+    if (!Array.isArray(set.habits)) set.habits = [];
+    if (!set.habitLog || typeof set.habitLog !== 'object') set.habitLog = {};
     set.reminders = Object.assign({ on: true, morning: '09:00', evening: '20:00' }, set.reminders || {});
     set.todayView = Object.assign({ sort: 'priority', compact: false, hide: {} }, set.todayView || {});
     if (!set.todayView.hide || typeof set.todayView.hide !== 'object') set.todayView.hide = {};
@@ -1481,6 +1516,10 @@
     decodePairCode: raw => decodePairCode(raw),
     pushCloudSync: () => pushCloudSync(),
     pullCloudSync: opts => pullCloudSync(opts),
+    habitStreak: hid => habitStreak(hid),
+    toggleHabit: (hid, d) => toggleHabit(hid, d),
+    focusAudioMode: () => FocusAudio.mode,
+    addGoalNote: (pid, txt, tt) => addGoalNote(pid, txt, tt),
     repeatMinutesOn: d => repeatMinutesOn(d),
     todayImpactPreview: () => todayImpactPreview(),
     effectiveEstFactor: pid => effectiveEstFactor(pid),
@@ -2090,6 +2129,7 @@
         '<button class="btn-text ib" data-act="ms-del" data-id="' + h(m.id) + '" aria-label="Delete milestone ' + h(m.title) + '">' + ic('x') + '</button></div>';
     });
     html += '<form class="ms" id="ms-add"><input type="text" id="ms-new-title" placeholder="New milestone…" aria-label="New milestone name" style="flex:1;min-width:140px" required /><input type="date" id="ms-new-date" aria-label="New milestone date" /><button class="btn-primary" type="submit">Add</button></form></div>';
+    html += goalNotesHtml(pid);
 
     const msSel = id => ms.length ? '<select id="' + id + '" aria-label="Milestone"><option value="">no milestone</option>' + ms.map(m => '<option value="' + h(m.id) + '">' + h(m.title) + '</option>').join('') + '</select>' : '';
     const skList = g.mode === 'lang' ? goalSkills(g) : [];
@@ -2153,6 +2193,7 @@
       '<div class="bar thin"><div class="fill" style="width:' + clamp(Math.round(mins / Math.max(lim, 1) * 100), 0, 100) + '%' + (mins > lim ? ';background:var(--danger)' : '') + '"></div></div>' +
       (realMins > mins ? '<div class="muted hero-real">Realistic for you: ~<b>' + fmtMin(realMins) + '</b> (' + (Math.round(gAcc.ratio * 10) / 10) + '× your estimates)</div>' : '') + '</div></div>';
     html += followUpsTodayHtml();
+    html += habitsTodayHtml();
     const impacts = todayImpactPreview();
     if (impacts.length) {
       const impStr = impacts.slice(0, 2).map(x => {
@@ -3044,7 +3085,7 @@
   }
   function todayCustomDialog() {
     const tv = tview(), ck = (k, label) => '<label class="ck"><input type="checkbox" data-h="' + k + '"' + (tv.hide[k] ? '' : ' checked') + ' /> ' + label + '</label>';
-    openModal('<h3>What the Today page shows</h3>' + ck('dl', 'Next deadlines') + ck('goals', 'Goal cards with progress') + ck('done', 'Completed and parked goals') + ck('review', 'Weekly review reminder') +
+    openModal('<h3>What the Today page shows</h3>' + ck('habits', 'Daily habits strip') + ck('dl', 'Next deadlines') + ck('goals', 'Goal cards with progress') + ck('done', 'Completed and parked goals') + ck('review', 'Weekly review reminder') +
       '<label class="ck"><input type="checkbox" id="tv-c"' + (tv.compact ? ' checked' : '') + ' /> Compact goal cards (less detail)</label>' +
       '<label class="f" style="margin-top:8px">Sort goals by<select id="tv-s"><option value="priority">Priority</option><option value="deadline">Nearest deadline</option><option value="progress">Least done first</option></select></label>' +
       '<div class="btns"><button class="btn-primary" data-s>Save</button><button class="btn-text" data-x>Cancel</button></div>', m => {
@@ -3491,48 +3532,96 @@
     if (!u || u.arch) { toast('This task cannot be opened in Focus mode.'); return; }
     const t = u.t, p = u.pid ? projectById(u.pid) : null, g = u.pid ? goal(u.pid) : null;
     const targetId = (u.kind === 'parent' && u.subs.find(s => !s.isDone)) ? u.subs.find(s => !s.isDone).id : u.id;
-    let totalSec = Math.max(5, Math.min(180, Math.round(u.min || 25))) * 60;
-    let leftSec = totalSec, elapsedSec = 0, running = true, onBreak = false, timer = null;
+    let workMin = Math.max(5, Math.min(180, Math.round(u.min || 25)));
+    let breakMin = 5;
+    let leftSec = workMin * 60, elapsedSec = 0, running = true, onBreak = false, round = 1, timer = null;
+    let presetKey = 'auto';
     const fmtClock = sec => { sec = Math.max(0, Math.floor(sec)); const mm = Math.floor(sec / 60), ss = sec % 60; return pad(mm) + ':' + pad(ss); };
 
     openModal('<div class="focus-wrap" style="--gc:' + h(u.pid ? colorOf(u.pid) : 'var(--pri)') + '">' +
-      '<div class="row"><span class="eyebrow" style="margin:0">' + ic('target') + ' Focus on ONE thing</span><span class="spacer"></span><button class="btn-text" data-fx-exit>Exit focus</button></div>' +
+      '<div class="row"><span class="eyebrow" style="margin:0">' + ic('target') + ' Focus on ONE thing</span><span class="chip-tag" id="fc-round">Round 1</span><span class="spacer"></span><button class="btn-text" data-fx-exit>Exit focus</button></div>' +
       (p ? '<div class="focus-goal"><span class="dot" style="background:' + h(colorOf(u.pid)) + '"></span><b>' + h(p.title) + '</b>' + (g && g.why ? ' <span class="muted">· ' + h(g.why) + '</span>' : '') + '</div>' : '') +
       '<h2 class="focus-title">' + h(t.title) + '</h2>' +
+      '<div class="fc-bar" role="group" aria-label="Pomodoro presets">' +
+        '<button type="button" class="chipf on" data-fx-pre="auto">Task (' + workMin + 'm)</button>' +
+        '<button type="button" class="chipf" data-fx-pre="25-5">25 / 5</button>' +
+        '<button type="button" class="chipf" data-fx-pre="50-10">50 / 10</button>' +
+        '<button type="button" class="chipf" data-fx-pre="90-20">90 / 20</button></div>' +
       '<div class="focus-clock" id="fc-clock">' + fmtClock(leftSec) + '</div>' +
-      '<div class="small muted" id="fc-sub" style="text-align:center;margin-bottom:14px">Session running · stay with just this one step</div>' +
+      '<div class="small muted" id="fc-sub" style="text-align:center;margin-bottom:12px">Session running · stay with just this one step</div>' +
       '<div class="btns" style="justify-content:center;margin-top:0">' +
         '<button class="btn-text" data-fx-toggle>Pause</button>' +
         '<button class="btn-text" data-fx-plus5>+5 min</button>' +
-        '<button class="btn-text" data-fx-break>5m break</button>' +
+        '<button class="btn-text" data-fx-break id="fc-brk-btn">5m break</button>' +
         (API.startTracking ? '<button class="btn-text" data-fx-app>' + ic('play') + ' App timer</button>' : '') + '</div>' +
+      '<div class="fc-sound" role="group" aria-label="Ambient focus sound"><span class="small muted">' + ic('volume') + ' Sound</span>' +
+        '<button type="button" class="chipf on" data-fx-snd="off">Off</button>' +
+        '<button type="button" class="chipf" data-fx-snd="rain">Soft rain</button>' +
+        '<button type="button" class="chipf" data-fx-snd="warm">Warm focus</button>' +
+        '<button type="button" class="chipf" data-fx-snd="hum">Calm hum</button></div>' +
       '<form id="fc-dump-form" class="focus-dump"><input type="text" id="fc-dump" placeholder="Distracting thought? Park it in Inbox without leaving…" aria-label="Park distracting thought in Inbox" /><button class="btn-text" type="submit">Park</button></form>' +
+      (u.pid ? '<form id="fc-note-form" class="focus-dump" style="margin-top:8px"><input type="text" id="fc-note" placeholder="What tripped you up? Save a 1-line note to ' + h(p ? p.title : 'this goal') + '…" aria-label="Study note or mistake to remember" /><button class="btn-text" type="submit">Save note</button></form>' : '') +
       '<div class="small muted" id="fc-dumped" role="status" style="min-height:18px;margin-top:4px"></div>' +
-      '<div class="btns" style="margin-top:16px">' +
+      '<div class="btns" style="margin-top:14px">' +
         '<button class="btn-primary" data-fx-done>' + ic('check') + ' Mark done &amp; log time</button>' +
         '<button class="btn-text" data-fx-log15>' + ic('clock') + ' Log +15m</button>' +
         '<span class="spacer"></span><button class="btn-text" data-fx-exit2>Stop</button></div></div>', m => {
       const modalEl = m.closest ? m.closest('.modal') : m;
       if (modalEl) modalEl.classList.add('focus-modal');
       const clk = m.querySelector('#fc-clock'), sub = m.querySelector('#fc-sub'), tog = m.querySelector('[data-fx-toggle]');
+      const rndEl = m.querySelector('#fc-round'), brkBtn = m.querySelector('#fc-brk-btn'), statusEl = m.querySelector('#fc-dumped');
+      const autoMin = workMin;
       const drawClock = () => {
         clk.textContent = fmtClock(leftSec);
+        rndEl.textContent = onBreak ? 'Break (' + breakMin + 'm)' : 'Round ' + round;
+        brkBtn.textContent = onBreak ? 'Back to work' : breakMin + 'm break';
         sub.textContent = onBreak ? (running ? 'Break timer — stretch, breathe, look away from the screen' : 'Break paused')
           : (running ? 'Elapsed: ' + Math.floor(elapsedSec / 60) + 'm · stay with just this one step' : 'Paused (' + Math.floor(elapsedSec / 60) + 'm elapsed)');
         tog.textContent = running ? 'Pause' : 'Resume';
       };
-      timer = setInterval(() => {
+      timer = setInterval(async () => {
         if (!running) return;
         if (leftSec > 0) leftSec--;
         if (!onBreak) elapsedSec++;
+        if (leftSec === 0) {
+          if (!onBreak) {
+            const mins = Math.round(elapsedSec / 60);
+            if (mins >= 1) { await logTime(targetId, mins); elapsedSec = 0; }
+            onBreak = true; leftSec = breakMin * 60;
+            statusEl.textContent = 'Round ' + round + ' complete! Take a ' + breakMin + '-minute break.';
+          } else {
+            onBreak = false; round++; leftSec = workMin * 60;
+            statusEl.textContent = 'Break over — starting Round ' + round + '.';
+          }
+        }
         drawClock();
       }, 1000);
+      m.querySelectorAll('[data-fx-pre]').forEach(b => {
+        b.onclick = () => {
+          presetKey = b.dataset.fxPre;
+          m.querySelectorAll('[data-fx-pre]').forEach(x => x.classList.toggle('on', x === b));
+          if (presetKey === 'auto') { workMin = autoMin; breakMin = 5; }
+          else { const sp = presetKey.split('-'); workMin = +sp[0] || 25; breakMin = +sp[1] || 5; }
+          onBreak = false; leftSec = workMin * 60; drawClock();
+        };
+      });
+      m.querySelectorAll('[data-fx-snd]').forEach(b => {
+        b.onclick = () => {
+          const mode = b.dataset.fxSnd;
+          m.querySelectorAll('[data-fx-snd]').forEach(x => x.classList.toggle('on', x === b));
+          if (typeof FocusAudio !== 'undefined') FocusAudio.start(mode);
+          statusEl.textContent = mode === 'off' ? 'Focus sound muted.' : 'Playing ' + b.textContent + ' (offline).';
+        };
+      });
       tog.onclick = () => { running = !running; drawClock(); };
       m.querySelector('[data-fx-plus5]').onclick = () => { leftSec += 300; drawClock(); };
-      m.querySelector('[data-fx-break]').onclick = async () => {
+      brkBtn.onclick = async () => {
         const mins = Math.round(elapsedSec / 60);
         if (!onBreak && mins >= 1) { await logTime(targetId, mins); elapsedSec = 0; }
-        onBreak = !onBreak; leftSec = onBreak ? 300 : totalSec; running = true; drawClock();
+        onBreak = !onBreak;
+        if (!onBreak) round++;
+        leftSec = (onBreak ? breakMin : workMin) * 60;
+        running = true; drawClock();
       };
       const appBtn = m.querySelector('[data-fx-app]');
       if (appBtn) appBtn.onclick = () => track(targetId);
@@ -3541,24 +3630,42 @@
         const inp = m.querySelector('#fc-dump'), val = inp.value.trim(); if (!val) return;
         inp.value = '';
         await createTask({ title: val, projectId: null, dueDay: null, quiet: true });
-        m.querySelector('#fc-dumped').textContent = 'Parked "' + val + '" in Inbox — back to focus.';
+        statusEl.textContent = 'Parked "' + val + '" in Inbox — back to focus.';
+      };
+      const saveSessionNote = async () => {
+        const ni = m.querySelector('#fc-note');
+        const txt = ni ? ni.value.trim() : '';
+        if (!txt || !u.pid) return false;
+        ni.value = '';
+        await addGoalNote(u.pid, txt, t.title);
+        return true;
+      };
+      const nf = m.querySelector('#fc-note-form');
+      if (nf) nf.onsubmit = async e => {
+        e.preventDefault();
+        if (await saveSessionNote()) statusEl.textContent = 'Saved study note to ' + (p ? p.title : 'goal') + '.';
       };
       m.querySelector('[data-fx-log15]').onclick = async () => { await logTime(targetId, 15); };
       m.querySelector('[data-fx-done]').onclick = async () => {
         const mins = Math.round(elapsedSec / 60);
+        const noted = await saveSessionNote();
         closeModal();
         if (mins >= 1) await logTime(targetId, mins);
         await setDone(u.id, true);
-        toast('Finished "' + t.title + '"' + (mins >= 1 ? ' (' + mins + 'm logged)' : '') + '. Nice focus!');
+        toast('Finished "' + t.title + '"' + (mins >= 1 ? ' (' + mins + 'm logged)' : '') + (noted ? ' + note saved' : '') + '. Nice focus!');
       };
       const exitFn = async () => {
         const mins = Math.round(elapsedSec / 60);
+        await saveSessionNote();
         closeModal();
         if (mins >= 2) await logTime(targetId, mins);
       };
       m.querySelector('[data-fx-exit]').onclick = exitFn;
       m.querySelector('[data-fx-exit2]').onclick = exitFn;
-    }, () => { if (timer) { clearInterval(timer); timer = null; } });
+    }, () => {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (typeof FocusAudio !== 'undefined') FocusAudio.stop();
+    });
   }
 
   // Pure helper for Rescue My Day: splits today's open movable tasks into { keep, move, fixedMins, keepMins }.
@@ -4896,6 +5003,207 @@
   }
 
 
+// === 08h-phase10.js ===
+  // ---------- Phase 10: Daily Habits Strip, Offline Focus Audio, and Study Mistake Log ----------
+  const HABIT_ICONS = ['✨', '🇪🇸', '📚', '💼', '🎓', '💪', '🧠', '💧', '😴', '📝', '🎧', '🏃'];
+
+  function activeHabits() {
+    return (Array.isArray(S.set.habits) ? S.set.habits : []).filter(x => x && !x.archived);
+  }
+  function habitDoneOn(hid, dayStr) {
+    return !!(S.set.habitLog && S.set.habitLog[hid] && S.set.habitLog[hid][dayStr]);
+  }
+  function habitStreak(hid) {
+    const log = (S.set.habitLog && S.set.habitLog[hid]) || {};
+    let d = log[S.today] ? S.today : addDays(S.today, -1);
+    let n = 0;
+    while (log[d] && n < 3650) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  async function toggleHabit(hid, dayStr) {
+    dayStr = dayStr || S.today;
+    S.set.habitLog = S.set.habitLog || {};
+    S.set.habitLog[hid] = S.set.habitLog[hid] || {};
+    const was = !!S.set.habitLog[hid][dayStr];
+    if (was) delete S.set.habitLog[hid][dayStr];
+    else S.set.habitLog[hid][dayStr] = true;
+    if (await saveSettings()) {
+      render();
+      const hb = activeHabits().find(x => x.id === hid);
+      const allDoneNow = !was && dayStr === S.today && activeHabits().length > 0 && activeHabits().every(x => habitDoneOn(x.id, S.today));
+      if (allDoneNow) {
+        celebrate();
+        toast('All daily habits done today!');
+      } else if (!was && hb) {
+        const st = habitStreak(hid);
+        toast((hb.icon ? hb.icon + ' ' : '') + hb.title + ' done' + (st > 1 ? ' · ' + st + '-day streak!' : '!'));
+      }
+    }
+  }
+
+  function habitsTodayHtml() {
+    if (tview().hide.habits) return '';
+    const list = activeHabits();
+    if (!list.length) {
+      return '<div class="card hab-empty"><span class="small muted">' + ic('flame') + ' <b>Daily habits:</b> track tiny 1-tap routines like 15m flashcards or checking job boards.</span><span class="spacer"></span><button class="btn-text" data-act="habits-manage">' + ic('plus') + ' Add habit</button></div>';
+    }
+    const doneCount = list.filter(x => habitDoneOn(x.id, S.today)).length;
+    const days7 = [];
+    for (let i = 6; i >= 0; i--) days7.push(addDays(S.today, -i));
+    return '<div class="card hab-card">' +
+      '<div class="row" style="margin-bottom:8px"><h4 class="spacer" style="margin:0">' + ic('flame') + ' Daily habits <span class="muted small" style="font-weight:500">(' + doneCount + '/' + list.length + ' today)</span></h4>' +
+        '<button class="btn-text" data-act="habits-manage">' + ic('sliders') + ' Manage</button></div>' +
+      '<div class="hab-grid">' + list.map(hb => {
+        const done = habitDoneOn(hb.id, S.today);
+        const st = habitStreak(hb.id);
+        const col = hb.goalId && projectById(hb.goalId) ? colorOf(hb.goalId) : 'var(--pri)';
+        const dots = days7.map(d => '<i class="hab-d' + (habitDoneOn(hb.id, d) ? ' on' : '') + (d === S.today ? ' td' : '') + '" title="' + h(fmtDay(d)) + '"></i>').join('');
+        return '<button type="button" class="hab-pill' + (done ? ' on' : '') + '" data-act="habit-toggle" data-id="' + h(hb.id) + '" style="--gc:' + h(col) + '" aria-pressed="' + (done ? 'true' : 'false') + '">' +
+          '<span class="hab-ck">' + (done ? ic('check') : '') + '</span>' +
+          '<span class="hab-main"><span class="hab-t">' + (hb.icon ? '<span class="g-ic">' + h(hb.icon) + '</span> ' : '') + h(hb.title) + '</span>' +
+          '<span class="hab-meta"><span class="hab-dots" aria-hidden="true">' + dots + '</span>' + (st > 0 ? '<span class="hab-st">' + st + 'd</span>' : '') + '</span></span></button>';
+      }).join('') + '</div></div>';
+  }
+
+  function habitsDialog() {
+    const ps = goalProjects().filter(p => !goal(p.id).completed);
+    const draw = () => {
+      const list = activeHabits();
+      const days14 = [];
+      for (let i = 13; i >= 0; i--) days14.push(addDays(S.today, -i));
+      return (list.length ? list.map(hb => {
+        const st = habitStreak(hb.id);
+        const gp = hb.goalId ? projectById(hb.goalId) : null;
+        return '<div class="hab-m-row"><div class="row"><span class="g-ic">' + h(hb.icon || '✨') + '</span><b class="spacer">' + h(hb.title) + '</b>' +
+          (gp ? '<span class="chip-tag">' + h(gp.title) + '</span>' : '') +
+          '<span class="small muted">' + st + 'd streak</span>' +
+          '<button type="button" class="btn-text ib" data-hb-del="' + h(hb.id) + '" aria-label="Delete habit ' + h(hb.title) + '">' + ic('x') + '</button></div>' +
+          '<div class="hab-dots big" title="Last 14 days">' + days14.map(d => '<i class="hab-d' + (habitDoneOn(hb.id, d) ? ' on' : '') + (d === S.today ? ' td' : '') + '" title="' + h(fmtDay(d)) + '"></i>').join('') + '</div></div>';
+      }).join('') : '<div class="small muted" style="margin-bottom:10px">No daily habits yet. Add one below (e.g. "15m Spanish flashcards" or "Check job replies").</div>');
+    };
+    openModal('<h3>' + ic('flame') + ' Daily habits</h3>' +
+      '<p class="small muted" style="margin-top:0">Small daily routines stay separate from your task list so Today stays clean.</p>' +
+      '<div id="hb-list">' + draw() + '</div>' +
+      '<form id="hb-form" class="card" style="margin-top:10px;background:var(--surf2)">' +
+        '<div class="fields"><label class="f">New daily habit<input type="text" id="hb-title" required placeholder="e.g. 15m Anki flashcards" autofocus /></label>' +
+        '<label class="f">Icon<select id="hb-icon">' + HABIT_ICONS.map(ic0 => '<option value="' + h(ic0) + '">' + ic0 + '</option>').join('') + '</select></label>' +
+        '<label class="f">Link to goal (optional)<select id="hb-goal"><option value="">No specific goal</option>' + ps.map(p => '<option value="' + h(p.id) + '">' + h(p.title) + '</option>').join('') + '</select></label></div>' +
+        '<div class="btns" style="margin-top:8px"><button class="btn-primary" type="submit">' + ic('plus') + ' Add habit</button></div></form>' +
+      '<div class="btns"><span class="spacer"></span><button class="btn-text" data-x>Done</button></div>', m => {
+      const listEl = m.querySelector('#hb-list');
+      const bindDel = () => {
+        listEl.querySelectorAll('[data-hb-del]').forEach(b => {
+          b.onclick = async () => {
+            const id = b.dataset.hbDel;
+            S.set.habits = (S.set.habits || []).filter(x => x.id !== id);
+            if (S.set.habitLog) delete S.set.habitLog[id];
+            if (await saveSettings()) { listEl.innerHTML = draw(); bindDel(); render(); toast('Habit removed.'); }
+          };
+        });
+      };
+      bindDel();
+      m.querySelector('[data-x]').onclick = closeModal;
+      m.querySelector('#hb-form').onsubmit = async e => {
+        e.preventDefault();
+        const title = m.querySelector('#hb-title').value.trim(); if (!title) return;
+        const icon = m.querySelector('#hb-icon').value || '✨';
+        const goalId = m.querySelector('#hb-goal').value || '';
+        S.set.habits = Array.isArray(S.set.habits) ? S.set.habits : [];
+        S.set.habits.push({ id: uid(), title: title.slice(0, 60), icon, goalId, archived: false });
+        m.querySelector('#hb-title').value = '';
+        if (await saveSettings()) { listEl.innerHTML = draw(); bindDel(); render(); toast('Habit added: ' + title); }
+      };
+    });
+  }
+
+  // ---- Built-in Offline Ambient Focus Sound Engine (Web Audio API, zero external URLs) ----
+  const FocusAudio = {
+    mode: 'off',
+    volume: 0.14,
+    _ctx: null,
+    _nodes: [],
+    _gain: null,
+    stop() {
+      this._nodes.forEach(n => { try { if (n.stop) n.stop(); if (n.disconnect) n.disconnect(); } catch (e) { /* ignore */ } });
+      this._nodes = [];
+      if (this._ctx) { try { this._ctx.close(); } catch (e) { /* ignore */ } this._ctx = null; }
+      this._gain = null;
+      this.mode = 'off';
+    },
+    setVolume(v) {
+      this.volume = clamp(+v || 0.14, 0.02, 0.35);
+      if (this._gain && this._ctx) {
+        try { this._gain.gain.setTargetAtTime(this.volume, this._ctx.currentTime, 0.05); } catch (e) { /* ignore */ }
+      }
+    },
+    start(mode) {
+      this.stop();
+      if (!mode || mode === 'off') return false;
+      this.mode = mode;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return true; // UI state updates cleanly even on headless/unsupported hosts
+      try {
+        const ctx = new AC();
+        this._ctx = ctx;
+        const gain = ctx.createGain();
+        gain.gain.value = this.volume;
+        gain.connect(ctx.destination);
+        this._gain = gain;
+        if (mode === 'rain' || mode === 'warm') {
+          const len = ctx.sampleRate * 2;
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            if (mode === 'warm') { last = (last + 0.02 * white) / 1.02; data[i] = last * 3.2; }
+            else { last = 0.7 * last + 0.3 * white; data[i] = last * 0.7; }
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const flt = ctx.createBiquadFilter();
+          flt.type = mode === 'rain' ? 'bandpass' : 'lowpass';
+          flt.frequency.value = mode === 'rain' ? 950 : 320;
+          src.connect(flt); flt.connect(gain); src.start();
+          this._nodes.push(src, flt, gain);
+        } else if (mode === 'hum') {
+          [174, 261.63].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine'; osc.frequency.value = freq;
+            const g2 = ctx.createGain(); g2.gain.value = idx === 0 ? 0.5 : 0.25;
+            osc.connect(g2); g2.connect(gain); osc.start();
+            this._nodes.push(osc, g2);
+          });
+          this._nodes.push(gain);
+        }
+        return true;
+      } catch (e) { return true; }
+    },
+  };
+
+  // ---- Study / Mistake Log ("What tripped me up?") inside each Goal ----
+  async function addGoalNote(pid, text, taskTitle) {
+    text = String(text || '').trim();
+    if (!pid || !text) return false;
+    const g = goal(pid);
+    g.notes = Array.isArray(g.notes) ? g.notes : [];
+    g.notes.unshift({ id: uid(), day: S.today, text: text.slice(0, 300), taskTitle: String(taskTitle || '').trim().slice(0, 100) });
+    if (g.notes.length > 100) g.notes = g.notes.slice(0, 100);
+    return await saveGoal(pid);
+  }
+
+  function goalNotesHtml(pid) {
+    const g = goal(pid), list = Array.isArray(g.notes) ? g.notes : [];
+    return '<div class="section card gn-card"><h4>' + ic('book') + ' What tripped me up · Study notes' + (list.length ? ' <span class="muted small">(' + list.length + ')</span>' : '') + '</h4>' +
+      '<p class="small muted" style="margin:0 0 8px">Jot down mistakes, weak spots, or interview questions you want to review before exam/interview day.</p>' +
+      (list.length ? '<div class="gn-list">' + list.slice(0, 20).map(n =>
+        '<div class="gn-item"><div class="gn-body"><div>' + h(n.text) + '</div><div class="small muted">' + h(fmtDay(n.day, { month: 'short', day: 'numeric' })) + (n.taskTitle ? ' · ' + h(n.taskTitle) : '') + '</div></div>' +
+        '<button type="button" class="btn-text ib" data-act="note-del" data-pid="' + h(pid) + '" data-id="' + h(n.id) + '" aria-label="Delete note">' + ic('x') + '</button></div>'
+      ).join('') + '</div>' : '') +
+      '<form id="gn-form" class="row" style="margin-top:8px"><input type="text" id="gn-text" class="spacer" placeholder="Add a weak spot or reminder…" aria-label="Study note" required /><button class="btn-primary" type="submit">Save</button></form></div>';
+  }
+
+
 // === 09-events.js ===
   // ---------- events ----------
   const acts = {
@@ -4947,6 +5255,13 @@
     'ics-export': () => icsExportDialog(),
     'cloud-sync': () => cloudSyncDialog(),
     'install-pwa': () => installPwa(),
+    'habit-toggle': el => toggleHabit(el.dataset.id),
+    'habits-manage': () => habitsDialog(),
+    'note-del': async el => {
+      const pid = el.dataset.pid, g = goal(pid);
+      g.notes = (g.notes || []).filter(x => x.id !== el.dataset.id);
+      if (await saveGoal(pid)) { render(); toast('Study note removed.'); }
+    },
     'plan-overdue': () => planOverdue(),
     'plan-overdue-next': () => planOverdueNextWeek(),
     recover: el => recoverDialog(el.dataset.id),
@@ -5191,6 +5506,10 @@
       if (await createTask({ title, projectId: pid, minutes: +document.getElementById('qa-min').value || 0, dueDay: day || null, milestoneId: msEl ? msEl.value : '', energy: enEl ? enEl.value : '', skill: skEl ? skEl.value : '' })) {
         toast('Task added.'); const i = document.getElementById('qa-title'); if (i) i.focus();
       }
+    } else if (f.id === 'gn-form') {
+      const inp = document.getElementById('gn-text'), txt = inp ? inp.value.trim() : '';
+      if (!txt || !pid) return;
+      if (await addGoalNote(pid, txt, '')) { render(); toast('Study note saved.'); }
     }
   });
 
